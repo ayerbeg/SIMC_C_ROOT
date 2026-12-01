@@ -181,8 +181,21 @@ Per interface: header, call points, contract. Built-in plug-ins are listed in AR
   called by `BuildRunSetup`; they get everything through their arguments (the provider instance is never configured).
   Plug-in: `hallc_cryo` (material/HallCCryoTarget.h), which uses an `IMaterialModel`.
 * **`IMaterialModel`** (stages/IMaterialModel.h): `energyLoss(len, density, zeff, aeff, E, m, typeflag, rng)`,
-  `musc(...)`, `muscExt(...)`. Plug-in `simc_material` (material/SimcMaterial.h), selected inside the target's JSON
-  (`"material"`).
+  `musc(...)`, `muscExt(...)`, the layer-aware `muscLayer(layer, ...)`/`muscExtLayer(layer, ...)` (they also pass the
+  `material::LayerSpec` of the layer: its material identity and Fortran origin), `targetMusc(p, beta, teff, ...)` and
+  `extremeTargetMusc(...)` (target.f), `lastEnergyLossClamped()`, `setLog()`. **All multiple scattering goes through
+  it** (task MSC.1): the target (`hallc_cryo` → `targetMusc`) and the spectrometer huts and collimators (each kernel
+  owns an injected model, default `simc_material`; `McHms::setMaterialModel`, ...). Plug-in `simc_material`
+  (material/SimcMaterial.h), chosen for the whole run by JSON `"materials": {"model": "simc"}` (or `--settings FILE`;
+  the target's own `"material"` key still overrides it for the target). `--fortran-compat` requires `simc`.
+* **Scattering layers** (material/Layer.h, task MSC.1): every layer a spectrometer kernel scatters in is a row of its
+  table (`hms::LayerTable()`, ... in `<arm>/kernel/<Arm>Layers.h`, rows in the order the particle crosses them): id,
+  Fortran file:line, material identity (`MaterialId`, "inferred" where the Fortran does not state it), thickness and
+  radiation length as the Fortran PARAMETER expressions, kind (thin `musc`, thick `musc_ext`, collimator step), stage
+  and calls per event. A kernel owns a `LayerStack` copy and takes every X/X0 from it (`radw(i)` = thickness/radlen,
+  `radw(i, drift)` = drift/radlen): without an override the value is bit-for-bit the Fortran `radw`. The target-side
+  windows have descriptor tables too (material/TargetLayers.h; they are summed into `teff` by `trip_thru_target` and
+  scattered once by `targetMusc`).
 * **`IBeam`** (stages/IBeam.h): `generate(main, vertex, rng)`: beam spread, raster, vertex x/y/z, incoming energy.
   Called first in every try by `reactions::generateEvent`. Plug-in `standard` (reactions/StandardBeam.h).
 * **`IReaction`** (stages/IReaction.h): `generate(main, vertex, orig, rng)` (after the beam: generated variables,
@@ -266,6 +279,7 @@ private header of a module, not installed.
 | header | content |
 |---|---|
 | `simc/core/DataPath.h` | default data directory (`DataRoot`, `DataDir`) |
+| `simc/core/DetectorOptions.h` | `DetectorOptions`: material model, detector configuration and MSC.1 corrections of a run (JSON `materials`, `detectors`, `corrections`) |
 | `simc/core/Errors.h` | `Error`, `FortranStop`, `NotPorted` |
 | `simc/core/Event.h` | `Event`, `MainEvent`, `NtupVars`, `FermiMomentum`, `HadronMass`, `GeneratedHadronArm` |
 | `simc/core/Fwd.h` | forward declarations of the data model |
@@ -317,6 +331,7 @@ private header of a module, not installed.
 | `simc/driver/PizeroCalorimeter.h` | π0 → 2γ in a calorimeter arm |
 | `simc/driver/TargetFieldAngles.h` | arm angles relative to the polarized-target field |
 | `simc/driver/CommandLine.h` | `CommandLineMain` (the `simc++` command line as a library function) |
+| `simc/driver/DetectorConfig.h` | `ParseDetectorOptions` (the JSON sections `materials`, `detectors`, `corrections`; `--settings FILE`) |
 
 ### input, output, setup
 

@@ -15,6 +15,7 @@ add_library(simcfw_driver STATIC
     PizeroCalorimeter.cpp
     Central.cpp
     CommandLine.cpp         # the simc++ command line (CommandLineMain, P15.3)
+    DetectorConfig.cpp      # JSON "materials"/"detectors"/"corrections" -> DetectorOptions (MSC.1)
     FortranWriter.cpp
     Pipeline.cpp
     RunReport.cpp           # normalisation, summary sections (P15.3 split:)

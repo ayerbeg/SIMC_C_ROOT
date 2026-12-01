@@ -38,10 +38,11 @@ int McSos::mcSosHut(optics::DecayState& d, McSosArgs& a, double zinit, IRandom& 
     // drift/radlen (drift), the Fortran expressions unless the layer is overridden (JSON "detectors").
     const material::LayerStack& L = layers_;
     auto musc = [&](int layer) {
-        if (a.ms_flag) mat_.musc(d.m2, d.ph, L.radw(layer), t.dydzs, t.dxdzs, rng);
+        if (a.ms_flag) mat_->muscLayer(L.spec(layer), d.m2, d.ph, L.radw(layer), t.dydzs, t.dxdzs, rng);
     };
     auto muscExt = [&](int layer, double drift) {
-        if (a.ms_flag) mat_.muscExt(d.m2, d.ph, L.radw(layer, drift), drift, t.dydzs, t.dxdzs, t.ys, t.xs, rng);
+        if (a.ms_flag)
+            mat_->muscExtLayer(L.spec(layer), d.m2, d.ph, L.radw(layer, drift), drift, t.dydzs, t.dxdzs, t.ys, t.xs, rng);
     };
     auto project = [&](double drift) { optics::project(t, drift, pathlen, &d); };
 
@@ -74,7 +75,9 @@ int McSos::mcSosHut(optics::DecayState& d, McSosArgs& a, double zinit, IRandom& 
     if (drift <= 0.001) drift = 0.001;   // avoid drift<=0
     project(drift);                      // drift and decay
     // radw = sfoil_exit_thick/sfoil_exit_radlen/cos(sfoil_exit_ang) (l.285): the table quotient, then /cos
-    if (a.ms_flag) mat_.musc(d.m2, d.ph, L.radw(kLExitWindow) / std::cos(sfoil_exit_ang), t.dydzs, t.dxdzs, rng);
+    if (a.ms_flag)
+        mat_->muscLayer(L.spec(kLExitWindow), d.m2, d.ph, L.radw(kLExitWindow) / std::cos(sfoil_exit_ang), t.dydzs,
+                        t.dxdzs, rng);
 
     // Go to first drift chamber set (air MS before the DCs instead of 1/2 way through), l.297-301
     drift = (sdc_1_zpos - 0.5 * sdc_nr_plan * sdc_del_plane) - (sfoil_exit_zpos + xt * std::tan(sfoil_exit_ang));

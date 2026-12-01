@@ -7,17 +7,18 @@
  * hard-coded Hall A/C window, air, kevlar and mylar thicknesses per spectrometer.
  *   trip()                   Fortran: target.f:trip_thru_target (l.1-306)
  *   extremeTripThruTarget()  Fortran: target.f:extreme_trip_thru_target (l.310-544)
- *   targetMusc()             Fortran: target.f:target_musc (l.548-577), 3.5 sigma truncation
- *   extremeTargetMusc()      Fortran: target.f:extreme_target_musc (entry, l.581-588)
+ *   targetMusc()             Fortran: target.f:target_musc (l.548-577), 3.5 sigma truncation; through the material model
+ *   extremeTargetMusc()      Fortran: target.f:extreme_target_musc (entry, l.581-588); through the material model
  *   targetInit()             Fortran: init.f:target_init (l.1-88)
  *   configure()              Fortran: dbase.f:451-468 (targ conversions/checks), 239-244 (angles), 547
  *   generateZ()              Fortran: event.f:185 main%target%z = (0.5-grnd())*targ%length+targ%zoffset
  *
  * State (Fortran COMMON / static locals):
  *   * targ (COMMON /target_info/) -> targ();  electron_arm/hadron_arm -> setArms().
- *   * The energy losses go through an IMaterialModel (default: own SimcMaterial "simc_material"),
- *     which carries the enerloss_new static state (numerr, x). In SIMC only target.f calls
- *     enerloss_new, so one target instance reproduces the Fortran process state.
+ *   * The energy losses and (task MSC.1) the multiple scattering go through an IMaterialModel (default: own
+ *     SimcMaterial "simc_material", IMaterialModel::targetMusc/extremeTargetMusc), which carries the enerloss_new
+ *     static state (numerr, x). In SIMC only target.f calls enerloss_new, so one target instance reproduces the
+ *     Fortran process state.
  *   Markers (docs/translation/markdown/FORTRAN_DIFFERENCES.md): FORTRAN-QUIRK = documented Fortran behaviour, FORTRAN-DIFF-CANDIDATE = kept,
  *   open question, FORTRAN-BUG = corrected unless fortran_compat.
  *   * FORTRAN-DIFF-CANDIDATE(D-012 F4): th_can of the pudding can (can 2) is a static local. When
@@ -53,8 +54,6 @@ namespace material {
 /// @addtogroup material
 /// @{
 
-/// Gaussian truncation of target_musc (target.f:555 parameter nsig_max = 3.5).
-constexpr double kTargetMuscNsig = 3.5;
 
 /// Arguments of init.f:target_init as dbase.f:551 passes them (filled by configure()).
 struct TargetInitInputs {

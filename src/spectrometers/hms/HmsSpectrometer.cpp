@@ -3,6 +3,7 @@
 #include "simc/spectrometers/hms/HmsSpectrometer.h"
 
 #include "simc/core/Registry.h"
+#include "simc/material/SimcMaterial.h"
 #include "simc/core/RunSetup.h"
 #include "simc/core/SimcParameters.h"
 #include "simc/spectrometers/hms/kernel/McHms.h"
@@ -32,6 +33,9 @@ void HmsSpectrometer::configure(const Json& config, const SimcParameters& params
 void HmsSpectrometer::init(const StageContext& ctx) {
     k_->setFortranCompat(ctx.setup.fortran_compat);   // D-031 run option
     k_->setCompat294f662(ctx.setup.compat294f662());   // task U.R (D-006)
+    // task MSC.1: the material model of the hut/collimator scattering ("materials": {"model"}; default: the kernel's
+    // own SimcMaterial)
+    if (auto m = material::MakeSpectrometerMaterialModel(ctx.setup)) k_->setMaterialModel(std::move(m));
     k_->loadMaps();
 }
 

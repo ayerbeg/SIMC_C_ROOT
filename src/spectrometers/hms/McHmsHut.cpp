@@ -34,10 +34,11 @@ int McHms::mcHmsHut(optics::DecayState& d, McHmsArgs& a, double zinit, IRandom& 
     // drift/radlen (drift), the Fortran expressions unless the layer is overridden (JSON "detectors").
     const material::LayerStack& L = layers_;
     auto musc = [&](int layer) {
-        if (a.ms_flag) mat_.musc(d.m2, d.ph, L.radw(layer), t.dydzs, t.dxdzs, rng);
+        if (a.ms_flag) mat_->muscLayer(L.spec(layer), d.m2, d.ph, L.radw(layer), t.dydzs, t.dxdzs, rng);
     };
     auto muscExt = [&](int layer, double drift) {
-        if (a.ms_flag) mat_.muscExt(d.m2, d.ph, L.radw(layer, drift), drift, t.dydzs, t.dxdzs, t.ys, t.xs, rng);
+        if (a.ms_flag)
+            mat_->muscExtLayer(L.spec(layer), d.m2, d.ph, L.radw(layer, drift), drift, t.dydzs, t.dxdzs, t.ys, t.xs, rng);
     };
     auto project = [&](double drift) { optics::project(t, drift, pathlen, &d); };
 

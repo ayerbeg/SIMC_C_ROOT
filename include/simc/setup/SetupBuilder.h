@@ -51,6 +51,8 @@ struct SetupOptions {
     /// task P8.1, D-033 F1). Empty = the Fortran choice from nint(A) (init.f:839-851, dbase.f:598-616), with a warning
     /// when it falls back to the C-12 file.
     std::string sf_file;
+    /// Task MSC.1: material model, detector configuration and MSC.1 corrections. Copied into RunSetup::detectors.
+    DetectorOptions detectors;
 };
 
 /// Build the run setup. `losses` = the target model's start-up losses (any ITarget; driver::SimcRun passes a dedicated

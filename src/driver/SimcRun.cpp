@@ -95,6 +95,7 @@ void SimcRun::initialise() {
         so.tree_layout = opt_.tree_layout;   // task U.2
         so.tree_names = opt_.tree_names;     // task OUT.1
         so.compat_target = opt_.compat_target;   // task U.R
+        so.detectors = opt_.detectors;           // task MSC.1
         // D/A(e,e'p): a spectral function named in the JSON (D-033 F1) reaches the set-up, which reads the
         // theory file / chooses the Benhar file: "theory"/"benhar" set use_benhar_sf, "file" the file.
         const PipelineConfig::SpectralFunctionSpec sf = PipelineConfig::SpectralFunction(pipelineJson_);
@@ -121,6 +122,7 @@ void SimcRun::initialise() {
     log(setup_.fortran_compat ? std::string(" SIMC++: fortran_compat = true (exact Fortran behaviour of upstream ") +
                                     (setup_.compat294f662() ? "294f662" : "59ccdf6") + ", known Fortran bugs kept)"
                               : " SIMC++: fortran_compat = false (clear legacy-SIMC bugs corrected, docs/translation/markdown/06_catalogue.md)");
+    for (const auto& n : setup_.detectors.notes) log(" SIMC++: " + n);   // task MSC.1 ("materials", ...)
     if (!params_.random_state_file.empty() && params_.random_state_file.find_first_not_of(' ') != std::string::npos)
         log(" NOTE: random_state_file '" + params_.random_state_file +
             "' is not used by SIMC++ (the RANLUX state is not portable; D-002)");

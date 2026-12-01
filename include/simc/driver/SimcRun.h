@@ -30,6 +30,7 @@
 #include <string>
 #include <vector>
 
+#include "simc/core/DetectorOptions.h"
 #include "simc/core/RunSetup.h"
 #include "simc/core/SimcParameters.h"
 #include "simc/driver/Central.h"
@@ -79,6 +80,9 @@ struct RunOptions {
     /// P15.4: worker threads of the event loop (--threads N); 0 = from the pipeline "threads" (default 1). N > 1:
     /// runThreaded() (docs/manual/markdown/reference/PERFORMANCE.md); refused with fortran_compat and with an rng other than mt64.
     int threads{0};
+    /// Task MSC.1: JSON "materials" (and in MSC.1c "detectors", "corrections") of the input or of --settings FILE.
+    /// Passed to RunSetup::detectors.
+    DetectorOptions detectors;
 };
 
 /// Fortran: simc.f l.226-238, the SPedge test on the reconstructed event (`pass_cuts`). With setup.fortran_compat the

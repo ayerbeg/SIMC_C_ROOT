@@ -268,8 +268,12 @@ public:
     double saveCollSuccess() const { return saveCollSuccess_; }
     /// @param v save_Scollsuccess.
     void setSaveCollSuccess(double v) { saveCollSuccess_ = v; }
-    /// @return the material model (owned by the kernel).
-    material::SimcMaterial& materialModel() { return mat_; }
+    /// @return the material model (owned by the kernel; default SimcMaterial "simc_material").
+    IMaterialModel& materialModel() { return *mat_; }
+    /// Task MSC.1: replace the material model (JSON "materials": {"model"}); every hut/collimator scattering and the
+    /// collimator energy loss go through it. The SIMC model is required for fortran_compat.
+    /// @param m the model (owned; not null).
+    void setMaterialModel(std::unique_ptr<IMaterialModel> m);
     /// Task MSC.1: the scattering layers (ShmsLayers.h) with their current thickness/radiation length; the hut and the
     /// collimator take every X/X0 from here.
     /// @return the layer stack (modifiable: detector-configuration overrides).
@@ -295,7 +299,7 @@ private:
     }
 
     std::shared_ptr<optics::CosyEngine> eng_;   ///< shared on purpose: several spectrometers may use one engine
-    material::SimcMaterial mat_;
+    std::unique_ptr<IMaterialModel> mat_;   ///< task MSC.1: injected model (default SimcMaterial "simc_material")
     material::LayerStack layers_;   ///< task MSC.1: X/X0 of every layer (ShmsLayers.h)
     ShmsCounters cnt_;
     optics::Track track_;

@@ -7,9 +7,15 @@
 #ifndef SIMC_STAGES_IMATERIALMODEL_H
 #define SIMC_STAGES_IMATERIALMODEL_H
 
+#include <iosfwd>
+
 #include "simc/stages/IStage.h"
 
 namespace simc {
+
+namespace material {
+struct LayerSpec;
+}
 
 /** @addtogroup stages
  *  @{ */
@@ -20,6 +26,12 @@ namespace simc {
  *
  * Implementation: simc::material::SimcMaterial ("simc_material"), the formulas of the original program. An implementation may keep
  * state between calls (the original keeps the Landau variable of the previous call); not thread-safe.
+ *
+ * Task MSC.1: ALL multiple scattering of SIMC++ goes through this interface — the spectrometer huts and collimators
+ * (McHms/McShms/McSos/McHrs own an injected model, chosen by JSON "materials": {"model": ...}) and the target
+ * (HallCCryoTarget::multipleScattering -> targetMusc). The spectrometer calls use muscLayer()/muscExtLayer(), which
+ * also pass the material identity of the layer (material::LayerSpec, material/Layer.h); the SIMC model ignores it.
+ * fortran_compat requires the SIMC model ("simc_material"): same formulas, same random-number calls in the same order.
  */
 class IMaterialModel : public IStage {
 public:
@@ -65,6 +77,54 @@ public:
      */
     virtual void muscExt(double m2, double p, double rad_len, double x_len, double& dph, double& dth,
                          double& y, double& x, IRandom& rng) = 0;
+    /**
+     * @brief musc() for an identified layer (task MSC.1). The default forwards to musc(); a material-dependent model
+     *        may use the layer's material identity.
+     * @param layer the layer descriptor (material, Fortran origin).
+     * @param m2 Mass squared [MeV^2]. @param p Momentum [MeV/c]. @param rad_len Thickness [X0] (the layer's current
+     *        thickness/radlen). @param dth In/out first angle. @param dph In/out second angle. @param rng Random source.
+     */
+    virtual void muscLayer(const material::LayerSpec& layer, double m2, double p, double rad_len, double& dth,
+                           double& dph, IRandom& rng) {
+        (void)layer;
+        musc(m2, p, rad_len, dth, dph, rng);
+    }
+    /**
+     * @brief muscExt() for an identified layer (task MSC.1). The default forwards to muscExt().
+     * @param layer the layer descriptor. Other parameters as muscExt().
+     * @param m2 Mass squared [MeV^2]. @param p Momentum [MeV/c]. @param rad_len Thickness [X0]. @param x_len Length
+     *        [cm]. @param dph In/out horizontal slope. @param dth In/out vertical slope. @param y In/out horizontal
+     *        position [cm]. @param x In/out vertical position [cm]. @param rng Random source.
+     */
+    virtual void muscExtLayer(const material::LayerSpec& layer, double m2, double p, double rad_len, double x_len,
+                              double& dph, double& dth, double& y, double& x, IRandom& rng) {
+        (void)layer;
+        muscExt(m2, p, rad_len, x_len, dph, dth, y, x, rng);
+    }
+    /**
+     * @brief Multiple scattering of a particle leaving the target: the two projected angles for the summed target
+     *        thickness (target material, cell wall, windows) in radiation lengths.
+     * @param p Momentum [MeV/c].
+     * @param beta Velocity (the caller's convention: 1 for electrons, p/E for the hadron).
+     * @param teff Summed thickness [radiation lengths].
+     * @param[out] dangles The two angles [rad] (added by the caller to yptar and xptar).
+     * @param rng Random source.
+     * @note Origin: Fortran SIMC target.f:target_musc(p, beta, teff, dangles) (3.5-sigma truncation).
+     */
+    virtual void targetMusc(double p, double beta, double teff, double dangles[2], IRandom& rng) = 0;
+    /**
+     * @brief Largest target scattering angle (generation limits).
+     * @param p Momentum [MeV/c]. @param beta Velocity. @param teff Thickness [radiation lengths].
+     * @param[out] dangle The largest angle [rad]. @param[out] nsig The truncation in sigma.
+     * @note Origin: Fortran SIMC target.f:extreme_target_musc (entry).
+     */
+    virtual void extremeTargetMusc(double p, double beta, double teff, double& dangle, double& nsig) const = 0;
+    /// @return true if the last energyLoss() call clamped the loss to the kinetic energy (the particle ranged out);
+    ///         default false. Used by the corrected collimator stepping (D-037 F4).
+    virtual bool lastEnergyLossClamped() const { return false; }
+    /// Where the model writes its warnings (nullptr = silent). Default: ignored.
+    /// @param os the stream (not owned), or nullptr.
+    virtual void setLog(std::ostream* os) { (void)os; }
 };
 
 /** @} */

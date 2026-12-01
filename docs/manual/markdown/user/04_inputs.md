@@ -141,6 +141,15 @@ A command-line option wins over the JSON value. A `.inp` input runs in the defau
 Example: `"output": {"layout": "legacy", "tree_names": "branches"}`. Any other value is an input error (exit 2; on the
 command line exit 1). Neither key changes the events, the weights or any other output file.
 
+### 4.2.4 `materials`
+
+| key | default | meaning |
+|---|---|---|
+| `model` | `"simc"` | the multiple-scattering and energy-loss model of the target and of all spectrometers. `"simc"` = the SIMC routines (Highland formula: `musc`, `musc_ext`, `target_musc`; `enerloss_new`). It is the only model today; the key is there for future material-dependent models. `--fortran-compat` requires `"simc"`. |
+
+The section can be at the top level of a JSON input or in a separate JSON file given with `--settings FILE` (for any
+input, also a `.inp`); the file's section replaces the input's. An unknown model is an input error (exit 2).
+
 ## 4.3 The `pipeline` section: choosing plug-ins
 
 Without a `pipeline` section, SIMC++ chooses the components from the input flags. `--print-pipeline` prints the resolved
@@ -401,6 +410,7 @@ These have no `.inp` counterpart:
 | hcana/Podd names in the tree | `output.tree_names` | `--tree-names simc\|alias\|branches` | `alias` |
 | output name and directory | `run.name`, `run.output_dir` | `--run-name NAME`, `-o DIR` | input stem, `.` |
 | plug-ins, random-number generator | `pipeline` | `--pipeline FILE` | from the flags ([4.3](#43-the-pipeline-section-choosing-plug-ins)) |
+| material model (multiple scattering, energy loss) | `materials.model` | `--settings FILE` (a JSON file with the section) | `"simc"` ([4.2.4](#424-materials)) |
 | event-loop threads | `pipeline.threads` | `--threads N` | 1 |
 | data directory | — | `--data-dir DIR`, env `SIMC_DATA_DIR` | [2.5](02_installation.md#25-where-the-data-files-are-found) |
 | directory of `extra_dbase_file` | — | `--infiles-dir DIR` | the main file's directory |

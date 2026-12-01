@@ -4,6 +4,7 @@
 //   simc++ <file.inp | file.json> [-o OUTDIR] [--seed N] [--ngen N] [--pipeline overrides.json]
 //          [--run-name NAME] [--data-dir DIR] [--infiles-dir DIR] [--quiet] [--print-pipeline] [--fortran-compat] [--compat-target C]
 //          [--threads N] [--print-data-dir] [--tree-layout upstream|legacy] [--tree-names simc|alias|branches]
+//          [--settings FILE]
 //
 // Input:
 //   * a Fortran .inp (CTP syntax, + its extra_dbase_file), read exactly like dbase.f (InpReader), or
@@ -21,6 +22,9 @@
 // hs*/ss* columns (H.gtr.dp, P.dc.x_fp, L.gold.dp, ...; output/HcanaNames.h). alias (default) = TTree aliases,
 // branches = real Double_t branches after the SIMC columns (for uproot/RDataFrame), simc = none. The SIMC columns are
 // the same in every mode. The CLI option wins over the JSON.
+// --settings FILE (task MSC.1): a JSON file with the section "materials" ({"model": "simc"}), read after the input's
+// own sections of the same name (a JSON input may carry them at the top level); the material model of the target and
+// the spectrometers (include/simc/driver/DetectorConfig.h). --fortran-compat requires the model "simc".
 // --print-data-dir prints the default data directory (include/simc/core/DataPath.h: env SIMC_DATA_DIR, the installed
 // package's, <exe>/../share/simc/data, or the source tree) and exits.
 // --pipeline FILE merges a pipeline JSON (either the section itself or {"pipeline": {...}}) over the input's.
@@ -38,7 +42,10 @@
 #include "simc/core/DataPath.h"
 #include "simc/core/Json.h"
 #include "simc/core/SimcParameters.h"
+#include "simc/core/Registry.h"
+#include "simc/driver/DetectorConfig.h"
 #include "simc/driver/SimcRun.h"
+#include "simc/stages/IMaterialModel.h"
 #include "simc/input/InpReader.h"
 #include "simc/output/HcanaNames.h"
 
@@ -53,7 +60,7 @@ void usage() {
     std::cerr << "usage: simc++ <file.inp|file.json> [-o OUTDIR] [--seed N] [--ngen N] [--pipeline FILE]\n"
                  "               [--run-name NAME] [--data-dir DIR] [--infiles-dir DIR] [--quiet] [--print-pipeline]\n"
                  "               [--fortran-compat] [--compat-target 59ccdf6|294f662] [--threads N] [--print-data-dir]\n"
-                 "               [--tree-layout upstream|legacy] [--tree-names simc|alias|branches]\n"
+                 "               [--tree-layout upstream|legacy] [--tree-names simc|alias|branches] [--settings FILE]\n"
                  "  --print-pipeline  print the resolved pipeline (JSON), then run\n"
                  "  --fortran-compat  exact Fortran behaviour (known Fortran bugs kept; bitwise validation)\n"
                  "  --compat-target C upstream Fortran commit reproduced by --fortran-compat: 59ccdf6 (default) or\n"
@@ -63,6 +70,8 @@ void usage() {
                  "  --tree-layout L   tree h10 column layout: upstream (default, upstream SIMC 59ccdf6) or legacy (SIMC 294f662)\n"
                  "  --tree-names N    hcana-style names of the hs*/ss* columns (H.gtr.dp, P.dc.x_fp, ...): alias (default,\n"
                  "                    TTree aliases), branches (real Double_t branches, for uproot/RDataFrame) or simc (none)\n"
+                 "  --settings FILE   JSON with the section \"materials\" (material model), read after the\n"
+                 "                    input's own (docs: user manual, inputs)\n"
                  "  --print-data-dir  print the default data directory (env SIMC_DATA_DIR overrides it) and exit\n";
 }
 
@@ -108,7 +117,7 @@ bool readJson(const std::string& path, Json& j) {
 // success, 1 for a command-line error, 2 for an unreadable or rejected input/configuration, 3 when the run stops
 // (a Fortran STOP, a refused feature or any other error during the run).
 int CommandLineMain(int argc, char** argv) {
-    std::string input, outdir = ".", pipelineFile, runName, dataDir, infilesDir;
+    std::string input, outdir = ".", pipelineFile, runName, dataDir, infilesDir, settingsFile;
     bool quiet = false, printPipeline = false, compatFlag = false, layoutFlag = false, targetFlag = false;
     bool namesFlag = false;
     TreeNames namesCli = TreeNames::Alias;
@@ -127,6 +136,7 @@ int CommandLineMain(int argc, char** argv) {
         else if (a == "--seed") { next(v); opt.override_seed = true; opt.seed = std::stol(v); }
         else if (a == "--ngen") { next(v); opt.override_ngen = true; opt.ngen = std::stol(v); }
         else if (a == "--pipeline") next(pipelineFile);
+        else if (a == "--settings") next(settingsFile);   // task MSC.1
         else if (a == "--run-name") next(runName);
         else if (a == "--data-dir") next(dataDir);
         else if (a == "--infiles-dir") next(infilesDir);
@@ -192,6 +202,13 @@ int CommandLineMain(int argc, char** argv) {
         }
         for (const auto& w : warnings) std::cerr << "simc++: warning: " << w << "\n";
         if (j.contains("pipeline")) pipeline = j["pipeline"];
+        {   // task MSC.1: "materials" at the top level of the JSON input
+            std::string err;
+            if (!ParseDetectorOptions(j, opt.detectors, err)) {
+                std::cerr << "simc++: input error: " << input << ": " << err << "\n";
+                return 2;
+            }
+        }
         if (j.contains("run")) {
             if (runName.empty()) runName = j["run"].value("name", std::string());
             if (outdir == ".") outdir = j["run"].value("output_dir", outdir);
@@ -260,6 +277,17 @@ int CommandLineMain(int argc, char** argv) {
         const Json& sec = j.contains("pipeline") ? j["pipeline"] : j;
         for (auto it = sec.begin(); it != sec.end(); ++it) pipeline[it.key()] = it.value();
     }
+    // --- 3b. task MSC.1: --settings FILE ("materials"), over the input's
+    if (!settingsFile.empty()) {
+        Json j;
+        if (!readJson(settingsFile, j)) { std::cerr << "simc++: cannot read " << settingsFile << "\n"; return 2; }
+        std::string err;
+        if (!j.is_object() || !ParseDetectorOptions(j, opt.detectors, err)) {
+            std::cerr << "simc++: input error: " << settingsFile << ": " << (err.empty() ? "expected a JSON object" : err)
+                      << "\n";
+            return 2;
+        }
+    }
     // --- 4. run options (the run name defaults to the input file name without extension, as the Fortran)
     opt.run_name = runName.empty() ? stem(input) : runName;
     opt.output_dir = outdir;
@@ -269,6 +297,19 @@ int CommandLineMain(int argc, char** argv) {
     if (targetFlag) opt.compat_target = targetCli;   // task U.R
     if (layoutFlag) opt.tree_layout = layoutCli;   // idem (task U.2)
     if (namesFlag) opt.tree_names = namesCli;      // idem (task OUT.1)
+    {   // task MSC.1: the material model must exist; the exact Fortran reproduction needs the SIMC model
+        const std::string reg = MaterialModelRegistryName(opt.detectors.material_model);
+        if (!Registry<IMaterialModel>::contains(reg)) {
+            std::cerr << "simc++: input error: materials.model: unknown model '" << opt.detectors.material_model
+                      << "' (known: simc)\n";
+            return 2;
+        }
+        if (opt.fortran_compat && opt.detectors.material_model != "simc") {
+            std::cerr << "simc++: input error: materials.model = '" << opt.detectors.material_model
+                      << "' cannot be used with --fortran-compat (the Fortran reproduction needs the model \"simc\")\n";
+            return 2;
+        }
+    }
     if (opt.threads > 1 && opt.fortran_compat) {  // refused before the run starts (also SimcRun::threadsRefusal)
         std::cerr << "simc++: --threads " << opt.threads
                   << " (more than one event-loop thread) cannot be used with --fortran-compat: the exact Fortran "

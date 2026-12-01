@@ -23,6 +23,7 @@
 #include <string>
 #include <vector>
 
+#include "simc/core/DetectorOptions.h"
 #include "simc/core/SimcParameters.h"
 
 namespace simc {
@@ -342,6 +343,9 @@ struct RunSetup {
     TreeNames tree_names{TreeNames::Alias};
     /// Task U.R: upstream commit reproduced by fortran_compat (CompatTarget). Set from SetupOptions::compat_target.
     CompatTarget compat_target{CompatTarget::U59ccdf6};
+    /// Task MSC.1: material model (JSON "materials"), detector configuration ("detectors") and the MSC.1 default-mode
+    /// corrections ("corrections"). Set from SetupOptions::detectors; defaults = the Fortran.
+    DetectorOptions detectors;
     /// True for fortran_compat with compat_target = U294f662 (the frozen-tree behaviour of D-006 and D-038 F1).
     /// @return fortran_compat && compat_target == CompatTarget::U294f662.
     bool compat294f662() const { return fortran_compat && compat_target == CompatTarget::U294f662; }

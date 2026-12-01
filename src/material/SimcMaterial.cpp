@@ -10,6 +10,8 @@
 #include <string>
 
 #include "simc/core/Registry.h"
+#include "simc/core/RunSetup.h"
+#include "simc/stages/StageContext.h"
 #include "simc/material/FortranFormat.h"
 #include "simc/material/MaterialConstants.h"
 #include "simc/stages/IRandom.h"
@@ -145,6 +147,36 @@ void SimcMaterial::muscExt(double m2, double p, double rad_len, double x_len, do
     g2 = rng.gauss1(kMuscNsig);
     dph = dph + theta_sigma * g1;
     y = y + theta_sigma * x_len * g2 / std::sqrt(12.) + theta_sigma * x_len * g1 / 2.;
+}
+
+// Fortran: target.f:target_musc (l.548-577); moved here from HallCCryoTarget::targetMusc (task MSC.1), unchanged.
+void SimcMaterial::targetMusc(double p, double beta, double teff, double dangles[2], IRandom& rng) {
+    constexpr double Es = 13.6;   // MeV
+    constexpr double epsilon = 0.088;
+    if (p < 25. && log_)
+        *log_ << " Momentum passed to target_musc should be in MeV, but p= " << fortran::listReal(p) << "\n";
+    // Lynch and Dahl, NIM B58 (1991) p.6-10, Eqn. 6
+    const double theta_sigma = Es / p / beta * std::sqrt(teff) * (1 + epsilon * std::log10(teff / (beta * beta)));
+    dangles[0] = theta_sigma * rng.gauss1(kTargetMuscNsig);
+    dangles[1] = theta_sigma * rng.gauss1(kTargetMuscNsig);
+}
+
+// Fortran: target.f:extreme_target_musc (entry, l.581-588)
+void SimcMaterial::extremeTargetMusc(double p, double beta, double teff, double& dangle, double& nsig) const {
+    constexpr double Es = 13.6;
+    constexpr double epsilon = 0.088;
+    const double theta_sigma = Es / p / beta * std::sqrt(teff) * (1 + epsilon * std::log10(teff / (beta * beta)));
+    dangle = theta_sigma * kTargetMuscNsig;
+    nsig = kTargetMuscNsig;
+}
+
+std::unique_ptr<IMaterialModel> MakeSpectrometerMaterialModel(const RunSetup& setup) {
+    if (setup.detectors.material_model == "simc") return nullptr;
+    std::unique_ptr<IMaterialModel> m =
+        Registry<IMaterialModel>::create(MaterialModelRegistryName(setup.detectors.material_model));
+    m->configure(Json::object(), setup.params);
+    m->init(StageContext(setup));
+    return m;
 }
 
 }  // namespace material

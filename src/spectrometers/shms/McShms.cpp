@@ -96,12 +96,18 @@ const char* counterName(int idx) {
 std::string McShms::defaultMatrixDir() { return simc::DataDir("matrices/simc_fortran"); }
 
 McShms::McShms()
-    : eng_(std::make_shared<optics::CosyEngine>()), layers_(LayerTable()), matrixDir_(defaultMatrixDir()),
+    : eng_(std::make_shared<optics::CosyEngine>()), mat_(std::make_unique<material::SimcMaterial>()), layers_(LayerTable()), matrixDir_(defaultMatrixDir()),
       log_(&std::cout) {}
+
+void McShms::setMaterialModel(std::unique_ptr<IMaterialModel> m) {
+    if (!m) throw std::invalid_argument("McShms::setMaterialModel: null model");
+    mat_ = std::move(m);
+    mat_->setLog(log_);
+}
 
 void McShms::setLog(std::ostream* os) {
     log_ = os;
-    mat_.setLog(os);
+    mat_->setLog(os);
     eng_->setLog(os);
 }
 

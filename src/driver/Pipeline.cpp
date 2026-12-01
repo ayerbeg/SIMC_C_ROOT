@@ -69,6 +69,9 @@ PipelineConfig PipelineConfig::Defaults(const RunSetup& s) {
     if (s.params.random_seed > 0) p.rng.config["seed"] = static_cast<std::uint64_t>(s.params.random_seed);
     p.target.type = kDefaultTarget;
     p.target.config["Mh"] = s.Mh;
+    // task MSC.1: "materials": {"model"} also chooses the target's model (default: its own "simc_material")
+    if (s.detectors.material_model != "simc")
+        p.target.config["material"] = MaterialModelRegistryName(s.detectors.material_model);
     p.beam.type = "standard";
     // event.f dispatch: the reaction is chosen by the flags. FORTRAN-OPEN(D-031 flag 1, D-009): H + doing_phsp keeps
     // doing_hyd_elast, so complete_ev runs the elastic kinematics (event.f:546 before 709).

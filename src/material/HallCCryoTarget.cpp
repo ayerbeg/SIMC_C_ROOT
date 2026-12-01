@@ -47,7 +47,7 @@ HallCCryoTarget::HallCCryoTarget() : material_(std::make_unique<SimcMaterial>())
 
 void HallCCryoTarget::setLog(std::ostream* os) {
     log_ = os;
-    if (auto* sm = dynamic_cast<SimcMaterial*>(material_.get())) sm->setLog(os);
+    material_->setLog(os);
 }
 
 // Fortran: dbase.f:451-468 (targ conversions and checks), 239-244 (spectrometer angles),
@@ -461,25 +461,15 @@ void HallCCryoTarget::extremeTripThruTarget(double ebeam, const Limits& the, con
     extremeTargetMusc(pp.min, betap.min, targ.teff[2].max, targ.musc_max[2], targ.musc_nsig_max);
 }
 
-// Fortran: target.f:target_musc (l.548-577)
+// Fortran: target.f:target_musc (l.548-577). Task MSC.1: routed through the injected material model (default
+// SimcMaterial::targetMusc, the same code, the same two gauss1(3.5) draws).
 void HallCCryoTarget::targetMusc(double p, double beta, double teff, double dangles[2], IRandom& rng) {
-    constexpr double Es = 13.6;   // MeV
-    constexpr double epsilon = 0.088;
-    if (p < 25. && log_)
-        *log_ << " Momentum passed to target_musc should be in MeV, but p= " << fortran::listReal(p) << "\n";
-    // Lynch and Dahl, NIM B58 (1991) p.6-10, Eqn. 6
-    const double theta_sigma = Es / p / beta * std::sqrt(teff) * (1 + epsilon * std::log10(teff / (beta * beta)));
-    dangles[0] = theta_sigma * rng.gauss1(kTargetMuscNsig);
-    dangles[1] = theta_sigma * rng.gauss1(kTargetMuscNsig);
+    material_->targetMusc(p, beta, teff, dangles, rng);
 }
 
-// Fortran: target.f:extreme_target_musc (entry, l.581-588)
+// Fortran: target.f:extreme_target_musc (entry, l.581-588), through the material model (task MSC.1).
 void HallCCryoTarget::extremeTargetMusc(double p, double beta, double teff, double& dangle, double& r) const {
-    constexpr double Es = 13.6;
-    constexpr double epsilon = 0.088;
-    const double theta_sigma = Es / p / beta * std::sqrt(teff) * (1 + epsilon * std::log10(teff / (beta * beta)));
-    dangle = theta_sigma * kTargetMuscNsig;
-    r = kTargetMuscNsig;
+    material_->extremeTargetMusc(p, beta, teff, dangle, r);
 }
 
 // Fortran: init.f:target_init (l.1-88)

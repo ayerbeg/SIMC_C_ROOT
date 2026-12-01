@@ -244,6 +244,12 @@ public:
     /// @param cls COSY class.
     /// @return zd [cm].
     double transpLength(int cls) const;
+    /// @return the material model (owned by the kernel; default SimcMaterial "simc_material").
+    IMaterialModel& materialModel() { return *mat_; }
+    /// Task MSC.1: replace the material model (JSON "materials": {"model"}); every hut scattering goes through it.
+    /// The SIMC model is required for fortran_compat.
+    /// @param m the model (owned; not null).
+    void setMaterialModel(std::unique_ptr<IMaterialModel> m);
     /// Task MSC.1: the scattering layers (HrsLayers.h) with their current thickness/radiation length; the hut takes
     /// every X/X0 from here.
     /// @return the layer stack (modifiable: detector-configuration overrides).
@@ -266,7 +272,7 @@ private:
 
     Side side_;
     std::shared_ptr<optics::CosyEngine> eng_;
-    material::SimcMaterial mat_;
+    std::unique_ptr<IMaterialModel> mat_;   ///< task MSC.1: injected model (default SimcMaterial "simc_material")
     material::LayerStack layers_;   ///< task MSC.1: X/X0 of every layer (HrsLayers.h)
     HrsCounters cnt_;
     HrsDump dump_;

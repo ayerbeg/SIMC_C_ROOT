@@ -7,7 +7,7 @@
  * The Fortran huts pass only `radw = thick/radlen` (or `drift/radlen`) to musc/musc_ext; the material is known only
  * from comments, variable names or the value of the radiation length (project_control/reports/msc/MSC0_catalogue.md
  * §3). Every such layer is described here by a LayerSpec (one row of a per-arm table:
- * include/simc/spectrometers/<arm>/kernel/<Arm>Layers.h, the target windows in material/TargetLayers.h) carrying
+ * include/simc/spectrometers/ARM/kernel/ArmLayers.h (ARM = hms, shms, sos, hrs), the target windows in material/TargetLayers.h) carrying
  *   * the Fortran file:line of the PARAMETERs and of the call,
  *   * the material identity (MaterialId: name, Z, A, density, X0 in g/cm^2) — flagged `inferred` where the Fortran
  *     does not state it,
@@ -64,7 +64,7 @@ enum class LayerStage {
 
 /// One scattering layer (one row of a per-arm table).
 struct LayerSpec {
-    const char* id;          ///< stable key, "<arm>.<layer>" (JSON "detectors.layers" overrides).
+    const char* id;          ///< stable key, "ARM.LAYER" (JSON "detectors.layers" overrides).
     const char* name;        ///< description.
     const char* fortran;     ///< Fortran file:line of the PARAMETERs and of the call(s).
     MaterialId material;     ///< the material identity.
@@ -82,7 +82,7 @@ struct LayerSpec {
 
 /// A view of a per-arm table.
 struct LayerTable {
-    const char* arm;           ///< "hms", "shms", "sos", "hrs" (HRS-L = HRS-R), "target_<arm>".
+    const char* arm;           ///< "hms", "shms", "sos", "hrs" (HRS-L = HRS-R), "target_ARM".
     const LayerSpec* layers;   ///< the rows.
     std::size_t size;          ///< number of rows.
     /// @param i row index.
@@ -105,6 +105,7 @@ struct LayerState {
 /// The per-kernel run-time copy of a layer table. Without overrides every radw() is the Fortran double.
 class LayerStack {
 public:
+    /// An empty stack (no table).
     LayerStack() = default;
     /// @param t the table (rows copied by reference; the table must outlive the stack).
     explicit LayerStack(const LayerTable& t);

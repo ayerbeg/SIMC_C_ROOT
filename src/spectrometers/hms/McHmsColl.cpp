@@ -167,9 +167,9 @@ bool McHms::mcHmsColl(optics::DecayState& d, double p_spec, double& pathlen, IRa
             // purpose of the stepping) or should it follow ms_flag? Kept in both modes.
             // task MSC.1: coll_radw = thick/coll_radl through the layer table (HmsLayers.cpp: the same coll_radl)
             const double coll_radw = layers_.radw(kLColl, thick);
-            mat_.musc(m2, p, coll_radw, t.dydzs, t.dxdzs, rng);
+            mat_->muscLayer(layers_.spec(kLColl), m2, p, coll_radw, t.dydzs, t.dxdzs, rng);
             epart = std::sqrt(p * p + m2);
-            eloss = mat_.energyLoss(thick, coll_dens, zcoll, acoll, epart, std::sqrt(m2), 1, rng);
+            eloss = mat_->energyLoss(thick, coll_dens, zcoll, acoll, epart, std::sqrt(m2), 1, rng);
             if (collTrace_) traceEloss(*collTrace_, thick, epart, std::sqrt(m2), eloss);
             epart = epart - eloss;
             eloss_tot = eloss_tot + eloss;
@@ -179,7 +179,7 @@ bool McHms::mcHmsColl(optics::DecayState& d, double p_spec, double& pathlen, IRa
             // ranges out in the collimator continues with p = sqrt((m+1e-7)**2-m**2) ~ 5e-3 MeV/c (up to a path of
             // 4.65e9 cm in the Fortran reference tables). Corrected: a clamped loss stops the particle (counted in hSTOP_coll), as
             // the branch intends. fortran_compat keeps the Fortran.
-            if (!fortranCompat() && mat_.lastEnergyLossClamped()) {
+            if (!fortranCompat() && mat_->lastEnergyLossClamped()) {
                 if (collTrace_) collTrace_->ranged_out = true;
                 return false;
             }
