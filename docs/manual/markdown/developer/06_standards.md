@@ -37,6 +37,9 @@
 * Do not delete run folders in `SIMC++_Project/simc_runs/` or baselines; only reproducible build output and git-tracked
   files may be removed.
 * Decisions are recorded in `project_control/DECISIONS.md` (append-only), evidence in `VALIDATION_LEDGER.md`.
+* **Every behaviour change adds a history row.** A commit that changes what SIMC++ does compared with the Fortran SIMC
+  (a corrected bug, a refused input, a new default, an output change, a native feature, a change of `--fortran-compat`)
+  adds one row to `docs/common/history.csv` (§6.6) in the same task.
 
 ## 6.3 Known technical debt
 
@@ -89,3 +92,21 @@ report, chapter 7.
 5. Update `UPSTREAM_SIMC` (full sha, date, exceptions) so that the check script reports 0 newer commits, then the
    documentation in both editions (`tools/md2latex.py --write-sources --chapter ...`, catalogue generator) and the
    PDFs.
+
+## 6.6 Recording behaviour changes (history of changes relative to the Fortran)
+
+The user-manual appendix "Changes relative to Fortran SIMC" ([CHANGES_FROM_FORTRAN.md](../user/CHANGES_FROM_FORTRAN.md))
+is generated from one file, `docs/common/history.csv`; its header comment defines the columns and the allowed values.
+
+1. Add one row per change, after the last row of the release it will ship in (`dev` until the next release tag), in
+   git order: `type` (fix, default, input, output, feature, compat, kept), the id (the FORTRAN_DIFFERENCES.md id of a
+   finding, else the decision or task id), one plain sentence for the change and one for the user-visible effect,
+   `modes` (default, compat, both, new), the task id, and the date and short hash of the commit that ships the change
+   (commit first, then add the row in a follow-up commit of the same task). A Fortran behaviour that is kept in both
+   modes on purpose and matters to users gets a `kept` row.
+2. Run `python3 -I tools/gen_history.py`: it rewrites the generated blocks of the appendix in both editions (the prose
+   around them is edited by hand). `ctest -L docs` runs `docs_history`, which fails when the blocks are out of date and,
+   inside a git work tree, when a commit does not exist, its date differs, or it first shipped in another release.
+3. At a release: add a `release` row (tag name, description, tag commit and date) before the rows of the new release,
+   move the `dev` rows under it, re-run the script and rebuild the user-manual PDF.
+

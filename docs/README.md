@@ -11,10 +11,12 @@ docs/
 │   ├── latex/                simcpp.cls (book class), simcfig.sty (palette, TikZ styles), simcfonts.sty (typefaces),
 │   │                         simcpp.ist (index style), conventions.tex (front matter of all books),
 │   │                         books.json (manifest for tools/md2latex.py), CMakeLists.txt (target pdf, test docs_pdf_build)
+│   ├── history.csv           the history of behaviour changes relative to the Fortran (source of the user-manual appendix)
 │   └── figures/              simcpp_logo.png
 ├── manual/                   the user manual and the developer manual
 │   ├── markdown/
-│   │   ├── user/             user manual (index.md, chapters 01-10, VERIFIED_EXAMPLES.md, examples/*.inp)
+│   │   ├── user/             user manual (index.md, chapters 01-10, VERIFIED_EXAMPLES.md, CHANGES_FROM_FORTRAN.md
+│   │   │                     (tables generated from common/history.csv by tools/gen_history.py), examples/*.inp)
 │   │   ├── developer/        developer manual (index.md, chapters 01-06)
 │   │   └── reference/        framework references: ARCHITECTURE.md, DRIVER.md, EXTENDING.md, OUTPUT_FORMAT.md,
 │   │                         INP_JSON_MAPPING.md, PERFORMANCE.md, summary.schema.json

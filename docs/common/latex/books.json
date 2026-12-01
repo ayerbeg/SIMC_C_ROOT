@@ -47,7 +47,8 @@
       }
     ],
     "appendices": [
-      "VERIFIED_EXAMPLES.md"
+      "VERIFIED_EXAMPLES.md",
+      "CHANGES_FROM_FORTRAN.md"
     ],
     "latex_dir": "docs/manual/latex",
     "chapter_dir": "user"

@@ -44,6 +44,9 @@ are produced by the reference process described in the translation report.
 \item Do not delete run folders in \code{SIMC++\_\allowbreak{}Project/\allowbreak{}simc\_\allowbreak{}runs/} or baselines; only reproducible build output and git-tracked
 files may be removed.
 \item Decisions are recorded in \code{project\_\allowbreak{}control/\allowbreak{}DECISIONS.\allowbreak{}md} (append-only),\allowbreak{} evidence in \code{VALIDATION\_\allowbreak{}LEDGER.\allowbreak{}md}.
+\item \textbf{Every behaviour change adds a history row.} A commit that changes what SIMC++ does compared with the Fortran SIMC
+(a corrected bug, a refused input, a new default, an output change, a native feature, a change of \code{-{}-{}fortran-{}compat})
+adds one row to \code{docs/\allowbreak{}common/\allowbreak{}history.\allowbreak{}csv} (\S\ref{developer_manual-06u5fstandards:66-recording-behaviour-changes}) in the same task.
 \end{itemize}
 \section{\texorpdfstring{Known technical debt}{Known technical debt}}\label{developer_manual-06u5fstandards:63-known-technical-debt}
 \begin{itemize}
@@ -97,3 +100,21 @@ regression baselines only with a proof that they differ just by the ported chang
 documentation in both editions (\code{tools/\allowbreak{}md2latex.\allowbreak{}py\ -{}-{}write-{}sources\ -{}-{}chapter\ .\allowbreak{}.\allowbreak{}.}, catalogue generator) and the
 PDFs.
 \end{enumerate}
+
+\section{\texorpdfstring{Recording behaviour changes (history of changes relative to the Fortran)}{Recording behaviour changes (history of changes relative to the Fortran)}}\label{developer_manual-06u5fstandards:66-recording-behaviour-changes}
+The user-manual appendix ``Changes relative to Fortran SIMC'' (\code{docs/\allowbreak{}manual/\allowbreak{}markdown/\allowbreak{}user/\allowbreak{}CHANGES\_\allowbreak{}FROM\_\allowbreak{}FORTRAN.\allowbreak{}md})
+is generated from one file, \code{docs/\allowbreak{}common/\allowbreak{}history.\allowbreak{}csv}; its header comment defines the columns and the allowed values.
+\begin{enumerate}
+\item Add one row per change, after the last row of the release it will ship in (\code{dev} until the next release tag), in
+git order: \code{type} (fix, default, input, output, feature, compat, kept), the id (the FORTRAN\_\allowbreak{}DIFFERENCES.md id of a
+finding, else the decision or task id), one plain sentence for the change and one for the user-visible effect,
+\code{modes} (default, compat, both, new), the task id, and the date and short hash of the commit that ships the change
+(commit first, then add the row in a follow-up commit of the same task). A Fortran behaviour that is kept in both
+modes on purpose and matters to users gets a \code{kept} row.
+\item Run \code{python3\ -{}I\ tools/\allowbreak{}gen\_\allowbreak{}history.\allowbreak{}py}: it rewrites the generated blocks of the appendix in both editions (the prose
+around them is edited by hand). \code{ctest\ -{}L\ docs} runs \code{docs\_\allowbreak{}history}, which fails when the blocks are out of date and,
+inside a git work tree, when a commit does not exist, its date differs, or it first shipped in another release.
+\item At a release: add a \code{release} row (tag name, description, tag commit and date) before the rows of the new release,
+move the \code{dev} rows under it, re-run the script and rebuild the user-manual PDF.
+\end{enumerate}
+

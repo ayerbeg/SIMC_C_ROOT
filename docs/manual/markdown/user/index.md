@@ -17,6 +17,7 @@ How to install and run SIMC++. No knowledge of the legacy Fortran SIMC is needed
 | [10. FAQ and troubleshooting](10_faq.md) | common stops, old inputs, data not found, NaN columns, ... |
 | [Example inputs](examples/) | `h_elastic_rad.inp` (chapter 3), `legacy_names.inp` (chapter 4.1.3) |
 | [Verified examples](VERIFIED_EXAMPLES.md) | transcript of every command of this manual, as run on the stated commit |
+| [Changes relative to Fortran SIMC](CHANGES_FROM_FORTRAN.md) | history: every behaviour change against the Fortran SIMC, with task, date, commit and release |
 
 Reference documents: `docs/manual/markdown/reference/INP_JSON_MAPPING.md` (the `.inp` → JSON table), `docs/manual/markdown/reference/OUTPUT_FORMAT.md` (every output value),
 `docs/manual/markdown/reference/DRIVER.md`, `docs/manual/markdown/reference/PERFORMANCE.md`. Comparison with the legacy Fortran SIMC and the list of differences:
