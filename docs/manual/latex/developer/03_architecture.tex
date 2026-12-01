@@ -263,7 +263,7 @@ Every header under \code{include/\allowbreak{}simc/} (the CTest \code{docs\_\all
 private header of a module, not installed.
 
 \subsection*{\texorpdfstring{core}{core}}\label{developer_manual-03u5farchitecture:core}
-\begin{simctable}{small}{2}{>{\raggedright\arraybackslash}p{\dimexpr 0.342\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.611\linewidth-2\tabcolsep\relax}}
+\begin{simctable}{small}{2}{>{\raggedright\arraybackslash}p{\dimexpr 0.334\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.619\linewidth-2\tabcolsep\relax}}
 \caption{core}\\%
 \toprule\rowcolor{simchead}\simcth{header} & \simcth{content} \\\midrule\endfirsthead
 \multicolumn{2}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{header} & \simcth{content} \\\midrule\endhead
@@ -281,6 +281,7 @@ private header of a module, not installed.
 \code{simc/\allowbreak{}core/\allowbreak{}Simc\allowbreak{}Parameters.\allowbreak{}h} & every input variable of the \code{.\allowbreak{}inp} (CTP names, input units, defaults) \\
 \code{simc/\allowbreak{}core/\allowbreak{}Spectrometer\allowbreak{}Id.\allowbreak{}h} & one number per spectrometer (1 HMS, 2 SOS, 3 HRS-R, 4 HRS-L, 5 SHMS, 7/8 calorimeter) and its name table \\
 \code{simc/\allowbreak{}core/\allowbreak{}Units.\allowbreak{}h} & the unit convention and the named conversion factors \\
+\code{simc/\allowbreak{}core/\allowbreak{}Version.\allowbreak{}h} & \code{SimcVersion(\allowbreak{})} (git describe at build time) and \code{Upstream\allowbreak{}Fortran\allowbreak{}Commit(\allowbreak{})} (UPSTREAM\_\allowbreak{}SIMC),\allowbreak{} for the output metadata \\
 \code{simc/\allowbreak{}core/\allowbreak{}random/\allowbreak{}Gauss1.\allowbreak{}h} & truncated gaussian (polar method with rejection) on any uniform source \\
 \code{simc/\allowbreak{}core/\allowbreak{}random/\allowbreak{}Mt64Random.\allowbreak{}h} & IRandom \code{mt64} (default; \code{seedStream} for worker threads) \\
 \code{simc/\allowbreak{}core/\allowbreak{}random/\allowbreak{}Ranlux\allowbreak{}Random.\allowbreak{}h} & IRandom \code{ranlux}: RANLUX luxury 3 (reproduces the original program's stream) \\
@@ -328,7 +329,7 @@ private header of a module, not installed.
 \code{simc/\allowbreak{}driver/\allowbreak{}Command\allowbreak{}Line.\allowbreak{}h} & \code{CommandLineMain} (the \code{simc++} command line as a library function) \\
 \end{simctable}
 \subsection*{\texorpdfstring{input, output, setup}{input, output, setup}}\label{developer_manual-03u5farchitecture:input-output-setup}
-\begin{simctable}{small}{2}{>{\raggedright\arraybackslash}p{\dimexpr 0.365\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.588\linewidth-2\tabcolsep\relax}}
+\begin{simctable}{small}{2}{>{\raggedright\arraybackslash}p{\dimexpr 0.337\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.616\linewidth-2\tabcolsep\relax}}
 \caption{input, output, setup}\\%
 \toprule\rowcolor{simchead}\simcth{header} & \simcth{content} \\\midrule\endfirsthead
 \multicolumn{2}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{header} & \simcth{content} \\\midrule\endhead
@@ -338,6 +339,7 @@ private header of a module, not installed.
 \code{simc/\allowbreak{}input/\allowbreak{}Effective\allowbreak{}Values.\allowbreak{}h} & the effective (converted) value of every input (inp2json, tests) \\
 \code{simc/\allowbreak{}output/\allowbreak{}Root\allowbreak{}Tree\allowbreak{}Sink.\allowbreak{}h} & sink \code{root\_\allowbreak{}tree}: TTree \code{h10}, Float\_t branches \\
 \code{simc/\allowbreak{}output/\allowbreak{}Ntuple\allowbreak{}Layout.\allowbreak{}h} & the ntuple column layout per reaction \\
+\code{simc/\allowbreak{}output/\allowbreak{}Hcana\allowbreak{}Names.\allowbreak{}h} & hcana/Podd names of the \code{hs*}/\code{ss*} columns (\code{BuildOutputNaming}, \code{TreeNames} modes) and the run metadata (\code{OutputInfoJson}: ROOT \code{simc\_\allowbreak{}info}, summary \code{output\_\allowbreak{}info}) \\
 \code{simc/\allowbreak{}output/\allowbreak{}Gen\allowbreak{}Hist\allowbreak{}Sink.\allowbreak{}h} & sink \code{gen\_\allowbreak{}hist}: H\%\allowbreak{}geni/\allowbreak{}H\%\allowbreak{}gen/\allowbreak{}H\%\allowbreak{}RECON as \code{.\allowbreak{}gen.\allowbreak{}root} \\
 \code{simc/\allowbreak{}output/\allowbreak{}Run\allowbreak{}Summary\allowbreak{}Sink.\allowbreak{}h} & sink \code{run\_\allowbreak{}summary}: \code{.\allowbreak{}summary.\allowbreak{}json/\allowbreak{}.\allowbreak{}txt} \\
 \code{simc/\allowbreak{}output/\allowbreak{}Summary\allowbreak{}Json.\allowbreak{}h} & the summary JSON builder/\allowbreak{}reader (\code{docs/\allowbreak{}manual/\allowbreak{}markdown/\allowbreak{}reference/\allowbreak{}summary.\allowbreak{}schema.\allowbreak{}json}) \\

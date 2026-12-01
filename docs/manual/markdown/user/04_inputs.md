@@ -136,9 +136,10 @@ A command-line option wins over the JSON value. A `.inp` input runs in the defau
 | key | command-line equivalent | default | meaning |
 |---|---|---|---|
 | `layout` | `--tree-layout upstream\|legacy` | `upstream` | column layout of the tree `h10`: `upstream` = the layout of current upstream SIMC (commit 59ccdf6), `legacy` = the layout of SIMC 294f662 ([7.2](07_outputs.md#71-the-event-tree-h10)) |
+| `tree_names` | `--tree-names simc\|alias\|branches` | `alias` | hcana/Podd names of the arm columns (`H.gtr.dp`, `P.dc.x_fp`, ...): `alias` = TTree aliases, `branches` = extra `Double_t` branches, `simc` = none ([7.1.10](07_outputs.md#7110-spectrometer-names-hcana-podd-and-simc_info)) |
 
-Example: `"output": {"layout": "legacy"}`. Any other value is an input error (exit 2; on the command line exit 1).
-The layout does not change the events, the weights or any other output file.
+Example: `"output": {"layout": "legacy", "tree_names": "branches"}`. Any other value is an input error (exit 2; on the
+command line exit 1). Neither key changes the events, the weights or any other output file.
 
 ## 4.3 The `pipeline` section: choosing plug-ins
 
@@ -397,6 +398,7 @@ These have no `.inp` counterpart:
 | legacy-compatible mode | `run.fortran_compat` | `--fortran-compat` | off |
 | legacy SIMC version reproduced by that mode | `run.compat_target` | `--compat-target 59ccdf6\|294f662` | `59ccdf6` |
 | tree `h10` column layout | `output.layout` | `--tree-layout upstream\|legacy` | `upstream` |
+| hcana/Podd names in the tree | `output.tree_names` | `--tree-names simc\|alias\|branches` | `alias` |
 | output name and directory | `run.name`, `run.output_dir` | `--run-name NAME`, `-o DIR` | input stem, `.` |
 | plug-ins, random-number generator | `pipeline` | `--pipeline FILE` | from the flags ([4.3](#43-the-pipeline-section-choosing-plug-ins)) |
 | event-loop threads | `pipeline.threads` | `--threads N` | 1 |

@@ -8,6 +8,11 @@
  * (46 columns for the (e,e'p) family; see NtupleLayout.h for the mapping).
  * Only successful events are written (results_write.f:34, "if (.not.success) return").
  *
+ * Task OUT.1: with RunSetup::tree_names = Alias (default) the tree also carries the TTree aliases \<prefix\>.gtr.dp, ...
+ * (HcanaNames.h); with Branches those names are Double_t branches after the SIMC columns; with Simc neither. The file
+ * always holds the TObjString "simc_info": the JSON of OutputInfoJson() (version, Fortran reference, mode, the
+ * spectrometer, particle and prefix of the hs and ss sides, the name -> expression map).
+ *
  * JSON config (all optional):
  *   {"file": "<path>.root"}   default: \<output_dir\>/\<run_name\>.root
  *   {"tree": "h10"}
@@ -21,6 +26,7 @@
 #include <vector>
 
 #include "simc/core/RunSetup.h"
+#include "simc/output/HcanaNames.h"
 #include "simc/output/NtupleLayout.h"
 #include "simc/stages/IOutputSink.h"
 #include "simc/stages/IParallelSink.h"
@@ -71,7 +77,12 @@ private:
     std::vector<float> out_;                                // make_root_tree: real*4 ntup_out
     long entries_{0};
     bool worker_{false};   ///< a worker sink of the parallel loop (temporary file, removed at destruction)
+    std::vector<HcanaName> names_;          ///< OUT.1: the analyzer-style names of the run (empty in Simc mode)
+    std::vector<std::size_t> name_col_;     ///< column index of each name
+    std::vector<double> name_val_;          ///< branch buffers (Branches mode only)
     void closeFile();
+    void setupNames(const std::vector<NtupleColumn>& cols);
+    void fillNames();
 };
 
 /// @}

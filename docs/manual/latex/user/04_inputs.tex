@@ -131,16 +131,17 @@ Example configurations come with SIMC++ in \code{data/\allowbreak{}config/} (ins
 A command-line option wins over the JSON value. A \code{.\allowbreak{}inp} input runs in the default mode unless you give \code{-{}-{}fortran-{}compat}\simcidx{Command-line options!fortran-compat@\code{-{}-{}fortran-{}compat}}.
 
 \subsection{\texorpdfstring{\code{output}}{output}}\label{user_manual-04u5finputs:423-output}
-\begin{simctable}{small}{4}{>{\raggedright\arraybackslash}p{\dimexpr 0.090\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.284\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.136\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.401\linewidth-2\tabcolsep\relax}}
+\begin{simctable}{footnotesize}{4}{>{\raggedright\arraybackslash}p{\dimexpr 0.132\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.254\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.122\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.412\linewidth-2\tabcolsep\relax}}
 %
 \toprule\rowcolor{simchead}\simcth{key} & \simcth{command-line equivalent} & \simcth{default} & \simcth{meaning} \\\midrule\endfirsthead
 \multicolumn{4}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{key} & \simcth{command-line equivalent} & \simcth{default} & \simcth{meaning} \\\midrule\endhead
 \midrule\multicolumn{4}{r@{}}{\simccontinues}\\\endfoot
 \bottomrule\endlastfoot
 \code{layout} & \code{-{}-{}tree-{}layout\ upstream|\allowbreak{}legacy}\simcidx{Command-line options!tree-layout@\code{-{}-{}tree-{}layout}} & \code{upstream} & column layout of the tree \code{h10}: \code{upstream} = the layout of current upstream SIMC (commit 59ccdf6), \code{legacy} = the layout of SIMC 294f662 (\hyperref[user_manual-07u5foutputs:71-the-event-tree-h10]{7.2}) \\
+\code{tree\_\allowbreak{}names} & \code{-{}-{}tree-{}names\ simc|\allowbreak{}alias|\allowbreak{}branches}\simcidx{Command-line options!tree-names@\code{-{}-{}tree-{}names}} & \code{alias} & hcana/Podd names of the arm columns (\code{H.\allowbreak{}gtr.\allowbreak{}dp}, \code{P.\allowbreak{}dc.\allowbreak{}x\_\allowbreak{}fp}, ...): \code{alias} = TTree aliases, \code{branches} = extra \code{Double\_\allowbreak{}t} branches, \code{simc} = none (\hyperref[user_manual-07u5foutputs:7110-spectrometer-names-hcana-podd-and-simcu5finfo]{7.1.10}) \\
 \end{simctable}
-Example: \code{"output":\ \{"layout":\ "legacy"\}}. Any other value is an input error (exit 2; on the command line exit 1).
-The layout does not change the events, the weights or any other output file.
+Example: \code{"output":\ \{"layout":\ "legacy",\ "tree\_\allowbreak{}names":\ "branches"\}}. Any other value is an input error (exit 2; on the
+command line exit 1). Neither key changes the events, the weights or any other output file.
 
 \section{\texorpdfstring{The \code{pipeline} section: choosing plug-ins}{The pipeline section: choosing plug-ins}}\label{user_manual-04u5finputs:43-the-pipeline-section-choosing-plug-ins}
 Without a \code{pipeline} section, SIMC++ chooses the components from the input flags. \code{-{}-{}print-{}pipeline}\simcidx{Command-line options!print-pipeline@\code{-{}-{}print-{}pipeline}} prints the resolved
@@ -382,7 +383,7 @@ hadron limit; all cases are in \code{docs/\allowbreak{}translation/\allowbreak{}
 \section{\texorpdfstring{Settings that have no \code{.\allowbreak{}inp} variable}{Settings that have no .inp variable}}\label{user_manual-04u5finputs:47-settings-that-have-no-inp-variable}
 These have no \code{.\allowbreak{}inp} counterpart:
 
-\begin{simctable}{small}{4}{>{\raggedright\arraybackslash}p{\dimexpr 0.299\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.175\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.290\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.148\linewidth-2\tabcolsep\relax}}
+\begin{simctable}{small}{4}{>{\raggedright\arraybackslash}p{\dimexpr 0.299\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.175\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.291\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.146\linewidth-2\tabcolsep\relax}}
 \caption{Settings that have no \code{.\allowbreak{}inp} variable}\\%
 \toprule\rowcolor{simchead}\simcth{setting} & \simcth{JSON} & \simcth{command line} & \simcth{default} \\\midrule\endfirsthead
 \multicolumn{4}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{setting} & \simcth{JSON} & \simcth{command line} & \simcth{default} \\\midrule\endhead
@@ -391,6 +392,7 @@ These have no \code{.\allowbreak{}inp} counterpart:
 legacy-compatible mode & \code{run.\allowbreak{}fortran\_\allowbreak{}compat} & \code{-{}-{}fortran-{}compat}\simcidx{Command-line options!fortran-compat@\code{-{}-{}fortran-{}compat}} & off \\
 legacy SIMC version reproduced by that mode & \code{run.\allowbreak{}compat\_\allowbreak{}target} & \code{-{}-{}compat-{}target\ 59ccdf6|\allowbreak{}294f662}\simcidx{Command-line options!compat-target@\code{-{}-{}compat-{}target}} & \code{59ccdf6} \\
 tree \code{h10} column layout & \code{output.\allowbreak{}layout} & \code{-{}-{}tree-{}layout\ upstream|\allowbreak{}legacy}\simcidx{Command-line options!tree-layout@\code{-{}-{}tree-{}layout}} & \code{upstream} \\
+hcana/Podd names in the tree & \code{output.\allowbreak{}tree\_\allowbreak{}names} & \code{-{}-{}tree-{}names\ simc|\allowbreak{}alias|\allowbreak{}branches}\simcidx{Command-line options!tree-names@\code{-{}-{}tree-{}names}} & \code{alias} \\
 output name and directory & \code{run.\allowbreak{}name}, \code{run.\allowbreak{}output\_\allowbreak{}dir} & \code{-{}-{}run-{}name\ NAME}\simcidx{Command-line options!run-name@\code{-{}-{}run-{}name}}, \code{-{}o\ DIR} & input stem, \code{.} \\
 plug-ins, random-number generator & \code{pipeline} & \code{-{}-{}pipeline\ FILE}\simcidx{Command-line options!pipeline@\code{-{}-{}pipeline}} & from the flags (\hyperref[user_manual-04u5finputs:43-the-pipeline-section-choosing-plug-ins]{4.3}) \\
 event-loop threads & \code{pipeline.\allowbreak{}threads} & \code{-{}-{}threads\ N}\simcidx{Command-line options!threads@\code{-{}-{}threads}} & 1 \\

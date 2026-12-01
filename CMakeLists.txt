@@ -14,7 +14,7 @@ set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} -O3 -DNDEBUG")
 
 enable_testing()
 
-find_package(ROOT 6.40 REQUIRED COMPONENTS Core Tree Hist RIO)
+find_package(ROOT 6.40 REQUIRED COMPONENTS Core Tree Hist RIO TreePlayer)   # TreePlayer: OUT.1 test (TTreeFormula)
 
 # ============================================================================
 # Find nlohmann/json
@@ -57,9 +57,22 @@ add_library(simcfw STATIC
     src/input/InpReader.cpp
     src/input/EffectiveValues.cpp
     src/output/NtupleLayout.cpp
+    src/output/HcanaNames.cpp      # OUT.1: hcana/Podd names of the hs*/ss* columns, output metadata
     src/output/SummaryJson.cpp
+    src/core/Version.cpp           # OUT.1: git describe + UPSTREAM_SIMC commit (generated header)
 )
 target_include_directories(simcfw PUBLIC $<BUILD_INTERFACE:${CMAKE_SOURCE_DIR}/include> $<INSTALL_INTERFACE:include>)
+# OUT.1: the version header, regenerated at every build (rewritten only when git describe / UPSTREAM_SIMC change)
+set(SIMC_VERSION_HEADER ${CMAKE_BINARY_DIR}/generated/simc_git_version.h)
+execute_process(COMMAND ${CMAKE_COMMAND} -DSRC_DIR=${CMAKE_SOURCE_DIR} -DOUT_FILE=${SIMC_VERSION_HEADER}
+                        -DFALLBACK=${PROJECT_VERSION} -P ${CMAKE_SOURCE_DIR}/cmake/SimcGitVersion.cmake)
+add_custom_target(simc_version_header
+    COMMAND ${CMAKE_COMMAND} -DSRC_DIR=${CMAKE_SOURCE_DIR} -DOUT_FILE=${SIMC_VERSION_HEADER}
+            -DFALLBACK=${PROJECT_VERSION} -P ${CMAKE_SOURCE_DIR}/cmake/SimcGitVersion.cmake
+    BYPRODUCTS ${SIMC_VERSION_HEADER}
+    COMMENT "SIMC++ version header (git describe)")
+add_dependencies(simcfw simc_version_header)
+target_include_directories(simcfw PRIVATE ${CMAKE_BINARY_DIR}/generated)
 target_link_libraries(simcfw PUBLIC nlohmann_json::nlohmann_json)
 target_compile_options(simcfw PRIVATE -Wall -Wextra -pedantic)
 # DataPath.cpp: the data directory of an in-tree build (step 4 of include/simc/core/DataPath.h)

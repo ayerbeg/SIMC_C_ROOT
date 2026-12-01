@@ -5,6 +5,10 @@
 // every worker writes a temporary file that is appended to the run's tree in worker order.
 // Fortran: results_write.f:results_ntu_write (l.1-271); util/root_tree/make_root_tree.f + froot.c
 // (TTree "h10", nt->Branch(tag, &float, tag) => one Float_t leaf per tag).
+// Task OUT.1: the analyzer-style names of the hs*/ss* columns (output/HcanaNames.h) are added as TTree aliases (default)
+// or as Double_t branches after the SIMC columns (RunSetup::tree_names); the SIMC columns, their order and their values
+// are the same in every mode. The metadata (version, Fortran reference, mode, spectrometer of each side) is the
+// TObjString "simc_info" (JSON text) next to the tree.
 #include "simc/output/RootTreeSink.h"
 
 #include <filesystem>
@@ -13,6 +17,7 @@
 #include <system_error>
 
 #include <TFile.h>
+#include <TObjString.h>
 #include <TROOT.h>
 #include <TTree.h>
 
@@ -48,7 +53,37 @@ void RootTreeSink::beginRun(const RunSetup& setup) {
     ntu_.assign(cols.size(), 0.0);
     out_.assign(cols.size(), 0.0f);
     for (size_t i = 0; i < cols.size(); ++i) tree_->Branch(cols[i].name, &out_[i], cols[i].name);
+    setupNames(cols);
     entries_ = 0;
+}
+
+// Task OUT.1: the hcana/Podd names of this run (HcanaNames.h). Alias mode: TTree aliases (stored with the tree, no
+// branch); branches mode: one Double_t branch per name, after the SIMC columns, filled from the Float_t column value
+// exactly as the alias expression evaluates it (EvaluateName). The worker sinks of the parallel loop do the same.
+void RootTreeSink::setupNames(const std::vector<NtupleColumn>& cols) {
+    names_.clear();
+    name_col_.clear();
+    name_val_.clear();
+    if (setup_.tree_names == TreeNames::Simc) return;
+    names_ = BuildOutputNaming(setup_).names;
+    for (const auto& n : names_) {
+        std::size_t c = cols.size();
+        for (std::size_t i = 0; i < cols.size(); ++i)
+            if (n.column == cols[i].name) { c = i; break; }
+        if (c == cols.size()) throw std::logic_error("RootTreeSink: name " + n.name + ": no column " + n.column);
+        name_col_.push_back(c);
+    }
+    if (setup_.tree_names == TreeNames::Alias) {
+        for (const auto& n : names_) tree_->SetAlias(n.name.c_str(), n.expr.c_str());
+    } else {   // Branches
+        name_val_.assign(names_.size(), 0.0);
+        for (std::size_t k = 0; k < names_.size(); ++k)
+            tree_->Branch(names_[k].name.c_str(), &name_val_[k], (names_[k].name + "/D").c_str());
+    }
+}
+
+void RootTreeSink::fillNames() {
+    for (std::size_t k = 0; k < name_val_.size(); ++k) name_val_[k] = EvaluateName(names_[k], out_[name_col_[k]]);
 }
 
 void RootTreeSink::fill(const MainEvent& main, const Event& vertex, const Event& orig, const Event& recon,
@@ -57,6 +92,7 @@ void RootTreeSink::fill(const MainEvent& main, const Event& vertex, const Event&
     FillNtuple(setup_, main, vertex, orig, recon, ntu_);
     // the ntuple is computed in double and stored as real*4, as the Fortran hbook ntuple / make_root_tree do
     for (size_t i = 0; i < ntu_.size(); ++i) out_[i] = static_cast<float>(ntu_[i]);
+    fillNames();   // OUT.1 (branches mode only)
     tree_->Fill();
     ++entries_;
 }
@@ -67,6 +103,10 @@ void RootTreeSink::closeFile() {
     if (!tfile_) return;
     tfile_->cd();
     tree_->Write();
+    if (!worker_) {   // OUT.1: the run metadata (a worker's temporary file is merged and removed)
+        TObjString info(OutputInfoJson(setup_).dump(2).c_str());
+        info.Write("simc_info");
+    }
     tfile_->Close();
     tfile_.reset();
     tree_ = nullptr;
@@ -98,6 +138,7 @@ void RootTreeSink::mergeWorkerSink(IOutputSink& sink) {
         const Long64_t n = t->GetEntries();
         for (Long64_t e = 0; e < n; ++e) {
             t->GetEntry(e);
+            fillNames();   // OUT.1: recomputed from the columns (same values as the worker's branches)
             tree_->Fill();
             ++entries_;
         }

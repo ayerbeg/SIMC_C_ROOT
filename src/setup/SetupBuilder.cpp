@@ -38,6 +38,7 @@ RunSetup BuildRunSetup(const SimcParameters& p, const SetupOptions& opt, ITarget
     s.fortran_compat = opt.fortran_compat;
     s.compat_target = opt.compat_target;   // task U.R
     s.tree_layout = opt.tree_layout;   // task U.2   // D-031 run option (docs/translation/markdown/FORTRAN_DIFFERENCES.md)
+    s.tree_names = opt.tree_names;     // task OUT.1
     auto stop = [&](const std::string& why) { s.stops.push_back("STOP " + why); };
     auto msg = [&](const std::string& m) { s.messages.push_back(m); };
     // D-032: a retired arm code (SHMS LSA tune) is an input error. The input readers reject it already; this covers

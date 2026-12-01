@@ -304,6 +304,15 @@ struct RadSetup {
 /// Legacy: the layout of SIMC 294f662 (and 20d46fc for doing_nuc_elast). CLI --tree-layout, JSON "output": {"layout"}.
 enum class TreeLayout { Upstream /**< upstream 59ccdf6 (default) */, Legacy /**< 294f662 */ };
 
+/// Task OUT.1: the analyzer-style (hcana / Podd) names added to the tree h10 next to the SIMC hs*/ss* columns
+/// (output/HcanaNames.h, docs/manual/markdown/reference/OUTPUT_FORMAT.md). CLI --tree-names simc|alias|branches, JSON
+/// "output": {"tree_names": ...}. The SIMC columns, their order and values are the same in every mode.
+enum class TreeNames {
+    Simc,      ///< the SIMC columns only (no hcana name; the metadata object simc_info is still written)
+    Alias,     ///< DEFAULT: + TTree aliases \<prefix\>.gtr.dp, ... (TTree::Draw/Scan/TTreeFormula; no new branch)
+    Branches,  ///< + real Double_t branches with those names, after the SIMC columns (uproot, RDataFrame); no alias
+};
+
 /// Task U.R (D-080): the upstream Fortran SIMC commit that `fortran_compat` reproduces. U59ccdf6 (default) = JeffersonLab
 /// master 59ccdf6, where upstream fixed D-006 (transp.f:158, 1fae2d7) and D-038 F1 (dbase.f:832, 20d46fc); U294f662 = the
 /// frozen 294f662 behaviour (kaon K->pi pi daughter mass Mk in the first half of an element; the H which_pion = 3 STOP
@@ -329,6 +338,8 @@ struct RunSetup {
     /// Ntuple layout of the tree h10 (task U.2): upstream 59ccdf6 (default) or legacy 294f662. Set from
     /// SetupOptions::tree_layout by BuildRunSetup.
     TreeLayout tree_layout{TreeLayout::Upstream};
+    /// Task OUT.1: hcana-style names in the tree (alias by default). Set from SetupOptions::tree_names.
+    TreeNames tree_names{TreeNames::Alias};
     /// Task U.R: upstream commit reproduced by fortran_compat (CompatTarget). Set from SetupOptions::compat_target.
     CompatTarget compat_target{CompatTarget::U59ccdf6};
     /// True for fortran_compat with compat_target = U294f662 (the frozen-tree behaviour of D-006 and D-038 F1).

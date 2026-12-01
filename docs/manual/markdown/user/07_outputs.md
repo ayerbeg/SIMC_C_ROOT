@@ -49,12 +49,15 @@ A run writes into the output directory (`-o DIR`, default `.`), with `<run>` = t
 
 ### 7.1.2 Arm prefixes `hs*` and `ss*`
 
-As in results_write.f, `hs*` is the spectrometer on the beam **right** and `ss*` the one on the **left**:
+As in results_write.f, `hs*` is the spectrometer on the beam **right** and `ss*` the one on the **left**. The choice is
+made from `electron_arm` alone:
 
 * `electron_arm` = 1, 3, 7 (HMS, HRS-R, calorimeter HMS side): `hs*` = electron, `ss*` = hadron;
 * `electron_arm` = 2, 4, 5, 8 (SOS, HRS-L, SHMS, calorimeter SHMS side): `hs*` = hadron, `ss*` = electron.
 
-Slopes (`*yptar`, `*xptar`, `*xpfp`, `*ypfp`) are in radians (dx/dz); deltas are in %.
+Slopes (`*yptar`, `*xptar`, `*xpfp`, `*ypfp`) are in radians (dx/dz); deltas are in %. The column names do not say
+which spectrometer a side is (SOS or SHMS for `ss*`, for example): the file says it in `simc_info`, and the tree also
+has the hcana/Podd names of the arm columns (`H.gtr.dp`, `P.dc.x_fp`, ...), [7.1.10](#7110-spectrometer-names-hcana-podd-and-simc_info).
 
 ### 7.1.3 Upstream layout (default)
 
@@ -174,6 +177,54 @@ or 61 (legacy).
   ([6.4](06_spectrometers.md#64-spect_mode-switching-the-spectrometer-monte-carlo-off)).
 * Other constant or NaN columns: [10](10_faq.md#nan-or-constant-columns-in-the-tree).
 
+### 7.1.10 Spectrometer names (hcana, Podd) and `simc_info`
+
+**Metadata.** `<run>.root` holds, next to the tree, the object `simc_info` (a `TObjString` with JSON text); the same JSON
+is the key `output_info` of `<run>.summary.json`. It records the SIMC++ version, the Fortran SIMC version reproduced
+(`JeffersonLab/simc_gfortran 59ccdf6`), the mode (`default` or `compat`), the tree layout and names mode, and for each side
+`hs` and `ss`: the arm code, the spectrometer, the particle (electron or hadron), the prefix and the analyzer.
+
+```bash
+root -l run.root -e 'cout << ((TObjString*)_file0->Get("simc_info"))->GetString() << endl;'
+```
+
+**Names.** Each arm column also has the name that the analyzer of that spectrometer uses, with the analyzer's units:
+
+| SIMC column | hcana name (HMS `H`, SHMS `P`, SOS `S`) | units | Podd name (HRS-L `L`, HRS-R `R`) | units |
+|---|---|---|---|---|
+| `<s>delta` | `<P>.gtr.dp` | % | `<P>.gold.dp` = delta/100 | fraction |
+| `<s>xptar` | `<P>.gtr.th` | rad | `<P>.gold.th` | rad |
+| `<s>yptar` | `<P>.gtr.ph` | rad | `<P>.gold.ph` | rad |
+| `<s>ytar` | `<P>.gtr.y` | cm | `<P>.gold.y` = ytar/100 | m |
+| `<s>delta` and P0 | `<P>.gtr.p` = P0 (1 + delta/100) | GeV/c | `<P>.gold.p` = P0 (1 + delta/100) | GeV/c |
+| `<s>xfp` | `<P>.dc.x_fp` | cm | `<P>.tr.x` = xfp/100 | m |
+| `<s>xpfp` | `<P>.dc.xp_fp` | rad | `<P>.tr.th` | rad |
+| `<s>yfp` | `<P>.dc.y_fp` | cm | `<P>.tr.y` = yfp/100 | m |
+| `<s>ypfp` | `<P>.dc.yp_fp` | rad | `<P>.tr.ph` | rad |
+| `<s>deltai`, `<s>xptari`, `<s>yptari`, `<s>ytari` | `<P>.mc.dp`, `.mc.th`, `.mc.ph`, `.mc.y` | %, rad, rad, cm | `<P>.mc.dp`, `.mc.th`, `.mc.ph`, `.mc.y` | fraction, rad, rad, m |
+
+`<s>` is `hs` or `ss`, and `<P>` is the prefix of the spectrometer that side holds in the run. For example, with
+`electron_arm = 5` (SHMS) and `hadron_arm = 1` (HMS), `hs*` is the HMS proton and `ss*` the SHMS electron, so
+`H.gtr.dp` = `hsdelta` and `P.gtr.dp` = `ssdelta`. P0 is the central momentum of that arm (`spec%e%P` or `spec%p%P`, in
+GeV/c). `<P>.mc.*` are the generated values. They have no analyzer equivalent, so `H.gtr.dp - H.mc.dp` is the
+resolution. The calorimeter arms (7, 8) have no analyzer apparatus and get no names.
+
+SIMC and hcana use the same transport coordinates and the same reconstruction, so the hcana names are the SIMC columns
+without any conversion. Podd uses metres and a fractional delta. `gtr.p` is the momentum before the energy-loss
+correction, as in hcana. With `correct_Eloss`, the column `phad` includes that correction and is larger by the most
+probable energy loss (about 1 MeV). The analyzer sources of every convention are listed in
+`docs/manual/markdown/reference/OUTPUT_FORMAT.md` §1h.
+
+**How they are stored** (`--tree-names`, JSON `"output": {"tree_names": ...}`, [4.2.3](04_inputs.md#423-output)):
+
+| mode | the tree has | works with |
+|---|---|---|
+| `alias` (**default**) | `TTree` aliases: no extra branch | `T->Draw("H.gtr.dp")`, `Scan`, `TTreeFormula`; not RDataFrame or TTreeReader |
+| `branches` | extra `Double_t` branches with those names, after the SIMC columns | everything, including uproot and RDataFrame |
+| `simc` | only the SIMC columns | — |
+
+In every mode the SIMC columns, their order and their values are the same, and so are the `.hist`, `.geni` and `.gen`.
+
 ## 7.2 `.hist`
 
 The `.hist` is the run report, in the classic SIMC layout: the run title and
@@ -198,7 +249,9 @@ tables. Lines 2-3 are the BEGIN/END times; everything else depends only on the i
 A JSON document (`"schema": "simc_run_summary"`, version 1, `docs/manual/markdown/reference/summary.schema.json`) with the run identification, the
 counters, the normalisation, all FLAGS, the stop counters, the kinematics, the central event, the limits and the tree
 location. `.summary.txt` is the same in readable form. the comparison tool `simc_compare` reads it;
-`hist2json` converts a `.hist`/`.geni` into the same format. A threaded run adds `"run": {"threads": N}`.
+`hist2json` converts a `.hist`/`.geni` into the same format. A threaded run adds `"run": {"threads": N}`. The key
+`output_info` holds the run metadata of [7.1.10](#7110-spectrometer-names-hcana-podd-and-simc_info) (version, mode,
+spectrometer of `hs*` and `ss*`).
 
 ## 7.5 Exit status
 

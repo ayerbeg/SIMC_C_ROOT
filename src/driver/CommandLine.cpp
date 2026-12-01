@@ -3,7 +3,7 @@
 //
 //   simc++ <file.inp | file.json> [-o OUTDIR] [--seed N] [--ngen N] [--pipeline overrides.json]
 //          [--run-name NAME] [--data-dir DIR] [--infiles-dir DIR] [--quiet] [--print-pipeline] [--fortran-compat] [--compat-target C]
-//          [--threads N] [--print-data-dir] [--tree-layout upstream|legacy]
+//          [--threads N] [--print-data-dir] [--tree-layout upstream|legacy] [--tree-names simc|alias|branches]
 //
 // Input:
 //   * a Fortran .inp (CTP syntax, + its extra_dbase_file), read exactly like dbase.f (InpReader), or
@@ -17,6 +17,10 @@
 // --tree-layout upstream|legacy (or JSON "output": {"layout": "upstream"|"legacy"}; task U.2, D-082): the column layout
 // of the tree h10. upstream (default) = upstream SIMC 59ccdf6 (NtupleInit.f/results_write.f after e4dd175), legacy = SIMC
 // 294f662 (docs/manual/markdown/reference/OUTPUT_FORMAT.md). The CLI option wins over the JSON.
+// --tree-names simc|alias|branches (or JSON "output": {"tree_names": ...}; task OUT.1): the hcana/Podd names of the
+// hs*/ss* columns (H.gtr.dp, P.dc.x_fp, L.gold.dp, ...; output/HcanaNames.h). alias (default) = TTree aliases,
+// branches = real Double_t branches after the SIMC columns (for uproot/RDataFrame), simc = none. The SIMC columns are
+// the same in every mode. The CLI option wins over the JSON.
 // --print-data-dir prints the default data directory (include/simc/core/DataPath.h: env SIMC_DATA_DIR, the installed
 // package's, <exe>/../share/simc/data, or the source tree) and exits.
 // --pipeline FILE merges a pipeline JSON (either the section itself or {"pipeline": {...}}) over the input's.
@@ -36,6 +40,7 @@
 #include "simc/core/SimcParameters.h"
 #include "simc/driver/SimcRun.h"
 #include "simc/input/InpReader.h"
+#include "simc/output/HcanaNames.h"
 
 #include "simc/driver/CommandLine.h"
 
@@ -48,7 +53,7 @@ void usage() {
     std::cerr << "usage: simc++ <file.inp|file.json> [-o OUTDIR] [--seed N] [--ngen N] [--pipeline FILE]\n"
                  "               [--run-name NAME] [--data-dir DIR] [--infiles-dir DIR] [--quiet] [--print-pipeline]\n"
                  "               [--fortran-compat] [--compat-target 59ccdf6|294f662] [--threads N] [--print-data-dir]\n"
-                 "               [--tree-layout upstream|legacy]\n"
+                 "               [--tree-layout upstream|legacy] [--tree-names simc|alias|branches]\n"
                  "  --print-pipeline  print the resolved pipeline (JSON), then run\n"
                  "  --fortran-compat  exact Fortran behaviour (known Fortran bugs kept; bitwise validation)\n"
                  "  --compat-target C upstream Fortran commit reproduced by --fortran-compat: 59ccdf6 (default) or\n"
@@ -56,6 +61,8 @@ void usage() {
                  "  --threads N       event loop on N threads (independent mt64 streams per thread; a given seed and N\n"
                  "                    always give the same output; not with --fortran-compat or rng ranlux). Default 1.\n"
                  "  --tree-layout L   tree h10 column layout: upstream (default, upstream SIMC 59ccdf6) or legacy (SIMC 294f662)\n"
+                 "  --tree-names N    hcana-style names of the hs*/ss* columns (H.gtr.dp, P.dc.x_fp, ...): alias (default,\n"
+                 "                    TTree aliases), branches (real Double_t branches, for uproot/RDataFrame) or simc (none)\n"
                  "  --print-data-dir  print the default data directory (env SIMC_DATA_DIR overrides it) and exit\n";
 }
 
@@ -103,6 +110,8 @@ bool readJson(const std::string& path, Json& j) {
 int CommandLineMain(int argc, char** argv) {
     std::string input, outdir = ".", pipelineFile, runName, dataDir, infilesDir;
     bool quiet = false, printPipeline = false, compatFlag = false, layoutFlag = false, targetFlag = false;
+    bool namesFlag = false;
+    TreeNames namesCli = TreeNames::Alias;
     CompatTarget targetCli = CompatTarget::U59ccdf6;
     TreeLayout layoutCli = TreeLayout::Upstream;
     driver::RunOptions opt;
@@ -139,6 +148,14 @@ int CommandLineMain(int argc, char** argv) {
                 return 1;
             }
             layoutFlag = true;
+        }
+        else if (a == "--tree-names") {   // task OUT.1
+            next(v);
+            if (!ParseTreeNames(v, namesCli)) {
+                std::cerr << "simc++: --tree-names: expected 'simc', 'alias' or 'branches', got '" << v << "'\n";
+                return 1;
+            }
+            namesFlag = true;
         }
         else if (a == "--threads") {
             next(v);
@@ -196,6 +213,13 @@ int CommandLineMain(int argc, char** argv) {
                           << ": \"output\": {\"layout\"} must be \"upstream\" or \"legacy\"\n";
                 return 2;
             }
+            // task OUT.1: "output": {"tree_names": "simc" | "alias" | "branches"}
+            if (o.contains("tree_names") && (!o["tree_names"].is_string() ||
+                                             !ParseTreeNames(o["tree_names"].get<std::string>(), opt.tree_names))) {
+                std::cerr << "simc++: input error: " << input
+                          << ": \"output\": {\"tree_names\"} must be \"simc\", \"alias\" or \"branches\"\n";
+                return 2;
+            }
         }
     } else {
         InpReader::Options ro;
@@ -244,6 +268,7 @@ int CommandLineMain(int argc, char** argv) {
     if (compatFlag) opt.fortran_compat = true;   // the CLI flag wins over the JSON
     if (targetFlag) opt.compat_target = targetCli;   // task U.R
     if (layoutFlag) opt.tree_layout = layoutCli;   // idem (task U.2)
+    if (namesFlag) opt.tree_names = namesCli;      // idem (task OUT.1)
     if (opt.threads > 1 && opt.fortran_compat) {  // refused before the run starts (also SimcRun::threadsRefusal)
         std::cerr << "simc++: --threads " << opt.threads
                   << " (more than one event-loop thread) cannot be used with --fortran-compat: the exact Fortran "

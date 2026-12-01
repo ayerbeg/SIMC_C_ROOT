@@ -73,6 +73,43 @@ add_test(NAME cli_tree_layout
                  $<TARGET_FILE:inp2json> ${SIMC_FORTRAN_DIR}/infiles/eep_h_elastic_rad_A.inp ${CMAKE_CURRENT_BINARY_DIR}/cli_tree_layout)
 set_tests_properties(cli_tree_layout PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
 
+# OUT.1: the hcana/Podd names of the hs*/ss* columns (--tree-names, aliases/branches) and the metadata simc_info, for
+# every arm combination with a reference input: HMS e + SOS p, HMS e + SHMS p (pion: phad cross-check), SHMS e + HMS p
+# (+ compat identity and the CLI/JSON option), SOS e + HMS p (Delta: phad), HRS-L e + HRS-R p, HRS-R e + HRS-L p,
+# calorimeter e + HMS p (no names for the calorimeter side). Label "cli".
+add_executable(simc_tree_names_check tree_names_check.cpp)
+target_link_libraries(simc_tree_names_check PRIVATE ROOT::Core ROOT::RIO ROOT::Tree ROOT::TreePlayer nlohmann_json::nlohmann_json)
+foreach(_tag hms_sos hms_shms shms_hms sos_hms hrsl_hrsr hrsr_hrsl calo_hms)
+    if(_tag STREQUAL "hms_sos")
+        set(_a 1 2 ${_runs}/rt_heep_5750_q19_hms_sos_norad_59ccdf6/heep_5750_q19_hms_sos_norad.inp)
+    elseif(_tag STREQUAL "hms_shms")
+        set(_a 1 5 ${SIMC_FORTRAN_DIR}/infiles/pion_h_k1_rad_dec0_A.inp --phad)
+    elseif(_tag STREQUAL "shms_hms")
+        set(_a 5 1 ${SIMC_FORTRAN_DIR}/infiles/eep_h_elastic_rad_A.inp --full)
+    elseif(_tag STREQUAL "sos_hms")
+        set(_a 2 1 ${_runs}/u59_p14f1_delta_sos_A/p14f1_delta_sos_A.inp --phad)
+    elseif(_tag STREQUAL "hrsl_hrsr")
+        set(_a 4 3 ${_runs}/u59_p14f1_hrs_LeRp_norad_A/p14f1_hrs_LeRp_norad_A.inp)
+    elseif(_tag STREQUAL "hrsr_hrsl")
+        set(_a 3 4 ${_runs}/u59_p14f1_hrs_ReLp_rad_A/p14f1_hrs_ReLp_rad_A.inp)
+    else()
+        set(_a 8 1 ${_runs}/u59_p14f2_eep_caloe_A/p14f2_eep_caloe_A.inp)
+    endif()
+    list(GET _a 0 _e)
+    list(GET _a 1 _h)
+    list(GET _a 2 _inp)
+    set(_opt "")
+    list(LENGTH _a _n)
+    if(_n GREATER 3)
+        list(GET _a 3 _opt)
+    endif()
+    add_test(NAME cli_tree_names_${_tag}
+             COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/cli_tree_names.sh $<TARGET_FILE:simcpp> $<TARGET_FILE:simc_tree_names_check>
+                     $<TARGET_FILE:simc_root_identity> $<TARGET_FILE:inp2json> ${_inp} ${_e} ${_h}
+                     ${CMAKE_CURRENT_BINARY_DIR}/cli_tree_names_${_tag} ${_opt})
+    set_tests_properties(cli_tree_names_${_tag} PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600 LABELS cli)
+endforeach()
+
 # CTest labels (P7.4): every test of this directory is "unit"; the inp2json command line also "cli".
 get_property(_unit_tests DIRECTORY PROPERTY TESTS)
 set_property(TEST ${_unit_tests} APPEND PROPERTY LABELS unit)

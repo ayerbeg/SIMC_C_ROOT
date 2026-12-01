@@ -10,7 +10,7 @@ numerics. Code: `include/simc/driver/`, `src/driver/`, CLI `src/driver/CommandLi
 simc++ <file.inp | file.json> [-o OUTDIR] [--seed N] [--ngen N] [--pipeline overrides.json]
        [--run-name NAME] [--data-dir DIR] [--infiles-dir DIR] [--quiet] [--print-pipeline]
        [--fortran-compat] [--compat-target 59ccdf6|294f662] [--threads N] [--print-data-dir]
-       [--tree-layout upstream|legacy]
+       [--tree-layout upstream|legacy] [--tree-names simc|alias|branches]
 ```
 
 * `--compat-target 59ccdf6|294f662` (task U.R, D-080; JSON `"run": {"compat_target": ...}`, the option wins): the
@@ -22,6 +22,12 @@ simc++ <file.inp | file.json> [-o OUTDIR] [--seed N] [--ngen N] [--pipeline over
 * `--tree-layout upstream|legacy` (task U.2, D-082; JSON `"output": {"layout": ...}`, the option wins): the column layout
   of the tree h10. `upstream` (default) = upstream SIMC 59ccdf6 (NtupleInit.f/results_write.f after e4dd175), `legacy` =
   SIMC 294f662 (OUTPUT_FORMAT.md §1). The events and every other output are the same in both layouts.
+
+* `--tree-names simc|alias|branches` (task OUT.1; JSON `"output": {"tree_names": ...}`, the option wins): the hcana/Podd
+  names of the arm columns `hs*`/`ss*` (`H.gtr.dp`, `P.dc.x_fp`, `L.gold.dp`, ...; `RunSetup::tree_names`,
+  output/HcanaNames.h, OUTPUT_FORMAT.md §1h). `alias` (default) = TTree aliases, `branches` = extra Double_t branches
+  after the SIMC columns, `simc` = none. The SIMC columns and every other output are the same in all modes; the metadata
+  object `simc_info` (and summary `output_info`) is written in all modes. A bad value: exit 1 (option) or 2 (JSON).
 
 * `--threads N` (P15.4, docs/manual/markdown/reference/PERFORMANCE.md): the event loop on N threads, each with its own stages and its own mt64
   stream (`seed_seq(seed, worker)`); the outputs are the deterministic merge of the workers (a given seed and N always

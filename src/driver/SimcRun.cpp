@@ -93,6 +93,7 @@ void SimcRun::initialise() {
         so.data_dir = opt_.data_dir.empty() ? DataDir("spectral") : opt_.data_dir;   // (data tree: core/DataPath.h)
         so.fortran_compat = opt_.fortran_compat;
         so.tree_layout = opt_.tree_layout;   // task U.2
+        so.tree_names = opt_.tree_names;     // task OUT.1
         so.compat_target = opt_.compat_target;   // task U.R
         // D/A(e,e'p): a spectral function named in the JSON (D-033 F1) reaches the set-up, which reads the
         // theory file / chooses the Benhar file: "theory"/"benhar" set use_benhar_sf, "file" the file.

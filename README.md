@@ -20,7 +20,7 @@ the git tag `v1.0-fortran294f662` (`git checkout v1.0-fortran294f662`); the rele
 - **Reactions:** H(e,e'p) elastic, D/A(e,e'p) quasi-elastic (spectral functions, Benhar SF), exclusive pion (π±, π0 → 2γ, Δ final states, coherent), kaon (Λ, Σ0, Σ−, hypernuclei), Delta, SIDIS, exclusive ρ0, and phase-space mode.
 - **Spectrometers:** HMS, SHMS, SOS, HRS-L/R and NPS-type calorimeter arms; spectrometer Monte Carlo on/off per arm (`spect_mode`); polarized-target field tracking.
 - **Physics chain:** beam and target (energy loss, multiple scattering, raster), radiative corrections, decay in flight, COSY transport, apertures and reconstruction, normalisation.
-- **Inputs and outputs:** classic SIMC `.inp` files read as they are, or JSON (which can also choose the plug-ins); `.hist`/`.geni`/`.gen` reports, the `h10` ROOT tree and a JSON run summary.
+- **Inputs and outputs:** classic SIMC `.inp` files read as they are, or JSON (which can also choose the plug-ins); `.hist`/`.geni`/`.gen` reports, the `h10` ROOT tree and a JSON run summary. The tree keeps the SIMC columns (`hsdelta`, `ssxfp`, ...) and adds the hcana/Podd names of the spectrometer that each side holds (`H.gtr.dp`, `P.dc.x_fp`, `L.gold.dp`, as aliases or, with `--tree-names branches`, as branches) and a `simc_info` record of the arms, mode and version.
 - **Validated against the Fortran:** with `--fortran-compat` and the RANLUX generator, every shipped input the Fortran can run (39/39) is reproduced file for file; 440+ tests.
 - **Fast:** single-threaded faster than the Fortran; optional `--threads N` with reproducible streams.
 - **Extensible:** every stage is a plug-in; an installable CMake package lets you build new reactions or spectrometers out of tree.

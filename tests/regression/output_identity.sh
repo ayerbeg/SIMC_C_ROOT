@@ -10,7 +10,8 @@
 #   *.root                     bitwise identical trees (all branches, all entries) and histograms (ROOT_IDENTITY);
 #                              the TFile/TKey date stamps are ignored
 #   .hist .geni .gen .summary.txt .summary.json
-#                              text-identical apart from the time stamps (BEGIN/END Time, begin_time/end_time)
+#                              text-identical apart from the time stamps (BEGIN/END Time, begin_time/end_time) and
+#                              the OUT.1 metadata block "output_info" of the summary (.json/.txt)
 # The set of output files must also be the same. BASELINE_DIR holds the files of a reference commit (README.txt
 # and MD5SUMS there are ignored). Exit: 0 identical, 1 different, 77 (CTest SKIP) if the baseline or the input
 # is missing, 2 if simc++ fails.
@@ -32,7 +33,17 @@ if ! "$SIMCPP" "$INPUT" --seed "$SEED" --run-name "$RUN" -o "$WORK" --quiet "${E
 fi
 
 strip_times() {   # the only lines that legitimately differ between two runs
-    grep -v -E '^ (BEGIN|END) Time:|^ *"?(begin|end)_time"? *[=:]' "$1"
+    grep -v -E '^ (BEGIN|END) Time:|^ *"?(begin|end)_time"? *[=:]' "$1" | strip_output_info
+}
+# OUT.1: the summary block "output_info" (SIMC++ version, mode, spectrometer of each side; JSON key at indent 2, text
+# section "output_info:" at column 0) did not exist when the baselines were made, and it carries the version: removed
+# from both sides before the comparison. Nothing else is skipped.
+strip_output_info() {
+    awk '/^  "output_info": \{/ { skip = 1; next }
+         skip == 1 { if ($0 ~ /^  \},?$/) skip = 0; next }
+         /^output_info:$/ { skip = 2; next }
+         skip == 2 { if ($0 ~ /^ /) next; skip = 0 }
+         { print }'
 }
 
 status=0

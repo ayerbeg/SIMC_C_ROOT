@@ -8,7 +8,7 @@
 //   * TH1 (any dimension): name, title, number of bins, axis limits, every bin content and error (including under- and
 //     overflow), entries and the statistics array — all bitwise;
 //   * other objects: only the class name.
-// The TFile/TKey date stamps are NOT compared (they change with every run).
+// The TFile/TKey date stamps are NOT compared (they change with every run), nor the metadata key "simc_info" (OUT.1).
 //
 //   simc_root_identity --common-leaves A.root B.root
 // (U.1) compares only the tree leaves present in both files, matched by name (the other leaves are listed): for a
@@ -57,10 +57,14 @@ long gU1n = 0;
 
 bool sameBits(double a, double b) { return std::memcmp(&a, &b, sizeof a) == 0; }
 
+// OUT.1: the key "simc_info" (TObjString, the run metadata: SIMC++ version, mode, spectrometer of each side) is not
+// compared: it is absent from the Fortran files and from the baselines made before OUT.1, and it carries the version.
+// (The tree aliases of OUT.1 live inside the tree, outside the branch list compared here.)
 std::map<std::string, std::string> keys(TFile& f) {
     std::map<std::string, std::string> m;
     for (TObject* o : *f.GetListOfKeys()) {
         auto* k = static_cast<TKey*>(o);
+        if (std::string(k->GetName()) == "simc_info") continue;
         m[k->GetName()] = k->GetClassName();
     }
     return m;

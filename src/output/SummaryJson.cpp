@@ -5,6 +5,7 @@
 // Fortran: simc.f:report (l.644-1142) for the .hist layout, simc.f l.462-532 for the .geni.
 #include "simc/output/SummaryJson.h"
 #include "simc/core/SpectrometerId.h"
+#include "simc/output/HcanaNames.h"
 #include "simc/core/Units.h"
 
 #include <cmath>
@@ -235,6 +236,9 @@ Json BuildSummaryJson(const RunSetup& s, const RunSummary& r) {
 
     // Tree written by RootTreeSink (default file name, relative to the summary JSON).
     j["tree"] = {{"file", s.run_name + ".root"}, {"name", "h10"}, {"weight_branch", "Weight"}};
+    // Task OUT.1: version, Fortran reference, mode, and the spectrometer / particle / hcana prefix of the hs* and ss*
+    // columns (the same JSON as the object simc_info of the ROOT file; output/HcanaNames.h). Not in the .hist.
+    j["output_info"] = OutputInfoJson(s);
 
     for (auto it = r.extra.begin(); it != r.extra.end(); ++it) j[it.key()] = it.value();
     return j;

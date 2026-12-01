@@ -277,6 +277,7 @@ private header of a module, not installed.
 | `simc/core/SimcParameters.h` | every input variable of the `.inp` (CTP names, input units, defaults) |
 | `simc/core/SpectrometerId.h` | one number per spectrometer (1 HMS, 2 SOS, 3 HRS-R, 4 HRS-L, 5 SHMS, 7/8 calorimeter) and its name table |
 | `simc/core/Units.h` | the unit convention and the named conversion factors |
+| `simc/core/Version.h` | `SimcVersion()` (git describe at build time) and `UpstreamFortranCommit()` (UPSTREAM_SIMC), for the output metadata |
 | `simc/core/random/Gauss1.h` | truncated gaussian (polar method with rejection) on any uniform source |
 | `simc/core/random/Mt64Random.h` | IRandom `mt64` (default; `seedStream` for worker threads) |
 | `simc/core/random/RanluxRandom.h` | IRandom `ranlux`: RANLUX luxury 3 (reproduces the original program's stream) |
@@ -325,6 +326,7 @@ private header of a module, not installed.
 | `simc/input/EffectiveValues.h` | the effective (converted) value of every input (inp2json, tests) |
 | `simc/output/RootTreeSink.h` | sink `root_tree`: TTree `h10`, Float_t branches |
 | `simc/output/NtupleLayout.h` | the ntuple column layout per reaction |
+| `simc/output/HcanaNames.h` | hcana/Podd names of the `hs*`/`ss*` columns (`BuildOutputNaming`, `TreeNames` modes) and the run metadata (`OutputInfoJson`: ROOT `simc_info`, summary `output_info`) |
 | `simc/output/GenHistSink.h` | sink `gen_hist`: H%geni/H%gen/H%RECON as `.gen.root` |
 | `simc/output/RunSummarySink.h` | sink `run_summary`: `.summary.json/.txt` |
 | `simc/output/SummaryJson.h` | the summary JSON builder/reader (`docs/manual/markdown/reference/summary.schema.json`) |

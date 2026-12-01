@@ -34,8 +34,10 @@ Each sink accepts an optional JSON config `{"file": "..."}`.
   Delta region (`doing_delta`, P11.1): the 53 pion columns (§1d). SIDIS (`doing_semi`, P12.2): 56 columns (§1e), 68 with `doing_pizero` (the 12 photon columns of §1b appended, P14.3). Rho
   (`doing_rho`, P13.2): 59 columns (§1f). With `using_tgt_field` (P15.2b) 8 polarized-target columns follow `phipqi` (§1g). The layout is chosen from the run
   flags (`NtupleColumnsFor(setup)`, `FillNtuple`).
-- **Arm assignment** (results_write.f:64 and 89): `hs*` = the spectrometer on the beam **right** (HMS, HRSR) and `ss*` = the
-  one on the **left** (SOS, HRSL, SHMS).
+- **Arm assignment** (results_write.f:64 and 89; upstream 59ccdf6 l.43 and 93): `hs*` = the spectrometer on the beam
+  **right** (HMS, HRSR) and `ss*` = the one on the **left** (SOS, HRSL, SHMS). The test is made on `electron_arm` only, so
+  this holds when the two arms are on opposite sides of the beam; which spectrometer each side holds in a run is written in
+  the file itself (§1h).
   - `electron_arm` = 1, 3, 7 (beam-right spectrometers, `core/SpectrometerId.h`): `hs*` holds the electron, `ss*` the hadron.
   - `electron_arm` = 2, 4, 5, 8: `hs*` holds the hadron and `ss*` the electron. (The Fortran also lists 6, the retired SHMS
     LSA tune; SIMC++ rejects 6 at input, D-032.)
@@ -310,6 +312,101 @@ Upstream bugs of this layout:
 Validation: `l1_simcrun_ranlux_up_*` (tests/l1/eep.cmake): RANLUX + `--fortran-compat`, the whole tree bitwise (every
 column) and the `.hist`/`.geni`/`.gen` text against reference/runs/up_* (59ccdf6).
 
+### 1h. Spectrometer names (hcana / Podd) and the run metadata (task OUT.1)
+
+The SIMC column names say on which side of the tree a particle is (`hs*`/`ss*`), not in which spectrometer. SIMC++
+therefore adds, **without changing the SIMC columns** (names, order, values; the `.hist`/`.geni`/`.gen` are unchanged too):
+
+1. **The object `simc_info`** (`TObjString`, JSON text) next to the tree in `<run>.root`, and the same JSON as the key
+   `output_info` of `<run>.summary.json` (and `<run>.summary.txt`): `simcxx_version` (git describe of the build),
+   `fortran_reference` (`JeffersonLab/simc_gfortran 59ccdf6`, or `294f662` with `--compat-target 294f662` in compat mode),
+   `mode` (`default`/`compat`), `tree` {`name`, `layout`, `names`}, `hs` and `ss` {`arm_code`, `spectrometer`, `key`,
+   `particle` (electron/hadron), `beam_right`, `prefix`, `analyzer` (hcana/podd/none)}, `names` {name: {`expr`, `units`}}
+   and `notes`. Read it with `((TObjString*)f.Get("simc_info"))->GetString()` or, in Python, `json.loads(file["simc_info"])`.
+2. **Analyzer-style names** of the arm columns, chosen with `--tree-names simc|alias|branches` (JSON
+   `"output": {"tree_names": ...}`, the option wins; `RunSetup::tree_names`, `output/HcanaNames.h`):
+   * `alias` (**default**): `TTree` aliases stored with the tree. They work in `TTree::Draw`, `Scan`, `TTreeFormula`
+     (`T->Draw("H.gtr.dp")`); RDataFrame and `TTreeReader` do not read `TTree` aliases (ROOT 6.40).
+   * `branches`: real `Double_t` branches with those names, after the SIMC columns, filled with exactly the alias value
+     (for uproot, RDataFrame, non-ROOT readers). No alias is written.
+   * `simc`: no name (the metadata is still written).
+
+**Prefix rule.** Each side gets the apparatus name its analyzer uses for that spectrometer:
+
+| arm code | spectrometer | prefix | analyzer | analyzer source of the convention |
+|---|---|---|---|---|
+| 1 | HMS | `H` | hcana | THcHallCSpectrometer.cxx:7 ("H", "P", "S" for HMS, SHMS, SOS) |
+| 5 | SHMS | `P` | hcana | idem; THcExtTarCor.cxx:150 |
+| 2 | SOS | `S` | hcana | idem; examples/hodtest.C:53 |
+| 3 | HRS-R | `R` | Podd | podd/examples/setup.C:10 |
+| 4 | HRS-L | `L` | Podd | podd/examples/setup.C:21 |
+| 7, 8 | calorimeter | — | — | no apparatus in hcana/Podd (NPS has its own library): no names, `notes` says so |
+
+If both sides would get the same prefix (the same spectrometer on both arms), no name is given (`notes`). An unknown
+`electron_arm` leaves the arm columns unfilled (as the Fortran): no name.
+
+**hcana names** (HMS/SHMS/SOS; `<P>` = H, P or S, `<s>` = hs or ss):
+
+| name | SIMC column | value | units | hcana source |
+|---|---|---|---|---|
+| `<P>.gtr.dp` | `<s>delta` | same | % | THaGoldenTrack.cxx:74; THcDC.cxx:679 `SetDp(delta*100)` |
+| `<P>.gtr.th` | `<s>xptar` | same | rad (dx/dz) | THaGoldenTrack.cxx:72; THcDC.cxx:678 (theta = xptar) |
+| `<P>.gtr.ph` | `<s>yptar` | same | rad (dy/dz) | THaGoldenTrack.cxx:73; THcDC.cxx:678 (phi = yptar) |
+| `<P>.gtr.y` | `<s>ytar` | same | cm | THaGoldenTrack.cxx:71; THcDC.cxx:678 `ytar*100` |
+| `<P>.gtr.p` | `<s>delta` | `P0*(1.+<s>delta/100.)` | GeV/c | THcDC.cxx:680 `pcentral*(1+dp/100)` |
+| `<P>.dc.x_fp` | `<s>xfp` | same | cm | THcDC.cxx:424, 703 |
+| `<P>.dc.xp_fp` | `<s>xpfp` | same | rad (dx/dz) | THcDC.cxx:426, 705 |
+| `<P>.dc.y_fp` | `<s>yfp` | same | cm | THcDC.cxx:425, 704 |
+| `<P>.dc.yp_fp` | `<s>ypfp` | same | rad (dy/dz) | THcDC.cxx:427, 706 |
+
+**Podd names** (HRS; `<P>` = L or R): Podd uses metres and a fractional dp.
+
+| name | SIMC column | value | units | Podd source |
+|---|---|---|---|---|
+| `<P>.gold.dp` | `<s>delta` | `<s>delta/100.` | fraction | THaGoldenTrack.cxx:74; THaVDC.cxx:964, 975 |
+| `<P>.gold.th`, `<P>.gold.ph` | `<s>xptar`, `<s>yptar` | same | rad (slopes) | THaVDC.cxx:956-958, 974 |
+| `<P>.gold.y` | `<s>ytar` | `<s>ytar/100.` | m | THaVDC.cxx:959-960, 974 |
+| `<P>.gold.p` | `<s>delta` | `P0*(1.+<s>delta/100.)` | GeV/c | THaVDC.cxx:965 `pcentral*(1+dp)` |
+| `<P>.tr.x`, `<P>.tr.y` | `<s>xfp`, `<s>yfp` | `/100.` | m | THaSpectrometer.cxx:212-213; THaVDC.cxx:882-912 (transport frame) |
+| `<P>.tr.th`, `<P>.tr.ph` | `<s>xpfp`, `<s>ypfp` | same | rad (slopes) | THaSpectrometer.cxx:214-215 |
+
+**Generated ("true") values** (no analyzer equivalent; SIMC++ names): `<P>.mc.dp`, `<P>.mc.th`, `<P>.mc.ph`, `<P>.mc.y` =
+`<s>deltai`, `<s>xptari`, `<s>yptari`, `<s>ytari`, in the units of the reconstructed names of the same spectrometer (hcana:
+as SIMC; Podd: dp and y divided by 100), so that `H.gtr.dp - H.mc.dp` is the resolution.
+
+`P0` is the central momentum of that arm as SIMC holds it (`spec%e%P` or `spec%p%P`, MeV/c, a CTP float literal, D-018) /
+1000, written in the alias with 17 digits. Source files: the local hcana tree (`src/`, Podd in `podd/`). The golden-track
+module name `gtr` is the one of the Hall C production replays (hallc_replay, `THaGoldenTrack("H.gtr", ...)`; the hcana
+examples call it `H.gold`); the DC detector is `dc` (examples/hodtest.C:42).
+
+**Conventions checked** (why most names are the identity):
+
+* SIMC and hcana reconstruct with the same COSY polynomial on the same focal-plane variables (x, x', y, y' in m and rad,
+  transport frame: x down = dispersive, z along the central ray) and in the same order of the sums: SIMC
+  mc_hms_recon.f:113-139 (sum(1) = x'tar, sum(2) = ytar, sum(3) = y'tar, sum(4) = delta, then mc_hms.f:428-431) and hcana
+  THcHallCSpectrometer.cxx:532-567. hcana converts ytar to cm and delta to % (THcDC.cxx:678-679): the SIMC units. No sign
+  flip. hcana's own offsets (`*_offset`, z_true_focus, det/ang offsets, default 0: THcHallCSpectrometer.cxx:177-181, 564-567)
+  are analysis parameters, not part of the name mapping.
+* `gtr.p` is the momentum **before** the energy-loss correction (hcana does not correct it either); SIMC's `phad` is
+  recon.p.P **after** it when `correct_Eloss` (simc.f:1637-1652): `phad - P.gtr.p` is the hadron's most probable target loss
+  (0.7-0.9 MeV in the test runs).
+* hcana `gtr.x` (0, or the extended-target x of THcExtTarCor) has no SIMC column; the hcana kinematics modules (THcPrimaryKine
+  `Q2`, `W`, `nu`, `x_bj`, `epsilon`; THcSecondaryKine `emiss`, `pmiss`, ...) are not aliased: their module names come from
+  the replay scripts and their definitions differ from SIMC's in places (e.g. `W` with Mp, `emiss` vs `emiss_nuc`).
+* Podd HRS: SIMC's HRS focal-plane `y` includes the ESPACE VDC offset (mc_hrsl.f:525: −0.78 cm, mc_hrsr.f:524: −0.48 cm);
+  Podd's `tr.y` comes from its own VDC geometry (THaVDC.cxx:882-912), so `L.tr.y` is SIMC's value in Podd units, not a
+  replay of the VDC frame. Podd reconstructs from the rotated `tr.r_*` coordinates by default (THaVDC.cxx:68, 348).
+* `<s>ytari` = `+z sin θ` for `hs` and `−z sin θ` for `ss` (results_write.f:67/91/117/141). With the arms on opposite sides
+  this is the sign of each arm's `ytar` (correlation `ytar`-`ytari` +0.83 HMS, +0.56 SHMS in reference/runs/eep_h_elastic_rad_A).
+  If both arms were on the same side, one `*ytari` would have the wrong sign; no reference run has such a configuration.
+
+**Tests** (`ctest -R cli_tree_names`, tests/unit/cli_tree_names.sh + simc_tree_names_check, which writes the expected
+mapping independently of HcanaNames.cpp): HMS e + SOS p, HMS e + SHMS p, SHMS e + HMS p, SOS e + HMS p, HRS-L e + HRS-R p,
+HRS-R e + HRS-L p, calorimeter e + HMS p; every name in alias mode (TTreeFormula) and branches mode equal to its formula,
+bitwise, at every entry; `simc_info` content; the SIMC columns and `.hist`/`.geni`/`.gen` identical in the three modes;
+default and Fortran-compat; the hadron momentum name against `phad`. The regression tools ignore only `simc_info`
+(simc_root_identity) and the `output_info` block of the summary (output_identity.sh).
+
 ## 2. Run summary JSON (RunSummarySink, hist2json)
 
 - Schema: [`docs/manual/markdown/reference/summary.schema.json`](summary.schema.json), JSON Schema draft-07, `schema = "simc_run_summary"`,
@@ -353,6 +450,7 @@ column) and the `.hist`/`.geni`/`.gen` text against reference/runs/up_* (59ccdf6
 | `limits.vertex/original/spectrometer/radiation` | rows {label, used:[min,max], found:[lo,hi], units} | the four "Limiting … values" tables |
 | `slop.MC/total` | rows {label, used, min, max, units} | ACTUAL and LIMITING SLOP values |
 | `notes`* | caveats | |
+| `output_info`* | OUT.1: SIMC++ version, Fortran reference, mode, spectrometer/particle/prefix of `hs*` and `ss*`, the hcana/Podd name map (§1h); C++ only | — |
 
 `RunSummary::extra` lets a later driver add or override any optional section; it is merged verbatim.
 

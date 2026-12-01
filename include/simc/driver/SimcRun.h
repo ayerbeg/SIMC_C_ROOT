@@ -70,6 +70,9 @@ struct RunOptions {
     /// Task U.2 (D-082): layout of the tree h10. Upstream (default) = upstream SIMC 59ccdf6; Legacy = SIMC 294f662
     /// (--tree-layout legacy, JSON "output": {"layout": "legacy"}). Passed to RunSetup::tree_layout.
     TreeLayout tree_layout{TreeLayout::Upstream};
+    /// Task OUT.1: hcana-style names in the tree h10: simc, alias (default), branches (--tree-names, JSON
+    /// "output": {"tree_names": ...}). Passed to RunSetup::tree_names.
+    TreeNames tree_names{TreeNames::Alias};
     /// Task U.R: upstream commit reproduced by fortran_compat (--compat-target 59ccdf6|294f662, JSON
     /// "run": {"compat_target": ...}); default 59ccdf6. Passed to RunSetup::compat_target.
     CompatTarget compat_target{CompatTarget::U59ccdf6};

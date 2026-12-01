@@ -1,0 +1,31 @@
+% docs/physics/latex/frag_hcana_names.tex - task OUT.1: the analyzer (hcana / Podd) names of the arm columns 1-24 of the
+% tree, \input after the column tables (frag_eep_columns, frag_pion_columns, notes 06, 07, 08). C++: output/HcanaNames.cpp
+% (BuildOutputNaming), output/RootTreeSink.cpp (aliases, branches, simc_info). The analyzer sources of every convention
+% (hcana/Podd file:line) are in docs/manual/markdown/reference/OUTPUT_FORMAT.md section 1h. No displayed equations here.
+The arm columns 1--24 also carry the names that the analyzer of the spectrometer uses (\tabr{tab:hcananames}). The prefix
+\code{X} is the spectrometer that the side holds in the run: \code{H}, \code{P}, \code{S} for HMS, SHMS, SOS (hcana) and
+\code{L}, \code{R} for HRS-L, HRS-R (Podd); the calorimeter arms have none. With \code{electron\_arm} = 5 and
+\code{hadron\_arm} = 1, for example, \code{H.gtr.dp} is \code{hsdelta} (HMS, hadron) and \code{P.gtr.dp} is
+\code{ssdelta} (SHMS, electron). SIMC and hcana use the same transport coordinates and reconstruction, so the hcana
+names are the columns themselves; Podd uses metres and a fractional $\delta$. \code{X.gtr.p} = $P_0(1+\delta/100)$ is
+the momentum before the energy-loss correction, as hcana reports it. The default \code{-{}-tree-names alias} stores these
+names as \code{TTree} aliases, \code{-{}-tree-names branches} as \code{Double\_t} branches; the SIMC columns are the same
+in every mode. The object \code{simc\_info} of the ROOT file (and the key \code{output\_info} of the summary) records
+the arm code, spectrometer, particle and prefix of each side, the SIMC++ version and the mode.
+
+\begin{simctable}{footnotesize}{L{0.25\linewidth}L{0.25\linewidth}L{0.08\linewidth}L{0.3\linewidth}L{0.12\linewidth}}
+\caption{Analyzer names of the arm columns (\code{s} = \code{hs} or \code{ss}).}\lbl{tab:hcananames}\\
+\toprule\rowcolor{simchead}\simcth{SIMC column} & \simcth{hcana (HMS, SHMS, SOS)} & \simcth{unit} & \simcth{Podd (HRS)} & \simcth{unit}\\\midrule\endfirsthead
+\toprule\rowcolor{simchead}\simcth{SIMC column} & \simcth{hcana (HMS, SHMS, SOS)} & \simcth{unit} & \simcth{Podd (HRS)} & \simcth{unit}\\\midrule\endhead
+\bottomrule\endlastfoot
+\code{sdelta} & \code{X.gtr.dp} & \% & \code{X.gold.dp} = \code{sdelta}/100 & --\\
+\code{sxptar} & \code{X.gtr.th} & rad & \code{X.gold.th} & rad\\
+\code{syptar} & \code{X.gtr.ph} & rad & \code{X.gold.ph} & rad\\
+\code{sytar} & \code{X.gtr.y} & cm & \code{X.gold.y} = \code{sytar}/100 & m\\
+\code{sdelta}, $P_0$ & \code{X.gtr.p} = $P_0(1+\delta/100)$ & GeV/$c$ & \code{X.gold.p} (same) & GeV/$c$\\
+\code{sxfp} & \code{X.dc.x\_fp} & cm & \code{X.tr.x} = \code{sxfp}/100 & m\\
+\code{sxpfp} & \code{X.dc.xp\_fp} & rad & \code{X.tr.th} & rad\\
+\code{syfp} & \code{X.dc.y\_fp} & cm & \code{X.tr.y} = \code{syfp}/100 & m\\
+\code{sypfp} & \code{X.dc.yp\_fp} & rad & \code{X.tr.ph} & rad\\
+\code{sdeltai}, \code{sxptari}, \code{syptari}, \code{sytari} & \code{X.mc.dp}, \code{X.mc.th}, \code{X.mc.ph}, \code{X.mc.y} (generated values, SIMC++ names) & as above & \code{X.mc.*}, $\delta$ and $y$ divided by 100 & as above\\
+\end{simctable}

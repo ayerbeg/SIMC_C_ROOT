@@ -66,13 +66,16 @@ the \code{.\allowbreak{}hist} and the summary, and \code{nevent} = Ncontribute w
 \item \code{sigcc} / \code{siglab} is the cross section of the event (units in the tables below).
 \end{itemize}
 \subsection{\texorpdfstring{Arm prefixes \code{hs*} and \code{ss*}}{Arm prefixes hs* and ss*}}\label{user_manual-07u5foutputs:712-arm-prefixes-hs-and-ss}
-As in results\_\allowbreak{}write.\allowbreak{}f,\allowbreak{} \code{hs*} is the spectrometer on the beam \textbf{right} and \code{ss*} the one on the \textbf{left}:
+As in results\_\allowbreak{}write.\allowbreak{}f,\allowbreak{} \code{hs*} is the spectrometer on the beam \textbf{right} and \code{ss*} the one on the \textbf{left}. The choice is
+made from \hyperref[param:electronu5farm]{\code{electron\_\allowbreak{}arm}}\simcidx{Parameters!electron_arm@\code{electron\_arm}} alone:
 
 \begin{itemize}
 \item \hyperref[param:electronu5farm]{\code{electron\_\allowbreak{}arm}}\simcidx{Parameters!electron_arm@\code{electron\_arm}} = 1, 3, 7 (HMS, HRS-R, calorimeter HMS side): \code{hs*} = electron, \code{ss*} = hadron;
 \item \hyperref[param:electronu5farm]{\code{electron\_\allowbreak{}arm}}\simcidx{Parameters!electron_arm@\code{electron\_arm}} = 2, 4, 5, 8 (SOS, HRS-L, SHMS, calorimeter SHMS side): \code{hs*} = hadron, \code{ss*} = electron.
 \end{itemize}
-Slopes (\code{*yptar}, \code{*xptar}, \code{*xpfp}, \code{*ypfp}) are in radians (dx/dz); deltas are in \%.
+Slopes (\code{*yptar}, \code{*xptar}, \code{*xpfp}, \code{*ypfp}) are in radians (dx/dz); deltas are in \%. The column names do not say
+which spectrometer a side is (SOS or SHMS for \code{ss*}, for example): the file says it in \code{simc\_\allowbreak{}info}, and the tree also
+has the hcana/Podd names of the arm columns (\code{H.\allowbreak{}gtr.\allowbreak{}dp}, \code{P.\allowbreak{}dc.\allowbreak{}x\_\allowbreak{}fp}, ...), \hyperref[user_manual-07u5foutputs:7110-spectrometer-names-hcana-podd-and-simcu5finfo]{7.1.10}.
 
 \subsection{\texorpdfstring{Upstream layout (default)}{Upstream layout (default)}}\label{user_manual-07u5foutputs:713-upstream-layout-default}
 Columns 1-24 are the arm columns of \hyperref[user_manual-07u5foutputs:712-arm-prefixes-hs-and-ss]{7.1.2} (\code{hsdelta} ... \code{ssytari}, as in 7.1.4). Then, for
@@ -203,6 +206,60 @@ or 61 (legacy).
 (\hyperref[user_manual-06u5fspectrometers:64-spectu5fmode-switching-the-spectrometer-monte-carlo-off]{6.4}).
 \item Other constant or NaN columns: \hyperref[user_manual-10u5ffaq:nan-or-constant-columns-in-the-tree]{10}.
 \end{itemize}
+\subsection{\texorpdfstring{Spectrometer names (hcana, Podd) and \code{simc\_\allowbreak{}info}}{Spectrometer names (hcana, Podd) and simc\_info}}\label{user_manual-07u5foutputs:7110-spectrometer-names-hcana-podd-and-simcu5finfo}
+\textbf{Metadata.} \code{<run>\allowbreak{}.\allowbreak{}root} holds, next to the tree, the object \code{simc\_\allowbreak{}info} (a \code{TObjString} with JSON text); the same JSON
+is the key \code{output\_\allowbreak{}info} of \code{<run>\allowbreak{}.\allowbreak{}summary.\allowbreak{}json}. It records the SIMC++ version, the Fortran SIMC version reproduced
+(\code{Jefferson\allowbreak{}Lab/\allowbreak{}simc\_\allowbreak{}gfortran\ 59ccdf6}), the mode (\code{default} or \code{compat}), the tree layout and names mode, and for each side
+\code{hs} and \code{ss}: the arm code, the spectrometer,\allowbreak{} the particle (electron or hadron), the prefix and the analyzer.
+
+\begin{simcshell}[basicstyle=\ttfamily\footnotesize]
+root -l run.root -e 'cout << ((TObjString*)_file0->Get("simc_info"))->GetString() << endl;'
+\end{simcshell}
+\textbf{Names.} Each arm column also has the name that the analyzer of that spectrometer uses, with the analyzer's units:
+
+\begin{simctable}{footnotesize}{5}{>{\raggedright\arraybackslash}p{\dimexpr 0.181\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.231\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.109\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.248\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.133\linewidth-2\tabcolsep\relax}}
+\caption{Spectrometer names (hcana, Podd) and \code{simc\_\allowbreak{}info}}\\%
+\toprule\rowcolor{simchead}\simcth{SIMC column} & \simcth{hcana name (HMS \code{H}, SHMS \code{P}, SOS \code{S})} & \simcth{units} & \simcth{Podd name (HRS-L \code{L}, HRS-R \code{R})} & \simcth{units} \\\midrule\endfirsthead
+\multicolumn{5}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{SIMC column} & \simcth{hcana name (HMS \code{H}, SHMS \code{P}, SOS \code{S})} & \simcth{units} & \simcth{Podd name (HRS-L \code{L}, HRS-R \code{R})} & \simcth{units} \\\midrule\endhead
+\midrule\multicolumn{5}{r@{}}{\simccontinues}\\\endfoot
+\bottomrule\endlastfoot
+\code{<s>\allowbreak{}delta} & \code{<P>\allowbreak{}.\allowbreak{}gtr.\allowbreak{}dp} & \% & \code{<P>\allowbreak{}.\allowbreak{}gold.\allowbreak{}dp} = delta/100 & fraction \\
+\code{<s>\allowbreak{}xptar} & \code{<P>\allowbreak{}.\allowbreak{}gtr.\allowbreak{}th} & rad & \code{<P>\allowbreak{}.\allowbreak{}gold.\allowbreak{}th} & rad \\
+\code{<s>\allowbreak{}yptar} & \code{<P>\allowbreak{}.\allowbreak{}gtr.\allowbreak{}ph} & rad & \code{<P>\allowbreak{}.\allowbreak{}gold.\allowbreak{}ph} & rad \\
+\code{<s>\allowbreak{}ytar} & \code{<P>\allowbreak{}.\allowbreak{}gtr.\allowbreak{}y} & cm & \code{<P>\allowbreak{}.\allowbreak{}gold.\allowbreak{}y} = ytar/100 & m \\
+\code{<s>\allowbreak{}delta} and P0 & \code{<P>\allowbreak{}.\allowbreak{}gtr.\allowbreak{}p} = P0 (1 + delta/100) & GeV/c & \code{<P>\allowbreak{}.\allowbreak{}gold.\allowbreak{}p} = P0 (1 + delta/100) & GeV/c \\
+\code{<s>\allowbreak{}xfp} & \code{<P>\allowbreak{}.\allowbreak{}dc.\allowbreak{}x\_\allowbreak{}fp} & cm & \code{<P>\allowbreak{}.\allowbreak{}tr.\allowbreak{}x} = xfp/100 & m \\
+\code{<s>\allowbreak{}xpfp} & \code{<P>\allowbreak{}.\allowbreak{}dc.\allowbreak{}xp\_\allowbreak{}fp} & rad & \code{<P>\allowbreak{}.\allowbreak{}tr.\allowbreak{}th} & rad \\
+\code{<s>\allowbreak{}yfp} & \code{<P>\allowbreak{}.\allowbreak{}dc.\allowbreak{}y\_\allowbreak{}fp} & cm & \code{<P>\allowbreak{}.\allowbreak{}tr.\allowbreak{}y} = yfp/100 & m \\
+\code{<s>\allowbreak{}ypfp} & \code{<P>\allowbreak{}.\allowbreak{}dc.\allowbreak{}yp\_\allowbreak{}fp} & rad & \code{<P>\allowbreak{}.\allowbreak{}tr.\allowbreak{}ph} & rad \\
+\code{<s>\allowbreak{}deltai}, \code{<s>\allowbreak{}xptari}, \code{<s>\allowbreak{}yptari}, \code{<s>\allowbreak{}ytari} & \code{<P>\allowbreak{}.\allowbreak{}mc.\allowbreak{}dp}, \code{.\allowbreak{}mc.\allowbreak{}th}, \code{.\allowbreak{}mc.\allowbreak{}ph}, \code{.\allowbreak{}mc.\allowbreak{}y} & \%, rad, rad, cm & \code{<P>\allowbreak{}.\allowbreak{}mc.\allowbreak{}dp}, \code{.\allowbreak{}mc.\allowbreak{}th}, \code{.\allowbreak{}mc.\allowbreak{}ph}, \code{.\allowbreak{}mc.\allowbreak{}y} & fraction, rad, rad, m \\
+\end{simctable}
+\code{<s>} is \code{hs} or \code{ss}, and \code{<P>} is the prefix of the spectrometer that side holds in the run. For example, with
+\code{electron\_\allowbreak{}arm\ =\ 5} (SHMS) and \code{hadron\_\allowbreak{}arm\ =\ 1} (HMS), \code{hs*} is the HMS proton and \code{ss*} the SHMS electron, so
+\code{H.\allowbreak{}gtr.\allowbreak{}dp} = \code{hsdelta} and \code{P.\allowbreak{}gtr.\allowbreak{}dp} = \code{ssdelta}. P0 is the central momentum of that arm (\hyperref[param:specu25eu25P]{\code{spec\%\allowbreak{}e\%\allowbreak{}P}}\simcidx{Parameters!spec.e.P@\code{spec\%e\%P}} or \hyperref[param:specu25pu25P]{\code{spec\%\allowbreak{}p\%\allowbreak{}P}}\simcidx{Parameters!spec.p.P@\code{spec\%p\%P}}, in
+GeV/c). \code{<P>\allowbreak{}.\allowbreak{}mc.\allowbreak{}*} are the generated values. They have no analyzer equivalent, so \code{H.\allowbreak{}gtr.\allowbreak{}dp\ -{}\ H.\allowbreak{}mc.\allowbreak{}dp} is the
+resolution. The calorimeter arms (7, 8) have no analyzer apparatus and get no names.
+
+SIMC and hcana use the same transport coordinates and the same reconstruction,\allowbreak{} so the hcana names are the SIMC columns
+without any conversion. Podd uses metres and a fractional delta. \code{gtr.\allowbreak{}p} is the momentum before the energy-loss
+correction, as in hcana. With \hyperref[param:correctu5fEloss]{\code{correct\_\allowbreak{}Eloss}}\simcidx{Parameters!correct_Eloss@\code{correct\_Eloss}}, the column \code{phad} includes that correction and is larger by the most
+probable energy loss (about 1 MeV). The analyzer sources of every convention are listed in
+\code{docs/\allowbreak{}manual/\allowbreak{}markdown/\allowbreak{}reference/\allowbreak{}OUTPUT\_\allowbreak{}FORMAT.\allowbreak{}md} §1h.
+
+\textbf{How they are stored} (\code{-{}-{}tree-{}names}\simcidx{Command-line options!tree-names@\code{-{}-{}tree-{}names}}, JSON \code{"output":\ \{"tree\_\allowbreak{}names":\ .\allowbreak{}.\allowbreak{}.\allowbreak{}\}}, \hyperref[user_manual-04u5finputs:423-output]{4.2.3}):
+
+\begin{simctable}{small}{3}{>{\raggedright\arraybackslash}p{\dimexpr 0.175\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.360\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.397\linewidth-2\tabcolsep\relax}}
+%
+\toprule\rowcolor{simchead}\simcth{mode} & \simcth{the tree has} & \simcth{works with} \\\midrule\endfirsthead
+\multicolumn{3}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{mode} & \simcth{the tree has} & \simcth{works with} \\\midrule\endhead
+\midrule\multicolumn{3}{r@{}}{\simccontinues}\\\endfoot
+\bottomrule\endlastfoot
+\code{alias} (\textbf{default}) & \code{TTree} aliases: no extra branch & \code{T-{}>\allowbreak{}Draw(\allowbreak{}"H.\allowbreak{}gtr.\allowbreak{}dp")}, \code{Scan}, \code{TTreeFormula}; not RDataFrame or TTreeReader \\
+\code{branches} & extra \code{Double\_\allowbreak{}t} branches with those names, after the SIMC columns & everything, including uproot and RDataFrame \\
+\code{simc} & only the SIMC columns & — \\
+\end{simctable}
+In every mode the SIMC columns, their order and their values are the same, and so are the \code{.\allowbreak{}hist}, \code{.\allowbreak{}geni} and \code{.\allowbreak{}gen}.
+
 \section{\texorpdfstring{\code{.\allowbreak{}hist}}{.hist}}\label{user_manual-07u5foutputs:72-hist}
 The \code{.\allowbreak{}hist} is the run report, in the classic SIMC layout: the run title and
 time stamps, the FLAGS block, the kinematics, the target, the central event and its cross section (\code{CENTRAL.\allowbreak{}sigcc}), the
@@ -225,7 +282,9 @@ under/\allowbreak{}overflow). \code{gen} and \code{geni} use −xptar and \code{
 A JSON document (\code{"schema":\ "simc\_\allowbreak{}run\_\allowbreak{}summary"}, version 1, \code{docs/\allowbreak{}manual/\allowbreak{}markdown/\allowbreak{}reference/\allowbreak{}summary.\allowbreak{}schema.\allowbreak{}json}) with the run identification,\allowbreak{} the
 counters, the normalisation,\allowbreak{} all FLAGS, the stop counters, the kinematics, the central event, the limits and the tree
 location. \code{.\allowbreak{}summary.\allowbreak{}txt} is the same in readable form. the comparison tool \code{simc\_\allowbreak{}compare} reads it;
-\code{hist2json} converts a \code{.\allowbreak{}hist}/\code{.\allowbreak{}geni} into the same format. A threaded run adds \code{"run":\ \{"threads":\ N\}}.
+\code{hist2json} converts a \code{.\allowbreak{}hist}/\code{.\allowbreak{}geni} into the same format. A threaded run adds \code{"run":\ \{"threads":\ N\}}. The key
+\code{output\_\allowbreak{}info} holds the run metadata of \hyperref[user_manual-07u5foutputs:7110-spectrometer-names-hcana-podd-and-simcu5finfo]{7.1.10} (version, mode,
+spectrometer of \code{hs*} and \code{ss*}).
 
 \section{\texorpdfstring{Exit status}{Exit status}}\label{user_manual-07u5foutputs:75-exit-status}
 \begin{simctable}{small}{2}{l>{\raggedright\arraybackslash}p{\dimexpr 0.869\linewidth-2\tabcolsep\relax}}

@@ -1140,6 +1140,52 @@
         "type": "string"
       }
     },
+    "output_info": {
+      "type": "object",
+      "description": "OUT.1: SIMC++ version, Fortran reference, mode, and the spectrometer/particle/hcana prefix of the hs* and ss* tree columns (same JSON as the ROOT object simc_info). C++ runs only.",
+      "required": ["simcxx_version", "fortran_reference", "mode", "tree", "hs", "ss"],
+      "properties": {
+        "simcxx_version": {"type": "string"},
+        "fortran_reference": {"type": "string"},
+        "mode": {"type": "string", "enum": ["default", "compat"]},
+        "tree": {
+          "type": "object",
+          "properties": {
+            "name": {"type": "string"},
+            "layout": {"type": "string", "enum": ["upstream", "legacy"]},
+            "names": {"type": "string", "enum": ["simc", "alias", "branches"]}
+          }
+        },
+        "hs": {
+          "type": "object",
+          "required": ["arm_code", "spectrometer", "particle", "prefix", "analyzer"],
+          "properties": {
+            "arm_code": {"type": "integer"},
+            "spectrometer": {"type": "string"},
+            "key": {"type": "string"},
+            "particle": {"type": "string", "enum": ["electron", "hadron", "unknown"]},
+            "beam_right": {"type": "boolean"},
+            "prefix": {"type": "string", "description": "hcana/Podd apparatus name (H, P, S, R, L); empty = no names"},
+            "analyzer": {"type": "string", "enum": ["hcana", "podd", "none"]}
+          }
+        },
+        "ss": {
+          "type": "object",
+          "required": ["arm_code", "spectrometer", "particle", "prefix", "analyzer"],
+          "properties": {
+            "arm_code": {"type": "integer"},
+            "spectrometer": {"type": "string"},
+            "key": {"type": "string"},
+            "particle": {"type": "string", "enum": ["electron", "hadron", "unknown"]},
+            "beam_right": {"type": "boolean"},
+            "prefix": {"type": "string", "description": "hcana/Podd apparatus name (H, P, S, R, L); empty = no names"},
+            "analyzer": {"type": "string", "enum": ["hcana", "podd", "none"]}
+          }
+        },
+        "names": {"type": "object", "description": "name -> {expr, units}: the alias expression (or branch formula) of every hcana/Podd name"},
+        "notes": {"type": "array", "items": {"type": "string"}}
+      }
+    },
     "tree": {
       "type": "object",
       "description": "Where the event tree of this run is (relative paths are relative to the JSON file).",
