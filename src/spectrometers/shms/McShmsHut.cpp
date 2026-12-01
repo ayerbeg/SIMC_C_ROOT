@@ -6,6 +6,7 @@
 #include <cmath>
 
 #include "ShmsHutConstants.h"
+#include "simc/spectrometers/shms/kernel/ShmsLayers.h"
 #include "simc/optics/Lfit.h"
 #include "simc/spectrometers/shms/kernel/McShms.h"
 #include "simc/stages/IRandom.h"
@@ -24,11 +25,14 @@ int McShms::mcShmsHut(optics::DecayState& d, McShmsArgs& a, double /*zinit (unus
                                 McShmsDetail& det) {
     optics::Track& t = track_;
     double& pathlen = a.pathlen;
-    auto musc = [&](double radw) {
-        if (a.ms_flag) mat_.musc(d.m2, d.ph, radw, t.dydzs, t.dxdzs, rng);
+    // Task MSC.1: every call names its layer (ShmsLayers.h); radw = the layer's thickness/radlen (thin) or
+    // drift/radlen (drift), the Fortran expressions unless the layer is overridden (JSON "detectors").
+    const material::LayerStack& L = layers_;
+    auto musc = [&](int layer) {
+        if (a.ms_flag) mat_.musc(d.m2, d.ph, L.radw(layer), t.dydzs, t.dxdzs, rng);
     };
-    auto muscExt = [&](double radw, double drift) {
-        if (a.ms_flag) mat_.muscExt(d.m2, d.ph, radw, drift, t.dydzs, t.dxdzs, t.ys, t.xs, rng);
+    auto muscExt = [&](int layer, double drift) {
+        if (a.ms_flag) mat_.muscExt(d.m2, d.ph, L.radw(layer, drift), drift, t.dydzs, t.dxdzs, t.ys, t.xs, rng);
     };
     auto project = [&](double drift) { optics::project(t, drift, pathlen, &d); };
     // stop with stop_id; with use_det_cut = .false. the Fortran would only count and continue
@@ -47,70 +51,53 @@ int McShms::mcShmsHut(optics::DecayState& d, McShmsArgs& a, double /*zinit (unus
         xdc[i] = 0.f;
         ydc[i] = 0.f;
     }
-    double radw, drift;
+    double drift;
 
     if (cerFlag_) {
         // (the drift to the Cherenkov entrance is done in mc_shms)
-        radw = hfoil_exit_thick / hfoil_exit_radlen;
-        musc(radw);
-        radw = hcer_entr_thick / hcer_entr_radlen;
-        musc(radw);
+        musc(kLExitWindow);
+        musc(kLNgcEntr);
         drift = hcer_1_zmirror - hcer_1_zentrance - hcer_mirglass_thick / 2;
-        radw = drift / hcer_1_radlen;
         project(drift);
-        muscExt(radw, drift);
+        muscExt(kLNgcGasEntrMirror, drift);
 
-        radw = hcer_mirglass_thick / hcer_mirglass_radlen;
-        musc(radw);
+        musc(kLNgcMirror);
 
         drift = hcer_1_zexit - hcer_1_zmirror - hcer_mirglass_thick / 2;
-        radw = drift / hcer_1_radlen;
         project(drift);
-        muscExt(radw, drift);
-        radw = hcer_exit_thick / hcer_exit_radlen;
-        musc(radw);
+        muscExt(kLNgcGasMirrorExit, drift);
+        musc(kLNgcExit);
     } else {
         if (vacFlag_) {   // vacuum pipe
-            radw = hfoil_exit_thick / hfoil_exit_radlen;
-            musc(radw);
+            musc(kLVacExitWindow);
         } else {   // helium bag
-            radw = hfoil_exit_thick / hfoil_exit_radlen;
-            musc(radw);
-            radw = helbag_al_thick / helbag_al_radlen;
-            musc(radw);
-            radw = helbag_mylar_thick / helbag_mylar_radlen;
-            musc(radw);
+            musc(kLHeExitWindow);
+            musc(kLHeAlEntr);
+            musc(kLHeMylarEntr);
             drift = hcer_1_zexit - hcer_1_zentrance;
-            radw = drift / helbag_hel_radlen;
             project(drift);
-            muscExt(radw, drift);
-            radw = helbag_al_thick / helbag_al_radlen;
-            musc(radw);
-            radw = helbag_mylar_thick / helbag_mylar_radlen;
-            musc(radw);
+            muscExt(kLHeGas, drift);
+            musc(kLHeAlExit);
+            musc(kLHeMylarExit);
         }
     }
 
     // Go to first drift chamber set
     drift = (hdc_1_zpos - 0.5 * hdc_nr_plan * hdc_del_plane) - hcer_1_zexit;
-    radw = drift / hair_radlen;
     project(drift);
-    muscExt(radw, drift);
+    muscExt(kLAirNgcDc1, drift);
 
     auto chamber = [&](int jchamber) {
-        radw = hdc_entr_thick / hdc_entr_radlen;
-        musc(radw);
+        const int o = (jchamber == 1) ? 0 : (kLDc2Entr - kLDc1Entr);   // DC2 rows follow the DC1 rows
+        musc(kLDc1Entr + o);
         const int npl_off = (jchamber - 1) * hdc_nr_plan;
         for (int iplane = 1; iplane <= hdc_nr_plan; ++iplane) {
-            radw = hdc_cath_thick / hdc_cath_radlen;
-            musc(radw);
+            musc(kLDc1Cath + o);
             drift = 0.5 * hdc_thick;
-            radw = drift / hdc_radlen;
-            musc(radw);
+            musc(kLDc1GasA + o);   // radw = (0.5*hdc_thick)/hdc_radlen
             drift = drift + hdc_cath_thick;
             project(drift);
-            radw = hdc_wire_thick / hdc_wire_radlen;
-            musc(radw);
+            musc(kLDc1Wire + o);
             double tmpran1, tmpran2;
             if (a.wcs_flag) {
                 tmpran1 = rng.gauss1(nsig_max);
@@ -128,13 +115,11 @@ int McShms::mcShmsHut(optics::DecayState& d, McShmsArgs& a, double /*zinit (unus
                 ydc[k] = 0.f;   // x-like plane, no y info
             }
             drift = 0.5 * hdc_thick;
-            radw = drift / hdc_radlen;
-            musc(radw);
+            musc(kLDc1GasB + o);
             drift = drift + hdc_wire_thick;
             project(drift);
         }
-        radw = hdc_exit_thick / hdc_exit_radlen;
-        musc(radw);
+        musc(kLDc1Exit + o);
     };
 
     chamber(1);
@@ -142,93 +127,75 @@ int McShms::mcShmsHut(optics::DecayState& d, McShmsArgs& a, double /*zinit (unus
         t.ys > (hdc_1_left - hdc_1y_offset) || t.ys < (hdc_1_right - hdc_1y_offset)) {
         if (use_det_cut) return hutStop(kDc1, 18);
     }
-    radw = hdc_cath_thick / hdc_cath_radlen;
-    musc(radw);
+    musc(kLDc1ExtraCath);
 
     // at last cathode foil of first drift chamber set, drift to next
     drift = hdc_2_zpos - hdc_1_zpos - hdc_nr_plan * hdc_del_plane;
     project(drift);
-    radw = drift / hair_radlen;
-    muscExt(radw, drift);
+    muscExt(kLAirDc1Dc2, drift);
 
     chamber(2);
     if (t.xs > (hdc_2_bot - hdc_2x_offset) || t.xs < (hdc_2_top - hdc_2x_offset) ||
         t.ys > (hdc_2_left - hdc_2y_offset) || t.ys < (hdc_2_right - hdc_2y_offset)) {
         if (use_det_cut) return hutStop(kDc2, 19);
     }
-    radw = hdc_cath_thick / hdc_cath_radlen;
-    musc(radw);
+    musc(kLDc2ExtraCath);
 
     // drift to the 1st hodoscope
     drift = hscin_1x_zpos - hdc_2_zpos - 0.5 * hdc_nr_plan * hdc_del_plane;
-    radw = drift / hair_radlen;
     project(drift);
-    muscExt(radw, drift);
+    muscExt(kLAirDc2S1x, drift);
     if (t.ys > (hscin_1x_left + hscin_1y_offset) || t.ys < (hscin_1x_right + hscin_1y_offset)) {
         if (use_det_cut) return hutStop(kS1, 20);
     }
-    radw = hscin_1x_thick / hscin_radlen;
-    musc(radw);
+    musc(kLS1x);
     drift = hscin_1y_zpos - hscin_1x_zpos;
-    radw = drift / hair_radlen;
     project(drift);
-    muscExt(radw, drift);
+    muscExt(kLAirS1xS1y, drift);
     if (t.xs > (hscin_1y_bot + hscin_1x_offset) || t.xs < (hscin_1y_top + hscin_1x_offset)) {
         if (use_det_cut) return hutStop(kS1, 21);   // FORTRAN-DIFF-CANDIDATE(D-015 F6): both S1 planes count in s1
     }
-    radw = hscin_1y_thick / hscin_radlen;
-    musc(radw);
+    musc(kLS1y);
 
     // drift to the second cherenkov
     drift = hcer_2_zentrance - hscin_1y_zpos;
-    radw = drift / hair_radlen;
     project(drift);
-    muscExt(radw, drift);
+    muscExt(kLAirS1yHgc, drift);
 
-    radw = hcer_2_entr_thick / hcer_2_entr_radlen;
-    musc(radw);
+    musc(kLHgcEntr);
 
     drift = hcer_2_zmirror - hcer_2_zentrance;
-    radw = drift / hcer_2_radlen;
     project(drift);
-    muscExt(radw, drift);
+    muscExt(kLHgcGasEntrMirror, drift);
 
-    radw = hcer_mir_thick / hcer_mir_radlen;
-    musc(radw);
+    musc(kLHgcMirror);
 
     drift = hcer_2_zexit - hcer_2_zmirror;
-    radw = drift / hcer_2_radlen;
     project(drift);
-    muscExt(radw, drift);
+    muscExt(kLHgcGasMirrorExit, drift);
 
-    radw = hcer_2_exit_thick / hcer_2_exit_radlen;
-    musc(radw);
+    musc(kLHgcExit);
 
     // drift to 2nd hodoscope
     drift = hscin_2x_zpos - hcer_2_zexit;
-    radw = drift / hair_radlen;
     project(drift);
-    muscExt(radw, drift);
+    muscExt(kLAirHgcS2x, drift);
     if (t.ys > (hscin_2x_left + hscin_2y_offset) || t.ys < (hscin_2x_right + hscin_2y_offset)) {
         if (use_det_cut) return hutStop(kS3, 22);   // FORTRAN-DIFF-CANDIDATE(D-015 F6): the 2x plane counts in s3
     }
-    radw = hscin_2x_thick / hscin_radlen;
-    musc(radw);
+    musc(kLS2x);
     drift = hscin_2y_zpos - hscin_2x_zpos;
-    radw = drift / hair_radlen;
     project(drift);
-    muscExt(radw, drift);
+    muscExt(kLAirS2xS2y, drift);
     if (t.xs > (hscin_2y_bot + hscin_2x_offset) || t.xs < (hscin_2y_top + hscin_2x_offset)) {
         if (use_det_cut) return hutStop(kS2, 23);   // FORTRAN-DIFF-CANDIDATE(D-015 F6): the 2y plane counts in s2
     }
-    radw = hscin_2y_thick / hscin_radlen;
-    musc(radw);
+    musc(kLS2y);
 
     // drift to the back of the calorimeter; true position cut
     drift = hcal_4ta_zpos - hscin_2y_zpos;
-    radw = drift / hair_radlen;
     project(drift);
-    muscExt(radw, drift);
+    muscExt(kLAirS2yCal, drift);
     if (t.ys > hcal_left || t.ys < hcal_right || t.xs > hcal_bottom || t.xs < hcal_top) {
         if (use_det_cut) return hutStop(kCal, 24);
     }

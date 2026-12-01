@@ -53,7 +53,9 @@
 #include <memory>
 #include <string>
 
+#include "simc/material/Layer.h"
 #include "simc/material/SimcMaterial.h"
+#include "simc/spectrometers/hrs/kernel/HrsLayers.h"
 #include "simc/optics/CosyEngine.h"
 
 namespace simc {
@@ -242,6 +244,12 @@ public:
     /// @param cls COSY class.
     /// @return zd [cm].
     double transpLength(int cls) const;
+    /// Task MSC.1: the scattering layers (HrsLayers.h) with their current thickness/radiation length; the hut takes
+    /// every X/X0 from here.
+    /// @return the layer stack (modifiable: detector-configuration overrides).
+    material::LayerStack& layers() { return layers_; }
+    /// @return the layer stack.
+    const material::LayerStack& layers() const { return layers_; }
 
 private:
     int body(McHrsArgs& a, optics::DecayState& d, IRandom& rng, McHrsDetail& det);
@@ -259,6 +267,7 @@ private:
     Side side_;
     std::shared_ptr<optics::CosyEngine> eng_;
     material::SimcMaterial mat_;
+    material::LayerStack layers_;   ///< task MSC.1: X/X0 of every layer (HrsLayers.h)
     HrsCounters cnt_;
     HrsDump dump_;
     optics::Track track_;

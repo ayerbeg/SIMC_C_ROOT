@@ -58,7 +58,9 @@ const char* counterName(int idx) {
 
 std::string McSos::defaultMatrixDir() { return simc::DataDir("matrices/simc_fortran"); }
 
-McSos::McSos() : eng_(std::make_shared<optics::CosyEngine>()), matrixDir_(defaultMatrixDir()), log_(&std::cout) {}
+McSos::McSos()
+    : eng_(std::make_shared<optics::CosyEngine>()), layers_(LayerTable()), matrixDir_(defaultMatrixDir()),
+      log_(&std::cout) {}
 
 void McSos::setLog(std::ostream* os) {
     log_ = os;

@@ -80,7 +80,8 @@ bool hitDipole(double x, double y) {
 std::string McHms::defaultMatrixDir() { return simc::DataDir("matrices/simc_fortran"); }
 
 McHms::McHms()
-    : eng_(std::make_shared<optics::CosyEngine>()), matrixDir_(defaultMatrixDir()), log_(&std::cout) {}
+    : eng_(std::make_shared<optics::CosyEngine>()), layers_(LayerTable()), matrixDir_(defaultMatrixDir()),
+      log_(&std::cout) {}
 
 void McHms::setLog(std::ostream* os) {
     log_ = os;

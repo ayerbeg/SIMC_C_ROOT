@@ -54,7 +54,9 @@
 #include <memory>
 #include <string>
 
+#include "simc/material/Layer.h"
 #include "simc/material/SimcMaterial.h"
+#include "simc/spectrometers/sos/kernel/SosLayers.h"
 #include "simc/optics/CosyEngine.h"
 
 namespace simc {
@@ -198,6 +200,12 @@ public:
     void setTransportTrace(optics::TransportTrace* t) { transportTrace_ = t; }
     /// @return the material model (owned by the kernel).
     material::SimcMaterial& materialModel() { return mat_; }
+    /// Task MSC.1: the scattering layers (SosLayers.h) with their current thickness/radiation length; the hut takes
+    /// every X/X0 from here.
+    /// @return the layer stack (modifiable: detector-configuration overrides).
+    material::LayerStack& layers() { return layers_; }
+    /// @return the layer stack.
+    const material::LayerStack& layers() const { return layers_; }
 
     /// L1 hook (reference/functions/sos/hut_sos): mc_sos_hut alone. The ray is the COMMON /track/ (setTrack); `d`
     /// carries m2, p, dflag, decay_flag and the decay COMMON; `a` the flags, resmult, pathlen and the focal-plane outputs.
@@ -228,6 +236,7 @@ private:
 
     std::shared_ptr<optics::CosyEngine> eng_;
     material::SimcMaterial mat_;
+    material::LayerStack layers_;   ///< task MSC.1: X/X0 of every layer (SosLayers.h)
     SosCounters cnt_;
     optics::Track track_;
     std::string matrixDir_;

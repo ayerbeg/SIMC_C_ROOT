@@ -6,6 +6,7 @@ add_library(simcfw_hms OBJECT
     McHms.cpp             # kernel: mc_hms.f, hit_dipole
     McHmsColl.cpp
     McHmsHut.cpp
+    HmsLayers.cpp         # task MSC.1: the scattering-layer table
 )
 target_link_libraries(simcfw_hms PUBLIC simcfw simcfw_optics)
 target_compile_options(simcfw_hms PRIVATE -Wall -Wextra -pedantic)

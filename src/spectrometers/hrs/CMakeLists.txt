@@ -4,6 +4,7 @@ add_library(simcfw_hrs OBJECT
     HrsSpectrometer.cpp   # ISpectrometer "hrsr", "hrsl"
     McHrs.cpp             # kernel: mc_hrs*.f
     McHrsHut.cpp          # kernel: mc_hrs*_hut.f
+    HrsLayers.cpp         # task MSC.1: the scattering-layer table
 )
 target_link_libraries(simcfw_hrs PUBLIC simcfw simcfw_optics)
 target_compile_options(simcfw_hrs PRIVATE -Wall -Wextra -pedantic)

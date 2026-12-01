@@ -7,6 +7,8 @@ add_library(simcfw_material OBJECT
     FortranFormat.cpp
     SimcMaterial.cpp
     HallCCryoTarget.cpp
+    Layer.cpp            # task MSC.1: scattering-layer descriptors
+    TargetLayers.cpp     # task MSC.1: target-side windows table
 )
 target_link_libraries(simcfw_material PUBLIC simcfw simcfw_random)
 target_compile_options(simcfw_material PRIVATE -Wall -Wextra -pedantic)

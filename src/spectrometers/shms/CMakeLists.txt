@@ -8,6 +8,7 @@ add_library(simcfw_shms OBJECT
     McShms.cpp            # kernel: mc_shms.f
     McShmsColl.cpp
     McShmsHut.cpp
+    ShmsLayers.cpp        # task MSC.1: the scattering-layer table
 )
 target_link_libraries(simcfw_shms PUBLIC simcfw simcfw_optics)
 target_compile_options(simcfw_shms PRIVATE -Wall -Wextra -pedantic)

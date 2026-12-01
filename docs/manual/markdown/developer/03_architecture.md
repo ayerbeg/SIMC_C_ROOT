@@ -342,6 +342,9 @@ private header of a module, not installed.
 | `simc/material/MaterialConstants.h` | window and wall materials and geometry constants |
 | `simc/material/TargetInfo.h` | `TargetInfo` (target description and start-up losses) |
 | `simc/material/FortranFormat.h` | number formatting of warning messages |
+| `simc/material/Layer.h` | scattering-layer descriptors (`LayerSpec`, `MaterialId`, `LayerTable`) and the run-time `LayerStack` (task MSC.1) |
+| `simc/material/Materials.h` | material identities of the scattering layers (Z, A, density, X0; "inferred" flags) |
+| `simc/material/TargetLayers.h` | descriptor tables of the target-side windows and cell walls |
 | `simc/radiation/SimcRadiator.h` | IRadiator `simc_rad` |
 | `simc/radiation/kernel/Radc.h` | kernel: radiative-correction routines (`generateRad`, `peakedRadWeight`, ...) |
 | `simc/radiation/kernel/Brem.h` | kernel: bremsstrahlung routines |
@@ -403,3 +406,7 @@ private header of a module, not installed.
 | `simc/spectrometers/hrs/kernel/McHrs.h` | kernel: `McHrs` (both sides; transport, hut) |
 | `simc/spectrometers/calo/CaloSpectrometer.h` | ISpectrometer `calo` (arms 7/8) |
 | `simc/spectrometers/calo/kernel/McCalo.h` | kernel: `McCalo` |
+| `simc/spectrometers/hms/kernel/HmsLayers.h` | kernel: the HMS scattering-layer table (collimator + hut; MSC.1) |
+| `simc/spectrometers/shms/kernel/ShmsLayers.h` | kernel: the SHMS scattering-layer table |
+| `simc/spectrometers/sos/kernel/SosLayers.h` | kernel: the SOS scattering-layer table |
+| `simc/spectrometers/hrs/kernel/HrsLayers.h` | kernel: the HRS scattering-layer table (HRS-L = HRS-R) |

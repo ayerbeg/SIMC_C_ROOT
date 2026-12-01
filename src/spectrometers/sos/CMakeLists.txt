@@ -5,6 +5,7 @@ add_library(simcfw_sos OBJECT
     SosSpectrometer.cpp   # ISpectrometer "sos" plug-in
     McSos.cpp             # kernel: mc_sos.f
     McSosHut.cpp          # kernel: mc_sos_hut.f
+    SosLayers.cpp         # task MSC.1: the scattering-layer table
 )
 target_link_libraries(simcfw_sos PUBLIC simcfw simcfw_optics)
 target_compile_options(simcfw_sos PRIVATE -Wall -Wextra -pedantic)

@@ -6,7 +6,9 @@
 // expressions are folded in double, like the constexpr ones here.
 #include <cmath>
 
+#include "SosHutConstants.h"
 #include "simc/optics/Lfit.h"
+#include "simc/spectrometers/sos/kernel/SosLayers.h"
 #include "simc/spectrometers/sos/kernel/McSos.h"
 #include "simc/stages/IRandom.h"
 
@@ -15,97 +17,7 @@ namespace sos {
 
 namespace {
 
-// Math constants (mc_sos_hut.f:26-30; this routine has its own, shorter pi)
-constexpr double pi = 3.141592654;
-constexpr double d_r = pi / 180.;
-
-// spectrometer exit window, 15 mil Kevlar, 5 mil Mylar (use 20 mil,X0=53.3) (l.43-48)
-constexpr double sfoil_exit_radlen = 53.3;
-constexpr double sfoil_exit_thick = 0.020 * 2.54;
-constexpr double sfoil_exit_zpos = -3.22;
-constexpr double sfoil_exit_ang = 0. * d_r;   // 0 deg. AFTER installation
-// spectrometer air gaps
-constexpr double sair_radlen = 30420.;
-// chamber gas
-constexpr double sdc_radlen = 16700.0;
-constexpr double sdc_thick = 0.61775;
-// effective wire plane: 60 micron field wires + 30 micron sense wires, Tungsten
-constexpr double sdc_wire_radlen = 0.35;
-constexpr double sdc_wire_thick = 0.0000354;
-// chamber cathode foils, 1/2 mil of Mylar
-constexpr double sdc_cath_radlen = 28.7;
-constexpr double sdc_cath_thick = 0.0005 * 2.54;
-// hodoscopes
-constexpr double sscin_radlen = 42.4;
-// Cherenkov entrance foil, 0.5 mm Al
-constexpr double scer_entr_radlen = 8.90;
-constexpr double scer_entr_thick = 0.050;
-// Cherenkov, 1 atm Freon 12
-constexpr double scer_radlen = 4810.0;
-// Cherenkov mirror, 75 mu plus 2 cm Rotacell
-constexpr double scer_mir_radlen = 400.0;
-constexpr double scer_mir_thick = 2.0;
-// Cherenkov exit foil, 0.5 mm Al
-constexpr double scer_exit_radlen = 8.90;
-constexpr double scer_exit_thick = 0.050;
-// (aerogel and shower-counter radiation lengths, l.92-109, are declared but not used)
-
-// Wire chamber resolutions (sigma): real*8 sdc_sigma(1:12) / 12*0.030 /
-constexpr double sdc_sigma[12] = {0.030, 0.030, 0.030, 0.030, 0.030, 0.030,
-                                  0.030, 0.030, 0.030, 0.030, 0.030, 0.030};
-
-// Wire plane positions (l.116-143)
-constexpr int sdc_nr_cham = 2;
-constexpr int sdc_nr_plan = 6;
-constexpr double sdc_1_zpos = 6.25;
-constexpr double sdc_2_zpos = 55.77;
-constexpr double sdc_del_plane = sdc_thick + sdc_wire_thick + sdc_cath_thick;
-constexpr double sdc_1_left = 24.0;
-constexpr double sdc_1_right = -24.0;
-constexpr double sdc_1y_offset = -1.822;
-constexpr double sdc_1_top = -32.0;
-constexpr double sdc_1_bot = 32.0;
-constexpr double sdc_1x_offset = 8.649;
-constexpr double sdc_2_left = 24.0;
-constexpr double sdc_2_right = -24.0;
-constexpr double sdc_2y_offset = -1.976;
-constexpr double sdc_2_top = -32.0;
-constexpr double sdc_2_bot = 32.0;
-constexpr double sdc_2x_offset = -1.532;
-
-// Scintillator positions and thicknesses (l.146-173)
-constexpr double sscin_1y_zpos = 73.61;
-constexpr double sscin_1x_zpos = 97.11;
-constexpr double sscin_2y_zpos = 249.51;
-constexpr double sscin_2x_zpos = 290.81;
-constexpr double sscin_1x_thick = 1.040;   // 1.040 for overlap
-constexpr double sscin_1y_thick = 1.098;
-constexpr double sscin_2x_thick = 1.040;
-constexpr double sscin_2y_thick = 1.098;
-constexpr double sscin_1_left = 18.25;
-constexpr double sscin_1_right = -18.25;
-constexpr double sscin_1x_offset = 2.8;
-constexpr double sscin_1_top = -31.75;
-constexpr double sscin_1_bot = 31.75;
-constexpr double sscin_1y_offset = 2.25;
-constexpr double sscin_2_left = 18.25;
-constexpr double sscin_2_right = -18.25;
-constexpr double sscin_2x_offset = 4.9;
-constexpr double sscin_2_top = -56.25;
-constexpr double sscin_2_bot = 56.25;
-constexpr double sscin_2y_offset = 2.9;
-
-// Cherenkov position
-constexpr double scer_zentrance = 130.000;
-constexpr double scer_zmirror = 155.000;
-constexpr double scer_zexit = 160.000;
-
-// Calorimeter position (only the back plane is used: the drift to the back of the calorimeter; the aperture
-// limits scal_left/right/top/bottom, l.188-191, belong to the commented-out cuts)
-constexpr double scal_4ta_zpos = 346.01;
-
-constexpr int scintrig = 3;           // set trigger to 3/4
-constexpr double nsig_max = 99.0e0;   // max #/sigma for gaussian ran #s
+using namespace hut;
 
 bool inHodo1(const optics::Track& t) {   // mc_sos_hut.f:422-425, 433-436
     return t.ys < (sscin_1_left + sscin_1y_offset) && t.ys > (sscin_1_right + sscin_1y_offset) &&
@@ -122,11 +34,14 @@ int McSos::mcSosHut(optics::DecayState& d, McSosArgs& a, double zinit, IRandom& 
     optics::Track& t = track_;
     double& pathlen = a.pathlen;
     // m2 = d.m2, p = d.ph (updated by project() on decay)
-    auto musc = [&](double radw) {
-        if (a.ms_flag) mat_.musc(d.m2, d.ph, radw, t.dydzs, t.dxdzs, rng);
+    // Task MSC.1: every call names its layer (SosLayers.h); radw = the layer's thickness/radlen (thin) or
+    // drift/radlen (drift), the Fortran expressions unless the layer is overridden (JSON "detectors").
+    const material::LayerStack& L = layers_;
+    auto musc = [&](int layer) {
+        if (a.ms_flag) mat_.musc(d.m2, d.ph, L.radw(layer), t.dydzs, t.dxdzs, rng);
     };
-    auto muscExt = [&](double radw, double drift) {
-        if (a.ms_flag) mat_.muscExt(d.m2, d.ph, radw, drift, t.dydzs, t.dxdzs, t.ys, t.xs, rng);
+    auto muscExt = [&](int layer, double drift) {
+        if (a.ms_flag) mat_.muscExt(d.m2, d.ph, L.radw(layer, drift), drift, t.dydzs, t.dxdzs, t.ys, t.xs, rng);
     };
     auto project = [&](double drift) { optics::project(t, drift, pathlen, &d); };
 
@@ -148,7 +63,7 @@ int McSos::mcSosHut(optics::DecayState& d, McSosArgs& a, double zinit, IRandom& 
         ydc[i] = 0.f;
     }
     int scincount = 0;
-    double radw, drift;
+    double drift;
 
     // Go to spectrometer exit foil. (Drift forwards from zinit.) (mc_sos_hut.f:282-287)
     // Approximation is used in calculating xt = x at foil crossing.
@@ -158,28 +73,25 @@ int McSos::mcSosHut(optics::DecayState& d, McSosArgs& a, double zinit, IRandom& 
     drift = (sfoil_exit_zpos + xt * std::tan(sfoil_exit_ang)) - zinit;
     if (drift <= 0.001) drift = 0.001;   // avoid drift<=0
     project(drift);                      // drift and decay
-    radw = sfoil_exit_thick / sfoil_exit_radlen / std::cos(sfoil_exit_ang);
-    musc(radw);
+    // radw = sfoil_exit_thick/sfoil_exit_radlen/cos(sfoil_exit_ang) (l.285): the table quotient, then /cos
+    if (a.ms_flag) mat_.musc(d.m2, d.ph, L.radw(kLExitWindow) / std::cos(sfoil_exit_ang), t.dydzs, t.dxdzs, rng);
 
     // Go to first drift chamber set (air MS before the DCs instead of 1/2 way through), l.297-301
     drift = (sdc_1_zpos - 0.5 * sdc_nr_plan * sdc_del_plane) - (sfoil_exit_zpos + xt * std::tan(sfoil_exit_ang));
-    radw = drift / sair_radlen;
     project(drift);
-    muscExt(radw, drift);
+    muscExt(kLAirExitDc1, drift);
 
     // One chamber: mc_sos_hut.f:303-334 (jchamber=1) and 352-384 (jchamber=2), identical code.
     auto chamber = [&](int jchamber) {
+        const int o = (jchamber == 1) ? 0 : (kLDc2Cath - kLDc1Cath);   // DC2 rows follow the DC1 rows
         const int npl_off = (jchamber - 1) * sdc_nr_plan;
         for (int iplane = 1; iplane <= sdc_nr_plan; ++iplane) {
-            radw = sdc_cath_thick / sdc_cath_radlen;
-            musc(radw);
+            musc(kLDc1Cath + o);
             drift = 0.5 * sdc_thick;
-            radw = drift / sdc_radlen;
-            musc(radw);
+            musc(kLDc1GasA + o);   // radw = (0.5*sdc_thick)/sdc_radlen
             drift = drift + sdc_cath_thick;
             project(drift);
-            radw = sdc_wire_thick / sdc_wire_radlen;
-            musc(radw);
+            musc(kLDc1Wire + o);
             double tmpran1, tmpran2;
             if (a.wcs_flag) {
                 tmpran1 = rng.gauss1(nsig_max);   // gaussian, truncated at 99 sigma
@@ -197,8 +109,7 @@ int McSos::mcSosHut(optics::DecayState& d, McSosArgs& a, double zinit, IRandom& 
                 ydc[k] = 0.f;
             }
             drift = 0.5 * sdc_thick;
-            radw = drift / sdc_radlen;
-            musc(radw);
+            musc(kLDc1GasB + o);
             drift = drift + sdc_wire_thick;
             project(drift);
         }
@@ -209,22 +120,19 @@ int McSos::mcSosHut(optics::DecayState& d, McSosArgs& a, double zinit, IRandom& 
         t.ys > (sdc_1_left - sdc_1y_offset) || t.ys < (sdc_1_right - sdc_1y_offset)) {
         return stop(kDc1);
     }
-    radw = sdc_cath_thick / sdc_cath_radlen;
-    musc(radw);
+    musc(kLDc1CloseCath);
 
     // at last cathode foil of first drift chamber set, drift to next (l.347-350)
     drift = sdc_2_zpos - sdc_1_zpos - sdc_nr_plan * sdc_del_plane;
-    radw = drift / sair_radlen;
     project(drift);
-    muscExt(radw, drift);
+    muscExt(kLAirDc1Dc2, drift);
 
     chamber(2);
     if (t.xs > (sdc_2_bot - sdc_2x_offset) || t.xs < (sdc_2_top - sdc_2x_offset) ||
         t.ys > (sdc_2_left - sdc_2y_offset) || t.ys < (sdc_2_right - sdc_2y_offset)) {
         return stop(kDc2);
     }
-    radw = sdc_cath_thick / sdc_cath_radlen;
-    musc(radw);
+    musc(kLDc2CloseCath);
 
     // fit track to give focal plane values, use LFIT from GENLIB (mc_sos_hut.f:399-414)
     for (int jchamber = 1; jchamber <= sdc_nr_cham; ++jchamber) {
@@ -253,71 +161,56 @@ int McSos::mcSosHut(optics::DecayState& d, McSosArgs& a, double zinit, IRandom& 
 
     // at last cathode foil of second drift chamber set, drift to hodoscopes (l.418-427)
     drift = sscin_1y_zpos - sdc_2_zpos - 0.5 * sdc_nr_plan * sdc_del_plane;
-    radw = drift / sair_radlen;
     project(drift);
-    muscExt(radw, drift);
+    muscExt(kLAirDc2S1y, drift);
     if (inHodo1(t)) scincount = scincount + 1;
-    radw = sscin_1y_thick / sscin_radlen;
-    musc(radw);
+    musc(kLS1y);
 
     drift = sscin_1x_zpos - sscin_1y_zpos;
-    radw = drift / sair_radlen;
     project(drift);
-    muscExt(radw, drift);
+    muscExt(kLAirS1yS1x, drift);
     if (inHodo1(t)) scincount = scincount + 1;
-    radw = sscin_1x_thick / sscin_radlen;
-    musc(radw);
+    musc(kLS1x);
 
     // finished first hodoscope, drift to cherenkov (l.442-464)
     drift = scer_zentrance - sscin_1x_zpos;
-    radw = drift / sair_radlen;
     project(drift);
-    muscExt(radw, drift);
+    muscExt(kLAirS1xCer, drift);
 
-    radw = scer_entr_thick / scer_entr_radlen;
-    musc(radw);
+    musc(kLCerEntr);
 
     drift = scer_zmirror - scer_zentrance;
-    radw = drift / scer_radlen;
     project(drift);
-    muscExt(radw, drift);
+    muscExt(kLCerGasEntrMirror, drift);
 
-    radw = scer_mir_thick / scer_mir_radlen;
-    musc(radw);
+    musc(kLCerMirror);
 
     drift = scer_zexit - scer_zmirror;
-    radw = drift / scer_radlen;
     project(drift);
-    muscExt(radw, drift);
+    muscExt(kLCerGasMirrorExit, drift);
 
-    radw = scer_exit_thick / scer_exit_radlen;
-    musc(radw);
+    musc(kLCerExit);
 
     // drift to second hodoscope (l.468-488)
     drift = sscin_2y_zpos - scer_zexit;
-    radw = drift / sair_radlen;
     project(drift);
-    muscExt(radw, drift);
+    muscExt(kLAirCerS2y, drift);
     if (inHodo2(t)) scincount = scincount + 1;
-    radw = sscin_2y_thick / sscin_radlen;
-    musc(radw);
+    musc(kLS2y);
 
     drift = sscin_2x_zpos - sscin_2y_zpos;
-    radw = drift / sair_radlen;
     project(drift);
-    muscExt(radw, drift);
+    muscExt(kLAirS2yS2x, drift);
     if (inHodo2(t)) scincount = scincount + 1;
-    radw = sscin_2x_thick / sscin_radlen;
-    musc(radw);
+    musc(kLS2x);
 
     // Test on scintillator trigger (DJG 8/18/98)
     if (scincount < scintrig) return stop(kScin);
 
     // Drift to back of calorimeter (so that pathlen is calculated to the back of the spectrometer), l.500-503.
     drift = scal_4ta_zpos - sscin_2x_zpos;
-    radw = drift / sair_radlen;
     project(drift);
-    muscExt(radw, drift);
+    muscExt(kLAirS2xCal, drift);
 
     // FORTRAN-QUIRK(D-061 F7): the calorimeter aperture cut (l.519-525) and the fiducial cut on the fitted track
     // (l.535-539) are commented out, so sSTOP_cal is never incremented; xcal/ycal (l.533-534) are computed but unused.

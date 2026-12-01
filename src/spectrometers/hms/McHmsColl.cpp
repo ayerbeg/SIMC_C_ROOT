@@ -102,7 +102,7 @@ bool McHms::mcHmsColl(optics::DecayState& d, double p_spec, double& pathlen, IRa
     constexpr double coll_dens = 17.0;
     constexpr double zcoll = 69.45;
     constexpr double acoll = 171.56797;
-    constexpr double coll_radl = 0.41753;
+    // coll_radl = 0.41753 (mc_hms_coll.f:40): in the layer table, HmsLayers.cpp (row hms.collimator)
 
     optics::Track& t = track_;
     double& m2 = d.m2;
@@ -165,7 +165,8 @@ bool McHms::mcHmsColl(optics::DecayState& d, double p_spec, double& pathlen, IRa
             // (typeflag 1, 1 gauss1) are called whatever ms_flag / mc_smear say, so the collimator scatters and
             // straggles even with mc_smear = 0. Question: is the collimator scattering intended physics (it is the
             // purpose of the stepping) or should it follow ms_flag? Kept in both modes.
-            const double coll_radw = thick / coll_radl;
+            // task MSC.1: coll_radw = thick/coll_radl through the layer table (HmsLayers.cpp: the same coll_radl)
+            const double coll_radw = layers_.radw(kLColl, thick);
             mat_.musc(m2, p, coll_radw, t.dydzs, t.dxdzs, rng);
             epart = std::sqrt(p * p + m2);
             eloss = mat_.energyLoss(thick, coll_dens, zcoll, acoll, epart, std::sqrt(m2), 1, rng);

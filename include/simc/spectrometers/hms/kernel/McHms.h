@@ -58,7 +58,9 @@
 #include <memory>
 #include <string>
 
+#include "simc/material/Layer.h"
 #include "simc/material/SimcMaterial.h"
+#include "simc/spectrometers/hms/kernel/HmsLayers.h"
 #include "simc/optics/CosyEngine.h"
 
 namespace simc {
@@ -243,6 +245,12 @@ public:
     void setSaveCollSuccess(double v) { saveCollSuccess_ = v; }
     /// @return the material model (owned by the kernel).
     material::SimcMaterial& materialModel() { return mat_; }
+    /// Task MSC.1: the scattering layers (HmsLayers.h) with their current thickness/radiation length; the hut and the
+    /// collimator take every X/X0 from here.
+    /// @return the layer stack (modifiable: detector-configuration overrides).
+    material::LayerStack& layers() { return layers_; }
+    /// @return the layer stack.
+    const material::LayerStack& layers() const { return layers_; }
 
 private:
     int body(McHmsArgs& a, optics::DecayState& d, IRandom& rng, McHmsDetail& det);
@@ -258,6 +266,7 @@ private:
 
     std::shared_ptr<optics::CosyEngine> eng_;   ///< shared on purpose: several spectrometers may use one engine
     material::SimcMaterial mat_;
+    material::LayerStack layers_;   ///< task MSC.1: X/X0 of every layer (HmsLayers.h)
     HmsCounters cnt_;
     optics::Track track_;
     std::string matrixDir_;

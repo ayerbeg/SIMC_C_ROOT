@@ -32,7 +32,7 @@ constexpr double hdc_exit_radlen = 28.7;
 constexpr double hdc_exit_thick = 0.001 * 2.54;
 // hodoscopes
 constexpr double hscin_radlen = 42.4;
-// heavy-gas Cherenkov (1)
+// noble-gas Cherenkov (hcer_1: before the drift chambers; "Ar/neo Cherenkov", hut.inc:62-75)
 constexpr double hcer_entr_radlen = 19.63;
 constexpr double hcer_entr_thick = 0.002 * 2.54;
 constexpr double hcer_1_radlen = 11700.0;
@@ -40,7 +40,7 @@ constexpr double hcer_mirglass_radlen = 12.29;
 constexpr double hcer_mirglass_thick = 0.3;
 constexpr double hcer_exit_radlen = 19.63;
 constexpr double hcer_exit_thick = 0.002 * 2.54;
-// noble-gas Cherenkov (2)
+// heavy-gas Cherenkov (hcer_2: after S1; hut.inc:80-110)
 constexpr double hcer_2_entr_radlen = 8.90;
 constexpr double hcer_2_entr_thick = 0.040 * 2.54;
 constexpr double hcer_2_radlen = 1202.5;
