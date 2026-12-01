@@ -53,7 +53,7 @@ Rows per type and release:
 | D-003 | feature | Inputs: the legacy `.inp` files are read with the same rules, JSON input files are accepted as well, and `inp2json` converts one into the other. | new | JSON inputs; tool `inp2json` | P1.3, 2026-09-29, `11086e0` |
 | DEV outputs | output | Every run also writes `<run>.summary.json`/`.summary.txt` (machine-readable run summary) and `<run>.gen.root` (the generated and accepted distributions as ROOT histograms); no `.bin` file is written. | new | new output files `.summary.json`, `.summary.txt`, `.gen.root` | P1.4, 2026-09-29, `67b7a5c` |
 | D-002 | default | The default random-number generator is `mt64` (std::mt19937_64), seeded from `random_seed`; `random_state_file` is not used. | both | for the same seed the events differ from a Fortran run; the distributions agree statistically | P3.1, 2026-09-30, `58cbf59` |
-| DEV phsp SIDIS | input | Phase-space mode (`doing_phsp`) together with SIDIS (`doing_semi`) is refused. | both | exit status 3 with a message (Fortran: SIDIS generation with every kaon weight 0) | P4.1, 2026-10-01, `52e507b` |
+| DEV phsp SIDIS | input | Phase-space mode (`doing_phsp`) together with SIDIS (`doing_semi`) is refused. | both | exit status 3 with a message (Fortran: SIDIS generation with σ = 1; kaon weights 0 without decay) | P4.1, 2026-10-01, `52e507b` |
 | D-005 | default | A STOP ends the run with exit status 3 (Fortran: 0); a refused input gives exit status 2 (D-039). | both | shell exit status | P7.2, 2026-10-01, `e760cc8` |
 | P7.2 CLI | feature | Command-line options override the input without editing it: `--seed`, `--ngen`, `-o`, `--run-name`, `--pipeline`. | new | CLI options | P7.2, 2026-10-01, `e760cc8` |
 | D-031 | compat | Clear Fortran bugs are corrected by default; `--fortran-compat` (JSON `run.fortran_compat`) restores the Fortran behaviour bit for bit. The run log states the mode. | new | CLI `--fortran-compat`, JSON `run.fortran_compat` | P7.5, 2026-10-04, `65b9834` |
@@ -111,8 +111,8 @@ Rows per type and release:
 | D-051 F12 | fix | π0 SIDIS runs get their own `.hist` title. | default | `.hist` header | P12.2, 2026-10-22, `c24b9e2` |
 | D-051 F14 | fix | Kaon SIDIS on A ≥ 3 completes with the A(e,e'k)X title (Fortran: STOP after the event loop). | default | complete `.hist` instead of a truncated one | P12.2, 2026-10-22, `c24b9e2` |
 | D-057 F6 | fix | The rho cross section uses the Fermi energy of the generation and does not overwrite it. | default | D/³He rho weights | P13.1, 2026-10-26, `7ac60d1` |
-| D-057 F3 | fix | The rho generation stores a mass squared where a mass squared is expected. | default | none observable | P13.1, 2026-10-26, `7ac60d1` |
-| DEV P13.1 rho | input | `doing_rho` together with another reaction flag (or with `doing_pizero`) is refused. | both | exit status 2 with a message | P13.1, 2026-10-26, `17eeb13` |
+| D-057 F3 | fix | The rho generation sets the final hadron mass² variable to a mass² (Fortran: to the mass). | default | none observable | P13.1, 2026-10-26, `7ac60d1` |
+| DEV P13.1 rho | input | `doing_rho` together with another reaction flag (pion, kaon, Delta, SIDIS) is refused. | both | exit status 2 with a message | P13.1, 2026-10-26, `17eeb13` |
 | D-057 F9 | fix | The yptar sign of far-side rho decay pions in beam-left arms is corrected. | default | only tries outside the acceptance | P13.1, 2026-10-29, `ca8eab9` |
 | D-057 F20 | fix | A NaN rho cross section is set to 0. | default | edge cases only | P13.1, 2026-10-29, `ca8eab9` |
 | D-057 F21 | fix | The rho-decay acos argument is clamped to [−1, 1] (Fortran: NaN pion accepted). | default | about 1 event per 1e5 no longer carries NaN columns | P13.1, 2026-10-29, `ca8eab9` |
