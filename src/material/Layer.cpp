@@ -44,6 +44,18 @@ bool LayerStack::anyOverride() const {
     return false;
 }
 
+int ApplyOverrides(LayerStack& s, const std::vector<LayerOverride>& v) {
+    int n = 0;
+    for (const auto& o : v) {
+        const int i = s.table().find(o.id);
+        if (i < 0) continue;
+        if (o.set_thickness) s.setThickness(i, o.thickness_cm);
+        if (o.set_radlen) s.setRadlen(i, o.radlen_cm);
+        ++n;
+    }
+    return n;
+}
+
 const char* LayerKindName(LayerKind k) {
     switch (k) {
         case LayerKind::Thin: return "thin";

@@ -13,6 +13,8 @@ set(SIMC_FORTRAN_DIFF_ITEMS
     D011_D018_report_formats
     D014_deforest_cos_phi_warning
     D015_rotate_raddeg
+    D015_F7_hms_cherenkov_gas
+    D092_ytar_truth_sign
     D017_extreme_trip_hadron_angle
     D021_hms_coll_slit_counters
     D028_spectrometer_angles_nan

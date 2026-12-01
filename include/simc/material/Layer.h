@@ -25,6 +25,8 @@
 #include <string>
 #include <vector>
 
+#include "simc/core/DetectorOptions.h"
+
 namespace simc {
 namespace material {
 
@@ -145,6 +147,12 @@ private:
     LayerTable t_{"", nullptr, 0};
     std::vector<LayerState> s_;
 };
+
+/// Apply the overrides of `v` whose id belongs to the stack's table (other ids are ignored: they belong to another
+/// arm). Task MSC.1c: "detectors" keys (gas choices, expert per-layer thickness/X0).
+/// @param s the stack. @param v the resolved overrides (RunSetup::detectors.layers).
+/// @return the number of overrides applied.
+int ApplyOverrides(LayerStack& s, const std::vector<LayerOverride>& v);
 
 /// @return a printable name of a kind ("thin", "thick", "collimator_step", "target_window").
 /// @param k the kind.

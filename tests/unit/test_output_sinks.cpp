@@ -179,6 +179,8 @@ int main(int argc, char** argv) {
     {
         RunSetup s2 = setup;
         s2.params.electron_arm = 1;
+        s2.params.hadron_arm = 5;   // a real pair (one arm on each side; MSC.1c (i): the same-side HMS/HMS pair takes
+                                    // the arm's own sign in the default mode, fortran_diff_D092_ytar_truth_sign)
         std::array<double, kEepNtupleSize> ntu{};
         synthetic(3, m, v, o, r);
         FillEepNtuple(s2, m, v, o, r, ntu);

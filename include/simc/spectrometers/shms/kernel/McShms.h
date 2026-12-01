@@ -274,6 +274,11 @@ public:
     /// collimator energy loss go through it. The SIMC model is required for fortran_compat.
     /// @param m the model (owned; not null).
     void setMaterialModel(std::unique_ptr<IMaterialModel> m);
+    /// Task MSC.1c (iii): the slot of the noble-gas Cherenkov (mc_shms.f:257-258 hard-wire cer_flag = .true.,
+    /// vac_flag = .false.: ShmsNgcMode::Ngc, the default). HeliumBag / Vacuum run the Fortran branches that SIMC never
+    /// reaches (mc_shms_hut.f:122-151, mc_shms.f:1037-1047).
+    /// @param m the slot.
+    void setNgcMode(ShmsNgcMode m) { ngcMode_ = m; }
     /// Task MSC.1: the scattering layers (ShmsLayers.h) with their current thickness/radiation length; the hut and the
     /// collimator take every X/X0 from here.
     /// @return the layer stack (modifiable: detector-configuration overrides).
@@ -309,6 +314,7 @@ private:
     bool useSieve_{false}, use2Sieve_{false}, useColl_{true}, skipHb_{false};
     // COMMON /hutflag/ cer_flag, vac_flag: mc_shms.f:257-258 sets .true./.false. on every call.
     bool cerFlag_{true}, vacFlag_{false};
+    ShmsNgcMode ngcMode_{ShmsNgcMode::Ngc};   ///< MSC.1c (iii): what mc_shms sets cer_flag / vac_flag to
     optics::TransportTrace* transportTrace_{nullptr};
     optics::CollTrace* collTrace_{nullptr};
     double saveCollSuccess_{0};

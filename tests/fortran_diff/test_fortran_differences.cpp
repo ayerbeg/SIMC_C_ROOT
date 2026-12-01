@@ -2059,6 +2059,109 @@ int testUpstreamLayoutKaonPi0Field() {
     return 0;
 }
 
+// MSC.1c (ii), D-015 F7 re-classified D-093: mc_hms_hut.f:523-529 scatter the HMS Cherenkov exit foil at the mirror
+// AND at the exit and skip the 35 cm of gas between them. Corrected (McHms::setCherenkovGasCorrection, set by the "hms"
+// plug-in unless fortran_compat or corrections.hms_cherenkov_gas = false): musc_ext of the gas, the foil once.
+struct CountingRandom : IRandom {
+    explicit CountingRandom(std::uint64_t s) : r(s) {}
+    std::string name() const override { return "counting"; }
+    void configure(const Json&, const SimcParameters&) override {}
+    void init(const StageContext&) override {}
+    double uniform() override { ++nu; return r.uniform(); }
+    double gauss1(double n) override { ++ng; return r.gauss1(n); }
+    void seed(std::uint64_t s) override { r.seed(s); }
+    Mt64Random r;
+    long nu{0}, ng{0};
+};
+int testHmsCherenkovGas() {
+    const double me2 = constants::Me * constants::Me;
+    hms::McHms off, on;
+    std::ostringstream log;
+    off.setLog(&log);
+    on.setLog(&log);
+    on.setCherenkovGasCorrection(true);
+    expect(!off.cherenkovGasCorrection(), "the kernel default is the Fortran (L1 tests, fortran_compat)");
+    Mt64Random geo(11);
+    long nBoth = 0, nCer = 0, extra2 = 0, fpSame = 0, okOff = 0, okOn = 0;
+    for (int i = 0; i < 4000; ++i) {
+        hms::McHmsArgs a;
+        a.p_spec = 2000.;
+        a.dpp = (geo.uniform() - 0.5) * 16.;
+        a.dxdz = (geo.uniform() - 0.5) * 0.12;
+        a.dydz = (geo.uniform() - 0.5) * 0.06;
+        a.m2 = me2;
+        a.ms_flag = true;
+        a.wcs_flag = true;
+        hms::McHmsArgs b = a;
+        CountingRandom r1(1000 + i), r2(1000 + i);
+        const hms::McHmsDetail d1 = off.mcHms(a, r1);
+        const hms::McHmsDetail d2 = on.mcHms(b, r2);
+        if (a.ok_spec) ++okOff;
+        if (b.ok_spec) ++okOn;
+        // both reach the scintillator trigger test after the Cherenkov: the corrected one draws 2 more gauss1
+        // (musc_ext 4 instead of the extra musc 2) and nothing else differs before it
+        if (d1.fit_done && d2.fit_done) {
+            ++nBoth;
+            if (a.x_fp == b.x_fp && a.dx_fp == b.dx_fp && a.y_fp == b.y_fp && a.dy_fp == b.dy_fp) ++fpSame;
+            if (d1.stop_code == 0 && d2.stop_code == 0) {
+                ++nCer;
+                if (r2.ng == r1.ng + 2 && r2.nu == r1.nu) ++extra2;
+            }
+        }
+    }
+    std::printf("  rays with a fit %ld (identical focal plane %ld); successes Fortran %ld, corrected %ld; +2 gauss1 in "
+                "%ld of %ld successes\n", nBoth, fpSame, okOff, okOn, extra2, nCer);
+    expect(nBoth > 1000 && fpSame == nBoth, "the focal plane (fitted before the Cherenkov) is identical");
+    expect(nCer > 500 && extra2 == nCer, "corrected: exactly 2 more gauss1 per ray through the Cherenkov");
+    expect(std::abs(okOn - okOff) < 0.02 * okOff, "acceptance changes only at the edges after the drift chambers");
+    return 0;
+}
+
+// MSC.1c (i), D-092: the true y_tar columns (ntu 12 hsytari, ntu 24 ssytari) take their sign from the column in the
+// Fortran (results_write.f:77/99); corrected: from the side of the arm that fills them. Identical for a pair with one
+// arm on each side; different for two arms on the same side.
+int testYtarTruthSign() {
+    MainEvent main;
+    Event vertex, orig, recon;
+    main.target.z = 2.0;
+    for (const auto& pair : std::vector<std::pair<int, int>>{{1, 5}, {5, 1}, {1, 2}, {3, 4}, {4, 3}, {1, 8}, {1, 1}, {5, 2}}) {
+        for (TreeLayout layout : {TreeLayout::Upstream, TreeLayout::Legacy}) {
+            RunSetup s;
+            s.tree_layout = layout;
+            s.flags.doing_hyd_elast = true;
+            s.params.electron_arm = pair.first;
+            s.params.hadron_arm = pair.second;
+            s.e_sin_th = 0.25;
+            s.p_sin_th = 0.5;
+            double v[3][2];
+            int k = 0;
+            for (int mode : {0, 1, 2}) {   // compat, corrected, corrected with the key off
+                s.fortran_compat = mode == 0;
+                s.detectors.ytar_truth_sign_from_arm = mode != 2;
+                std::vector<double> ntu(NtupleColumnsFor(s).size(), 0.0);
+                FillNtuple(s, main, vertex, orig, recon, ntu);
+                v[k][0] = ntu[11];
+                v[k][1] = ntu[23];
+                ++k;
+            }
+            const bool eRight = IsBeamRight(*SpectrometerFromCode(pair.first));
+            const bool hRight = IsBeamRight(*SpectrometerFromCode(pair.second));
+            const double eTrue = (eRight ? 1. : -1.) * 2.0 * 0.25, hTrue = (hRight ? 1. : -1.) * 2.0 * 0.5;
+            const double hs = eRight ? eTrue : hTrue, ss = eRight ? hTrue : eTrue;   // corrected: own side
+            const std::string what = "e" + std::to_string(pair.first) + "/h" + std::to_string(pair.second) +
+                                     (layout == TreeLayout::Upstream ? " upstream" : " legacy");
+            expect(v[1][0] == hs && v[1][1] == ss, what + ": corrected sign from the arm's side");
+            expect(v[2][0] == v[0][0] && v[2][1] == v[0][1], what + ": key off = the Fortran");
+            expect(v[0][0] == std::fabs(v[0][0]) && v[0][1] == -std::fabs(v[0][1]), what + ": Fortran + in hs, - in ss");
+            if (eRight != hRight)
+                expect(v[1][0] == v[0][0] && v[1][1] == v[0][1], what + ": opposite sides: identical in both modes");
+            else
+                expect(v[1][0] != v[0][0] || v[1][1] != v[0][1], what + ": same side: the modes differ");
+        }
+    }
+    return 0;
+}
+
 const std::map<std::string, std::function<int()>>& items() {
     static const std::map<std::string, std::function<int()>> m = {
         {"D032_spectrometer_id", testSpectrometerId},
@@ -2072,6 +2175,8 @@ const std::map<std::string, std::function<int()>>& items() {
         {"D014_deforest_cos_phi_warning", testDeForestWarning},
         {"D028_spectrometer_angles_nan", testSpectrometerAngles},
         {"D015_rotate_raddeg", testRotateRaddeg},
+        {"D015_F7_hms_cherenkov_gas", testHmsCherenkovGas},
+        {"D092_ytar_truth_sign", testYtarTruthSign},
         {"D021_hms_coll_slit_counters", testHmsCollSlitCounters},
         {"D006_kaon_decay_mass", testKaonDecayMass},
         {"D011_D018_report_formats", testReportFormats},

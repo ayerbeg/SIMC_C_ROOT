@@ -36,6 +36,10 @@ void HmsSpectrometer::init(const StageContext& ctx) {
     // task MSC.1: the material model of the hut/collimator scattering ("materials": {"model"}; default: the kernel's
     // own SimcMaterial)
     if (auto m = material::MakeSpectrometerMaterialModel(ctx.setup)) k_->setMaterialModel(std::move(m));
+    // task MSC.1c: detector-configuration keys (gas choices, per-layer overrides; both modes) and the HMS Cherenkov
+    // correction (default mode only, corrections.hms_cherenkov_gas)
+    material::ApplyOverrides(k_->layers(), ctx.setup.detectors.layers);
+    k_->setCherenkovGasCorrection(!ctx.setup.fortran_compat && ctx.setup.detectors.hms_cherenkov_gas);
     k_->loadMaps();
 }
 

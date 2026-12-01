@@ -22,9 +22,10 @@
 // hs*/ss* columns (H.gtr.dp, P.dc.x_fp, L.gold.dp, ...; output/HcanaNames.h). alias (default) = TTree aliases,
 // branches = real Double_t branches after the SIMC columns (for uproot/RDataFrame), simc = none. The SIMC columns are
 // the same in every mode. The CLI option wins over the JSON.
-// --settings FILE (task MSC.1): a JSON file with the section "materials" ({"model": "simc"}), read after the input's
-// own sections of the same name (a JSON input may carry them at the top level); the material model of the target and
-// the spectrometers (include/simc/driver/DetectorConfig.h). --fortran-compat requires the model "simc".
+// --settings FILE (task MSC.1): a JSON file with the sections "materials" ({"model": "simc"}), "detectors" (gas and
+// pressure of the Cherenkovs, SHMS NGC slot, per-layer overrides) and "corrections" (MSC.1c default-mode switches), read
+// after the input's own sections of the same names (a JSON input may carry them at the top level)
+// (include/simc/driver/DetectorConfig.h). --fortran-compat requires the model "simc" and ignores "corrections".
 // --print-data-dir prints the default data directory (include/simc/core/DataPath.h: env SIMC_DATA_DIR, the installed
 // package's, <exe>/../share/simc/data, or the source tree) and exits.
 // --pipeline FILE merges a pipeline JSON (either the section itself or {"pipeline": {...}}) over the input's.
@@ -70,8 +71,8 @@ void usage() {
                  "  --tree-layout L   tree h10 column layout: upstream (default, upstream SIMC 59ccdf6) or legacy (SIMC 294f662)\n"
                  "  --tree-names N    hcana-style names of the hs*/ss* columns (H.gtr.dp, P.dc.x_fp, ...): alias (default,\n"
                  "                    TTree aliases), branches (real Double_t branches, for uproot/RDataFrame) or simc (none)\n"
-                 "  --settings FILE   JSON with the section \"materials\" (material model), read after the\n"
-                 "                    input's own (docs: user manual, inputs)\n"
+                 "  --settings FILE   JSON with the sections \"materials\", \"detectors\", \"corrections\" (material\n"
+                 "                    model, detector configuration, MSC.1 corrections), read after the input's own\n"
                  "  --print-data-dir  print the default data directory (env SIMC_DATA_DIR overrides it) and exit\n";
 }
 
@@ -202,7 +203,7 @@ int CommandLineMain(int argc, char** argv) {
         }
         for (const auto& w : warnings) std::cerr << "simc++: warning: " << w << "\n";
         if (j.contains("pipeline")) pipeline = j["pipeline"];
-        {   // task MSC.1: "materials" at the top level of the JSON input
+        {   // task MSC.1: "materials", "detectors", "corrections" at the top level of the JSON input
             std::string err;
             if (!ParseDetectorOptions(j, opt.detectors, err)) {
                 std::cerr << "simc++: input error: " << input << ": " << err << "\n";
@@ -277,7 +278,7 @@ int CommandLineMain(int argc, char** argv) {
         const Json& sec = j.contains("pipeline") ? j["pipeline"] : j;
         for (auto it = sec.begin(); it != sec.end(); ++it) pipeline[it.key()] = it.value();
     }
-    // --- 3b. task MSC.1: --settings FILE ("materials"), over the input's
+    // --- 3b. task MSC.1: --settings FILE ("materials", "detectors", "corrections"), over the input's
     if (!settingsFile.empty()) {
         Json j;
         if (!readJson(settingsFile, j)) { std::cerr << "simc++: cannot read " << settingsFile << "\n"; return 2; }

@@ -43,6 +43,9 @@ void ShmsSpectrometer::init(const StageContext& ctx) {
     // task MSC.1: the material model of the hut/collimator scattering ("materials": {"model"}; default: the kernel's
     // own SimcMaterial)
     if (auto m = material::MakeSpectrometerMaterialModel(ctx.setup)) k_->setMaterialModel(std::move(m));
+    // task MSC.1c: detector-configuration keys (gas choices, per-layer overrides; both modes)
+    material::ApplyOverrides(k_->layers(), ctx.setup.detectors.layers);
+    k_->setNgcMode(ctx.setup.detectors.shms_ngc_mode);   // mc_shms.f:257-258 cer_flag / vac_flag
     k_->loadMaps(Code(SpectrometerId::SHMS));
 }
 

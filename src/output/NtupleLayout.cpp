@@ -99,6 +99,21 @@ bool UsesEepLayout(const ReactionFlags& f) {
 }
 
 namespace {
+/// The sign of the true y_tar column of an arm (ntu 12 hsytari / ntu 24 ssytari). The Fortran (results_write.f:77/99,
+/// 59ccdf6: :76/88 and :105/117) ties it to the COLUMN: +z sin(th) in hs (beam-right side), -z sin(th) in ss.
+/// MSC.1c (i), D-092/D-093 (key corrections.ytar_truth_sign_from_arm, default mode only): the sign of the arm's OWN
+/// side (beam right +, beam left -). The same for every real pair (one arm on each side: HMS/SHMS, HMS/SOS,
+/// HRS-R/HRS-L, HMS/calorimeter SHMS side); it differs only for two arms on the same side. (+-1) * z is exact, so the
+/// value is bit-for-bit the Fortran one whenever the signs agree. An arm code outside the table keeps the column sign.
+/// @param s the run set-up. @param arm the arm code that fills the column. @param columnSign the Fortran sign.
+/// @return +1 or -1.
+double TrueYtarSign(const RunSetup& s, int arm, double columnSign) {
+    if (s.fortran_compat || !s.detectors.ytar_truth_sign_from_arm) return columnSign;
+    const std::optional<SpectrometerId> id = SpectrometerFromCode(arm);
+    if (!id) return columnSign;
+    return IsBeamRight(*id) ? 1. : -1.;
+}
+
 /// results_write.f:64-117: columns 1-24 (right-side "hs", left-side "ss" arm). Unknown arm: untouched.
 ArmSide FillArms(const RunSetup& s, const MainEvent& main, const Event& orig, const Event& recon, double* ntu) {
     const ArmSide side = ElectronArmSide(s.params.electron_arm);
@@ -117,11 +132,11 @@ ArmSide FillArms(const RunSetup& s, const MainEvent& main, const Event& orig, co
         ntu[off + 11] = ytari;
     };
     if (side == ArmSide::ElectronRight) {          // results_write.f:64-88
-        fillArm(0, recon.e, main.FP.e, orig.e, main.target.z * s.e_sin_th);
-        fillArm(12, recon.p, main.FP.p, orig.p, -main.target.z * s.p_sin_th);
+        fillArm(0, recon.e, main.FP.e, orig.e, TrueYtarSign(s, s.params.electron_arm, +1.) * main.target.z * s.e_sin_th);
+        fillArm(12, recon.p, main.FP.p, orig.p, TrueYtarSign(s, s.params.hadron_arm, -1.) * main.target.z * s.p_sin_th);
     } else if (side == ArmSide::ElectronLeft) {    // results_write.f:89-117
-        fillArm(0, recon.p, main.FP.p, orig.p, main.target.z * s.p_sin_th);
-        fillArm(12, recon.e, main.FP.e, orig.e, -main.target.z * s.e_sin_th);
+        fillArm(0, recon.p, main.FP.p, orig.p, TrueYtarSign(s, s.params.hadron_arm, +1.) * main.target.z * s.p_sin_th);
+        fillArm(12, recon.e, main.FP.e, orig.e, TrueYtarSign(s, s.params.electron_arm, -1.) * main.target.z * s.e_sin_th);
     }
     // results_write.f:121-129
     ntu[24] = recon.q / units::kMeVPerGeV;
@@ -542,11 +557,11 @@ bool FillEepNtuple(const RunSetup& s, const MainEvent& main, const Event& /*vert
         ntu[off + 11] = ytari;
     };
     if (side == ArmSide::ElectronRight) {          // results_write.f:64-88
-        fillArm(0, recon.e, main.FP.e, orig.e, main.target.z * s.e_sin_th);
-        fillArm(12, recon.p, main.FP.p, orig.p, -main.target.z * s.p_sin_th);
+        fillArm(0, recon.e, main.FP.e, orig.e, TrueYtarSign(s, s.params.electron_arm, +1.) * main.target.z * s.e_sin_th);
+        fillArm(12, recon.p, main.FP.p, orig.p, TrueYtarSign(s, s.params.hadron_arm, -1.) * main.target.z * s.p_sin_th);
     } else if (side == ArmSide::ElectronLeft) {    // results_write.f:89-117
-        fillArm(0, recon.p, main.FP.p, orig.p, main.target.z * s.p_sin_th);
-        fillArm(12, recon.e, main.FP.e, orig.e, -main.target.z * s.e_sin_th);
+        fillArm(0, recon.p, main.FP.p, orig.p, TrueYtarSign(s, s.params.hadron_arm, +1.) * main.target.z * s.p_sin_th);
+        fillArm(12, recon.e, main.FP.e, orig.e, TrueYtarSign(s, s.params.electron_arm, -1.) * main.target.z * s.e_sin_th);
     }
     ntu[24] = recon.q / units::kMeVPerGeV;
     ntu[25] = recon.nu / units::kMeVPerGeV;

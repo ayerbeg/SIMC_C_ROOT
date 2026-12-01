@@ -195,11 +195,20 @@ int McHms::mcHmsHut(optics::DecayState& d, McHmsArgs& a, double zinit, IRandom& 
 
     musc(kLCerMirror);
 
-    // FORTRAN-DIFF-CANDIDATE(D-015 F7): mc_hms_hut.f:523-529 apply the exit-foil scattering before the drift from the
-    // mirror to the exit AND again after it. Question: double counting, or a second foil?
+    // FORTRAN-BUG(D-015 F7, re-classified D-093): original Fortran mc_hms_hut.f:523-529: `drift = hcer_zexit -
+    // hcer_zmirror; radw = hcer_exit_thick/hcer_exit_radlen; call musc(...); call project(...)`, then the exit foil
+    // again: the 35 cm of Cherenkov gas between the mirror and the exit are not scattered (3.6e-3 X0) and the exit foil
+    // (1.14e-2 X0) is scattered twice. Corrected (task MSC.1c ii, key corrections.hms_cherenkov_gas): the gap is
+    // scattered as gas like entrance -> mirror (musc_ext, hcer_radlen), the exit foil once. After the drift chambers:
+    // acceptance only (S2 hodoscope / calorimeter edges). fortran_compat keeps the Fortran.
     drift = hcer_zexit - hcer_zmirror;
-    musc(kLCerExitAtMirror);
-    project(drift);
+    if (cerGasCorr_) {
+        project(drift);
+        muscExt(kLCerGasMirrorExit, drift);
+    } else {
+        musc(kLCerExitAtMirror);
+        project(drift);
+    }
 
     musc(kLCerExit);
 

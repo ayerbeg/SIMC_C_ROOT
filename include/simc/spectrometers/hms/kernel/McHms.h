@@ -37,7 +37,9 @@
  * Fortran behaviour (see the .cpp for file:line and the marker; docs/translation/markdown/FORTRAN_DIFFERENCES.md):
  *   * the calorimeter aperture test is commented out (mc_hms_hut.f:582-588): hSTOP_cal is never incremented;
  *   * the second hodoscope planes are tested with the FIRST hodoscope limits/offsets (mc_hms_hut.f:537-551);
- *   * multiple scattering in the Cherenkov exit foil is applied twice (mc_hms_hut.f:523-529);
+ *   * multiple scattering in the Cherenkov exit foil is applied twice and the mirror -> exit gas is skipped
+ *     (mc_hms_hut.f:523-529): FORTRAN-BUG(D-015 F7, re-classified D-093), corrected by the plug-in in the default mode
+ *     (setCherenkovGasCorrection, task MSC.1c); the kernel default keeps the Fortran;
  *   * lfit ignores DC hits that are exactly 0.0 as float (see Lfit.h);
  *   * the focal-plane values are real*4 (lfit) converted back to real*8, and the recon runs on those;
  *   * FORTRAN-BUG(D-021), corrected unless fortran_compat: mc_hms_coll increments hSTOP_slit_* for every 1/20 step
@@ -249,6 +251,13 @@ public:
     /// collimator energy loss go through it. The SIMC model is required for fortran_compat.
     /// @param m the model (owned; not null).
     void setMaterialModel(std::unique_ptr<IMaterialModel> m);
+    /// Task MSC.1c (ii), D-092/D-093: true = scatter the Cherenkov mirror -> exit gas as musc_ext with hcer_radlen and
+    /// the exit foil once (default mode); false (default of the kernel, and --fortran-compat) = the Fortran
+    /// mc_hms_hut.f:523-529 (exit foil at the mirror and again at the exit, no gas).
+    /// @param b true for the correction.
+    void setCherenkovGasCorrection(bool b) { cerGasCorr_ = b; }
+    /// @return the MSC.1c (ii) switch.
+    bool cherenkovGasCorrection() const { return cerGasCorr_; }
     /// Task MSC.1: the scattering layers (HmsLayers.h) with their current thickness/radiation length; the hut and the
     /// collimator take every X/X0 from here.
     /// @return the layer stack (modifiable: detector-configuration overrides).
@@ -279,7 +288,8 @@ private:
     optics::TransportTrace* transportTrace_{nullptr};
     optics::CollTrace* collTrace_{nullptr};
     double saveCollSuccess_{0};
-    double thick_temp_{0};   ///< mc_hms_coll.f local thick_temp (static under -fno-automatic)
+    double thick_temp_{0};
+    bool cerGasCorr_{false};   ///< MSC.1c (ii): HMS Cherenkov mirror -> exit as gas (default mode only)   ///< mc_hms_coll.f local thick_temp (static under -fno-automatic)
 };
 
 /// @}

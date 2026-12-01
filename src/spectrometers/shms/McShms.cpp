@@ -134,8 +134,10 @@ void McShms::ensureRecon(int spectr) {
 // Fortran: mc_shms.f:mc_shms (l.1-1108)
 McShmsDetail McShms::mcShms(McShmsArgs& a, IRandom& rng) {
     McShmsDetail det;
-    cerFlag_ = true;    // mc_shms.f:257-258
-    vacFlag_ = false;
+    // mc_shms.f:257-258: cer_flag = .true., vac_flag = .false. (ShmsNgcMode::Ngc); task MSC.1c (iii) makes the slot a
+    // detector-configuration key ("detectors": {"shms": {"ngc": {"mode"}}})
+    cerFlag_ = (ngcMode_ == ShmsNgcMode::Ngc);
+    vacFlag_ = (ngcMode_ == ShmsNgcMode::Vacuum);
     cnt_[kStopIdSlot] = 0;   // stop_id = 0
     a.ok_spec = false;
     optics::DecayState d;
