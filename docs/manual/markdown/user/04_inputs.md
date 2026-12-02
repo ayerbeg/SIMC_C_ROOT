@@ -80,7 +80,8 @@ status 3).
 
 ## 4.2 The JSON format
 
-A SIMC++ JSON input has up to three sections:
+A SIMC++ JSON input has up to three main sections (and the optional `output`, `materials`, `detectors`,
+`corrections` of [4.2.3](#423-output) and [4.2.4](#424-materials-detectors-corrections)):
 
 ```json
 {
@@ -141,14 +142,63 @@ A command-line option wins over the JSON value. A `.inp` input runs in the defau
 Example: `"output": {"layout": "legacy", "tree_names": "branches"}`. Any other value is an input error (exit 2; on the
 command line exit 1). Neither key changes the events, the weights or any other output file.
 
-### 4.2.4 `materials`
+### 4.2.4 `materials`, `detectors`, `corrections`
+
+Three optional sections (task MSC.1) configure the material that multiple scattering acts on. They can be at the top
+level of a JSON input, or in a separate file given with `--settings FILE` (any input, also a `.inp`; a section of the
+file replaces the input's section of the same name). **Without them nothing changes**: every default is the value of
+the Fortran SIMC.
+
+```json
+{
+  "materials":   {"model": "simc"},
+  "detectors":   {
+    "hms":    {"cherenkov": {"gas": "co2", "pressure_atm": 0.5}},
+    "shms":   {"ngc": {"gas": "argon", "pressure_atm": 1.0, "mode": "ngc"},
+               "hgc": {"radlen_cm": 1202.5}},
+    "layers": {"hms.aerogel_radiator": {"thickness_cm": 0.0},
+               "hms.cherenkov_mirror": {"thickness_cm": 1.0, "radlen_cm": 400.0}}
+  },
+  "corrections": {"ytar_truth_sign_from_arm": true, "hms_cherenkov_gas": true}
+}
+```
+
+**`materials`**
 
 | key | default | meaning |
 |---|---|---|
-| `model` | `"simc"` | the multiple-scattering and energy-loss model of the target and of all spectrometers. `"simc"` = the SIMC routines (Highland formula: `musc`, `musc_ext`, `target_musc`; `enerloss_new`). It is the only model today; the key is there for future material-dependent models. `--fortran-compat` requires `"simc"`. |
+| `model` | `"simc"` | the multiple-scattering and energy-loss model of the target and of all spectrometers. `"simc"` = the SIMC routines (Highland formula, `musc`/`musc_ext`/`target_musc`/`enerloss_new`). It is the only model today; the key is there for future material-dependent models. `--fortran-compat` requires `"simc"`. |
 
-The section can be at the top level of a JSON input or in a separate JSON file given with `--settings FILE` (for any
-input, also a `.inp`); the file's section replaces the input's. An unknown model is an input error (exit 2).
+**`detectors`** (applied in both modes, also with `--fortran-compat`)
+
+| key | values | default (Fortran) | meaning |
+|---|---|---|---|
+| `hms.cherenkov` | `{"gas", "pressure_atm"}` or `{"radlen_cm"}` | Freon, 0.5 atm (X0 = 9620 cm) | gas of the HMS Cherenkov (both gas gaps). The Fortran switches it by commenting lines (mc_hms_hut.f:119-126: 0.5 atm CO2, 0.5 atm Freon, 2 atm Freon). |
+| `shms.ngc` | `{"gas", "pressure_atm"}` or `{"radlen_cm"}`, and `"mode"` | argon, 1 atm (X0 = 11700 cm), mode `"ngc"` | gas of the SHMS noble-gas Cherenkov (hut.inc:68-70). `mode`: `"ngc"` (the tank, as the Fortran), `"helium_bag"` or `"vacuum"` (the helium-bag / vacuum-pipe branches of mc_shms_hut.f:122-151, which the Fortran disables by hard-wiring `cer_flag = .true.` in mc_shms.f:257-258). |
+| `shms.hgc` | `{"gas", "pressure_atm"}` or `{"radlen_cm"}` | X0 = 1202.5 cm | gas of the SHMS heavy-gas Cherenkov (hut.inc:96-99). |
+| `layers.<id>` | `{"thickness_cm"}` and/or `{"radlen_cm"}` | the Fortran values | expert override of one layer ([6.7](06_spectrometers.md#67-scattering-layers)). `thickness_cm` ≥ 0 replaces the thickness used for X/X0 (0 removes the layer's scattering; for a gas or air gap it replaces the drift length in X/X0, the track is still projected over the geometric gap); `radlen_cm` > 0 replaces the radiation length. Positions are not changed. The Fortran has no aerogel in/out flag (the HMS aerogel layers are always scattered, mc_hms_hut.f:464-478; the SHMS hut has no aerogel): for an aerogel-out configuration set `thickness_cm` to 0 for `hms.aerogel_entrance_foil`, `hms.aerogel_radiator` and `hms.aerogel_exit_foil` (the 16 cm air box `hms.aerogel_air` is air either way). |
+
+The radiation length of a gas at pressure P is X0(P) = X0(1 atm)/P, with the 1-atm values that the Fortran comments
+imply:
+
+| `gas` | X0(1 atm) | from |
+|---|---|---|
+| `freon12` | 4810 cm | sos/mc_sos_hut.f:78-80 "Freon 12, 1 atm" = 4810; hms/mc_hms_hut.f: 0.5 atm 9620, 2 atm 2405 |
+| `co2` | 18310 cm | hms/mc_hms_hut.f, hrsr/mc_hrsr_hut.f: 0.5 atm 36620 |
+| `argon` | 11700 cm | shms/hut.inc:68-70 "for now 100% argon" (1 atm) |
+
+`gas` and `pressure_atm` go together; `radlen_cm` gives the radiation length directly. Notes on the Fortran values:
+the SHMS heavy-gas value 1202.5 cm is commented "2 atm of Freon" but equals 4810/4 (4 atm by the convention above), so
+`{"gas": "freon12", "pressure_atm": 2}` gives 2405 cm, not the default; the commented SHMS alternative "2 atm of CO2"
+(14680 cm) does not follow X0(P) = 18310/P either. An unknown key, gas or layer id is an input error (exit 2). The run
+log lists every value that was set (` SIMC++: detectors...`).
+
+**`corrections`** (default mode only; `--fortran-compat` always keeps the Fortran)
+
+| key | default | `false` gives | meaning |
+|---|---|---|---|
+| `ytar_truth_sign_from_arm` | `true` | the Fortran | the true y_tar columns (`hsytari`, `ssytari`) take their sign (+z sinθ beam right, −z sinθ beam left) from the side of the arm that fills them; the Fortran ties the sign to the column (results_write.f). The values are the same for every pair with one arm on each side of the beam (all real configurations); they differ only when both arms are on the same side. |
+| `hms_cherenkov_gas` | `true` | the Fortran | HMS Cherenkov: the 35 cm of gas between the mirror and the exit window are scattered (musc_ext with the Cherenkov gas radiation length) and the exit foil once. The Fortran (mc_hms_hut.f:523-529) skips the gas and scatters the exit foil twice. After the drift chambers: only the S2 hodoscope / calorimeter acceptance edges change. |
 
 ## 4.3 The `pipeline` section: choosing plug-ins
 
@@ -410,7 +460,9 @@ These have no `.inp` counterpart:
 | hcana/Podd names in the tree | `output.tree_names` | `--tree-names simc\|alias\|branches` | `alias` |
 | output name and directory | `run.name`, `run.output_dir` | `--run-name NAME`, `-o DIR` | input stem, `.` |
 | plug-ins, random-number generator | `pipeline` | `--pipeline FILE` | from the flags ([4.3](#43-the-pipeline-section-choosing-plug-ins)) |
-| material model (multiple scattering, energy loss) | `materials.model` | `--settings FILE` (a JSON file with the section) | `"simc"` ([4.2.4](#424-materials)) |
+| material model (multiple scattering, energy loss) | `materials.model` | `--settings FILE` (a JSON file with the sections) | `"simc"` ([4.2.4](#424-materials-detectors-corrections)) |
+| Cherenkov gases, SHMS NGC slot, per-layer thickness/X0 | `detectors` | `--settings FILE` | the Fortran values ([4.2.4](#424-materials-detectors-corrections)) |
+| MSC.1 default-mode corrections (y_tar truth sign, HMS Cherenkov gas) | `corrections` | `--settings FILE` | on (default mode); off with `--fortran-compat` |
 | event-loop threads | `pipeline.threads` | `--threads N` | 1 |
 | data directory | — | `--data-dir DIR`, env `SIMC_DATA_DIR` | [2.5](02_installation.md#25-where-the-data-files-are-found) |
 | directory of `extra_dbase_file` | — | `--infiles-dir DIR` | the main file's directory |

@@ -10,8 +10,15 @@ numerics. Code: `include/simc/driver/`, `src/driver/`, CLI `src/driver/CommandLi
 simc++ <file.inp | file.json> [-o OUTDIR] [--seed N] [--ngen N] [--pipeline overrides.json]
        [--run-name NAME] [--data-dir DIR] [--infiles-dir DIR] [--quiet] [--print-pipeline]
        [--fortran-compat] [--compat-target 59ccdf6|294f662] [--threads N] [--print-data-dir]
-       [--tree-layout upstream|legacy] [--tree-names simc|alias|branches]
+       [--tree-layout upstream|legacy] [--tree-names simc|alias|branches] [--settings FILE]
 ```
+
+* `--settings FILE` (task MSC.1): a JSON file with the sections `materials` (`{"model": "simc"}`: the material model of
+  the target and the spectrometers), `detectors` (Cherenkov gases and pressures, the SHMS NGC slot, per-layer
+  thickness/X0 overrides) and `corrections` (the MSC.1 default-mode switches `ytar_truth_sign_from_arm`,
+  `hms_cherenkov_gas`). A JSON input may carry the same sections at the top level; the file's sections are read after
+  them. Parsed by `driver::ParseDetectorOptions` into `RunOptions::detectors` → `RunSetup::detectors`. Bad keys, gases,
+  layer ids or an unknown model: exit 2; a model other than `simc` with `--fortran-compat`: exit 2. User manual §4.2.4.
 
 * `--compat-target 59ccdf6|294f662` (task U.R, D-080; JSON `"run": {"compat_target": ...}`, the option wins): the
   upstream Fortran commit that `--fortran-compat` reproduces (`RunSetup::compat_target`). `59ccdf6` (default, the

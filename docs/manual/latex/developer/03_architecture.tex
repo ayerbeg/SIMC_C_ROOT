@@ -186,8 +186,21 @@ Start-up: \code{target\allowbreak{}Init(\allowbreak{}Target\allowbreak{}Init\all
 called by \code{BuildRunSetup}; they get everything through their arguments (the provider instance is never configured).
 Plug-in: \code{hallc\_\allowbreak{}cryo} (material/\allowbreak{}HallCCryoTarget.\allowbreak{}h),\allowbreak{} which uses an \code{IMaterialModel}\simcidx{Classes and interfaces!IMaterialModel@\code{IMaterialModel}}.
 \item \textbf{\code{IMaterialModel}\simcidx{Classes and interfaces!IMaterialModel@\code{IMaterialModel}}} (stages/\allowbreak{}IMaterialModel.\allowbreak{}h): \code{energy\allowbreak{}Loss(\allowbreak{}len,\ density,\ zeff,\ aeff,\ E,\ m,\ typeflag,\ rng)},
-\code{musc(\allowbreak{}.\allowbreak{}.\allowbreak{}.\allowbreak{})}, \code{muscExt(\allowbreak{}.\allowbreak{}.\allowbreak{}.\allowbreak{})}. Plug-in \code{simc\_\allowbreak{}material} (material/\allowbreak{}SimcMaterial.\allowbreak{}h),\allowbreak{} selected inside the target's JSON
-(\code{"material"}).
+\code{musc(\allowbreak{}.\allowbreak{}.\allowbreak{}.\allowbreak{})}, \code{muscExt(\allowbreak{}.\allowbreak{}.\allowbreak{}.\allowbreak{})}, the layer-aware \code{musc\allowbreak{}Layer(\allowbreak{}layer,\ .\allowbreak{}.\allowbreak{}.\allowbreak{})}/\code{musc\allowbreak{}Ext\allowbreak{}Layer(\allowbreak{}layer,\ .\allowbreak{}.\allowbreak{}.\allowbreak{})} (they also pass the
+\code{material::\allowbreak{}Layer\allowbreak{}Spec}\simcidx{Classes and interfaces!LayerSpec@\code{LayerSpec}} of the layer: its material identity and Fortran origin), \code{target\allowbreak{}Musc(\allowbreak{}p,\ beta,\ teff,\ .\allowbreak{}.\allowbreak{}.\allowbreak{})} and
+\code{extreme\allowbreak{}Target\allowbreak{}Musc(\allowbreak{}.\allowbreak{}.\allowbreak{}.\allowbreak{})} (target.f), \code{last\allowbreak{}Energy\allowbreak{}Loss\allowbreak{}Clamped(\allowbreak{})}, \code{setLog(\allowbreak{})}. \textbf{All multiple scattering goes through
+it} (task MSC.1): the target (\code{hallc\_\allowbreak{}cryo} → \code{targetMusc}) and the spectrometer huts and collimators (each kernel
+owns an injected model, default \code{simc\_\allowbreak{}material}; \code{Mc\allowbreak{}Hms::\allowbreak{}set\allowbreak{}Material\allowbreak{}Model}\simcidx{Classes and interfaces!McHms@\code{McHms}}, ...). Plug-in \code{simc\_\allowbreak{}material}
+(material/\allowbreak{}SimcMaterial.\allowbreak{}h),\allowbreak{} chosen for the whole run by JSON \code{"materials":\ \{"model":\ "simc"\}} (or \code{-{}-{}settings\ FILE}\simcidx{Command-line options!settings@\code{-{}-{}settings}};
+the target's own \code{"material"} key still overrides it for the target). \code{-{}-{}fortran-{}compat}\simcidx{Command-line options!fortran-compat@\code{-{}-{}fortran-{}compat}} requires \code{simc}.
+\item \textbf{Scattering layers} (material/\allowbreak{}Layer.\allowbreak{}h,\allowbreak{} task MSC.1): every layer a spectrometer kernel scatters in is a row of its
+table (\code{hms::\allowbreak{}LayerTable(\allowbreak{})}\simcidx{Classes and interfaces!LayerTable@\code{LayerTable}}, ... in \code{<arm>\allowbreak{}/\allowbreak{}kernel/\allowbreak{}<Arm>\allowbreak{}Layers.\allowbreak{}h}, rows in the order the particle crosses them): id,
+Fortran file:line, material identity (\code{MaterialId}\simcidx{Classes and interfaces!MaterialId@\code{MaterialId}}, "inferred" where the Fortran does not state it), thickness and
+radiation length as the Fortran PARAMETER expressions,\allowbreak{} kind (thin \code{musc}, thick \code{musc\_\allowbreak{}ext}, collimator step), stage
+and calls per event. A kernel owns a \code{LayerStack}\simcidx{Classes and interfaces!LayerStack@\code{LayerStack}} copy and takes every X/X0 from it (\code{radw(\allowbreak{}i)} = thickness/\allowbreak{}radlen,\allowbreak{}
+\code{radw(\allowbreak{}i,\ drift)} = drift/\allowbreak{}radlen): without an override the value is bit-for-bit the Fortran \code{radw}. The target-side
+windows have descriptor tables too (material/\allowbreak{}TargetLayers.\allowbreak{}h; they are summed into \code{teff} by \code{trip\_\allowbreak{}thru\_\allowbreak{}target} and
+scattered once by \code{targetMusc}).
 \item \textbf{\code{IBeam}\simcidx{Classes and interfaces!IBeam@\code{IBeam}}} (stages/\allowbreak{}IBeam.\allowbreak{}h): \code{generate(\allowbreak{}main,\ vertex,\ rng)}: beam spread, raster, vertex x/y/z, incoming energy.
 Called first in every try by \code{reactions::\allowbreak{}generate\allowbreak{}Event}. Plug-in \code{standard} (reactions/\allowbreak{}StandardBeam.\allowbreak{}h).
 \item \textbf{\code{IReaction}\simcidx{Classes and interfaces!IReaction@\code{IReaction}}} (stages/\allowbreak{}IReaction.\allowbreak{}h): \code{generate(\allowbreak{}main,\ vertex,\ orig,\ rng)} (after the beam: generated variables,
@@ -258,18 +271,22 @@ core/\allowbreak{}DataPath.\allowbreak{}h: \code{DataRoot(\allowbreak{})} / \cod
 \code{Simc\allowbreak{}Installed\allowbreak{}Data\allowbreak{}Root.\allowbreak{}cpp}) → \code{<exe>\allowbreak{}/\allowbreak{}.\allowbreak{}.\allowbreak{}/\allowbreak{}share/\allowbreak{}simc/\allowbreak{}data} → \code{<source>\allowbreak{}/\allowbreak{}data}. \code{-{}-{}data-{}dir}\simcidx{Command-line options!data-dir@\code{-{}-{}data-{}dir}} and the stages'
 \code{data\_\allowbreak{}dir}/\code{matrix\_\allowbreak{}dir} JSON keys override it. The files are checked by md5 tests (\code{l1\_\allowbreak{}*\_\allowbreak{}data\_\allowbreak{}files}).
 
+% hand edit (MSC.1d), re-apply after md2latex --write-sources: without the page break, xelatex loops forever on the
+% first longtable below when the MSC.1 text of section 3.3 puts its start near a page bottom
+\clearpage
 \section{\texorpdfstring{Public header reference}{Public header reference}}\label{developer_manual-03u5farchitecture:39-public-header-reference}
 Every header under \code{include/\allowbreak{}simc/} (the CTest \code{docs\_\allowbreak{}dev\_\allowbreak{}manual} fails when a header is missing here). "kernel" =
 private header of a module, not installed.
 
 \subsection*{\texorpdfstring{core}{core}}\label{developer_manual-03u5farchitecture:core}
-\begin{simctable}{small}{2}{>{\raggedright\arraybackslash}p{\dimexpr 0.334\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.619\linewidth-2\tabcolsep\relax}}
+\begin{simctable}{small}{2}{>{\raggedright\arraybackslash}p{\dimexpr 0.325\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.628\linewidth-2\tabcolsep\relax}}
 \caption{core}\\%
 \toprule\rowcolor{simchead}\simcth{header} & \simcth{content} \\\midrule\endfirsthead
 \multicolumn{2}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{header} & \simcth{content} \\\midrule\endhead
 \midrule\multicolumn{2}{r@{}}{\simccontinues}\\\endfoot
 \bottomrule\endlastfoot
 \code{simc/\allowbreak{}core/\allowbreak{}Data\allowbreak{}Path.\allowbreak{}h} & default data directory (\code{DataRoot}, \code{DataDir}) \\
+\code{simc/\allowbreak{}core/\allowbreak{}Detector\allowbreak{}Options.\allowbreak{}h} & \code{DetectorOptions}\simcidx{Classes and interfaces!DetectorOptions@\code{DetectorOptions}}: material model, detector configuration and MSC.1 corrections of a run (JSON \code{materials}, \code{detectors}, \code{corrections}) \\
 \code{simc/\allowbreak{}core/\allowbreak{}Errors.\allowbreak{}h} & \code{Error}\simcidx{Classes and interfaces!Error@\code{Error}}, \code{FortranStop}\simcidx{Classes and interfaces!FortranStop@\code{FortranStop}}, \code{NotPorted}\simcidx{Classes and interfaces!NotPorted@\code{NotPorted}} \\
 \code{simc/\allowbreak{}core/\allowbreak{}Event.\allowbreak{}h} & \code{Event}\simcidx{Classes and interfaces!Event@\code{Event}}, \code{MainEvent}\simcidx{Classes and interfaces!MainEvent@\code{MainEvent}}, \code{NtupVars}\simcidx{Classes and interfaces!NtupVars@\code{NtupVars}}, \code{FermiMomentum}\simcidx{Classes and interfaces!FermiMomentum@\code{FermiMomentum}}, \code{HadronMass}\simcidx{Classes and interfaces!HadronMass@\code{HadronMass}}, \code{Generated\allowbreak{}Hadron\allowbreak{}Arm} \\
 \code{simc/\allowbreak{}core/\allowbreak{}Fwd.\allowbreak{}h} & forward declarations of the data model \\
@@ -310,7 +327,7 @@ private header of a module, not installed.
 \code{simc/\allowbreak{}stages/\allowbreak{}IParallel\allowbreak{}Sink.\allowbreak{}h} & worker sinks and merge for \code{-{}-{}threads\ N}\simcidx{Command-line options!threads@\code{-{}-{}threads}} \\
 \end{simctable}
 \subsection*{\texorpdfstring{driver}{driver}}\label{developer_manual-03u5farchitecture:driver}
-\begin{simctable}{small}{2}{>{\raggedright\arraybackslash}p{\dimexpr 0.346\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.607\linewidth-2\tabcolsep\relax}}
+\begin{simctable}{small}{2}{>{\raggedright\arraybackslash}p{\dimexpr 0.339\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.614\linewidth-2\tabcolsep\relax}}
 \caption{driver}\\%
 \toprule\rowcolor{simchead}\simcth{header} & \simcth{content} \\\midrule\endfirsthead
 \multicolumn{2}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{header} & \simcth{content} \\\midrule\endhead
@@ -327,6 +344,7 @@ private header of a module, not installed.
 \code{simc/\allowbreak{}driver/\allowbreak{}Pizero\allowbreak{}Calorimeter.\allowbreak{}h} & π0 → 2γ in a calorimeter arm \\
 \code{simc/\allowbreak{}driver/\allowbreak{}Target\allowbreak{}Field\allowbreak{}Angles.\allowbreak{}h} & arm angles relative to the polarized-target field \\
 \code{simc/\allowbreak{}driver/\allowbreak{}Command\allowbreak{}Line.\allowbreak{}h} & \code{CommandLineMain} (the \code{simc++} command line as a library function) \\
+\code{simc/\allowbreak{}driver/\allowbreak{}Detector\allowbreak{}Config.\allowbreak{}h} & \code{Parse\allowbreak{}Detector\allowbreak{}Options} (the JSON sections \code{materials}, \code{detectors}, \code{corrections}; \code{-{}-{}settings\ FILE}\simcidx{Command-line options!settings@\code{-{}-{}settings}}) \\
 \end{simctable}
 \subsection*{\texorpdfstring{input, output, setup}{input, output, setup}}\label{developer_manual-03u5farchitecture:input-output-setup}
 \begin{simctable}{small}{2}{>{\raggedright\arraybackslash}p{\dimexpr 0.337\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.616\linewidth-2\tabcolsep\relax}}
@@ -347,7 +365,7 @@ private header of a module, not installed.
 \code{simc/\allowbreak{}setup/\allowbreak{}Kinematics\allowbreak{}Utils.\allowbreak{}h} & Lorentz boost (\code{loren}), \code{PhysicsAngles}, \code{Spectrometer\allowbreak{}Angles} \\
 \end{simctable}
 \subsection*{\texorpdfstring{material, radiation, optics}{material, radiation, optics}}\label{developer_manual-03u5farchitecture:material-radiation-optics}
-\begin{simctable}{small}{2}{>{\raggedright\arraybackslash}p{\dimexpr 0.340\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.613\linewidth-2\tabcolsep\relax}}
+\begin{simctable}{small}{2}{>{\raggedright\arraybackslash}p{\dimexpr 0.321\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.632\linewidth-2\tabcolsep\relax}}
 \caption{material, radiation, optics}\\%
 \toprule\rowcolor{simchead}\simcth{header} & \simcth{content} \\\midrule\endfirsthead
 \multicolumn{2}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{header} & \simcth{content} \\\midrule\endhead
@@ -358,6 +376,9 @@ private header of a module, not installed.
 \code{simc/\allowbreak{}material/\allowbreak{}Material\allowbreak{}Constants.\allowbreak{}h} & window and wall materials and geometry constants \\
 \code{simc/\allowbreak{}material/\allowbreak{}Target\allowbreak{}Info.\allowbreak{}h} & \code{TargetInfo}\simcidx{Classes and interfaces!TargetInfo@\code{TargetInfo}} (target description and start-up losses) \\
 \code{simc/\allowbreak{}material/\allowbreak{}Fortran\allowbreak{}Format.\allowbreak{}h} & number formatting of warning messages \\
+\code{simc/\allowbreak{}material/\allowbreak{}Layer.\allowbreak{}h} & scattering-layer descriptors (\code{LayerSpec}\simcidx{Classes and interfaces!LayerSpec@\code{LayerSpec}}, \code{MaterialId}\simcidx{Classes and interfaces!MaterialId@\code{MaterialId}}, \code{LayerTable}\simcidx{Classes and interfaces!LayerTable@\code{LayerTable}}) and the run-time \code{LayerStack}\simcidx{Classes and interfaces!LayerStack@\code{LayerStack}} (task MSC.1) \\
+\code{simc/\allowbreak{}material/\allowbreak{}Materials.\allowbreak{}h} & material identities of the scattering layers (Z, A, density, X0; "inferred" flags) \\
+\code{simc/\allowbreak{}material/\allowbreak{}Target\allowbreak{}Layers.\allowbreak{}h} & descriptor tables of the target-side windows and cell walls \\
 \code{simc/\allowbreak{}radiation/\allowbreak{}Simc\allowbreak{}Radiator.\allowbreak{}h} & IRadiator \code{simc\_\allowbreak{}rad} \\
 \code{simc/\allowbreak{}radiation/\allowbreak{}kernel/\allowbreak{}Radc.\allowbreak{}h} & kernel: radiative-correction routines (\code{generateRad}, \code{peakedRadWeight}, ...) \\
 \code{simc/\allowbreak{}radiation/\allowbreak{}kernel/\allowbreak{}Brem.\allowbreak{}h} & kernel: bremsstrahlung routines \\
@@ -412,7 +433,7 @@ private header of a module, not installed.
 \code{simc/\allowbreak{}physics/\allowbreak{}rho/\allowbreak{}Rho\allowbreak{}Model.\allowbreak{}h} & IPhysicsModel \code{rho} \\
 \end{simctable}
 \subsection*{\texorpdfstring{spectrometers}{spectrometers}}\label{developer_manual-03u5farchitecture:spectrometers}
-\begin{simctable}{small}{2}{>{\raggedright\arraybackslash}p{\dimexpr 0.497\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.456\linewidth-2\tabcolsep\relax}}
+\begin{simctable}{small}{2}{>{\raggedright\arraybackslash}p{\dimexpr 0.468\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.485\linewidth-2\tabcolsep\relax}}
 \caption{spectrometers}\\%
 \toprule\rowcolor{simchead}\simcth{header} & \simcth{content} \\\midrule\endfirsthead
 \multicolumn{2}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{header} & \simcth{content} \\\midrule\endhead
@@ -428,4 +449,8 @@ private header of a module, not installed.
 \code{simc/\allowbreak{}spectrometers/\allowbreak{}hrs/\allowbreak{}kernel/\allowbreak{}Mc\allowbreak{}Hrs.\allowbreak{}h} & kernel: \code{McHrs}\simcidx{Classes and interfaces!McHrs@\code{McHrs}} (both sides; transport, hut) \\
 \code{simc/\allowbreak{}spectrometers/\allowbreak{}calo/\allowbreak{}Calo\allowbreak{}Spectrometer.\allowbreak{}h} & ISpectrometer \code{calo} (arms 7/8) \\
 \code{simc/\allowbreak{}spectrometers/\allowbreak{}calo/\allowbreak{}kernel/\allowbreak{}Mc\allowbreak{}Calo.\allowbreak{}h} & kernel: \code{McCalo}\simcidx{Classes and interfaces!McCalo@\code{McCalo}} \\
+\code{simc/\allowbreak{}spectrometers/\allowbreak{}hms/\allowbreak{}kernel/\allowbreak{}Hms\allowbreak{}Layers.\allowbreak{}h} & kernel: the HMS scattering-layer table (collimator + hut; MSC.1) \\
+\code{simc/\allowbreak{}spectrometers/\allowbreak{}shms/\allowbreak{}kernel/\allowbreak{}Shms\allowbreak{}Layers.\allowbreak{}h} & kernel: the SHMS scattering-layer table \\
+\code{simc/\allowbreak{}spectrometers/\allowbreak{}sos/\allowbreak{}kernel/\allowbreak{}Sos\allowbreak{}Layers.\allowbreak{}h} & kernel: the SOS scattering-layer table \\
+\code{simc/\allowbreak{}spectrometers/\allowbreak{}hrs/\allowbreak{}kernel/\allowbreak{}Hrs\allowbreak{}Layers.\allowbreak{}h} & kernel: the HRS scattering-layer table (HRS-L = HRS-R) \\
 \end{simctable}

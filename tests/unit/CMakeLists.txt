@@ -115,3 +115,10 @@ get_property(_unit_tests DIRECTORY PROPERTY TESTS)
 set_property(TEST ${_unit_tests} APPEND PROPERTY LABELS unit)
 set_property(TEST inp2json_cli APPEND PROPERTY LABELS cli)
 set_property(TEST cli_tree_layout APPEND PROPERTY LABELS cli)
+
+# ---- MSC.1d: the scattering-layer tables (material/Layer.h, <Arm>Layers.cpp) against the MSC.0 catalogue: X/X0 per row,
+# per-arm totals to the last wire and to the last detector, LayerStack overrides
+add_executable(test_layer_tables test_layer_tables.cpp)
+target_link_libraries(test_layer_tables PRIVATE simcfw_hms simcfw_shms simcfw_sos simcfw_hrs simcfw_optics simcfw_material simcfw)
+add_test(NAME layer_tables COMMAND test_layer_tables)
+set_tests_properties(layer_tables PROPERTIES LABELS "unit")

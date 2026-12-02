@@ -116,3 +116,197 @@ With \hyperref[param:doingu5fpizero]{\code{doing\_\allowbreak{}pizero}}\simcidx{
 charged (apertures, optics maps, multiple scattering),\allowbreak{} and RECON = the values at the spectrometer entrance. Read such runs
 as "π0 kinematics inside the HMS/SHMS acceptance",\allowbreak{} not as a detector simulation. The π0 does not decay in flight.
 
+\section{\texorpdfstring{Scattering layers}{Scattering layers}}\label{user_manual-06u5fspectrometers:67-scattering-layers}
+Multiple scattering in the spectrometers happens in a fixed list of layers per arm, the same as in the Fortran SIMC:
+foils, wire and cathode planes, drift-chamber gas, scintillators,\allowbreak{} Cherenkov radiators and mirrors, and the air between
+them (the calorimeters are crossed as air; the huts compute no energy loss). Each layer has a material identity
+(name, Z, A, density, X0 in g/cm²; "inferred" where the Fortran states no material and SIMC++ deduced it from the
+radiation length) and the Fortran thickness and radiation length. The tables below list the layers in the order the
+particle crosses them, with the X/X0 of one call; "calls" is the number of calls for a particle that crosses the whole
+hut (DC planes: 6 per chamber), "thick" layers are scattered with the correlated angle and displacement (musc\_\allowbreak{}ext),\allowbreak{}
+"thin" layers with the angles only (musc). The ids are the keys of the expert overrides
+\code{"detectors":\ \{"layers":\ \{"<id>\allowbreak{}":\ \{"thickness\_\allowbreak{}cm":\ .\allowbreak{}.\allowbreak{}.\allowbreak{},\ "radlen\_\allowbreak{}cm":\ .\allowbreak{}.\allowbreak{}.\allowbreak{}\}\}\}} (\hyperref[user_manual-04u5finputs:424-materials-detectors-corrections]{4.2.4}).
+The X/X0 summed to the last drift-chamber wire (with the windows between the target and the spectrometer,\allowbreak{} without the
+target and the cell wall) is 1.41e-2 (HMS), 6.68e-2 (SHMS), 8.14e-3 (SOS) and 1.12e-2 (HRS); to the back of the last
+detector 0.260, 0.309, 0.140 and 0.076. In the default mode the HMS Cherenkov gas between the mirror and the exit is
+scattered and its exit foil once (\hyperref[user_manual-CHANGESu5fFROMu5fFORTRAN]{appendix: changes relative to Fortran SIMC}); \code{-{}-{}fortran-{}compat}\simcidx{Command-line options!fortran-compat@\code{-{}-{}fortran-{}compat}} and
+\code{"corrections":\ \{"hms\_\allowbreak{}cherenkov\_\allowbreak{}gas":\ false\}} keep the Fortran (row \code{hms.\allowbreak{}cherenkov\_\allowbreak{}exit\_\allowbreak{}foil\_\allowbreak{}at\_\allowbreak{}mirror} instead of
+\code{hms.\allowbreak{}cherenkov\_\allowbreak{}gas\_\allowbreak{}mirror\_\allowbreak{}exit}). The SHMS helium-bag and vacuum-pipe rows are used only with
+\code{"detectors":\ \{"shms":\ \{"ngc":\ \{"mode":\ "helium\_\allowbreak{}bag"\}\}\}} (or \code{"vacuum"}).
+
+\textbf{HMS}
+
+\begin{simctable}{footnotesize}{6}{>{\raggedright\arraybackslash}p{\dimexpr 0.164\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.210\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.169\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.150\linewidth-2\tabcolsep\relax}l>{\raggedright\arraybackslash}p{\dimexpr 0.124\linewidth-2\tabcolsep\relax}}
+\caption{Scattering layers}\\%
+\toprule\rowcolor{simchead}\simcth{id} & \simcth{layer} & \simcth{material} & \simcth{X/X0 per call} & \simcth{calls} & \simcth{kind} \\\midrule\endfirsthead
+\multicolumn{6}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{id} & \simcth{layer} & \simcth{material} & \simcth{X/X0 per call} & \simcth{calls} & \simcth{kind} \\\midrule\endhead
+\midrule\multicolumn{6}{r@{}}{\simccontinues}\\\endfoot
+\bottomrule\endlastfoot
+\code{hms.\allowbreak{}collimator} & collimator, per 1/20 step inside the material (pi/mu with using\_\allowbreak{}HMScoll) & tungsten heavy alloy (inferred) & 7.5444e-01 & 20 & collimator\_\allowbreak{}step \\
+\code{hms.\allowbreak{}exit\_\allowbreak{}window} & spectrometer exit window (0.011 in preformed Al) & aluminium & 3.1393e-03 & 1 & thin \\
+\code{hms.\allowbreak{}air\_\allowbreak{}exit\_\allowbreak{}dc1} & air, exit window -> DC1 & air & 6.4430e-04 & 1 & thick \\
+\code{hms.\allowbreak{}dc1\_\allowbreak{}entrance\_\allowbreak{}foil} & DC1 entrance foil (1 mil Mylar) & mylar & 8.8502e-05 & 1 & thin \\
+\code{hms.\allowbreak{}dc1\_\allowbreak{}cathode} & DC1 cathode plane (x6) & Be/Cu 'average' (inferred) & 2.4583e-05 & 6 & thin \\
+\code{hms.\allowbreak{}dc1\_\allowbreak{}gas\_\allowbreak{}a} & DC1 gas, first half-cell (x6) & ethane/\allowbreak{}argon 50/50 & 5.3892e-05 & 6 & thin \\
+\code{hms.\allowbreak{}dc1\_\allowbreak{}wire} & DC1 wire plane (x6; mean thickness) & tungsten & 1.4000e-05 & 6 & thin \\
+\code{hms.\allowbreak{}dc1\_\allowbreak{}gas\_\allowbreak{}b} & DC1 gas, second half-cell (x6) & ethane/\allowbreak{}argon 50/50 & 5.3892e-05 & 6 & thin \\
+\code{hms.\allowbreak{}dc1\_\allowbreak{}exit\_\allowbreak{}foil} & DC1 exit foil (1 mil Mylar) & mylar & 8.8502e-05 & 1 & thin \\
+\code{hms.\allowbreak{}dc1\_\allowbreak{}extra\_\allowbreak{}cathode} & DC1 cathode after the aperture check & Be/Cu 'average' (inferred) & 2.4583e-05 & 1 & thin \\
+\code{hms.\allowbreak{}air\_\allowbreak{}dc1\_\allowbreak{}dc2} & air, DC1 -> DC2 (crosses the focal plane z = 0) & air & 2.3198e-03 & 1 & thick \\
+\code{hms.\allowbreak{}dc2\_\allowbreak{}entrance\_\allowbreak{}foil} & DC2 entrance foil (1 mil Mylar) & mylar & 8.8502e-05 & 1 & thin \\
+\code{hms.\allowbreak{}dc2\_\allowbreak{}cathode} & DC2 cathode plane (x6) & Be/Cu 'average' (inferred) & 2.4583e-05 & 6 & thin \\
+\code{hms.\allowbreak{}dc2\_\allowbreak{}gas\_\allowbreak{}a} & DC2 gas, first half-cell (x6) & ethane/\allowbreak{}argon 50/50 & 5.3892e-05 & 6 & thin \\
+\code{hms.\allowbreak{}dc2\_\allowbreak{}wire} & DC2 wire plane (x6; mean thickness) & tungsten & 1.4000e-05 & 6 & thin \\
+\code{hms.\allowbreak{}dc2\_\allowbreak{}gas\_\allowbreak{}b} & DC2 gas, second half-cell (x6; the last one after the last wire) & ethane/\allowbreak{}argon 50/50 & 5.3892e-05 & 6 & thin \\
+\code{hms.\allowbreak{}dc2\_\allowbreak{}exit\_\allowbreak{}foil} & DC2 exit foil (1 mil Mylar) & mylar & 8.8502e-05 & 1 & thin \\
+\code{hms.\allowbreak{}dc2\_\allowbreak{}extra\_\allowbreak{}cathode} & DC2 cathode after the aperture check & Be/Cu 'average' (inferred) & 2.4583e-05 & 1 & thin \\
+\code{hms.\allowbreak{}air\_\allowbreak{}dc2\_\allowbreak{}aerogel} & air, DC2 -> aerogel & air & 3.4111e-05 & 1 & thick \\
+\code{hms.\allowbreak{}aerogel\_\allowbreak{}entrance\_\allowbreak{}foil} & aerogel entrance foil & aluminium (inferred) & 1.6854e-02 & 1 & thin \\
+\code{hms.\allowbreak{}aerogel\_\allowbreak{}radiator} & aerogel radiator & SiO2 aerogel (inferred) & 6.0000e-02 & 1 & thick \\
+\code{hms.\allowbreak{}aerogel\_\allowbreak{}air} & aerogel diffusion box (air) & air & 5.2597e-04 & 1 & thick \\
+\code{hms.\allowbreak{}aerogel\_\allowbreak{}exit\_\allowbreak{}foil} & aerogel exit foil & aluminium (inferred) & 1.1236e-02 & 1 & thin \\
+\code{hms.\allowbreak{}air\_\allowbreak{}aerogel\_\allowbreak{}s1x} & air, aerogel -> S1X & air & 5.5493e-04 & 1 & thick \\
+\code{hms.\allowbreak{}s1x} & hodoscope S1X & plastic scintillator (PVT) (inferred) & 2.5165e-02 & 1 & thin \\
+\code{hms.\allowbreak{}air\_\allowbreak{}s1x\_\allowbreak{}s1y} & air, S1X -> S1Y & air & 6.4727e-04 & 1 & thick \\
+\code{hms.\allowbreak{}s1y} & hodoscope S1Y & plastic scintillator (PVT) (inferred) & 2.5165e-02 & 1 & thin \\
+\code{hms.\allowbreak{}air\_\allowbreak{}s1y\_\allowbreak{}cherenkov} & air, S1Y -> Cherenkov & air & 4.1026e-04 & 1 & thick \\
+\code{hms.\allowbreak{}cherenkov\_\allowbreak{}entrance\_\allowbreak{}foil} & Cherenkov entrance foil (40 mil Al) & aluminium & 1.1416e-02 & 1 & thin \\
+\code{hms.\allowbreak{}cherenkov\_\allowbreak{}gas\_\allowbreak{}entrance\_\allowbreak{}mirror} & Cherenkov gas, entrance -> mirror (0.5 atm Freon) & freon-12 (CCl2F2) & 1.2474e-02 & 1 & thick \\
+\code{hms.\allowbreak{}cherenkov\_\allowbreak{}mirror} & Cherenkov mirror (75 um glass + 2 cm Rotacell) & glass + Rotacell (composite) & 5.0000e-03 & 1 & thin \\
+\code{hms.\allowbreak{}cherenkov\_\allowbreak{}exit\_\allowbreak{}foil\_\allowbreak{}at\_\allowbreak{}mirror} & Cherenkov exit foil scattered at the mirror (Fortran; replaced by the mirror -> exit gas by default) & aluminium (inferred) & 1.1416e-02 & 1 & thin \\
+\code{hms.\allowbreak{}cherenkov\_\allowbreak{}gas\_\allowbreak{}mirror\_\allowbreak{}exit} & Cherenkov gas, mirror -> exit (not scattered by the Fortran; default-mode correction MSC.1c) & freon-12 (CCl2F2) & 3.6383e-03 & 0 & thick \\
+\code{hms.\allowbreak{}cherenkov\_\allowbreak{}exit\_\allowbreak{}foil} & Cherenkov exit foil & aluminium (inferred) & 1.1416e-02 & 1 & thin \\
+\code{hms.\allowbreak{}air\_\allowbreak{}cherenkov\_\allowbreak{}s2x} & air, Cherenkov -> S2X & air & 1.1118e-03 & 1 & thick \\
+\code{hms.\allowbreak{}s2x} & hodoscope S2X & plastic scintillator (PVT) (inferred) & 2.5165e-02 & 1 & thin \\
+\code{hms.\allowbreak{}air\_\allowbreak{}s2x\_\allowbreak{}s2y} & air, S2X -> S2Y & air & 6.4727e-04 & 1 & thick \\
+\code{hms.\allowbreak{}s2y} & hodoscope S2Y & plastic scintillator (PVT) (inferred) & 2.5165e-02 & 1 & thin \\
+\code{hms.\allowbreak{}air\_\allowbreak{}s2y\_\allowbreak{}calorimeter} & air, S2Y -> back of the calorimeter (lead glass not modelled) & air & 1.7482e-03 & 1 & thick \\
+\end{simctable}
+\textbf{SHMS}
+
+\begin{simctable}{footnotesize}{6}{>{\raggedright\arraybackslash}p{\dimexpr 0.167\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.214\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.161\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.150\linewidth-2\tabcolsep\relax}l>{\raggedright\arraybackslash}p{\dimexpr 0.124\linewidth-2\tabcolsep\relax}}
+\caption{Scattering layers}\\%
+\toprule\rowcolor{simchead}\simcth{id} & \simcth{layer} & \simcth{material} & \simcth{X/X0 per call} & \simcth{calls} & \simcth{kind} \\\midrule\endfirsthead
+\multicolumn{6}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{id} & \simcth{layer} & \simcth{material} & \simcth{X/X0 per call} & \simcth{calls} & \simcth{kind} \\\midrule\endhead
+\midrule\multicolumn{6}{r@{}}{\simccontinues}\\\endfoot
+\bottomrule\endlastfoot
+\code{shms.\allowbreak{}collimator} & collimator, per 1/20 step inside the material (pi/mu with using\_\allowbreak{}SHMScoll) & tungsten heavy alloy (inferred) & 7.5444e-01 & 20 & collimator\_\allowbreak{}step \\
+\code{shms.\allowbreak{}exit\_\allowbreak{}window} & spectrometer exit window (20 mil Al) & aluminium & 5.7143e-03 & 1 & thin \\
+\code{shms.\allowbreak{}ngc\_\allowbreak{}entrance\_\allowbreak{}foil} & NGC entrance foil (2 mil Tedlar) & tedlar & 2.5879e-04 & 1 & thin \\
+\code{shms.\allowbreak{}ngc\_\allowbreak{}gas\_\allowbreak{}entrance\_\allowbreak{}mirror} & NGC gas, entrance -> mirror (argon, 1 atm) & argon & 1.7662e-02 & 1 & thick \\
+\code{shms.\allowbreak{}ngc\_\allowbreak{}mirror} & NGC mirror (3 mm SiO2, no backing) & SiO2 glass & 2.4410e-02 & 1 & thin \\
+\code{shms.\allowbreak{}ngc\_\allowbreak{}gas\_\allowbreak{}mirror\_\allowbreak{}exit} & NGC gas, mirror -> exit (argon, 1 atm) & argon & 1.9701e-03 & 1 & thick \\
+\code{shms.\allowbreak{}ngc\_\allowbreak{}exit\_\allowbreak{}foil} & NGC exit foil (2 mil Tedlar) & tedlar & 2.5879e-04 & 1 & thin \\
+\code{shms.\allowbreak{}vacuum\_\allowbreak{}exit\_\allowbreak{}window} & exit window, vacuum-pipe option (dead) & aluminium & 5.7143e-03 & 0 & thin \\
+\code{shms.\allowbreak{}hebag\_\allowbreak{}exit\_\allowbreak{}window} & exit window, helium-bag option (dead) & aluminium & 5.7143e-03 & 0 & thin \\
+\code{shms.\allowbreak{}hebag\_\allowbreak{}entrance\_\allowbreak{}al} & helium-bag entrance Al (dead) & aluminium & 3.3746e-05 & 0 & thin \\
+\code{shms.\allowbreak{}hebag\_\allowbreak{}entrance\_\allowbreak{}mylar} & helium-bag entrance mylar (dead) & mylar & 8.9029e-04 & 0 & thin \\
+\code{shms.\allowbreak{}hebag\_\allowbreak{}helium} & helium bag gas (dead) & helium & 3.0481e-04 & 0 & thick \\
+\code{shms.\allowbreak{}hebag\_\allowbreak{}exit\_\allowbreak{}al} & helium-bag exit Al (dead) & aluminium & 3.3746e-05 & 0 & thin \\
+\code{shms.\allowbreak{}hebag\_\allowbreak{}exit\_\allowbreak{}mylar} & helium-bag exit mylar (dead) & mylar & 8.9029e-04 & 0 & thin \\
+\code{shms.\allowbreak{}air\_\allowbreak{}ngc\_\allowbreak{}dc1} & air, NGC exit -> DC1 & air & 6.6022e-04 & 1 & thick \\
+\code{shms.\allowbreak{}dc1\_\allowbreak{}entrance\_\allowbreak{}foil} & DC1 entrance foil (1 mil Mylar) & mylar & 8.8502e-05 & 1 & thin \\
+\code{shms.\allowbreak{}dc1\_\allowbreak{}cathode} & DC1 cathode plane (x6; 1 mil Kapton) & kapton & 8.8811e-05 & 6 & thin \\
+\code{shms.\allowbreak{}dc1\_\allowbreak{}gas\_\allowbreak{}a} & DC1 gas, first half-cell (x6) & ethane/\allowbreak{}argon 50/50 & 9.5060e-06 & 6 & thin \\
+\code{shms.\allowbreak{}dc1\_\allowbreak{}wire} & DC1 wire plane (x6; mean thickness) & tungsten & 1.0114e-04 & 6 & thin \\
+\code{shms.\allowbreak{}dc1\_\allowbreak{}gas\_\allowbreak{}b} & DC1 gas, second half-cell (x6) & ethane/\allowbreak{}argon 50/50 & 9.5060e-06 & 6 & thin \\
+\code{shms.\allowbreak{}dc1\_\allowbreak{}exit\_\allowbreak{}foil} & DC1 exit foil (1 mil Mylar) & mylar & 8.8502e-05 & 1 & thin \\
+\code{shms.\allowbreak{}dc1\_\allowbreak{}extra\_\allowbreak{}cathode} & DC1 cathode after the aperture check & kapton & 8.8811e-05 & 1 & thin \\
+\code{shms.\allowbreak{}air\_\allowbreak{}dc1\_\allowbreak{}dc2} & air, DC1 -> DC2 (crosses the focal plane z = 0) & air & 2.5663e-03 & 1 & thick \\
+\code{shms.\allowbreak{}dc2\_\allowbreak{}entrance\_\allowbreak{}foil} & DC2 entrance foil (1 mil Mylar) & mylar & 8.8502e-05 & 1 & thin \\
+\code{shms.\allowbreak{}dc2\_\allowbreak{}cathode} & DC2 cathode plane (x6; 1 mil Kapton) & kapton & 8.8811e-05 & 6 & thin \\
+\code{shms.\allowbreak{}dc2\_\allowbreak{}gas\_\allowbreak{}a} & DC2 gas, first half-cell (x6) & ethane/\allowbreak{}argon 50/50 & 9.5060e-06 & 6 & thin \\
+\code{shms.\allowbreak{}dc2\_\allowbreak{}wire} & DC2 wire plane (x6; mean thickness) & tungsten & 1.0114e-04 & 6 & thin \\
+\code{shms.\allowbreak{}dc2\_\allowbreak{}gas\_\allowbreak{}b} & DC2 gas, second half-cell (x6; the last one after the last wire) & ethane/\allowbreak{}argon 50/50 & 9.5060e-06 & 6 & thin \\
+\code{shms.\allowbreak{}dc2\_\allowbreak{}exit\_\allowbreak{}foil} & DC2 exit foil (1 mil Mylar) & mylar & 8.8502e-05 & 1 & thin \\
+\code{shms.\allowbreak{}dc2\_\allowbreak{}extra\_\allowbreak{}cathode} & DC2 cathode after the aperture check & kapton & 8.8811e-05 & 1 & thin \\
+\code{shms.\allowbreak{}air\_\allowbreak{}dc2\_\allowbreak{}s1x} & air, DC2 -> S1X & air & 3.8816e-04 & 1 & thick \\
+\code{shms.\allowbreak{}s1x} & hodoscope S1X & plastic scintillator (PVT) (inferred) & 2.5165e-02 & 1 & thin \\
+\code{shms.\allowbreak{}air\_\allowbreak{}s1x\_\allowbreak{}s1y} & air, S1X -> S1Y & air & 3.1558e-04 & 1 & thick \\
+\code{shms.\allowbreak{}s1y} & hodoscope S1Y & plastic scintillator (PVT) (inferred) & 2.5165e-02 & 1 & thin \\
+\code{shms.\allowbreak{}air\_\allowbreak{}s1y\_\allowbreak{}hgc} & air, S1Y -> heavy-gas Cherenkov & air & 3.5832e-04 & 1 & thick \\
+\code{shms.\allowbreak{}hgc\_\allowbreak{}entrance\_\allowbreak{}foil} & HGC entrance foil (40 mil Al) & aluminium & 1.1416e-02 & 1 & thin \\
+\code{shms.\allowbreak{}hgc\_\allowbreak{}gas\_\allowbreak{}entrance\_\allowbreak{}mirror} & HGC gas, entrance -> mirror ('2 atm of Freon', X0 1202.5 cm) & freon (HGC gas) (inferred) & 8.8815e-02 & 1 & thick \\
+\code{shms.\allowbreak{}hgc\_\allowbreak{}mirror} & HGC mirror (glass + Rotacell, as the HMS) & glass + Rotacell (composite) & 5.0000e-03 & 1 & thin \\
+\code{shms.\allowbreak{}hgc\_\allowbreak{}gas\_\allowbreak{}mirror\_\allowbreak{}exit} & HGC gas, mirror -> exit & freon (HGC gas) (inferred) & 1.9293e-02 & 1 & thick \\
+\code{shms.\allowbreak{}hgc\_\allowbreak{}exit\_\allowbreak{}foil} & HGC exit foil (40 mil Al) & aluminium & 1.1416e-02 & 1 & thin \\
+\code{shms.\allowbreak{}air\_\allowbreak{}hgc\_\allowbreak{}s2x} & air, HGC -> S2X (no aerogel detector modelled) & air & 2.2617e-03 & 1 & thick \\
+\code{shms.\allowbreak{}s2x} & hodoscope S2X & plastic scintillator (PVT) (inferred) & 2.5165e-02 & 1 & thin \\
+\code{shms.\allowbreak{}air\_\allowbreak{}s2x\_\allowbreak{}s2y} & air, S2X -> S2Y & air & 3.6160e-04 & 1 & thick \\
+\code{shms.\allowbreak{}s2y} & hodoscope S2Y & plastic scintillator (PVT) (inferred) & 2.5165e-02 & 1 & thin \\
+\code{shms.\allowbreak{}air\_\allowbreak{}s2y\_\allowbreak{}calorimeter} & air, S2Y -> back of the calorimeter (lead glass not modelled) & air & 1.9264e-03 & 1 & thick \\
+\end{simctable}
+\textbf{SOS}
+
+\begin{simctable}{footnotesize}{6}{>{\raggedright\arraybackslash}p{\dimexpr 0.178\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.235\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.188\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.150\linewidth-2\tabcolsep\relax}l>{\raggedright\arraybackslash}p{\dimexpr 0.066\linewidth-2\tabcolsep\relax}}
+\caption{Scattering layers}\\%
+\toprule\rowcolor{simchead}\simcth{id} & \simcth{layer} & \simcth{material} & \simcth{X/X0 per call} & \simcth{calls} & \simcth{kind} \\\midrule\endfirsthead
+\multicolumn{6}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{id} & \simcth{layer} & \simcth{material} & \simcth{X/X0 per call} & \simcth{calls} & \simcth{kind} \\\midrule\endhead
+\midrule\multicolumn{6}{r@{}}{\simccontinues}\\\endfoot
+\bottomrule\endlastfoot
+\code{sos.\allowbreak{}exit\_\allowbreak{}window} & spectrometer exit window (15 mil Kevlar + 5 mil Mylar as 20 mil, X0 53.3 cm) & kevlar + mylar (composite) & 9.5310e-04 & 1 & thin \\
+\code{sos.\allowbreak{}air\_\allowbreak{}exit\_\allowbreak{}dc1} & air, exit window -> DC1 & air & 2.5026e-04 & 1 & thick \\
+\code{sos.\allowbreak{}dc1\_\allowbreak{}cathode} & DC1 cathode foil (x6; 1/2 mil Mylar) & mylar & 4.4251e-05 & 6 & thin \\
+\code{sos.\allowbreak{}dc1\_\allowbreak{}gas\_\allowbreak{}a} & DC1 gas, first half-cell (x6) & ethane/\allowbreak{}argon (chamber gas) (inferred) & 1.8496e-05 & 6 & thin \\
+\code{sos.\allowbreak{}dc1\_\allowbreak{}wire} & DC1 wire plane (x6; 60 um field + 30 um sense W) & tungsten & 1.0114e-04 & 6 & thin \\
+\code{sos.\allowbreak{}dc1\_\allowbreak{}gas\_\allowbreak{}b} & DC1 gas, second half-cell (x6) & ethane/\allowbreak{}argon (chamber gas) (inferred) & 1.8496e-05 & 6 & thin \\
+\code{sos.\allowbreak{}dc1\_\allowbreak{}closing\_\allowbreak{}cathode} & DC1 closing cathode foil & mylar & 4.4251e-05 & 1 & thin \\
+\code{sos.\allowbreak{}air\_\allowbreak{}dc1\_\allowbreak{}dc2} & air, DC1 -> DC2 & air & 1.5058e-03 & 1 & thick \\
+\code{sos.\allowbreak{}dc2\_\allowbreak{}cathode} & DC2 cathode foil (x6; 1/2 mil Mylar) & mylar & 4.4251e-05 & 6 & thin \\
+\code{sos.\allowbreak{}dc2\_\allowbreak{}gas\_\allowbreak{}a} & DC2 gas, first half-cell (x6) & ethane/\allowbreak{}argon (chamber gas) (inferred) & 1.8496e-05 & 6 & thin \\
+\code{sos.\allowbreak{}dc2\_\allowbreak{}wire} & DC2 wire plane (x6) & tungsten & 1.0114e-04 & 6 & thin \\
+\code{sos.\allowbreak{}dc2\_\allowbreak{}gas\_\allowbreak{}b} & DC2 gas, second half-cell (x6; the last one after the last wire) & ethane/\allowbreak{}argon (chamber gas) (inferred) & 1.8496e-05 & 6 & thin \\
+\code{sos.\allowbreak{}dc2\_\allowbreak{}closing\_\allowbreak{}cathode} & DC2 closing cathode foil & mylar & 4.4251e-05 & 1 & thin \\
+\code{sos.\allowbreak{}air\_\allowbreak{}dc2\_\allowbreak{}s1y} & air, DC2 -> S1Y & air & 5.2541e-04 & 1 & thick \\
+\code{sos.\allowbreak{}s1y} & hodoscope S1Y & plastic scintillator (PVT) (inferred) & 2.5896e-02 & 1 & thin \\
+\code{sos.\allowbreak{}air\_\allowbreak{}s1y\_\allowbreak{}s1x} & air, S1Y -> S1X & air & 7.7252e-04 & 1 & thick \\
+\code{sos.\allowbreak{}s1x} & hodoscope S1X & plastic scintillator (PVT) (inferred) & 2.4528e-02 & 1 & thin \\
+\code{sos.\allowbreak{}air\_\allowbreak{}s1x\_\allowbreak{}cherenkov} & air, S1X -> Cherenkov & air & 1.0812e-03 & 1 & thick \\
+\code{sos.\allowbreak{}cherenkov\_\allowbreak{}entrance\_\allowbreak{}foil} & Cherenkov entrance foil (0.5 mm Al, '+' guess) & aluminium & 5.6180e-03 & 1 & thin \\
+\code{sos.\allowbreak{}cherenkov\_\allowbreak{}gas\_\allowbreak{}entrance\_\allowbreak{}mirror} & Cherenkov gas, entrance -> mirror (Freon 12, 1 atm) & freon-12 (CCl2F2) & 5.1975e-03 & 1 & thick \\
+\code{sos.\allowbreak{}cherenkov\_\allowbreak{}mirror} & Cherenkov mirror (75 um + 2 cm Rotacell) & glass + Rotacell (composite) & 5.0000e-03 & 1 & thin \\
+\code{sos.\allowbreak{}cherenkov\_\allowbreak{}gas\_\allowbreak{}mirror\_\allowbreak{}exit} & Cherenkov gas, mirror -> exit (Freon 12) & freon-12 (CCl2F2) & 1.0395e-03 & 1 & thick \\
+\code{sos.\allowbreak{}cherenkov\_\allowbreak{}exit\_\allowbreak{}foil} & Cherenkov exit foil (0.5 mm Al) & aluminium & 5.6180e-03 & 1 & thin \\
+\code{sos.\allowbreak{}air\_\allowbreak{}cherenkov\_\allowbreak{}s2y} & air, Cherenkov -> S2Y & air & 2.9425e-03 & 1 & thick \\
+\code{sos.\allowbreak{}s2y} & hodoscope S2Y & plastic scintillator (PVT) (inferred) & 2.5896e-02 & 1 & thin \\
+\code{sos.\allowbreak{}air\_\allowbreak{}s2y\_\allowbreak{}s2x} & air, S2Y -> S2X & air & 1.3577e-03 & 1 & thick \\
+\code{sos.\allowbreak{}s2x} & hodoscope S2X & plastic scintillator (PVT) (inferred) & 2.4528e-02 & 1 & thin \\
+\code{sos.\allowbreak{}air\_\allowbreak{}s2x\_\allowbreak{}calorimeter} & air, S2X -> back of the calorimeter (lead glass not modelled) & air & 1.8146e-03 & 1 & thick \\
+\end{simctable}
+\textbf{HRS (HRS-L and HRS-R)}
+
+\begin{simctable}{footnotesize}{6}{>{\raggedright\arraybackslash}p{\dimexpr 0.181\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.238\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.181\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.150\linewidth-2\tabcolsep\relax}l>{\raggedright\arraybackslash}p{\dimexpr 0.066\linewidth-2\tabcolsep\relax}}
+\caption{Scattering layers}\\%
+\toprule\rowcolor{simchead}\simcth{id} & \simcth{layer} & \simcth{material} & \simcth{X/X0 per call} & \simcth{calls} & \simcth{kind} \\\midrule\endfirsthead
+\multicolumn{6}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{id} & \simcth{layer} & \simcth{material} & \simcth{X/X0 per call} & \simcth{calls} & \simcth{kind} \\\midrule\endhead
+\midrule\multicolumn{6}{r@{}}{\simccontinues}\\\endfoot
+\bottomrule\endlastfoot
+\code{hrs.\allowbreak{}exit\_\allowbreak{}window} & spectrometer exit window (0.1 mm Ti) & titanium & 2.8090e-03 & 1 & thin \\
+\code{hrs.\allowbreak{}air\_\allowbreak{}exit\_\allowbreak{}dc1} & air, exit window -> VDC1 & air & 3.6231e-04 & 1 & thick \\
+\code{hrs.\allowbreak{}dc1\_\allowbreak{}entrance\_\allowbreak{}foil} & VDC1 entrance foil (Kapton; code 0.00018 in, comment '.18 mm') & kapton & 1.3291e-05 & 1 & thin \\
+\code{hrs.\allowbreak{}dc1\_\allowbreak{}cathode} & VDC1 cathode (x6; Be/Cu as the HMS) & Be/Cu 'average' (inferred) & 2.4583e-05 & 6 & thin \\
+\code{hrs.\allowbreak{}dc1\_\allowbreak{}gas\_\allowbreak{}a} & VDC1 gas, first half (x6; 35/65 ethane/\allowbreak{}argon,\allowbreak{} thickness 'made up') & ethane/\allowbreak{}argon 35/65 & 4.4910e-05 & 6 & thin \\
+\code{hrs.\allowbreak{}dc1\_\allowbreak{}wire} & VDC1 wire plane (x6; mean thickness) & tungsten & 1.4000e-05 & 6 & thin \\
+\code{hrs.\allowbreak{}dc1\_\allowbreak{}gas\_\allowbreak{}b} & VDC1 gas, second half (x6) & ethane/\allowbreak{}argon 35/65 & 4.4910e-05 & 6 & thin \\
+\code{hrs.\allowbreak{}dc1\_\allowbreak{}exit\_\allowbreak{}foil} & VDC1 exit foil (Kapton) & kapton & 1.3291e-05 & 1 & thin \\
+\code{hrs.\allowbreak{}dc1\_\allowbreak{}closing\_\allowbreak{}cathode} & VDC1 closing cathode & Be/Cu 'average' (inferred) & 2.4583e-05 & 1 & thin \\
+\code{hrs.\allowbreak{}air\_\allowbreak{}dc1\_\allowbreak{}dc2} & air, VDC1 -> VDC2 & air & 1.3478e-03 & 1 & thick \\
+\code{hrs.\allowbreak{}dc2\_\allowbreak{}entrance\_\allowbreak{}foil} & VDC2 entrance foil (Kapton) & kapton & 1.3291e-05 & 1 & thin \\
+\code{hrs.\allowbreak{}dc2\_\allowbreak{}cathode} & VDC2 cathode (x6) & Be/Cu 'average' (inferred) & 2.4583e-05 & 6 & thin \\
+\code{hrs.\allowbreak{}dc2\_\allowbreak{}gas\_\allowbreak{}a} & VDC2 gas, first half (x6) & ethane/\allowbreak{}argon 35/65 & 4.4910e-05 & 6 & thin \\
+\code{hrs.\allowbreak{}dc2\_\allowbreak{}wire} & VDC2 wire plane (x6) & tungsten & 1.4000e-05 & 6 & thin \\
+\code{hrs.\allowbreak{}dc2\_\allowbreak{}gas\_\allowbreak{}b} & VDC2 gas, second half (x6; the last one after the last wire) & ethane/\allowbreak{}argon 35/65 & 4.4910e-05 & 6 & thin \\
+\code{hrs.\allowbreak{}dc2\_\allowbreak{}exit\_\allowbreak{}foil} & VDC2 exit foil (Kapton) & kapton & 1.3291e-05 & 1 & thin \\
+\code{hrs.\allowbreak{}dc2\_\allowbreak{}closing\_\allowbreak{}cathode} & VDC2 closing cathode & Be/Cu 'average' (inferred) & 2.4583e-05 & 1 & thin \\
+\code{hrs.\allowbreak{}air\_\allowbreak{}dc2\_\allowbreak{}s1} & air, VDC2 -> S1 & air & 2.1532e-03 & 1 & thick \\
+\code{hrs.\allowbreak{}s1} & scintillator S1 & plastic scintillator (PVT) (inferred) & 1.2583e-02 & 1 & thin \\
+\code{hrs.\allowbreak{}air\_\allowbreak{}s1\_\allowbreak{}cherenkov} & air, S1 -> Cherenkov & air & 1.3807e-03 & 1 & thick \\
+\code{hrs.\allowbreak{}cherenkov\_\allowbreak{}entrance\_\allowbreak{}foil} & Cherenkov entrance foil (comment: 40 mil Tedlar; X0 8.90 cm = Al) & tedlar (comment) / aluminium (X0) (inferred) & 1.1416e-02 & 1 & thin \\
+\code{hrs.\allowbreak{}cherenkov\_\allowbreak{}gas\_\allowbreak{}entrance\_\allowbreak{}mirror} & Cherenkov gas, entrance -> mirror (CO2, 0.5 atm) & CO2 & 1.6384e-03 & 1 & thick \\
+\code{hrs.\allowbreak{}cherenkov\_\allowbreak{}mirror} & Cherenkov mirror (75 um + 2 cm Rotacell) & glass + Rotacell (composite) & 5.0000e-03 & 1 & thin \\
+\code{hrs.\allowbreak{}cherenkov\_\allowbreak{}gas\_\allowbreak{}mirror\_\allowbreak{}exit} & Cherenkov gas, mirror -> exit (CO2, 0.5 atm) & CO2 & 1.0923e-03 & 1 & thick \\
+\code{hrs.\allowbreak{}cherenkov\_\allowbreak{}exit\_\allowbreak{}foil} & Cherenkov exit foil & aluminium (inferred) & 1.1416e-02 & 1 & thin \\
+\code{hrs.\allowbreak{}air\_\allowbreak{}cherenkov\_\allowbreak{}s2} & air, Cherenkov -> S2 & air & 1.6864e-03 & 1 & thick \\
+\code{hrs.\allowbreak{}s2} & scintillator S2 & plastic scintillator (PVT) (inferred) & 1.2583e-02 & 1 & thin \\
+\code{hrs.\allowbreak{}air\_\allowbreak{}s2\_\allowbreak{}calorimeter} & air, S2 -> back of the calorimeter (lead glass not modelled) & air & 3.9119e-03 & 1 & thick \\
+\end{simctable}

@@ -78,7 +78,8 @@ Any name that is not one of the 106 variables, such as a typo or an old name, is
 status 3).
 
 \section{\texorpdfstring{The JSON format}{The JSON format}}\label{user_manual-04u5finputs:42-the-json-format}
-A SIMC++ JSON input has up to three sections:
+A SIMC++ JSON input has up to three main sections (and the optional \code{output}, \code{materials}, \code{detectors},
+\code{corrections} of \hyperref[user_manual-04u5finputs:423-output]{4.2.3} and \hyperref[user_manual-04u5finputs:424-materials-detectors-corrections]{4.2.4}):
 
 \begin{simccode}[basicstyle=\ttfamily\footnotesize,style=simcjson]
 {
@@ -143,6 +144,80 @@ A command-line option wins over the JSON value. A \code{.\allowbreak{}inp} input
 Example: \code{"output":\ \{"layout":\ "legacy",\ "tree\_\allowbreak{}names":\ "branches"\}}. Any other value is an input error (exit 2; on the
 command line exit 1). Neither key changes the events, the weights or any other output file.
 
+\subsection{\texorpdfstring{\code{materials}, \code{detectors}, \code{corrections}}{materials, detectors, corrections}}\label{user_manual-04u5finputs:424-materials-detectors-corrections}
+Three optional sections (task MSC.1) configure the material that multiple scattering acts on. They can be at the top
+level of a JSON input, or in a separate file given with \code{-{}-{}settings\ FILE}\simcidx{Command-line options!settings@\code{-{}-{}settings}} (any input, also a \code{.\allowbreak{}inp}; a section of the
+file replaces the input's section of the same name). \textbf{Without them nothing changes}: every default is the value of
+the Fortran SIMC.
+
+\begin{simccode}[basicstyle=\ttfamily\footnotesize,style=simcjson]
+{
+  "materials":   {"model": "simc"},
+  "detectors":   {
+    "hms":    {"cherenkov": {"gas": "co2", "pressure_atm": 0.5}},
+    "shms":   {"ngc": {"gas": "argon", "pressure_atm": 1.0, "mode": "ngc"},
+               "hgc": {"radlen_cm": 1202.5}},
+    "layers": {"hms.aerogel_radiator": {"thickness_cm": 0.0},
+               "hms.cherenkov_mirror": {"thickness_cm": 1.0, "radlen_cm": 400.0}}
+  },
+  "corrections": {"ytar_truth_sign_from_arm": true, "hms_cherenkov_gas": true}
+}
+\end{simccode}
+\textbf{\code{materials}}
+
+\begin{simctable}{footnotesize}{3}{>{\raggedright\arraybackslash}p{\dimexpr 0.072\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.094\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.773\linewidth-2\tabcolsep\relax}}
+%
+\toprule\rowcolor{simchead}\simcth{key} & \simcth{default} & \simcth{meaning} \\\midrule\endfirsthead
+\multicolumn{3}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{key} & \simcth{default} & \simcth{meaning} \\\midrule\endhead
+\midrule\multicolumn{3}{r@{}}{\simccontinues}\\\endfoot
+\bottomrule\endlastfoot
+\code{model} & \code{"simc"} & the multiple-scattering and energy-loss model of the target and of all spectrometers. \code{"simc"} = the SIMC routines (Highland formula, \code{musc}/\code{musc\_\allowbreak{}ext}/\code{target\_\allowbreak{}musc}/\code{enerloss\_\allowbreak{}new}). It is the only model today; the key is there for future material-dependent models. \code{-{}-{}fortran-{}compat}\simcidx{Command-line options!fortran-compat@\code{-{}-{}fortran-{}compat}} requires \code{"simc"}. \\
+\end{simctable}
+\textbf{\code{detectors}} (applied in both modes, also with \code{-{}-{}fortran-{}compat}\simcidx{Command-line options!fortran-compat@\code{-{}-{}fortran-{}compat}})
+
+\begin{simctable}{footnotesize}{4}{>{\raggedright\arraybackslash}p{\dimexpr 0.138\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.188\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.176\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.418\linewidth-2\tabcolsep\relax}}
+%
+\toprule\rowcolor{simchead}\simcth{key} & \simcth{values} & \simcth{default (Fortran)} & \simcth{meaning} \\\midrule\endfirsthead
+\multicolumn{4}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{key} & \simcth{values} & \simcth{default (Fortran)} & \simcth{meaning} \\\midrule\endhead
+\midrule\multicolumn{4}{r@{}}{\simccontinues}\\\endfoot
+\bottomrule\endlastfoot
+\code{hms.\allowbreak{}cherenkov} & \code{\{"gas",\ "pressure\_\allowbreak{}atm"\}} or \code{\{"radlen\_\allowbreak{}cm"\}} & Freon, 0.5 atm (X0 = 9620 cm) & gas of the HMS Cherenkov (both gas gaps). The Fortran switches it by commenting lines (mc\_\allowbreak{}hms\_\allowbreak{}hut.\allowbreak{}f:\allowbreak{}119-126: 0.5 atm CO2, 0.5 atm Freon, 2 atm Freon). \\
+\code{shms.\allowbreak{}ngc} & \code{\{"gas",\ "pressure\_\allowbreak{}atm"\}} or \code{\{"radlen\_\allowbreak{}cm"\}}, and \code{"mode"} & argon, 1 atm (X0 = 11700 cm), mode \code{"ngc"} & gas of the SHMS noble-gas Cherenkov (hut.\allowbreak{}inc:\allowbreak{}68-70). \code{mode}: \code{"ngc"} (the tank, as the Fortran), \code{"helium\_\allowbreak{}bag"} or \code{"vacuum"} (the helium-bag / vacuum-pipe branches of mc\_\allowbreak{}shms\_\allowbreak{}hut.\allowbreak{}f:\allowbreak{}122-151,\allowbreak{} which the Fortran disables by hard-wiring \code{cer\_\allowbreak{}flag\ =\ .\allowbreak{}true.} in mc\_\allowbreak{}shms.\allowbreak{}f:\allowbreak{}257-258). \\
+\code{shms.\allowbreak{}hgc} & \code{\{"gas",\ "pressure\_\allowbreak{}atm"\}} or \code{\{"radlen\_\allowbreak{}cm"\}} & X0 = 1202.5 cm & gas of the SHMS heavy-gas Cherenkov (hut.\allowbreak{}inc:\allowbreak{}96-99). \\
+\code{layers.\allowbreak{}<id>} & \code{\{"thickness\_\allowbreak{}cm"\}} and/or \code{\{"radlen\_\allowbreak{}cm"\}} & the Fortran values & expert override of one layer (\hyperref[user_manual-06u5fspectrometers:67-scattering-layers]{6.7}). \code{thickness\_\allowbreak{}cm} ≥ 0 replaces the thickness used for X/X0 (0 removes the layer's scattering; for a gas or air gap it replaces the drift length in X/X0, the track is still projected over the geometric gap); \code{radlen\_\allowbreak{}cm} > 0 replaces the radiation length. Positions are not changed. The Fortran has no aerogel in/out flag (the HMS aerogel layers are always scattered, mc\_\allowbreak{}hms\_\allowbreak{}hut.f:464-478; the SHMS hut has no aerogel): for an aerogel-out configuration set \code{thickness\_\allowbreak{}cm} to 0 for \code{hms.\allowbreak{}aerogel\_\allowbreak{}entrance\_\allowbreak{}foil}, \code{hms.\allowbreak{}aerogel\_\allowbreak{}radiator} and \code{hms.\allowbreak{}aerogel\_\allowbreak{}exit\_\allowbreak{}foil} (the 16 cm air box \code{hms.\allowbreak{}aerogel\_\allowbreak{}air} is air either way). \\
+\end{simctable}
+The radiation length of a gas at pressure P is X0(P) = X0(1 atm)/P, with the 1-atm values that the Fortran comments
+imply:
+
+\begin{simctable}{small}{3}{>{\raggedright\arraybackslash}p{\dimexpr 0.115\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.115\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.702\linewidth-2\tabcolsep\relax}}
+%
+\toprule\rowcolor{simchead}\simcth{\code{gas}} & \simcth{X0(1 atm)} & \simcth{from} \\\midrule\endfirsthead
+\multicolumn{3}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{\code{gas}} & \simcth{X0(1 atm)} & \simcth{from} \\\midrule\endhead
+\midrule\multicolumn{3}{r@{}}{\simccontinues}\\\endfoot
+\bottomrule\endlastfoot
+\code{freon12} & 4810 cm & sos/\allowbreak{}mc\_\allowbreak{}sos\_\allowbreak{}hut.\allowbreak{}f:\allowbreak{}78-80 "Freon 12, 1 atm" = 4810; hms/\allowbreak{}mc\_\allowbreak{}hms\_\allowbreak{}hut.\allowbreak{}f: 0.5 atm 9620, 2 atm 2405 \\
+\code{co2} & 18310 cm & hms/\allowbreak{}mc\_\allowbreak{}hms\_\allowbreak{}hut.\allowbreak{}f,\allowbreak{} hrsr/\allowbreak{}mc\_\allowbreak{}hrsr\_\allowbreak{}hut.\allowbreak{}f: 0.5 atm 36620 \\
+\code{argon} & 11700 cm & shms/\allowbreak{}hut.\allowbreak{}inc:\allowbreak{}68-70 "for now 100\% argon" (1 atm) \\
+\end{simctable}
+\code{gas} and \code{pressure\_\allowbreak{}atm} go together; \code{radlen\_\allowbreak{}cm} gives the radiation length directly. Notes on the Fortran values:
+the SHMS heavy-gas value 1202.5 cm is commented "2 atm of Freon" but equals 4810/4 (4 atm by the convention above), so
+\code{\{"gas":\ "freon12",\ "pressure\_\allowbreak{}atm":\ 2\}} gives 2405 cm, not the default; the commented SHMS alternative "2 atm of CO2"
+(14680 cm) does not follow X0(P) = 18310/P either. An unknown key, gas or layer id is an input error (exit 2). The run
+log lists every value that was set (\code{\ SIMC++:\ detectors.\allowbreak{}.\allowbreak{}.}).
+
+\textbf{\code{corrections}} (default mode only; \code{-{}-{}fortran-{}compat}\simcidx{Command-line options!fortran-compat@\code{-{}-{}fortran-{}compat}} always keeps the Fortran)
+
+\begin{landscape}
+\begin{simctable}{scriptsize}{4}{>{\raggedright\arraybackslash}p{\dimexpr 0.099\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.048\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.075\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.729\linewidth-2\tabcolsep\relax}}
+%
+\toprule\rowcolor{simchead}\simcth{key} & \simcth{default} & \simcth{\code{false} gives} & \simcth{meaning} \\\midrule\endfirsthead
+\multicolumn{4}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{key} & \simcth{default} & \simcth{\code{false} gives} & \simcth{meaning} \\\midrule\endhead
+\midrule\multicolumn{4}{r@{}}{\simccontinues}\\\endfoot
+\bottomrule\endlastfoot
+\code{ytar\_\allowbreak{}truth\_\allowbreak{}sign\_\allowbreak{}from\_\allowbreak{}arm} & \code{true} & the Fortran & the true y\_tar columns (\code{hsytari}, \code{ssytari}) take their sign (+z sinθ beam right, −z sinθ beam left) from the side of the arm that fills them; the Fortran ties the sign to the column (results\_\allowbreak{}write.\allowbreak{}f). The values are the same for every pair with one arm on each side of the beam (all real configurations); they differ only when both arms are on the same side. \\
+\code{hms\_\allowbreak{}cherenkov\_\allowbreak{}gas} & \code{true} & the Fortran & HMS Cherenkov: the 35 cm of gas between the mirror and the exit window are scattered (musc\_ext with the Cherenkov gas radiation length) and the exit foil once. The Fortran (mc\_\allowbreak{}hms\_\allowbreak{}hut.\allowbreak{}f:\allowbreak{}523-529) skips the gas and scatters the exit foil twice. After the drift chambers: only the S2 hodoscope / calorimeter acceptance edges change. \\
+\end{simctable}
+\end{landscape}
 \section{\texorpdfstring{The \code{pipeline} section: choosing plug-ins}{The pipeline section: choosing plug-ins}}\label{user_manual-04u5finputs:43-the-pipeline-section-choosing-plug-ins}
 Without a \code{pipeline} section, SIMC++ chooses the components from the input flags. \code{-{}-{}print-{}pipeline}\simcidx{Command-line options!print-pipeline@\code{-{}-{}print-{}pipeline}} prints the resolved
 choice when the run starts (the run then continues). Each entry is a plug-in name, or an object
@@ -383,7 +458,7 @@ hadron limit; all cases are in \code{docs/\allowbreak{}translation/\allowbreak{}
 \section{\texorpdfstring{Settings that have no \code{.\allowbreak{}inp} variable}{Settings that have no .inp variable}}\label{user_manual-04u5finputs:47-settings-that-have-no-inp-variable}
 These have no \code{.\allowbreak{}inp} counterpart:
 
-\begin{simctable}{small}{4}{>{\raggedright\arraybackslash}p{\dimexpr 0.299\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.175\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.291\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.146\linewidth-2\tabcolsep\relax}}
+\begin{simctable}{small}{4}{>{\raggedright\arraybackslash}p{\dimexpr 0.272\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.164\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.251\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.224\linewidth-2\tabcolsep\relax}}
 \caption{Settings that have no \code{.\allowbreak{}inp} variable}\\%
 \toprule\rowcolor{simchead}\simcth{setting} & \simcth{JSON} & \simcth{command line} & \simcth{default} \\\midrule\endfirsthead
 \multicolumn{4}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{setting} & \simcth{JSON} & \simcth{command line} & \simcth{default} \\\midrule\endhead
@@ -395,6 +470,9 @@ tree \code{h10} column layout & \code{output.\allowbreak{}layout} & \code{-{}-{}
 hcana/Podd names in the tree & \code{output.\allowbreak{}tree\_\allowbreak{}names} & \code{-{}-{}tree-{}names\ simc|\allowbreak{}alias|\allowbreak{}branches}\simcidx{Command-line options!tree-names@\code{-{}-{}tree-{}names}} & \code{alias} \\
 output name and directory & \code{run.\allowbreak{}name}, \code{run.\allowbreak{}output\_\allowbreak{}dir} & \code{-{}-{}run-{}name\ NAME}\simcidx{Command-line options!run-name@\code{-{}-{}run-{}name}}, \code{-{}o\ DIR} & input stem, \code{.} \\
 plug-ins, random-number generator & \code{pipeline} & \code{-{}-{}pipeline\ FILE}\simcidx{Command-line options!pipeline@\code{-{}-{}pipeline}} & from the flags (\hyperref[user_manual-04u5finputs:43-the-pipeline-section-choosing-plug-ins]{4.3}) \\
+material model (multiple scattering, energy loss) & \code{materials.\allowbreak{}model} & \code{-{}-{}settings\ FILE}\simcidx{Command-line options!settings@\code{-{}-{}settings}} (a JSON file with the sections) & \code{"simc"} (\hyperref[user_manual-04u5finputs:424-materials-detectors-corrections]{4.2.4}) \\
+Cherenkov gases, SHMS NGC slot, per-layer thickness/\allowbreak{}X0 & \code{detectors} & \code{-{}-{}settings\ FILE}\simcidx{Command-line options!settings@\code{-{}-{}settings}} & the Fortran values (\hyperref[user_manual-04u5finputs:424-materials-detectors-corrections]{4.2.4}) \\
+MSC.1 default-mode corrections (y\_tar truth sign, HMS Cherenkov gas) & \code{corrections} & \code{-{}-{}settings\ FILE}\simcidx{Command-line options!settings@\code{-{}-{}settings}} & on (default mode); off with \code{-{}-{}fortran-{}compat}\simcidx{Command-line options!fortran-compat@\code{-{}-{}fortran-{}compat}} \\
 event-loop threads & \code{pipeline.\allowbreak{}threads} & \code{-{}-{}threads\ N}\simcidx{Command-line options!threads@\code{-{}-{}threads}} & 1 \\
 data directory & — & \code{-{}-{}data-{}dir\ DIR}\simcidx{Command-line options!data-dir@\code{-{}-{}data-{}dir}}, env \code{SIMC\_\allowbreak{}DATA\_\allowbreak{}DIR} & \hyperref[user_manual-02u5finstallation:25-where-the-data-files-are-found]{2.5} \\
 directory of \hyperref[param:extrau5fdbaseu5ffile]{\code{extra\_\allowbreak{}dbase\_\allowbreak{}file}}\simcidx{Parameters!extra_dbase_file@\code{extra\_dbase\_file}} & — & \code{-{}-{}infiles-{}dir\ DIR}\simcidx{Command-line options!infiles-dir@\code{-{}-{}infiles-{}dir}} & the main file's directory \\
