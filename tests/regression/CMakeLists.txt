@@ -44,7 +44,12 @@ endforeach()
 
 # P7.5 (D-031): the DEFAULT (corrected) mode against its own baselines, produced by commit 08812e6
 # (SIMC_BASELINE_DIR/<commit>_corrected_<tag>_s4242/, README.txt there lists the differences to the f9cea51 ones).
-set(SIMC_CORRECTED_BASELINE_COMMIT "1aad1f0_glibc243" CACHE STRING "Commit whose corrected-mode outputs are the identity baseline")
+# MSC.1c (D-093): the default-mode HMS Cherenkov correction changes every default-mode run with mc_smear and an HMS arm;
+# all corrected_* baselines (every family) were regenerated ONCE by commit 1afa38c (regen_baselines.sh --only corrected).
+# Proof that they differ from 1aad1f0_glibc243_corrected_* only by that correction: the 13 regression_corrected_*
+# commands with --settings {"corrections": {"hms_cherenkov_gas": false}} reproduce the 1aad1f0 folders bitwise
+# (simc_runs/20261201_040225_MSC.1c_baseline_proof). The compat (identity) baselines are unchanged.
+set(SIMC_CORRECTED_BASELINE_COMMIT "1afa38c_glibc243" CACHE STRING "Commit whose corrected-mode outputs are the identity baseline")
 foreach(_p "rad;eep_h_elastic_rad_A" "norad;eep_h_elastic_norad_A" "phsp;acc_phsp_hms_shms_A")
     list(GET _p 0 _tag)
     list(GET _p 1 _inp)
@@ -70,7 +75,7 @@ foreach(_tag d_rad fe56_rad)
     add_test(NAME regression_corrected_eep_${_tag}
              COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/output_identity.sh $<TARGET_FILE:simcpp> $<TARGET_FILE:simc_root_identity>
                      ${_inp} 4242 dir_eep_${_tag}_s4242
-                     ${SIMC_BASELINE_DIR}/${SIMC_EEP_BASELINE_COMMIT}_corrected_eep_${_tag}_n20k_s4242
+                     ${SIMC_BASELINE_DIR}/${SIMC_CORRECTED_BASELINE_COMMIT}_corrected_eep_${_tag}_n20k_s4242
                      ${CMAKE_CURRENT_BINARY_DIR}/corrected_eep_${_tag} --ngen 20000)
     set_tests_properties(regression_identity_eep_${_tag} regression_corrected_eep_${_tag} PROPERTIES
                          SKIP_RETURN_CODE 77 TIMEOUT 1200 LABELS regression)
@@ -90,7 +95,7 @@ foreach(_tag h_k1_rad_dec1 d_k1_pim_rad_dec1)
     add_test(NAME regression_corrected_pion_${_tag}
              COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/output_identity.sh $<TARGET_FILE:simcpp> $<TARGET_FILE:simc_root_identity>
                      ${_inp} 4242 dir_pion_${_tag}_s4242
-                     ${SIMC_BASELINE_DIR}/${SIMC_PION_BASELINE_COMMIT}_corrected_pion_${_tag}_n20k_s4242
+                     ${SIMC_BASELINE_DIR}/${SIMC_CORRECTED_BASELINE_COMMIT}_corrected_pion_${_tag}_n20k_s4242
                      ${CMAKE_CURRENT_BINARY_DIR}/corrected_pion_${_tag} --ngen 20000)
     set_tests_properties(regression_identity_pion_${_tag} regression_corrected_pion_${_tag} PROPERTIES
                          SKIP_RETURN_CODE 77 TIMEOUT 1200 LABELS regression)
@@ -110,7 +115,7 @@ foreach(_tag h_k1_rad_dec1 d_k1_sigm_rad_dec1)
     add_test(NAME regression_corrected_kaon_${_tag}
              COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/output_identity.sh $<TARGET_FILE:simcpp> $<TARGET_FILE:simc_root_identity>
                      ${_inp} 4242 dir_kaon_${_tag}_s4242
-                     ${SIMC_BASELINE_DIR}/${SIMC_KAON_BASELINE_COMMIT}_corrected_kaon_${_tag}_n20k_s4242
+                     ${SIMC_BASELINE_DIR}/${SIMC_CORRECTED_BASELINE_COMMIT}_corrected_kaon_${_tag}_n20k_s4242
                      ${CMAKE_CURRENT_BINARY_DIR}/corrected_kaon_${_tag} --ngen 20000)
     set_tests_properties(regression_identity_kaon_${_tag} regression_corrected_kaon_${_tag} PROPERTIES
                          SKIP_RETURN_CODE 77 TIMEOUT 1200 LABELS regression)
@@ -131,7 +136,7 @@ foreach(_tag h_d1_rad)
     add_test(NAME regression_corrected_delta_${_tag}
              COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/output_identity.sh $<TARGET_FILE:simcpp> $<TARGET_FILE:simc_root_identity>
                      ${_inp} 4242 dir_delta_${_tag}_s4242
-                     ${SIMC_BASELINE_DIR}/${SIMC_DELTA_BASELINE_COMMIT}_corrected_delta_${_tag}_n20k_s4242
+                     ${SIMC_BASELINE_DIR}/${SIMC_CORRECTED_BASELINE_COMMIT}_corrected_delta_${_tag}_n20k_s4242
                      ${CMAKE_CURRENT_BINARY_DIR}/corrected_delta_${_tag} --ngen 20000)
     set_tests_properties(regression_identity_delta_${_tag} regression_corrected_delta_${_tag} PROPERTIES
                          SKIP_RETURN_CODE 77 TIMEOUT 1200 LABELS regression)
@@ -151,7 +156,7 @@ foreach(_tag h_k1_pip_rad)
     add_test(NAME regression_corrected_sidis_${_tag}
              COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/output_identity.sh $<TARGET_FILE:simcpp> $<TARGET_FILE:simc_root_identity>
                      ${_inp} 4242 dir_sidis_${_tag}_s4242
-                     ${SIMC_BASELINE_DIR}/${SIMC_SIDIS_BASELINE_COMMIT}_corrected_sidis_${_tag}_n20k_s4242
+                     ${SIMC_BASELINE_DIR}/${SIMC_CORRECTED_BASELINE_COMMIT}_corrected_sidis_${_tag}_n20k_s4242
                      ${CMAKE_CURRENT_BINARY_DIR}/corrected_sidis_${_tag} --ngen 20000)
     set_tests_properties(regression_identity_sidis_${_tag} regression_corrected_sidis_${_tag} PROPERTIES
                          SKIP_RETURN_CODE 77 TIMEOUT 1200 LABELS regression)
@@ -171,7 +176,7 @@ foreach(_tag h_k1_rad)
     add_test(NAME regression_corrected_rho_${_tag}
              COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/output_identity.sh $<TARGET_FILE:simcpp> $<TARGET_FILE:simc_root_identity>
                      ${_inp} 4242 dir_rho_${_tag}_s4242
-                     ${SIMC_BASELINE_DIR}/${SIMC_RHO_BASELINE_COMMIT}_corrected_rho_${_tag}_n1k_s4242
+                     ${SIMC_BASELINE_DIR}/${SIMC_CORRECTED_BASELINE_COMMIT}_corrected_rho_${_tag}_n1k_s4242
                      ${CMAKE_CURRENT_BINARY_DIR}/corrected_rho_${_tag} --ngen 1000)
     set_tests_properties(regression_identity_rho_${_tag} regression_corrected_rho_${_tag} PROPERTIES
                          SKIP_RETURN_CODE 77 TIMEOUT 1200 LABELS regression)
@@ -191,7 +196,7 @@ foreach(_tag excl_h_ng2)
     add_test(NAME regression_corrected_calo_${_tag}
              COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/output_identity.sh $<TARGET_FILE:simcpp> $<TARGET_FILE:simc_root_identity>
                      ${_inp} 4242 dir_calo_${_tag}_s4242
-                     ${SIMC_BASELINE_DIR}/${SIMC_CALO_BASELINE_COMMIT}_corrected_calo_${_tag}_n2k_s4242
+                     ${SIMC_BASELINE_DIR}/${SIMC_CORRECTED_BASELINE_COMMIT}_corrected_calo_${_tag}_n2k_s4242
                      ${CMAKE_CURRENT_BINARY_DIR}/corrected_calo_${_tag} --ngen 2000)
     set_tests_properties(regression_identity_calo_${_tag} regression_corrected_calo_${_tag} PROPERTIES
                          SKIP_RETURN_CODE 77 TIMEOUT 1200 LABELS regression)
