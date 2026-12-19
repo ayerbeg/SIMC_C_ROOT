@@ -13,6 +13,8 @@
 #                            Without xelatex the target only prints a message.
 #   CTest docs_pdf_build     (label docs): the same build in its own directory; fails on a LaTeX error, an undefined
 #                            reference, a missing file or glyph; SKIP (77) without xelatex.
+#   CTest docs_latex_longtable_footnote (label docs): tests/longtable_footnote.tex, the minimal reproducer of the
+#                            DOCFIX.1 hang (footnote rule set in horizontal mode inside longtable's output routine).
 #   Re-export the figure PNGs after changing a figure (writes next to the .tex sources):
 #       python3 -I tools/build_docs_pdf.py --source-root . --build-dir build/docs/latex --figures-only --png
 find_program(SIMC_XELATEX xelatex)
@@ -34,4 +36,10 @@ if(Python3_Interpreter_FOUND)
              COMMAND ${Python3_EXECUTABLE} -I ${_simc_pdf_script} --source-root ${CMAKE_SOURCE_DIR}
                      --build-dir ${CMAKE_CURRENT_BINARY_DIR}/ctest_pdf)
     set_tests_properties(docs_pdf_build PROPERTIES LABELS docs SKIP_RETURN_CODE 77 TIMEOUT 900)
+    # DOCFIX.1: a longtable breaking across a page with footnotes must compile (simcpp.cls and simcnote.cls); the
+    # control run with the former \footnoterule must still hang (a WARNING, not a failure, if it does not)
+    add_test(NAME docs_latex_longtable_footnote
+             COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/run_longtable_footnote.py
+                     --source-root ${CMAKE_SOURCE_DIR} --build-dir ${CMAKE_CURRENT_BINARY_DIR}/ctest_longtable_footnote)
+    set_tests_properties(docs_latex_longtable_footnote PROPERTIES LABELS docs SKIP_RETURN_CODE 77 TIMEOUT 400)
 endif()

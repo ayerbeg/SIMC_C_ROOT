@@ -2,6 +2,7 @@
 """build_docs_pdf.py - build the PDF editions of the SIMC++ books from their committed LaTeX sources.
 
 usage: build_docs_pdf.py --source-root DIR --build-dir DIR [--pdf-dir DIR] [--book NAME ...] [--png] [--figures-only]
+                         [--timeout SECONDS]
 
 Steps (all products under --build-dir, normally <cmake build>/docs/latex; the source tree is not written, except with
 --png):
@@ -13,6 +14,11 @@ Steps (all products under --build-dir, normally <cmake build>/docs/latex; the so
      .tex files of docs/manual/latex and docs/translation/latex are the source of the LaTeX edition;
   3. xelatex, makeindex (docs/common/latex/simcpp.ist), xelatex, xelatex (until no "Rerun" request, at most 5 passes)
      for <latex_dir>/<book>.tex (docs/common/latex/books.json); the PDF is copied to <pdf-dir>/<output>.pdf.
+Before the first pass of a figure or book, its auxiliary files (.aux .toc .lof .lot .out .idx .ind .ilg) are removed:
+a build that was killed leaves a truncated .aux behind, on which every later xelatex run stops ("File ended while
+scanning use of \\@newl@bel"). Every xelatex run has a time limit (--timeout, default 300 s; a pass of the largest book
+takes about 20 s): a run that exceeds it is killed, reported as a failure naming the document and the pass, and its
+auxiliary files are removed again.
 Fails (exit 1) on a LaTeX error, an undefined reference or citation, a missing file or glyph, or a figure error;
 exit 77 if xelatex is not installed (CTest SKIP). Overfull boxes are counted and reported, not fatal.
 """
@@ -24,13 +30,22 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 
 SKIP = 77
+AUX_EXT = ('.aux', '.toc', '.lof', '.lot', '.out', '.idx', '.ind', '.ilg')
 
 
-def run(cmd, cwd, env, log=None):
-    r = subprocess.run(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                       errors='replace')
+class Timeout(Exception):
+    pass
+
+
+def run(cmd, cwd, env, log=None, timeout=None):
+    try:
+        r = subprocess.run(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                           errors='replace', timeout=timeout)
+    except subprocess.TimeoutExpired:
+        raise Timeout()
     if log:
         with open(log, 'w', encoding='utf-8') as f:
             f.write(r.stdout)
@@ -56,6 +71,14 @@ def latex_problems(logfile):
     return errors, overfull, len(big), rerun
 
 
+def clean_aux(directory, job):
+    """Remove the auxiliary files of `job` (a killed run leaves them truncated; xelatex then fails on every run)."""
+    for ext in AUX_EXT:
+        p = os.path.join(directory, job + ext)
+        if os.path.exists(p):
+            os.remove(p)
+
+
 def main(argv):
     ap = argparse.ArgumentParser()
     ap.add_argument('--source-root', required=True)
@@ -64,6 +87,8 @@ def main(argv):
     ap.add_argument('--book', action='append')
     ap.add_argument('--png', action='store_true', help='also export each figure as a PNG next to its .tex source')
     ap.add_argument('--figures-only', action='store_true')
+    ap.add_argument('--timeout', type=float, default=300.0,
+                    help='time limit of one xelatex run in seconds (default 300); a run that exceeds it is a failure')
     a = ap.parse_args(argv[1:])
     xelatex = shutil.which('xelatex')
     if not xelatex:
@@ -89,7 +114,15 @@ def main(argv):
         figtex += glob.glob(os.path.join(root, 'docs', ed, 'figures', '*.tex'))
     for tex in sorted(figtex, key=os.path.basename):
         name = os.path.splitext(os.path.basename(tex))[0]
-        r = run([xelatex, '-interaction=nonstopmode', '-halt-on-error', '-output-directory', figout, tex], figout, env)
+        clean_aux(figout, name)
+        try:
+            r = run([xelatex, '-interaction=nonstopmode', '-halt-on-error', '-output-directory', figout, tex], figout,
+                    env, timeout=a.timeout)
+        except Timeout:
+            clean_aux(figout, name)
+            failures.append(f'figure {name}: xelatex did not finish within {a.timeout:.0f} s and was killed '
+                            f'({os.path.relpath(tex, root)}; probably an infinite loop in TeX)')
+            continue
         log = os.path.join(figout, name + '.log')
         errs = latex_problems(log)[0] if os.path.exists(log) else ['no log']
         if r.returncode != 0 or errs:
@@ -127,8 +160,21 @@ def main(argv):
         src = os.path.join(bookdir, n + '.tex')
         env['TEXINPUTS'] = os.pathsep.join([bookdir] + base_inputs + [''])
         ok, overfull, big = True, 0, 0
+        clean_aux(bdir, job)
+        t0 = time.monotonic()
         for p in range(1, 6):
-            r = run([xelatex, '-interaction=nonstopmode', '-halt-on-error', '-jobname', job, src], bdir, env)
+            try:
+                r = run([xelatex, '-interaction=nonstopmode', '-halt-on-error', '-jobname', job, src], bdir, env,
+                        timeout=a.timeout)
+            except Timeout:
+                clean_aux(bdir, job)
+                if os.path.exists(os.path.join(bdir, job + '.pdf')):
+                    os.remove(os.path.join(bdir, job + '.pdf'))   # truncated
+                failures.append(f'{n}: xelatex pass {p} on {os.path.relpath(src, root)} did not finish within '
+                                f'{a.timeout:.0f} s and was killed (probably an infinite loop in TeX; log, '
+                                f'possibly incomplete: {os.path.join(bdir, job + ".log")})')
+                ok = False
+                break
             log = os.path.join(bdir, job + '.log')
             errs, overfull, big, rerun = latex_problems(log)
             if r.returncode != 0 and not errs:
@@ -158,7 +204,8 @@ def main(argv):
         if info:
             m = re.search(r'^Pages:\s+(\d+)', run([info, out], bdir, env).stdout, re.M)
             pages = m.group(1) if m else '?'
-        print(f'build_docs_pdf: {out}: {pages} pages, {p} xelatex passes, {overfull} overfull boxes ({big} > 3pt)')
+        print(f'build_docs_pdf: {out}: {pages} pages, {p} xelatex passes in {time.monotonic() - t0:.1f} s, '
+              f'{overfull} overfull boxes ({big} > 3pt)')
     for f in failures:
         print('build_docs_pdf: FAIL: ' + f)
     return 1 if failures else 0

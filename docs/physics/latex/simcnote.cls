@@ -287,7 +287,8 @@
   \captionsetup[longtable]{position=above, skip=4pt}
   \aboverulesep=0pt \belowrulesep=0pt
   \heavyrulewidth=0.9pt \lightrulewidth=0.5pt
-  \renewcommand\footnoterule{\noindent{\color{simcrule}\rule{0.3\linewidth}{0.5pt}}\par\vspace{2pt}}
+  % vertical mode only: \@makecol also runs inside longtable's output routine, where \par is \@empty (see simcpp.cls)
+  \renewcommand\footnoterule{\vskip\parskip\hbox{\color{simcrule}\rule{0.3\linewidth}{0.5pt}}\vskip2pt\relax}
 
   % ---- callouts (the boxes of the books)
   \newcommand\simccallout[4]{% colour, symbol, title, body

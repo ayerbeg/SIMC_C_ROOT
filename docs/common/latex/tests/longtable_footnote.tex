@@ -1,0 +1,119 @@
+% docs/common/latex/tests/longtable_footnote.tex - minimal reproducer of the DOCFIX.1 xelatex hang (CTest
+% docs_latex_longtable_footnote, run by run_longtable_footnote.py).
+% A longtable that breaks across a page which also carries a footnote: longtable's output routine (\LT@output) calls
+% \@makecol with \par = \@empty (longtable.sty, \LT@array), and \@makecol typesets \footnoterule. The former
+% \footnoterule of simcpp.cls / simcnote.cls set the rule as a paragraph (\noindent ... \par): it never left horizontal
+% mode, and the \unvbox\footins that follows inserted the (empty) \par again, forever.
+% \simcreproclass selects the class (simcpp or simcnote); \simcreproold restores the former \footnoterule (control run:
+% it must hang). Both are defined on the xelatex command line by the runner.
+\providecommand\simcreproclass{simcpp}
+\documentclass{\simcreproclass}
+\ifdefined\simcreproold
+  \renewcommand\footnoterule{\noindent{\color{simcrule}\rule{0.3\linewidth}{0.5pt}}\par\vspace{2pt}}
+\fi
+\makeatletter
+\@ifclassloaded{simcnote}{%
+  \newenvironment{reprotable}{\begin{simctable}{small}{p{0.2\linewidth}p{0.7\linewidth}}}{\end{simctable}}}{%
+  \newenvironment{reprotable}{\begin{simctable}{small}{2}{p{0.2\linewidth}p{0.7\linewidth}}}{\end{simctable}}}
+\makeatother
+\begin{document}
+Text with a footnote\footnote{FOOTNOTE-MARKER: the footnote that shares its page with the first part of the table.}
+on the page where the table below starts; the table is long enough to break across this page.
+
+\begin{reprotable}
+\toprule key & value \\\midrule\endfirsthead
+\toprule key & value \\\midrule\endhead
+\midrule\multicolumn{2}{r@{}}{continued}\\\endfoot
+\bottomrule\endlastfoot
+row-001 & filler text of row 1, long enough to take some room in the second column of the table \\
+row-002 & filler text of row 2, long enough to take some room in the second column of the table \\
+row-003 & filler text of row 3, long enough to take some room in the second column of the table \\
+row-004 & filler text of row 4, long enough to take some room in the second column of the table \\
+row-005 & filler text of row 5, long enough to take some room in the second column of the table \\
+row-006 & filler text of row 6, long enough to take some room in the second column of the table \\
+row-007 & filler text of row 7, long enough to take some room in the second column of the table \\
+row-008 & filler text of row 8, long enough to take some room in the second column of the table \\
+row-009 & filler text of row 9, long enough to take some room in the second column of the table \\
+row-010 & filler text of row 10, long enough to take some room in the second column of the table \\
+row-011 & filler text of row 11, long enough to take some room in the second column of the table \\
+row-012 & filler text of row 12, long enough to take some room in the second column of the table \\
+row-013 & filler text of row 13, long enough to take some room in the second column of the table \\
+row-014 & filler text of row 14, long enough to take some room in the second column of the table \\
+row-015 & filler text of row 15, long enough to take some room in the second column of the table \\
+row-016 & filler text of row 16, long enough to take some room in the second column of the table \\
+row-017 & filler text of row 17, long enough to take some room in the second column of the table \\
+row-018 & filler text of row 18, long enough to take some room in the second column of the table \\
+row-019 & filler text of row 19, long enough to take some room in the second column of the table \\
+row-020 & filler text of row 20, long enough to take some room in the second column of the table \\
+row-021 & filler text of row 21, long enough to take some room in the second column of the table \\
+row-022 & filler text of row 22, long enough to take some room in the second column of the table \\
+row-023 & filler text of row 23, long enough to take some room in the second column of the table \\
+row-024 & filler text of row 24, long enough to take some room in the second column of the table \\
+row-025 & filler text of row 25, long enough to take some room in the second column of the table \\
+row-026 & filler text of row 26, long enough to take some room in the second column of the table \\
+row-027 & filler text of row 27, long enough to take some room in the second column of the table \\
+row-028 & filler text of row 28, long enough to take some room in the second column of the table \\
+row-029 & filler text of row 29, long enough to take some room in the second column of the table \\
+row-030 & filler text of row 30, long enough to take some room in the second column of the table \\
+row-031 & filler text of row 31, long enough to take some room in the second column of the table \\
+row-032 & filler text of row 32, long enough to take some room in the second column of the table \\
+row-033 & filler text of row 33, long enough to take some room in the second column of the table \\
+row-034 & filler text of row 34, long enough to take some room in the second column of the table \\
+row-035 & filler text of row 35, long enough to take some room in the second column of the table \\
+row-036 & filler text of row 36, long enough to take some room in the second column of the table \\
+row-037 & filler text of row 37, long enough to take some room in the second column of the table \\
+row-038 & filler text of row 38, long enough to take some room in the second column of the table \\
+row-039 & filler text of row 39, long enough to take some room in the second column of the table \\
+row-040 & filler text of row 40, long enough to take some room in the second column of the table \\
+row-041 & filler text of row 41, long enough to take some room in the second column of the table \\
+row-042 & filler text of row 42, long enough to take some room in the second column of the table \\
+row-043 & filler text of row 43, long enough to take some room in the second column of the table \\
+row-044 & filler text of row 44, long enough to take some room in the second column of the table \\
+row-045 & filler text of row 45, long enough to take some room in the second column of the table \\
+row-046 & filler text of row 46, long enough to take some room in the second column of the table \\
+row-047 & filler text of row 47, long enough to take some room in the second column of the table \\
+row-048 & filler text of row 48, long enough to take some room in the second column of the table \\
+row-049 & filler text of row 49, long enough to take some room in the second column of the table \\
+row-050 & filler text of row 50, long enough to take some room in the second column of the table \\
+row-051 & filler text of row 51, long enough to take some room in the second column of the table \\
+row-052 & filler text of row 52, long enough to take some room in the second column of the table \\
+row-053 & filler text of row 53, long enough to take some room in the second column of the table \\
+row-054 & filler text of row 54, long enough to take some room in the second column of the table \\
+row-055 & filler text of row 55, long enough to take some room in the second column of the table \\
+row-056 & filler text of row 56, long enough to take some room in the second column of the table \\
+row-057 & filler text of row 57, long enough to take some room in the second column of the table \\
+row-058 & filler text of row 58, long enough to take some room in the second column of the table \\
+row-059 & filler text of row 59, long enough to take some room in the second column of the table \\
+row-060 & filler text of row 60, long enough to take some room in the second column of the table \\
+row-061 & filler text of row 61, long enough to take some room in the second column of the table \\
+row-062 & filler text of row 62, long enough to take some room in the second column of the table \\
+row-063 & filler text of row 63, long enough to take some room in the second column of the table \\
+row-064 & filler text of row 64, long enough to take some room in the second column of the table \\
+row-065 & filler text of row 65, long enough to take some room in the second column of the table \\
+row-066 & filler text of row 66, long enough to take some room in the second column of the table \\
+row-067 & filler text of row 67, long enough to take some room in the second column of the table \\
+row-068 & filler text of row 68, long enough to take some room in the second column of the table \\
+row-069 & filler text of row 69, long enough to take some room in the second column of the table \\
+row-070 & filler text of row 70, long enough to take some room in the second column of the table \\
+row-071 & filler text of row 71, long enough to take some room in the second column of the table \\
+row-072 & filler text of row 72, long enough to take some room in the second column of the table \\
+row-073 & filler text of row 73, long enough to take some room in the second column of the table \\
+row-074 & filler text of row 74, long enough to take some room in the second column of the table \\
+row-075 & filler text of row 75, long enough to take some room in the second column of the table \\
+row-076 & filler text of row 76, long enough to take some room in the second column of the table \\
+row-077 & filler text of row 77, long enough to take some room in the second column of the table \\
+row-078 & filler text of row 78, long enough to take some room in the second column of the table \\
+row-079 & filler text of row 79, long enough to take some room in the second column of the table \\
+row-080 & filler text of row 80, long enough to take some room in the second column of the table \\
+row-081 & filler text of row 81, long enough to take some room in the second column of the table \\
+row-082 & filler text of row 82, long enough to take some room in the second column of the table \\
+row-083 & filler text of row 83, long enough to take some room in the second column of the table \\
+row-084 & filler text of row 84, long enough to take some room in the second column of the table \\
+row-085 & filler text of row 85, long enough to take some room in the second column of the table \\
+row-086 & filler text of row 86, long enough to take some room in the second column of the table \\
+row-087 & filler text of row 87, long enough to take some room in the second column of the table \\
+row-088 & filler text of row 88, long enough to take some room in the second column of the table \\
+row-089 & filler text of row 89, long enough to take some room in the second column of the table \\
+row-090 & filler text of row 90, long enough to take some room in the second column of the table \\
+\end{reprotable}
+\end{document}

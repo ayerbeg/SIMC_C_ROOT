@@ -113,7 +113,9 @@ ctest --test-dir <build> -R docs_pdf_build  # the same build as a test
 Both call `tools/build_docs_pdf.py`, which (1) compiles every figure `docs/{manual,translation}/figures/*.tex` alone
 into a PDF (`preview.sty` crops it), (2) writes the build-time files above (`tools/md2latex.py --generated`), and (3) runs
 `xelatex`, `makeindex -s docs/common/latex/simcpp.ist`, then `xelatex` until the references are stable, and fails on
-a LaTeX error, an undefined reference or a missing glyph. Requirements: XeLaTeX and makeindex (TeX Live, with the
+a LaTeX error, an undefined reference or a missing glyph. It removes the auxiliary files (`.aux`, `.toc`, ...) of a
+document before its first pass, since a killed run leaves them truncated, and kills an `xelatex` run that exceeds
+`--timeout` seconds (default 300), naming the document in the error. Requirements: XeLaTeX and makeindex (TeX Live, with the
 packages listed at the top of `simcpp.cls`, and `preview`), the fonts TeX Gyre Pagella, TeX Gyre Heros and
 DejaVu Sans Mono, and `pdftoppm` for the PNG export.
 

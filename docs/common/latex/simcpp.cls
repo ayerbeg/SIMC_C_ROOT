@@ -60,7 +60,12 @@
 \newcommand\simccontinued{\sffamily\scriptsize\color{simcgray}(continued)}
 \newcommand\simccontinues{\sffamily\scriptsize\color{simcgray}continued on the next page}
 \newcommand\simcrule{\par\noindent{\color{simcrule}\rule{\linewidth}{0.5pt}}\par}
-\renewcommand\footnoterule{\noindent{\color{simcrule}\rule{0.3\linewidth}{0.5pt}}\par\vspace{2pt}}
+% The footnote rule is typeset by \@makecol, also from longtable's output routine (\LT@output), where \par is
+% \let to \@empty (longtable.sty, \LT@array). It must therefore stay in vertical mode: a rule set as a paragraph
+% (\noindent...\par) never ends there, and the \unvbox\footins that follows re-inserts the empty \par forever (DOCFIX.1:
+% xelatex looped when a longtable broke across a page that carries footnotes). Same spacing as the former paragraph
+% version: \parskip, one line holding the rule, 2pt.
+\renewcommand\footnoterule{\vskip\parskip\hbox{\color{simcrule}\rule{0.3\linewidth}{0.5pt}}\vskip2pt\relax}
 \renewcommand\@makefnmark{\hbox{\textsuperscript{\sffamily\color{simcblue}\@thefnmark}}}
 
 % ---- headings ------------------------------------------------------------------------------------------------------
