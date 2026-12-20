@@ -6,6 +6,7 @@
 #include "simc/core/DataPath.h"
 #include "simc/core/SimcConstants.h"
 #include "simc/core/SpectrometerId.h"
+#include "simc/spectrometers/shms/ShmsGeometry.h"
 
 #include <cmath>
 #include <iostream>
@@ -21,52 +22,9 @@ namespace shms {
 
 namespace {
 
-// apertures_shms.inc
-constexpr double r_HBx = 11.2;
-constexpr double r_HBfym = -4.13, r_HBfyp = 11.75;
-constexpr double r_HBmenym = -5.45, r_HBmenyp = 11.74;
-constexpr double r_HBmexym = -10.25, r_HBmexyp = 11.71;
-constexpr double r_HBbym = -11.71, r_HBbyp = 11.70;
-constexpr double r_Q1 = 20.00;
-constexpr double r_Q2 = 30.00;
-constexpr double r_Q3 = 30.00;
-constexpr double r_D1 = 30.00;
-
-// mc_shms.f:89-94 collimator, 176-210 drift lengths (2017 MEs)
-constexpr double h_entr = 8.5;
-constexpr double v_entr = 12.5;
-constexpr double h_exit = 8.65;
-constexpr double v_exit = 12.85;
-constexpr double x_off = +0.00;
-constexpr double y_off = +0.00;
-constexpr double zd_hbin = 118.39;
-constexpr double zd_hbmen = 17.61;
-constexpr double zd_hbmex = 80.0;
-constexpr double zd_hbout = 17.61;
-constexpr double z_entr = 25.189;   // 82.789 cm from center of HB
-constexpr double z_thick = 6.35;
-constexpr double zd_q1in = 58.39;
-constexpr double zd_q1men = 28.35;
-constexpr double zd_q1mid = 93.65;
-constexpr double zd_q1mex = 93.65;
-constexpr double zd_q1out = 28.35;
-constexpr double zd_q2in = 25.55;
-constexpr double zd_q2men = 39.1;
-constexpr double zd_q2mid = 79.35;
-constexpr double zd_q2mex = 79.35;
-constexpr double zd_q2out = 39.1;
-constexpr double zd_q3in = 28.10;
-constexpr double zd_q3men = 39.1;
-constexpr double zd_q3mid = 79.35;
-constexpr double zd_q3mex = 79.35;
-constexpr double zd_q3out = 39.1;
-constexpr double zd_q3d1trans = 18.00;
-constexpr double zd_d1flare = 30.10;
-constexpr double zd_d1men = 39.47;   // FORTRAN-DIFF-CANDIDATE(D-015 F5): COSY class 22 drift is 39.4715; use COSY?
-constexpr double zd_d1mid = 36.406263;   // zd_d1mid1..7
-constexpr double zd_d1mex = 36.406263;
-constexpr double zd_d1out = 60.68;   // COSY class 31: 60.68058
-constexpr double zd_fp = 307.95;     // COSY class 32: 307.9514
+// Geometry (apertures_shms.inc, mc_shms.f PARAMETERs, rotated aperture planes):
+// include/simc/spectrometers/shms/ShmsGeometry.h
+using namespace geometry;
 using constants::pi;   // constants.inc
 
 const char* const kNamesArr[kNumSlots + 1] = {
@@ -227,8 +185,8 @@ int McShms::body(McShmsArgs& a, optics::DecayState& d, IRandom& rng, McShmsDetai
         project(zdrift);
         xt = t.xs;
         yt = t.ys;
-        optics::rotateVaxis(t, 1.5, xt, yt, fortranCompat());
-        yt = yt + 1.51;
+        optics::rotateVaxis(t, hb_in.ang, xt, yt, fortranCompat());
+        yt = yt + hb_in.off;
         tr.x[tHbIn] = xt;
         tr.y[tHbIn] = yt;
         if ((xt * xt > r_HBx * r_HBx) || (yt > r_HBfyp) || (yt < r_HBfym)) return stop(kHBIn, 1);
@@ -238,8 +196,8 @@ int McShms::body(McShmsArgs& a, optics::DecayState& d, IRandom& rng, McShmsDetai
         project(zdrift);
         xt = t.xs;
         yt = t.ys;
-        optics::rotateVaxis(t, 1.5, xt, yt, fortranCompat());
-        yt = yt + 0.98;
+        optics::rotateVaxis(t, hb_men.ang, xt, yt, fortranCompat());
+        yt = yt + hb_men.off;
         tr.x[tHbMen] = xt;
         tr.y[tHbMen] = yt;
         if ((xt * xt > r_HBx * r_HBx) || (yt > r_HBmenyp) || (yt < r_HBmenym)) return stop(kHBMen, 2);
@@ -248,8 +206,8 @@ int McShms::body(McShmsArgs& a, optics::DecayState& d, IRandom& rng, McShmsDetai
         transp(3, zd_hbmex);
         xt = t.xs;
         yt = t.ys;
-        optics::rotateVaxis(t, -1.5, xt, yt, fortranCompat());
-        yt = yt + 0.98;
+        optics::rotateVaxis(t, hb_mex.ang, xt, yt, fortranCompat());
+        yt = yt + hb_mex.off;
         tr.x[tHbMex] = xt;
         tr.y[tHbMex] = yt;
         if ((xt * xt > r_HBx * r_HBx) || (yt > r_HBmexyp) || (yt < r_HBmexym)) return stop(kHBMex, 3);
@@ -259,8 +217,8 @@ int McShms::body(McShmsArgs& a, optics::DecayState& d, IRandom& rng, McShmsDetai
         project(zdrift);
         xt = t.xs;
         yt = t.ys;
-        optics::rotateVaxis(t, -1.5, xt, yt, fortranCompat());
-        yt = yt + 1.51;
+        optics::rotateVaxis(t, hb_out.ang, xt, yt, fortranCompat());
+        yt = yt + hb_out.off;
         tr.x[tHbOut] = xt;
         tr.y[tHbOut] = yt;
         if ((xt * xt > r_HBx * r_HBx) || (yt > r_HBbyp) || (yt < r_HBbym)) return stop(kHBOut, 4);
@@ -373,12 +331,12 @@ int McShms::body(McShmsArgs& a, optics::DecayState& d, IRandom& rng, McShmsDetai
     rec(tDIn);
     if (circ(r_D1)) return stop(kD1In, 20);
 
-    // Rotated/offset apertures: xt,yt = rotate_haxis(ang) of (xs,ys), then xt += off.
-    auto dip = [&](double ang, double off, int i) {
+    // Rotated/offset apertures (ShmsGeometry.h d1_*): xt,yt = rotate_haxis(ang) of (xs,ys), then xt += off.
+    auto dip = [&](const RotatedPlane& pl, int i) {
         xt = t.xs;
         yt = t.ys;
-        optics::rotateHaxis(t, ang, xt, yt, fortranCompat());
-        xt = xt + off;
+        optics::rotateHaxis(t, pl.ang, xt, yt, fortranCompat());
+        xt = xt + pl.off;
         tr.x[i] = xt;
         tr.y[i] = yt;
         return (xt * xt + yt * yt) > r_D1 * r_D1;
@@ -387,33 +345,33 @@ int McShms::body(McShmsArgs& a, optics::DecayState& d, IRandom& rng, McShmsDetai
     // D1 entrance flare (mc_shms.f:832-846): xt = xt - 3.5
     zdrift = zd_d1flare;
     project(zdrift);
-    if (dip(9.200, -3.5, tDFlr)) return stop(kD1Flr, 21);
+    if (dip(d1_flr, tDFlr)) return stop(kD1Flr, 21);
     // D1 magnetic entrance
     zdrift = zd_d1men;
     project(zdrift);
-    if (dip(9.200, 2.82, tDMen)) return stop(kD1Men, 22);
+    if (dip(d1_men, tDMen)) return stop(kD1Men, 22);
     // dipole interior apertures 1..7 (mc_shms.f:874-993)
     transp(23, zd_d1mid);
-    if (dip(6.9, 8.05, tDM1)) return stop(kD1Mid1, 23);
+    if (dip(d1_mid[0], tDM1)) return stop(kD1Mid1, 23);
     transp(24, zd_d1mid);
-    if (dip(4.6, 11.75, tDM1 + 1)) return stop(kD1Mid1 + 1, 24);
+    if (dip(d1_mid[1], tDM1 + 1)) return stop(kD1Mid1 + 1, 24);
     transp(25, zd_d1mid);
-    if (dip(2.3, 13.96, tDM1 + 2)) return stop(kD1Mid1 + 2, 25);
+    if (dip(d1_mid[2], tDM1 + 2)) return stop(kD1Mid1 + 2, 25);
     transp(26, zd_d1mid);
-    if (dip(0.0, 14.70, tDM1 + 3)) return stop(kD1Mid1 + 3, 26);
+    if (dip(d1_mid[3], tDM1 + 3)) return stop(kD1Mid1 + 3, 26);
     transp(27, zd_d1mid);
-    if (dip(-2.3, 13.96, tDM1 + 4)) return stop(kD1Mid1 + 4, 27);
+    if (dip(d1_mid[4], tDM1 + 4)) return stop(kD1Mid1 + 4, 27);
     transp(28, zd_d1mid);
-    if (dip(-4.6, 11.75, tDM1 + 5)) return stop(kD1Mid1 + 5, 28);
+    if (dip(d1_mid[5], tDM1 + 5)) return stop(kD1Mid1 + 5, 28);
     transp(29, zd_d1mid);
-    if (dip(-6.9, 8.05, tDM1 + 6)) return stop(kD1Mid1 + 6, 29);
+    if (dip(d1_mid[6], tDM1 + 6)) return stop(kD1Mid1 + 6, 29);
     // D1 magnetic exit
     transp(30, zd_d1mex);
-    if (dip(-9.2, 2.82, tDMex)) return stop(kD1Mex, 30);
+    if (dip(d1_mex, tDMex)) return stop(kD1Mex, 30);
     // D1 OUT mechanical boundary: xt = xt - 6.88
     zdrift = zd_d1out;
     project(zdrift);
-    if (dip(-9.20, -6.88, tDOut)) return stop(kD1Out, 31);
+    if (dip(d1_out, tDOut)) return stop(kD1Out, 31);
 
     // Transport to the hut (not all the way to the focal plane), mc_shms.f:1037-1047
     if (cerFlag_) {

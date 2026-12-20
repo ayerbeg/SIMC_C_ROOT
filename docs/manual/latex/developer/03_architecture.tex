@@ -372,6 +372,7 @@ private header of a module, not installed.
 \code{simc/\allowbreak{}material/\allowbreak{}Hall\allowbreak{}CCryo\allowbreak{}Target.\allowbreak{}h} & ITarget \code{hallc\_\allowbreak{}cryo} (cryogenic cells and solid targets) \\
 \code{simc/\allowbreak{}material/\allowbreak{}Simc\allowbreak{}Material.\allowbreak{}h} & IMaterialModel \code{simc\_\allowbreak{}material} (energy loss, multiple scattering) \\
 \code{simc/\allowbreak{}material/\allowbreak{}Material\allowbreak{}Constants.\allowbreak{}h} & window and wall materials and geometry constants \\
+\code{simc/\allowbreak{}material/\allowbreak{}Detector\allowbreak{}Materials.\allowbreak{}h} & radiation lengths of the collimators and detector huts (\code{material::\allowbreak{}x0}: shared values, per-arm values where the Fortran differs) and the collimator alloy (STYLE.R2) \\
 \code{simc/\allowbreak{}material/\allowbreak{}Target\allowbreak{}Info.\allowbreak{}h} & \code{TargetInfo}\simcidx{Classes and interfaces!TargetInfo@\code{TargetInfo}} (target description and start-up losses) \\
 \code{simc/\allowbreak{}material/\allowbreak{}Fortran\allowbreak{}Format.\allowbreak{}h} & number formatting of warning messages \\
 \code{simc/\allowbreak{}material/\allowbreak{}Layer.\allowbreak{}h} & scattering-layer descriptors (\code{LayerSpec}\simcidx{Classes and interfaces!LayerSpec@\code{LayerSpec}}, \code{MaterialId}\simcidx{Classes and interfaces!MaterialId@\code{MaterialId}}, \code{LayerTable}\simcidx{Classes and interfaces!LayerTable@\code{LayerTable}}) and the run-time \code{LayerStack}\simcidx{Classes and interfaces!LayerStack@\code{LayerStack}} (task MSC.1) \\
@@ -451,4 +452,8 @@ private header of a module, not installed.
 \code{simc/\allowbreak{}spectrometers/\allowbreak{}shms/\allowbreak{}kernel/\allowbreak{}Shms\allowbreak{}Layers.\allowbreak{}h} & kernel: the SHMS scattering-layer table \\
 \code{simc/\allowbreak{}spectrometers/\allowbreak{}sos/\allowbreak{}kernel/\allowbreak{}Sos\allowbreak{}Layers.\allowbreak{}h} & kernel: the SOS scattering-layer table \\
 \code{simc/\allowbreak{}spectrometers/\allowbreak{}hrs/\allowbreak{}kernel/\allowbreak{}Hrs\allowbreak{}Layers.\allowbreak{}h} & kernel: the HRS scattering-layer table (HRS-L = HRS-R) \\
+\code{simc/\allowbreak{}spectrometers/\allowbreak{}hms/\allowbreak{}Hms\allowbreak{}Geometry.\allowbreak{}h} & HMS geometry (\code{hms::\allowbreak{}geometry}): apertures, collimator, aperture z-positions,\allowbreak{} transp lengths, dipole plane angles; used by McHms, McHmsColl, HmsLayers and the optics \code{ForwardChains} \\
+\code{simc/\allowbreak{}spectrometers/\allowbreak{}shms/\allowbreak{}Shms\allowbreak{}Geometry.\allowbreak{}h} & SHMS geometry (\code{shms::\allowbreak{}geometry}): apertures, collimator, 2017-ME drift lengths, rotated HB/D1 aperture planes; used by McShms, McShmsColl, ShmsLayers and \code{ForwardChains} \\
+\code{simc/\allowbreak{}spectrometers/\allowbreak{}sos/\allowbreak{}Sos\allowbreak{}Geometry.\allowbreak{}h} & SOS geometry (\code{sos::\allowbreak{}geometry}): apertures, collimator, transp lengths, aperture-plane angles \\
+\code{simc/\allowbreak{}spectrometers/\allowbreak{}hrs/\allowbreak{}Hrs\allowbreak{}Geometry.\allowbreak{}h} & HRS geometry (\code{hrs::\allowbreak{}geometry}): apertures, collimator, per-side values (R/L), D1 plane angles \\
 \end{simctable}

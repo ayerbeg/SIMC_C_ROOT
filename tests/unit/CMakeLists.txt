@@ -70,6 +70,9 @@ add_test(NAME lint_no_pow_square COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/lint_no_pow
 # value-changing floating-point flags (-march, -ffast-math, -Ofast, -ffp-contract=fast) in the CMake files
 add_test(NAME lint_constants COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/lint_constants.sh ${CMAKE_SOURCE_DIR})
 add_test(NAME lint_build_flags COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/lint_build_flags.sh ${CMAKE_SOURCE_DIR})
+# STYLE.R2: spectrometer geometry in include/simc/spectrometers/<arm>/<Arm>Geometry.h, radiation lengths in
+# include/simc/material/DetectorMaterials.h; nothing re-typed elsewhere
+add_test(NAME lint_geometry COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/lint_geometry.sh ${CMAKE_SOURCE_DIR})
 
 # U.2 (D-082): the tree-layout switch (--tree-layout, JSON "output": {"layout"}), label "cli"
 add_test(NAME cli_tree_layout

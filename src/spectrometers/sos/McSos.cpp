@@ -4,6 +4,7 @@
 
 #include "simc/core/DataPath.h"
 #include "simc/core/SimcConstants.h"
+#include "simc/spectrometers/sos/SosGeometry.h"
 
 #include <cmath>
 #include <iostream>
@@ -17,32 +18,9 @@ namespace sos {
 
 namespace {
 
-constexpr int spectr = 2;   // mc_sos.f:36-37, sos is spec #2
-
-// sos/apertures_sos.inc (l.7-19)
-constexpr double r2_quad = 163.84;      // 12.7 cm radius^2
-constexpr double w_bm01 = 8.0;          // BM01 half-gap in cm
-constexpr double w_bm02 = 8.0;          // BM02 half-gap in cm
-constexpr double t_bm01_in = 41.32;     // BM01-IN YP top limit
-constexpr double b_bm01_in = -30.52;    // BM01-IN YP bot limit
-constexpr double t_bm01_out = 53.05;    // BM01-OUT YP top limit
-constexpr double b_bm01_out = -65.07;   // BM01-OUT YP bot limit
-constexpr double t_bm02_in = 51.73;     // BM02-IN YP top limit
-constexpr double b_bm02_in = -66.38;    // BM02-IN YP bot limit
-constexpr double t_bm02_out = 51.52;    // BM02-OUT YP top limit
-constexpr double b_bm02_out = -55.85;   // BM02-OUT YP bot limit
-constexpr double w_exit = 8.57;         // Horiz 1/2-gap exit flng
-constexpr double t_exit = 51.52;        // exit flange top limit
-constexpr double b_exit = -55.85;       // exit flange bot limit
-
-// mc_sos.f:58-67: 'large' collimator, z-positions of the fixed slit
-constexpr double h_entr = 7.201;
-constexpr double v_entr = 4.696;
-constexpr double h_exit = 7.567;
-constexpr double v_exit = 4.935;
-constexpr double z_entr = 126.3e0;          // nominally 1.263 m
-constexpr double z_exit = z_entr + 6.3e0;   // 6.3 cm thick
-
+// Geometry (apertures_sos.inc, mc_sos.f PARAMETERs, transp lengths, aperture-plane angles):
+// include/simc/spectrometers/sos/SosGeometry.h
+using namespace geometry;
 using constants::pi;   // constants.inc (used by the mock sieve only)
 
 const char* const kNames[kNumCounters + 1] = {"",        "trials",   "slit_hor", "slit_vert", "slit_oct",
@@ -174,53 +152,53 @@ int McSos::body(McSosArgs& a, optics::DecayState& d, IRandom& rng, McSosDetail& 
     if ((t.xs * t.xs + t.ys * t.ys) > r2_quad) return stop(kQuadIn);
 
     // Go to quad midplane.
-    eng.transp(spectr, 2, t, 35.0e0, pathlen, &d);
+    eng.transp(spectr, 2, t, zd_quad_mid, pathlen, &d);
     if ((t.xs * t.xs + t.ys * t.ys) > r2_quad) return stop(kQuadMid);
 
     // Go to quad OUT mag boundary.
-    eng.transp(spectr, 3, t, 35.0e0, pathlen, &d);
+    eng.transp(spectr, 3, t, zd_quad_out, pathlen, &d);
     if ((t.xs * t.xs + t.ys * t.ys) > r2_quad) return stop(kQuadOut);
 
     // Go to BM01 IN magnetic boundary. Find intersection with rotated aperture plane (mc_sos.f:228-238).
-    eng.transp(spectr, 4, t, 80.0e0, pathlen, &d);
+    eng.transp(spectr, 4, t, zd_bm01_in, pathlen, &d);
     xt = t.xs;
     yt = t.ys;
-    optics::rotateHaxis(t, -45.0e0, xt, yt, fortranCompat());
+    optics::rotateHaxis(t, bm01_in_ang, xt, yt, fortranCompat());
     if ((yt > w_bm01) || (-yt > (w_bm01 - 0.05 * 2.54)) || (-xt > t_bm01_in) || (-xt < b_bm01_in))
         return stop(kBm01In);
 
     // Go to BM01 OUT magnetic boundary (mc_sos.f:243-251).
-    eng.transp(spectr, 5, t, 169.52e0, pathlen, &d);
+    eng.transp(spectr, 5, t, zd_bm01_out, pathlen, &d);
     xt = t.xs;
     yt = t.ys;
-    optics::rotateHaxis(t, 45.0e0, xt, yt, fortranCompat());
+    optics::rotateHaxis(t, bm01_out_ang, xt, yt, fortranCompat());
     if ((std::fabs(yt) > w_bm01) || (-xt > t_bm01_out) || (-xt < b_bm01_out)) return stop(kBm01Out);
 
     // Go to BM02 IN magnetic boundary (mc_sos.f:256-264).
-    eng.transp(spectr, 6, t, 80.80e0, pathlen, &d);
+    eng.transp(spectr, 6, t, zd_bm02_in, pathlen, &d);
     xt = t.xs;
     yt = t.ys;
-    optics::rotateHaxis(t, 49.0e0, xt, yt, fortranCompat());
+    optics::rotateHaxis(t, bm02_in_ang, xt, yt, fortranCompat());
     if ((std::fabs(yt) > w_bm02) || (-xt > t_bm02_in) || (-xt < b_bm02_in)) return stop(kBm02In);
 
     // Go to BM02 OUT magnetic boundary (mc_sos.f:269-277).
-    eng.transp(spectr, 7, t, 77.06e0, pathlen, &d);
+    eng.transp(spectr, 7, t, zd_bm02_out, pathlen, &d);
     xt = t.xs;
     yt = t.ys;
-    optics::rotateHaxis(t, 57.0e0, xt, yt, fortranCompat());
+    optics::rotateHaxis(t, bm02_out_ang, xt, yt, fortranCompat());
     if ((std::fabs(yt) > w_bm02) || (-xt > t_bm02_out) || (-xt < b_bm02_out)) return stop(kBm02Out);
 
     // Current (may 99) SOS model: MEs to the old exit flange (mc_sos.f:307-316). The aperture plane is rotated by 45
     // degrees (a 57-degree call is commented out, l.310).
-    eng.transp(spectr, 8, t, 43.82e0, pathlen, &d);   // old flange
+    eng.transp(spectr, 8, t, zd_exit, pathlen, &d);   // old flange
     xt = t.xs;
     yt = t.ys;
-    optics::rotateHaxis(t, 45.0e0, xt, yt, fortranCompat());
+    optics::rotateHaxis(t, exit_ang, xt, yt, fortranCompat());
     if ((std::fabs(yt) > w_exit) || (-xt > t_exit) || (-xt < b_exit)) return stop(kExit);
 
     // Go to aperture at -10.84 cm (from -55.18 to -10.84 is 44.34 cm), mc_sos.f:326-333.
     // Aperture is +/- 18.6944cm wide at top, +/- 10.998 cm wide at bottom, and +/- 37.694 cm tall.
-    eng.transp(spectr, 9, t, 44.34e0, pathlen, &d);   // new aperture
+    eng.transp(spectr, 9, t, zd_aperture, pathlen, &d);   // new aperture
     const double tmpwidth = 10.998 + 0.10209 * (t.xs + 37.694);
     if ((std::fabs(t.xs) > 37.694) || std::fabs(t.ys) > tmpwidth) return stop(kExit);
 

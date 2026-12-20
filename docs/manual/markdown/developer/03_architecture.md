@@ -356,6 +356,7 @@ private header of a module, not installed.
 | `simc/material/HallCCryoTarget.h` | ITarget `hallc_cryo` (cryogenic cells and solid targets) |
 | `simc/material/SimcMaterial.h` | IMaterialModel `simc_material` (energy loss, multiple scattering) |
 | `simc/material/MaterialConstants.h` | window and wall materials and geometry constants |
+| `simc/material/DetectorMaterials.h` | radiation lengths of the collimators and detector huts (`material::x0`: shared values, per-arm values where the Fortran differs) and the collimator alloy (STYLE.R2) |
 | `simc/material/TargetInfo.h` | `TargetInfo` (target description and start-up losses) |
 | `simc/material/FortranFormat.h` | number formatting of warning messages |
 | `simc/material/Layer.h` | scattering-layer descriptors (`LayerSpec`, `MaterialId`, `LayerTable`) and the run-time `LayerStack` (task MSC.1) |
@@ -426,3 +427,7 @@ private header of a module, not installed.
 | `simc/spectrometers/shms/kernel/ShmsLayers.h` | kernel: the SHMS scattering-layer table |
 | `simc/spectrometers/sos/kernel/SosLayers.h` | kernel: the SOS scattering-layer table |
 | `simc/spectrometers/hrs/kernel/HrsLayers.h` | kernel: the HRS scattering-layer table (HRS-L = HRS-R) |
+| `simc/spectrometers/hms/HmsGeometry.h` | HMS geometry (`hms::geometry`): apertures, collimator, aperture z-positions, transp lengths, dipole plane angles; used by McHms, McHmsColl, HmsLayers and the optics `ForwardChains` |
+| `simc/spectrometers/shms/ShmsGeometry.h` | SHMS geometry (`shms::geometry`): apertures, collimator, 2017-ME drift lengths, rotated HB/D1 aperture planes; used by McShms, McShmsColl, ShmsLayers and `ForwardChains` |
+| `simc/spectrometers/sos/SosGeometry.h` | SOS geometry (`sos::geometry`): apertures, collimator, transp lengths, aperture-plane angles |
+| `simc/spectrometers/hrs/HrsGeometry.h` | HRS geometry (`hrs::geometry`): apertures, collimator, per-side values (R/L), D1 plane angles |

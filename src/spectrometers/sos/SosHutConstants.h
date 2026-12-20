@@ -2,10 +2,13 @@
 // Fortran: sos/mc_sos_hut.f (l.26-200) — PARAMETERs of the SOS detector hut, copied verbatim (moved out of McSosHut.cpp in
 // task MSC.1 so that the layer table SosLayers.cpp uses the same expressions). real*8 under -fdefault-real-8; the
 // parameter-only expressions are folded in double, like the constexpr ones here.
+// Radiation lengths: the material::x0 entries of include/simc/material/DetectorMaterials.h (task STYLE.R2), one
+// source for every arm; the Fortran value and file:line are given there.
 #ifndef SIMC_SRC_SPECTROMETERS_SOS_HUTCONSTANTS_H
 #define SIMC_SRC_SPECTROMETERS_SOS_HUTCONSTANTS_H
 
 #include "simc/core/FortranLiterals.h"
+#include "simc/material/DetectorMaterials.h"
 
 namespace simc {
 namespace sos {
@@ -16,33 +19,33 @@ constexpr double pi = fortran_literals::pi_mc_sos_hut;   // 3.141592654
 constexpr double d_r = pi / 180.;
 
 // spectrometer exit window, 15 mil Kevlar, 5 mil Mylar (use 20 mil,X0=53.3) (l.43-48)
-constexpr double sfoil_exit_radlen = 53.3;
+constexpr double sfoil_exit_radlen = material::x0::sos::exit_window_kevlar_mylar;
 constexpr double sfoil_exit_thick = 0.020 * 2.54;
 constexpr double sfoil_exit_zpos = -3.22;
 constexpr double sfoil_exit_ang = 0. * d_r;   // 0 deg. AFTER installation
 // spectrometer air gaps
-constexpr double sair_radlen = 30420.;
+constexpr double sair_radlen = material::x0::air;
 // chamber gas
-constexpr double sdc_radlen = 16700.0;
+constexpr double sdc_radlen = material::x0::dc_gas;
 constexpr double sdc_thick = 0.61775;
 // effective wire plane: 60 micron field wires + 30 micron sense wires, Tungsten
-constexpr double sdc_wire_radlen = 0.35;
+constexpr double sdc_wire_radlen = material::x0::dc_wire;
 constexpr double sdc_wire_thick = 0.0000354;
 // chamber cathode foils, 1/2 mil of Mylar
-constexpr double sdc_cath_radlen = 28.7;
+constexpr double sdc_cath_radlen = material::x0::mylar;
 constexpr double sdc_cath_thick = 0.0005 * 2.54;
 // hodoscopes
-constexpr double sscin_radlen = 42.4;
+constexpr double sscin_radlen = material::x0::scintillator;
 // Cherenkov entrance foil, 0.5 mm Al
-constexpr double scer_entr_radlen = 8.90;
+constexpr double scer_entr_radlen = material::x0::aluminium;
 constexpr double scer_entr_thick = 0.050;
 // Cherenkov, 1 atm Freon 12
-constexpr double scer_radlen = 4810.0;
+constexpr double scer_radlen = material::x0::sos::cherenkov_gas;
 // Cherenkov mirror, 75 mu plus 2 cm Rotacell
-constexpr double scer_mir_radlen = 400.0;
+constexpr double scer_mir_radlen = material::x0::cherenkov_mirror;
 constexpr double scer_mir_thick = 2.0;
 // Cherenkov exit foil, 0.5 mm Al
-constexpr double scer_exit_radlen = 8.90;
+constexpr double scer_exit_radlen = material::x0::aluminium;
 constexpr double scer_exit_thick = 0.050;
 // (aerogel and shower-counter radiation lengths, l.92-109, are declared but not used)
 

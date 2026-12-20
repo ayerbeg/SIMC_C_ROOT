@@ -12,6 +12,7 @@
 #ifndef SIMC_MATERIAL_MATERIALS_H
 #define SIMC_MATERIAL_MATERIALS_H
 
+#include "simc/material/DetectorMaterials.h"
 #include "simc/material/Layer.h"
 #include "simc/material/MaterialConstants.h"
 
@@ -93,7 +94,8 @@ inline constexpr MaterialId TedlarAsAluminium{"tedlar (comment) / aluminium (X0)
 inline constexpr MaterialId FreonHgc{"freon (HGC gas)", 58. / 5., 120.91 / 5., 0., 23.65, true,
                                      "comment '2 atm of Freon' but X0 1202.5 cm = 4810/4 (4 atm by the HMS convention)"};
 /// Material identity "TungstenAlloy" (see the basis string).
-inline constexpr MaterialId TungstenAlloy{"tungsten heavy alloy", 69.45, 171.568, 17.0, 17.0 * 0.41753, true,
+inline constexpr MaterialId TungstenAlloy{"tungsten heavy alloy", collimator::zcoll, 171.568, collimator::coll_dens,
+                                          collimator::coll_dens * x0::hms::collimator, true,
                                           "collimator coll_dens/zcoll/acoll (mc_hms_coll.f:37-40); ~90W/6Ni/4Cu (inferred)"};
 
 /// @}

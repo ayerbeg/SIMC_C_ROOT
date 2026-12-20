@@ -18,6 +18,16 @@
   The unit test `lint_constants` enforces this (exceptions, with a reason, in `tests/unit/lint_constants_allow.txt`,
   empty today). Spectrometer numbers are compared through `SpectrometerId` (`Is(code, SpectrometerId::HMS)`), not as
   raw integers.
+* **One source for geometry and materials.** A spectrometer's geometry (aperture radii, collimator octagon and offsets,
+  aperture z-positions, drift and transp lengths, aperture-plane rotations) lives in
+  `simc/spectrometers/<arm>/<Arm>Geometry.h` (namespace `<arm>::geometry`), used by the kernel, the collimator, the
+  layer table and the optics `ForwardChains`. Radiation lengths of the collimators and detector huts live in
+  `simc/material/DetectorMaterials.h` (`material::x0`): one shared entry per Fortran value (air 30420, Mylar 28.7,
+  aluminium 8.90, ...), and a named per-arm entry where an arm's Fortran uses a different number (SHMS aluminium 8.89,
+  helium-bag Mylar 28.53, Kapton cathode 28.6, ...), each with its Fortran file:line. The hut constants headers
+  (`<Arm>HutConstants.h`, the detector-stack positions and thicknesses) refer to these names. Copy the Fortran
+  expression (`z_entr = 126.2e0 + z_off`), do not recompute it. The unit test `lint_geometry` rejects a re-typed
+  radiation length or geometry number outside these homes.
 * **Errors**: `FortranStop`, `NotPorted`, `std::invalid_argument` (configuration), `std::logic_error` (misuse); never
   `exit()` in library code.
 * **Kernels**: keep the operation order and the random-number order of a kernel exactly; do not "modernise" a kernel

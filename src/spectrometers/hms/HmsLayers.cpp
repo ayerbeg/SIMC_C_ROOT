@@ -5,6 +5,8 @@
 #include "simc/spectrometers/hms/kernel/HmsLayers.h"
 
 #include "HmsHutConstants.h"
+#include "simc/material/DetectorMaterials.h"
+#include "simc/spectrometers/hms/HmsGeometry.h"
 #include "simc/material/Materials.h"
 
 namespace simc {
@@ -21,9 +23,9 @@ namespace mat = material::mat;
 constexpr LayerKind Thin = LayerKind::Thin;
 constexpr LayerKind Thick = LayerKind::Thick;
 constexpr double halfDcs = 0.5 * hdc_nr_plan * hdc_del_plane;
-// mc_hms_coll.f:40, 53: step_size = 6.30/nstep, coll_radl = 0.41753
-constexpr double coll_step = 6.30 / 20;
-constexpr double coll_radl = 0.41753;
+// mc_hms_coll.f:40, 53: step_size = 6.30/nstep (HmsGeometry.h), coll_radl (DetectorMaterials.h)
+constexpr double coll_step = geometry::coll_step_size;
+constexpr double coll_radl = material::x0::hms::collimator;
 
 const LayerSpec kRows[kHmsNumLayers] = {
     {"hms.collimator", "collimator, per 1/20 step inside the material (pi/mu with using_HMScoll)",

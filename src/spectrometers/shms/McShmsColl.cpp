@@ -4,7 +4,9 @@
 // coll_radl = 0.42084 (HMS value scaled by 6.35/6.30). Hadronic absorption uses hms/pion_coll_absorb.f.
 #include <cmath>
 
+#include "simc/material/DetectorMaterials.h"
 #include "simc/spectrometers/hms/kernel/McHms.h"   // hms::pionCollAbsorb
+#include "simc/spectrometers/shms/ShmsGeometry.h"
 #include "simc/spectrometers/shms/kernel/McShms.h"
 #include "simc/stages/IRandom.h"
 
@@ -12,24 +14,27 @@ namespace simc {
 namespace shms {
 
 bool McShms::mcShmsColl(optics::DecayState& d, double p_spec, double& pathlen, IRandom& rng) {
-    constexpr double h_entr = 8.50;
-    constexpr double v_entr = 12.50;
-    constexpr double h_exit = 8.65;
-    constexpr double v_exit = 12.85;
-    constexpr double x_off = 0.000;
-    constexpr double y_off = +0.000;
-    constexpr int nstep = 20;
-    constexpr double coll_dens = 17.0;
-    constexpr double zcoll = 69.45;
-    constexpr double acoll = 171.56797;
-    // coll_radl = 0.42084 (mc_shms_coll.f:41): in the layer table, ShmsLayers.cpp (row shms.collimator)
+    // mc_shms_coll.f:22-40 PARAMETERs. The octagon repeats the mc_shms.f collimator (same values; 8.50 = 8.5):
+    // ShmsGeometry.h; the collimator alloy (coll_dens, zcoll, acoll, the HMS values): DetectorMaterials.h.
+    using geometry::h_entr;
+    using geometry::h_exit;
+    using geometry::v_entr;
+    using geometry::v_exit;
+    using geometry::x_off;
+    using geometry::y_off;
+    constexpr int nstep = geometry::coll_nstep;
+    using material::collimator::acoll;
+    using material::collimator::coll_dens;
+    using material::collimator::zcoll;
+    // coll_radl = 0.42084 (mc_shms_coll.f:41, material::x0::shms::collimator): in the layer table, ShmsLayers.cpp
+    // (row shms.collimator)
 
     optics::Track& t = track_;
     double& m2 = d.m2;
     double& p = d.ph;
 
     double eloss = 0.;
-    const double step_size = 6.35 / nstep;
+    const double step_size = geometry::coll_step_size;   // 6.35/nstep (mc_shms_coll.f:54)
     double h_step = h_entr;
     double v_step = v_entr;
     double epart = std::sqrt(p * p + m2);

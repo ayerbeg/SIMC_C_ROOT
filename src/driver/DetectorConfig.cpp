@@ -4,12 +4,14 @@
 //   freon12 4810 cm  (sos/mc_sos_hut.f:78-80 "Freon 12, 1 atm"; hms/mc_hms_hut.f:119-126: 0.5 atm 9620, 2 atm 2405)
 //   co2    18310 cm  (hms/mc_hms_hut.f:121-122, hrsr/mc_hrsr_hut.f:89-91, shms/hut.inc:87-90: 0.5 atm 36620)
 //   argon  11700 cm  (shms/hut.inc:68-70 "for now 100% argon", 1 atm)
-// Without any of these keys nothing changes (the defaults are the Fortran values).
+// Without any of these keys nothing changes (the defaults are the Fortran values). freon12 and argon are the
+// material::x0 entries (DetectorMaterials.h); co2 is half the HMS/HRS 0.5-atm value.
 #include "simc/driver/DetectorConfig.h"
 
 #include <cmath>
 #include <sstream>
 
+#include "simc/material/DetectorMaterials.h"
 #include "simc/material/Layer.h"
 #include "simc/spectrometers/hms/kernel/HmsLayers.h"
 #include "simc/spectrometers/hrs/kernel/HrsLayers.h"
@@ -22,9 +24,9 @@ namespace driver {
 namespace {
 
 const GasInfo kGases[] = {
-    {"freon12", 4810.0, "sos/mc_sos_hut.f:78-80 (Freon 12, 1 atm); hms/mc_hms_hut.f:119-126 (0.5 atm 9620, 2 atm 2405)"},
+    {"freon12", material::x0::sos::cherenkov_gas, "sos/mc_sos_hut.f:78-80 (Freon 12, 1 atm); hms/mc_hms_hut.f:119-126 (0.5 atm 9620, 2 atm 2405)"},
     {"co2", 18310.0, "hms/mc_hms_hut.f:121-122, hrsr/mc_hrsr_hut.f:89-91 (0.5 atm 36620)"},
-    {"argon", 11700.0, "shms/hut.inc:68-70 (100% argon, 1 atm)"},
+    {"argon", material::x0::shms::cherenkov_1_gas, "shms/hut.inc:68-70 (100% argon, 1 atm)"},
 };
 
 const material::LayerTable* TableOfId(const std::string& id) {

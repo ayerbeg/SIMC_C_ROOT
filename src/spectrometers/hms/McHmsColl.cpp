@@ -5,6 +5,8 @@
 #include <cmath>
 
 #include "simc/core/FortranLiterals.h"
+#include "simc/material/DetectorMaterials.h"
+#include "simc/spectrometers/hms/HmsGeometry.h"
 #include "simc/spectrometers/hms/kernel/McHms.h"
 #include "simc/stages/IRandom.h"
 
@@ -93,17 +95,20 @@ void traceEloss(optics::CollTrace& c, double len, double epart, double mpart, do
 // Fortran: hms/mc_hms_coll.f:mc_hms_coll(m2,p,p_spec,decay_flag,dflag,success,coll_flag,pathlen)
 // m2 = d.m2, p = d.ph (mc_hms's local p, modified in place). Returns `success`.
 bool McHms::mcHmsColl(optics::DecayState& d, double p_spec, double& pathlen, IRandom& rng) {
-    constexpr double h_entr = 4.575;
-    constexpr double v_entr = 11.646;
-    constexpr double h_exit = 4.759;
-    constexpr double v_exit = 12.114;
-    constexpr double x_off = 0.000;
-    constexpr double y_off = +0.028;
-    constexpr int nstep = 20;
-    constexpr double coll_dens = 17.0;
-    constexpr double zcoll = 69.45;
-    constexpr double acoll = 171.56797;
-    // coll_radl = 0.41753 (mc_hms_coll.f:40): in the layer table, HmsLayers.cpp (row hms.collimator)
+    // mc_hms_coll.f:20-39 PARAMETERs. The octagon repeats the mc_hms.f collimator (same values): HmsGeometry.h; the
+    // collimator alloy (coll_dens, zcoll, acoll): DetectorMaterials.h.
+    using geometry::h_entr;
+    using geometry::h_exit;
+    using geometry::v_entr;
+    using geometry::v_exit;
+    using geometry::x_off;
+    using geometry::y_off;
+    constexpr int nstep = geometry::coll_nstep;
+    using material::collimator::acoll;
+    using material::collimator::coll_dens;
+    using material::collimator::zcoll;
+    // coll_radl = 0.41753 (mc_hms_coll.f:40, material::x0::hms::collimator): in the layer table, HmsLayers.cpp (row
+    // hms.collimator)
 
     optics::Track& t = track_;
     double& m2 = d.m2;
@@ -111,7 +116,7 @@ bool McHms::mcHmsColl(optics::DecayState& d, double p_spec, double& pathlen, IRa
 
     double eloss_tot = 0.;
     double eloss = 0.;
-    const double step_size = 6.30 / nstep;
+    const double step_size = geometry::coll_step_size;   // 6.30/nstep (mc_hms_coll.f:53)
     bool coll_flag = false;   // (argument; not used by mc_hms)
     double h_step = h_entr;
     double v_step = v_entr;

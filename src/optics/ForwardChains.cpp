@@ -5,6 +5,8 @@
 #include "simc/optics/ForwardChains.h"
 
 #include "simc/core/SpectrometerId.h"
+#include "simc/spectrometers/hms/HmsGeometry.h"
+#include "simc/spectrometers/shms/ShmsGeometry.h"
 
 namespace simc {
 namespace optics {
@@ -27,15 +29,9 @@ struct Stepper {
 
 }  // namespace
 
-// Fortran: hms/mc_hms.f:201-413 (constants mc_hms.f:84-94), apertures removed.
+// Fortran: hms/mc_hms.f:201-413, apertures removed. Geometry: HmsGeometry.h (the constants of the kernel McHms.cpp).
 bool hmsChain(CosyEngine& eng, Track& t, double& pathlen, const ChainCallback& cb, DecayState* decay) {
-    constexpr int spectr = 1;
-    constexpr double z_off = +40.17;
-    constexpr double z_entr = 126.2e0 + z_off;   // nominally 1.262 m
-    constexpr double z_exit = z_entr + 6.3e0;    // 6.3 cm thick
-    constexpr double z_dip1 = 64.77e0;
-    constexpr double z_dip2 = z_dip1 + 297.18e0;
-    constexpr double z_dip3 = z_dip2 + 115.57e0;
+    using namespace hms::geometry;
     Stepper s{t, pathlen, cb};
     double xt, yt;
 
@@ -45,31 +41,31 @@ bool hmsChain(CosyEngine& eng, Track& t, double& pathlen, const ChainCallback& c
     if (!s.rec("coll_ext")) return false;
     project(t, eng.driftdist(spectr, 1) - z_exit, pathlen, decay);   // Q1 IN mag bound
     if (!s.rec("q1_in")) return false;
-    eng.transp(spectr, 2, t, 125.233e0, pathlen, decay);
+    eng.transp(spectr, 2, t, zd_q1mid, pathlen, decay);
     if (!s.rec("q1_mid")) return false;
-    eng.transp(spectr, 3, t, 62.617e0, pathlen, decay);
+    eng.transp(spectr, 3, t, zd_q1out, pathlen, decay);
     if (!s.rec("q1_out")) return false;
     project(t, eng.driftdist(spectr, 4), pathlen, decay);
     if (!s.rec("q2_in")) return false;
-    eng.transp(spectr, 5, t, 143.90e0, pathlen, decay);
+    eng.transp(spectr, 5, t, zd_q2mid, pathlen, decay);
     if (!s.rec("q2_mid")) return false;
-    eng.transp(spectr, 6, t, 71.95e0, pathlen, decay);
+    eng.transp(spectr, 6, t, zd_q2out, pathlen, decay);
     if (!s.rec("q2_out")) return false;
     project(t, eng.driftdist(spectr, 7), pathlen, decay);
     if (!s.rec("q3_in")) return false;
-    eng.transp(spectr, 8, t, 143.8e0, pathlen, decay);
+    eng.transp(spectr, 8, t, zd_q3mid, pathlen, decay);
     if (!s.rec("q3_mid")) return false;
-    eng.transp(spectr, 9, t, 71.9e0, pathlen, decay);
+    eng.transp(spectr, 9, t, zd_q3out, pathlen, decay);
     if (!s.rec("q3_out")) return false;
     project(t, eng.driftdist(spectr, 10), pathlen, decay);            // D1 IN
     xt = t.xs;
     yt = t.ys;
-    rotateHaxis(t, -6.0e0, xt, yt, eng.fortranCompat());
+    rotateHaxis(t, d1_in_ang, xt, yt, eng.fortranCompat());
     if (!s.rec("d1_in", xt, yt)) return false;
-    eng.transp(spectr, 11, t, 526.053e0, pathlen, decay);             // D1 OUT
+    eng.transp(spectr, 11, t, zd_d1, pathlen, decay);                 // D1 OUT
     xt = t.xs;
     yt = t.ys;
-    rotateHaxis(t, 6.0e0, xt, yt, eng.fortranCompat());
+    rotateHaxis(t, d1_out_ang, xt, yt, eng.fortranCompat());
     if (!s.rec("d1_out", xt, yt)) return false;
     project(t, z_dip1, pathlen, decay);
     if (!s.rec("pipe1")) return false;
@@ -81,46 +77,37 @@ bool hmsChain(CosyEngine& eng, Track& t, double& pathlen, const ChainCallback& c
     return s.rec("fp");
 }
 
-// Fortran: shms/mc_shms.f:322-1047 (use_coll, no skip_hb), apertures removed; zd_* PARAMETERs of mc_shms.f.
+// Fortran: shms/mc_shms.f:322-1047 (use_coll, no skip_hb), apertures removed. Geometry: ShmsGeometry.h (the constants
+// of the kernel McShms.cpp).
 bool shmsChain(CosyEngine& eng, Track& t, double& pathlen, const ChainCallback& cb, DecayState* decay) {
+    using namespace shms::geometry;
     constexpr int spectr = 5;
-    constexpr double zd_hbin = 118.39, zd_hbmen = 17.61, zd_hbmex = 80.0, zd_hbout = 17.61;
-    constexpr double z_entr = 25.189, z_thick = 6.35;
-    constexpr double zd_q1in = 58.39, zd_q1men = 28.35, zd_q1mid = 93.65, zd_q1mex = 93.65, zd_q1out = 28.35;
-    constexpr double zd_q2in = 25.55, zd_q2men = 39.1, zd_q2mid = 79.35, zd_q2mex = 79.35, zd_q2out = 39.1;
-    constexpr double zd_q3in = 28.10, zd_q3men = 39.1, zd_q3mid = 79.35, zd_q3mex = 79.35, zd_q3out = 39.1;
-    constexpr double zd_q3d1trans = 18.00, zd_d1flare = 30.10;
-    constexpr double zd_d1men = 39.47;   // FORTRAN-DIFF-CANDIDATE(D-015 F5): COSY class 22 drift is 39.4715
-    constexpr double zd_d1mid = 36.406263;
-    constexpr double zd_d1mex = 36.406263;
-    constexpr double zd_d1out = 60.68;   // COSY class 31: 60.68058
-    constexpr double zd_fp = 307.95;     // COSY class 32: 307.9514
     Stepper s{t, pathlen, cb};
     double xt, yt;
-    auto vrot = [&](double ang, double yoff) {
+    auto vrot = [&](const RotatedPlane& pl) {
         xt = t.xs;
         yt = t.ys;
-        rotateVaxis(t, ang, xt, yt, eng.fortranCompat());
-        yt = yt + yoff;
+        rotateVaxis(t, pl.ang, xt, yt, eng.fortranCompat());
+        yt = yt + pl.off;
     };
-    auto hrot = [&](double ang, double xoff) {
+    auto hrot = [&](const RotatedPlane& pl) {
         xt = t.xs;
         yt = t.ys;
-        rotateHaxis(t, ang, xt, yt, eng.fortranCompat());
-        xt = xt + xoff;
+        rotateHaxis(t, pl.ang, xt, yt, eng.fortranCompat());
+        xt = xt + pl.off;
     };
     // HB
     project(t, zd_hbin, pathlen, decay);
-    vrot(1.5, 1.51);
+    vrot(hb_in);
     if (!s.rec("hb_in", xt, yt)) return false;
     project(t, zd_hbmen, pathlen, decay);
-    vrot(1.5, 0.98);
+    vrot(hb_men);
     if (!s.rec("hb_men", xt, yt)) return false;
     eng.transp(spectr, 3, t, zd_hbmex, pathlen, decay);
-    vrot(-1.5, 0.98);
+    vrot(hb_mex);
     if (!s.rec("hb_mex", xt, yt)) return false;
     project(t, zd_hbout, pathlen, decay);
-    vrot(-1.5, 1.51);
+    vrot(hb_out);
     if (!s.rec("hb_out", xt, yt)) return false;
     // collimator (use_coll)
     project(t, z_entr, pathlen, decay);
@@ -164,49 +151,54 @@ bool shmsChain(CosyEngine& eng, Track& t, double& pathlen, const ChainCallback& 
     project(t, zd_q3d1trans, pathlen, decay);
     if (!s.rec("d1_in")) return false;
     project(t, zd_d1flare, pathlen, decay);
-    hrot(9.200, -3.5);
+    hrot(d1_flr);
     if (!s.rec("d1_flr", xt, yt)) return false;
     project(t, zd_d1men, pathlen, decay);
-    hrot(9.200, 2.82);
+    hrot(d1_men);
     if (!s.rec("d1_men", xt, yt)) return false;
-    struct Mid { int cls; double ang, xoff; const char* name; };
-    static const Mid mids[] = {{23, 6.9, 8.05, "d1_m1"},   {24, 4.6, 11.75, "d1_m2"},  {25, 2.3, 13.96, "d1_m3"},
-                               {26, 0.0, 14.70, "d1_m4"},  {27, -2.3, 13.96, "d1_m5"}, {28, -4.6, 11.75, "d1_m6"},
-                               {29, -6.9, 8.05, "d1_m7"}};
-    for (const Mid& m : mids) {
-        eng.transp(spectr, m.cls, t, zd_d1mid, pathlen, decay);
-        hrot(m.ang, m.xoff);
-        if (!s.rec(m.name, xt, yt)) return false;
+    static const char* const midNames[7] = {"d1_m1", "d1_m2", "d1_m3", "d1_m4", "d1_m5", "d1_m6", "d1_m7"};
+    for (int i = 0; i < 7; ++i) {   // classes 23..29
+        eng.transp(spectr, 23 + i, t, zd_d1mid, pathlen, decay);
+        hrot(d1_mid[i]);
+        if (!s.rec(midNames[i], xt, yt)) return false;
     }
     eng.transp(spectr, 30, t, zd_d1mex, pathlen, decay);
-    hrot(-9.2, 2.82);
+    hrot(d1_mex);
     if (!s.rec("d1_mex", xt, yt)) return false;
     project(t, zd_d1out, pathlen, decay);
-    hrot(-9.20, -6.88);
+    hrot(d1_out);
     if (!s.rec("d1_out", xt, yt)) return false;
     project(t, zd_fp, pathlen, decay);
     return s.rec("fp");
 }
 
-// zd passed to transp by mc_hms.f / mc_shms.f for magnet classes (reference driver drv_chain.f:zdm).
+// zd passed to transp by mc_hms.f / mc_shms.f for magnet classes (reference driver drv_chain.f:zdm); values from
+// HmsGeometry.h / ShmsGeometry.h.
 double mcMagnetZd(int spectr, int k) {
     if (Is(spectr, SpectrometerId::HMS)) {
+        using namespace hms::geometry;
         switch (k) {
-            case 2: return 125.233e0;
-            case 3: return 62.617e0;
-            case 5: return 143.90e0;
-            case 6: return 71.95e0;
-            case 8: return 143.8e0;
-            case 9: return 71.9e0;
-            case 11: return 526.053e0;
+            case 2: return zd_q1mid;
+            case 3: return zd_q1out;
+            case 5: return zd_q2mid;
+            case 6: return zd_q2out;
+            case 8: return zd_q3mid;
+            case 9: return zd_q3out;
+            case 11: return zd_d1;
             default: return 0.;
         }
     }
     if (Is(spectr, SpectrometerId::SHMS)) {
-        if (k == 3) return 80.0;
-        if (k == 7 || k == 8) return 93.65;
-        if (k == 12 || k == 13 || k == 17 || k == 18) return 79.35;
-        if (k >= 23 && k <= 30) return 36.406263;
+        using namespace shms::geometry;
+        if (k == 3) return zd_hbmex;
+        if (k == 7) return zd_q1mid;
+        if (k == 8) return zd_q1mex;
+        if (k == 12) return zd_q2mid;
+        if (k == 13) return zd_q2mex;
+        if (k == 17) return zd_q3mid;
+        if (k == 18) return zd_q3mex;
+        if (k >= 23 && k <= 29) return zd_d1mid;
+        if (k == 30) return zd_d1mex;
     }
     return 0.;
 }

@@ -5,6 +5,7 @@
 
 #include "simc/core/DataPath.h"
 #include "simc/core/SimcConstants.h"
+#include "simc/spectrometers/hms/HmsGeometry.h"
 
 #include <cmath>
 #include <iostream>
@@ -18,35 +19,8 @@ namespace hms {
 
 namespace {
 
-constexpr int spectr = 1;   // mc_hms.f:41, HMS is spec #1
-
-// apertures_hms.inc
-constexpr double r_Q1 = 20.50;
-constexpr double r_Q2 = 30.22;
-constexpr double r_Q3 = 30.22;
-constexpr double x_d1 = 34.29, y_d1 = 12.07;
-constexpr double x_d2 = 27.94, y_d2 = 18.42;
-constexpr double x_d3 = 13.97, y_d3 = 18.95;
-constexpr double x_d4 = 1.956, y_d4 = 20.32;
-constexpr double x_d5 = 27.94, y_d5 = 12.065, r_d5 = 6.35;
-constexpr double a_d6 = -0.114, b_d6 = 20.54;
-
-// mc_hms.f:36, 70-94 (HMS-100 collimator)
-constexpr double h_entr = 4.575;
-constexpr double v_entr = 11.646;
-constexpr double h_exit = 4.759;
-constexpr double v_exit = 12.114;
-constexpr double x_off = +0.000;
-constexpr double y_off = +0.028;
-constexpr double z_off = +40.17;
-constexpr double z_entr = 126.2e0 + z_off;   // nominally 1.262 m
-constexpr double z_exit = z_entr + 6.3e0;    // 6.3 cm thick
-constexpr double z_dip1 = 64.77e0;           // end of 26.65 inch pipe
-constexpr double z_dip2 = z_dip1 + 297.18e0;   // ~117 inch pipe
-constexpr double z_dip3 = z_dip2 + 115.57e0;   // 45.5 inch pipe
-// real*8 x_offset_pipes/2.8/, y_offset_pipes/0.0/ (SAVEd variables, never changed)
-constexpr double x_offset_pipes = 2.8;
-constexpr double y_offset_pipes = 0.0;
+// Geometry (apertures_hms.inc, mc_hms.f PARAMETERs, transp lengths): include/simc/spectrometers/hms/HmsGeometry.h
+using namespace geometry;
 using constants::pi;   // constants.inc
 
 const char* const kNames[kNumCounters + 1] = {"",       "trials", "slit_hor", "slit_vert", "slit_oct", "Q1_in",
@@ -204,11 +178,11 @@ int McHms::body(McHmsArgs& a, optics::DecayState& d, IRandom& rng, McHmsDetail& 
     if ((t.xs * t.xs + t.ys * t.ys) > r_Q1 * r_Q1) return stop(kQ1In);
 
     // Check aperture at 2/3 of Q1.
-    eng.transp(spectr, 2, t, 125.233e0, pathlen, &d);
+    eng.transp(spectr, 2, t, zd_q1mid, pathlen, &d);
     if ((t.xs * t.xs + t.ys * t.ys) > r_Q1 * r_Q1) return stop(kQ1Mid);
 
     // Go to Q1 OUT mag boundary.
-    eng.transp(spectr, 3, t, 62.617e0, pathlen, &d);
+    eng.transp(spectr, 3, t, zd_q1out, pathlen, &d);
     if ((t.xs * t.xs + t.ys * t.ys) > r_Q1 * r_Q1) return stop(kQ1Out);
 
     // Go to Q2 IN mag bound.
@@ -218,11 +192,11 @@ int McHms::body(McHmsArgs& a, optics::DecayState& d, IRandom& rng, McHmsDetail& 
     if ((t.xs * t.xs + t.ys * t.ys) > r_Q2 * r_Q2) return stop(kQ2In);
 
     // Check aperture at 2/3 of Q2.
-    eng.transp(spectr, 5, t, 143.90e0, pathlen, &d);
+    eng.transp(spectr, 5, t, zd_q2mid, pathlen, &d);
     if ((t.xs * t.xs + t.ys * t.ys) > r_Q2 * r_Q2) return stop(kQ2Mid);
 
     // Go to Q2 OUT mag boundary.
-    eng.transp(spectr, 6, t, 71.95e0, pathlen, &d);
+    eng.transp(spectr, 6, t, zd_q2out, pathlen, &d);
     if ((t.xs * t.xs + t.ys * t.ys) > r_Q2 * r_Q2) return stop(kQ2Out);
 
     // Go to Q3 IN mag bound.
@@ -232,11 +206,11 @@ int McHms::body(McHmsArgs& a, optics::DecayState& d, IRandom& rng, McHmsDetail& 
     if ((t.xs * t.xs + t.ys * t.ys) > r_Q3 * r_Q3) return stop(kQ3In);
 
     // Check aperture at 2/3 of Q3.
-    eng.transp(spectr, 8, t, 143.8e0, pathlen, &d);
+    eng.transp(spectr, 8, t, zd_q3mid, pathlen, &d);
     if ((t.xs * t.xs + t.ys * t.ys) > r_Q3 * r_Q3) return stop(kQ3Mid);
 
     // Go to Q3 OUT mag boundary.
-    eng.transp(spectr, 9, t, 71.9e0, pathlen, &d);
+    eng.transp(spectr, 9, t, zd_q3out, pathlen, &d);
     if ((t.xs * t.xs + t.ys * t.ys) > r_Q3 * r_Q3) return stop(kQ3Out);
 
     // Go to D1 IN magnetic boundary, find intersection with rotated aperture plane.
@@ -245,14 +219,14 @@ int McHms::body(McHmsArgs& a, optics::DecayState& d, IRandom& rng, McHmsDetail& 
     optics::project(t, zdrift, pathlen, &d);
     xt = t.xs;
     yt = t.ys;
-    optics::rotateHaxis(t, -6.0e0, xt, yt, fortranCompat());
+    optics::rotateHaxis(t, d1_in_ang, xt, yt, fortranCompat());
     if (hitDipole(xt, yt)) return stop(kD1In);
 
     // Go to D1 OUT magnetic boundary.
-    eng.transp(spectr, 11, t, 526.053e0, pathlen, &d);
+    eng.transp(spectr, 11, t, zd_d1, pathlen, &d);
     xt = t.xs;
     yt = t.ys;
-    optics::rotateHaxis(t, 6.0e0, xt, yt, fortranCompat());
+    optics::rotateHaxis(t, d1_out_ang, xt, yt, fortranCompat());
     if (hitDipole(xt, yt)) return stop(kD1Out);
 
     // Vacuum pipes following the dipole. First the odd piece interfacing with the dipole itself (mc_hms.f:363)

@@ -5,6 +5,7 @@
 
 #include "simc/core/DataPath.h"
 #include "simc/core/SimcConstants.h"
+#include "simc/spectrometers/hrs/HrsGeometry.h"
 
 #include <cmath>
 #include <cstring>
@@ -21,19 +22,9 @@ namespace {
 
 using quad = Quad;
 
-// apertures_hrs*.inc (identical for both sides)
-constexpr double r_Q1 = 15.0;    // 15.0 cm radius
-constexpr double r_Q2 = 30.22;   // 30.22 cm radius
-constexpr double r_Q3 = 30.22;
-
-// mc_hrs*.f:56-63: large collimator (h_exit differs per side, HrsSideParams)
-constexpr double h_entr = 3.145;
-constexpr double v_entr = 6.090;
-constexpr double v_exit = 6.485;
-constexpr double y_off = 0.0;
-constexpr double x_off = 0.0;
-constexpr double z_off = 0.0;
-
+// Geometry (apertures_hrs*.inc, mc_hrs*.f PARAMETERs, D1 aperture-plane angles):
+// include/simc/spectrometers/hrs/HrsGeometry.h
+using namespace geometry;
 using constants::pi;   // constants.inc (mock sieve only)
 
 // z_entr = <lit>d0 + z_off, z_exit = z_entr + 8.0d0: REAL(16) parameter expressions rounded to the real*8 PARAMETERs.
@@ -41,7 +32,9 @@ double zEntr(unsigned long long tenths) {
     const quad q = static_cast<quad>(tenths) / static_cast<quad>(10) + static_cast<quad>(z_off);
     return static_cast<double>(q);
 }
-double zExit(double z_entr) { return static_cast<double>(static_cast<quad>(z_entr) + static_cast<quad>(8)); }
+double zExit(double z_entr) {
+    return static_cast<double>(static_cast<quad>(z_entr) + static_cast<quad>(z_exit_thick));
+}
 
 // a decimal literal m * 10^-e as the binary128 constant (exact numerator and denominator, one correctly rounded division)
 quad quadLiteral(unsigned long long mant, int e) {
@@ -66,8 +59,8 @@ double low8(quad q) {
 
 const HrsSideParams& sideParams(Side s) {
     // mc_hrsr.f:58, 67, 524 / mc_hrsl.f:58, 67, 525
-    static const HrsSideParams R{3, 3.340, zEntr(1100), zExit(zEntr(1100)), 0.48, "hrsr"};
-    static const HrsSideParams L{4, 3.335, zEntr(1109), zExit(zEntr(1109)), 0.78, "hrsl"};
+    static const HrsSideParams R{3, h_exit_R, zEntr(z_entr_tenths_R), zExit(zEntr(z_entr_tenths_R)), vdc_offset_R, "hrsr"};
+    static const HrsSideParams L{4, h_exit_L, zEntr(z_entr_tenths_L), zExit(zEntr(z_entr_tenths_L)), vdc_offset_L, "hrsl"};
     return s == Side::Right ? R : L;
 }
 
@@ -274,7 +267,7 @@ int McHrs::body(McHrsArgs& a, optics::DecayState& d, IRandom& rng, McHrsDetail& 
     project(zdrift);
     xt = t.xs;
     yt = t.ys;
-    optics::rotateHaxis(t, -30.0, xt, yt, fortranCompat());
+    optics::rotateHaxis(t, d1_in_ang, xt, yt, fortranCompat());
     if (std::fabs(xt - 2.500) > 52.5) return stop(kD1In, 11., xt, yt);   // -50 < x < +55
     if ((std::fabs(yt) + 0.01861 * xt) > 12.5) return stop(kD1In, 12., xt, yt);   // tan(1.066) ~ 0.01861
 
@@ -282,7 +275,7 @@ int McHrs::body(McHrsArgs& a, optics::DecayState& d, IRandom& rng, McHrsDetail& 
     eng.transp(spectr, 8, t, transpLength(8), pathlen, &d);
     xt = t.xs;
     yt = t.ys;
-    optics::rotateHaxis(t, 30.0, xt, yt, fortranCompat());
+    optics::rotateHaxis(t, d1_out_ang, xt, yt, fortranCompat());
     if (std::fabs(xt - 2.500) > 52.5) return stop(kD1Out, 13., xt, yt);
     if ((std::fabs(yt) + 0.01861 * xt) > 12.5) return stop(kD1Out, 14., xt, yt);
 

@@ -5,6 +5,8 @@
 #include "simc/spectrometers/shms/kernel/ShmsLayers.h"
 
 #include "ShmsHutConstants.h"
+#include "simc/material/DetectorMaterials.h"
+#include "simc/spectrometers/shms/ShmsGeometry.h"
 #include "simc/material/Materials.h"
 
 namespace simc {
@@ -26,9 +28,9 @@ constexpr LayerStage After = LayerStage::AfterDc;
 constexpr LayerStage Dead = LayerStage::Dead;
 // mc_shms_hut.f:74-88: hdc_del_plane is a local variable (= the same sum)
 constexpr double del = hdc_thick + hdc_wire_thick + hdc_cath_thick;
-// mc_shms_coll.f:41, 54: step_size = 6.35/nstep, coll_radl = 0.42084
-constexpr double coll_step = 6.35 / 20;
-constexpr double coll_radl = 0.42084;
+// mc_shms_coll.f:41, 54: step_size = 6.35/nstep (ShmsGeometry.h), coll_radl (DetectorMaterials.h)
+constexpr double coll_step = geometry::coll_step_size;
+constexpr double coll_radl = material::x0::shms::collimator;
 
 const LayerSpec kRows[kShmsNumLayers] = {
     {"shms.collimator", "collimator, per 1/20 step inside the material (pi/mu with using_SHMScoll)",
