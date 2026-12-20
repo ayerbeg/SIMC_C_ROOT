@@ -65,7 +65,12 @@ Start from [latex/template_reaction.tex](latex/template_reaction.tex); the comme
 * sections, in this order: 1 The reaction in SIMC++ (process; components table, one row per component; selection and
   JSON override; event flow), 2 Kinematics, generated variables, generation volume, 3 Completing the event,
   4 Jacobians, 5 Cross-section model (what a model must provide; the model's formulas), 6 Radiation, energy loss,
-  decays, 7 Inputs and outputs, 8 Validation in SIMC++, 9 Fortran origin and Fortran findings;
+  decays, 7 Inputs and outputs, 8 Validation in SIMC++, 9 Fortran origin and differences from the Fortran;
+* the text follows [docs/common/STYLE_GUIDE.md](../common/STYLE_GUIDE.md): the box `simcsources` ("Sources and
+  versions") right after the table of contents is the only place for Fortran commit hashes (the text says "SIMC
+  (October 2026)", `\simcF`); section 1 starts with the table "Terms used in this note"; the project identifiers are
+  only in the last column of the table "Differences from the Fortran" (`simcfindings`, columns: Fortran behaviour,
+  default mode, compat mode, identifier);
 * displays: `\begin{feq}{<C++ file: function>}{<Fortran file:lines>}` (or `feqa` for an align block); the Fortran
   citation may be `none` for a SIMC++-only formula;
 * labels `\lbl{eq:x}`; references `\eqr`, `\secr`, `\tabr`; to note 00 `\ceqr`, `\csecr`, `\ctabr`;

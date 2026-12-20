@@ -20,18 +20,45 @@
 %   * (review) physics notation in the text (E'_min, not edge%e%E%min); use the symbols and terms of note 00
 %     (tables "Symbols" and "Glossary"); define any new symbol where it first appears;
 %   * (review) the reaction prime is \pr: H(e,e\pr p);
-%   * (review) the text describes SIMC++ first; the Fortran appears in the citations and in section 9.
+%   * (review) the text describes SIMC++ first; the Fortran appears in the citations and in section 9;
+%   * (review) docs/common/STYLE_GUIDE.md: the Fortran commits only in the "Sources and versions" box (the running text
+%     says "SIMC (October 2026)", macro \simcF, and "SIMC (January 2026)", \simcFold); no project ids (decisions,
+%     tasks, findings) outside the last column of the table "Differences from the Fortran"; every term and symbol
+%     defined before its first use in THIS note (the table "Terms used in this note"); one idea per sentence; no "/"
+%     or arrow in place of a verb; file:line references at the end of a sentence or in a footnote; written for a
+%     nuclear physicist who knows electron scattering but not SIMC, C++ or the project history.
 \documentclass{simcnote}
 \simccommon            % the labels of the common note 00 (needed for \ceqr, \csecr, \ctabr)
 \begin{document}
 \simcnotemeta{NN}{<short title for the header>}{<Title with \pr where a prime is needed>}%
   {Reaction plug-in \texttt{<registered name>} with the physics model \texttt{<registered name>}: <one line>}
 \simcnotemaketitle
-\simcabstract{<Three to five sentences: the process, what is generated, the cross-section model, what is special.>}
+\simcabstract{<Three to five sentences: the process, what is generated, the cross-section model, what is special.>
+Note 00 gives the notation, the glossary and the physics common to all reactions.}
 \simcnotetoc
+
+% The "Sources and versions" box (STYLE_GUIDE R1). Keep \simcsourcesolder only if the note mentions SIMC (January 2026);
+% add a paragraph for any other version that matters to the physics (with its commit, once).
+\begin{simcsources}
+\simcsourcesfortran
+\simcsourcesolder
+\simcsourcescpp
+\simcsourcesmodes
+\end{simcsources}
 
 % =====================================================================================================================
 \section{The reaction in SIMC++}\lbl{sec:reaction}
+\subsection{Terms used in this note}
+% STYLE_GUIDE R3: every term and symbol of the note, one per row, before its first use. An (e,e'p)-type note can start
+% from \input{frag_terms_eep} and \simctermseeprows; a meson note lists its own terms.
+\begin{simctable}{footnotesize}{L{0.24\linewidth}L{0.72\linewidth}}
+\caption{Terms used in this note (one term per row; note 00 has the complete glossary).}\lbl{tab:terms}\\
+\toprule\rowcolor{simchead}\simcth{term} & \simcth{meaning}\\\midrule\endfirsthead
+\toprule\rowcolor{simchead}\simcth{term} & \simcth{meaning}\\\midrule\endhead
+\bottomrule\endlastfoot
+<term> & <meaning, in words>\\
+\end{simctable}
+
 \subsection{Process and scope}
 % The process; what is simulated; what is not simulated (approximations, missing channels).
 <text>
@@ -125,19 +152,22 @@ cross section & \code{IPhysicsModel} & \code{<name>} & \code{<ns::Class>} & \fil
 \end{simctable}
 
 % =====================================================================================================================
-\section{Fortran origin and Fortran findings}\lbl{sec:origin}
+\section{Fortran origin and differences from the Fortran}\lbl{sec:origin}
 \begin{simctable}{footnotesize}{L{0.42\linewidth}L{0.58\linewidth}}
-\caption{Fortran routine $\to$ C++ function (one routine per row).}\lbl{tab:map}\\
-\toprule\rowcolor{simchead}\simcth{Fortran (upstream 59ccdf6)} & \simcth{C++ (src/...)}\\\midrule\endfirsthead
+\caption{The Fortran routines of <reaction> and the C++ functions that translate them (one routine per row).}\lbl{tab:map}\\
+\toprule\rowcolor{simchead}\simcth{Fortran routine (\simcF)} & \simcth{C++ function (src/...)}\\\midrule\endfirsthead
 \bottomrule\endlastfoot
 <file.f routine> & \csrc{<dir/File.cpp: Function>}\\
 \end{simctable}
 
-\begin{simcfindings}{footnotesize}{L{0.18\linewidth}L{0.5\linewidth}L{0.32\linewidth}}
-\caption{Fortran findings that touch <reaction> (one finding per row).}\lbl{tab:findings}\\
-\toprule\rowcolor{simchead}\simcth{id} & \simcth{Fortran behaviour} & \simcth{default / compat}\\\midrule\endfirsthead
+% STYLE_GUIDE R2: the only place for the project identifiers, in the last column.
+\begin{simcfindings}{footnotesize}{L{0.4\linewidth}L{0.17\linewidth}L{0.17\linewidth}L{0.2\linewidth}}
+\caption{Differences from the Fortran that concern <reaction> (one point per row). ``As the Fortran'' means that the
+mode does what \simcF{} does. The last column is the identifier of the point in FORTRAN\_DIFFERENCES.md.}\lbl{tab:findings}\\
+\toprule\rowcolor{simchead}\simcth{Fortran behaviour} & \simcth{default mode} & \simcth{compat mode} & \simcth{identifier}\\\midrule\endfirsthead
+\toprule\rowcolor{simchead}\simcth{Fortran behaviour} & \simcth{default mode} & \simcth{compat mode} & \simcth{identifier}\\\midrule\endhead
 \bottomrule\endlastfoot
-\finding{<id>} & <behaviour> & <default> / <compat>\\
+<what the Fortran does, in words> & <what the default mode does> & <what the compat mode does> & \finding{<id>}\\
 \end{simcfindings}
 
 \begin{simcrefs}

@@ -160,6 +160,30 @@
 \newcommand\simcref[1]{\item\lbl{ref:#1}}
 \newcommand\citer[1]{[\ref{\simcnoteprefix ref:#1}]}
 
+% ---- the "Sources and versions" box of every note (docs/common/STYLE_GUIDE.md, rule R1) ---------------------------
+% \begin{simcsources} \simcsourcesfortran [\simcsourcesolder] \simcsourcescpp \simcsourcesmodes [note-specific text]
+% \end{simcsources}, right after \simcnotetoc. The commit hashes of the Fortran appear here and nowhere else in the
+% running text; the text uses the short names \simcF ("SIMC (October 2026)") and \simcFold ("SIMC (January 2026)").
+\NewEnviron{simcsources}{\simccallout{simcnavy}{S}{Sources and versions}{\BODY}}
+\newcommand\simcF{SIMC (October 2026)}
+\newcommand\simcFold{SIMC (January 2026)}
+\newcommand\simcsourcesfortran{\textbf{Fortran program.} SIMC, the Hall~C Monte Carlo program in its gfortran version,
+  repository \texttt{JeffersonLab/simc\_gfortran} (\url{https://github.com/JeffersonLab/simc_gfortran}). This note
+  follows the master branch at commit \texttt{59ccdf6} of 1 October 2026, called \emph{\simcF} from here on. Every
+  Fortran citation (\fsrc{file.f:lines}, in grey under each equation and in the tables) points into that version
+  unless the note says otherwise.\par}
+\newcommand\simcsourcesolder{\textbf{Older Fortran version.} The version that the first SIMC++ release reproduced is
+  commit \texttt{294f662} of 16 January 2026, called \emph{\simcFold}.\par}
+\newcommand\simcsourcescpp{\textbf{C++ program.} SIMC++, the C++ translation of SIMC; the SIMC++ version that built
+  this document is printed on its title page. Every C++ citation (\csrc{File.cpp: Function}, in blue) is a path
+  relative to the folder \texttt{src/} of SIMC++.\par}
+\newcommand\simcsourcesmodes{\textbf{Two modes.} The \emph{default mode} of SIMC++ corrects the clear bugs of the
+  Fortran. The \emph{compat mode}, chosen with the run option \code{-{}-fortran-compat}, does exactly what \simcF{}
+  does, bugs included; with the RANLUX random-number generator it then produces the same events as the Fortran. Each
+  point where the two modes differ, or where an odd Fortran behaviour is kept in both, is a row of the table
+  ``Differences from the Fortran'' at the end of the note. Its last column gives the identifier of the point in the
+  list of differences, \file{docs/translation/markdown/FORTRAN\_DIFFERENCES.md}.\par}
+
 \ifsimcbook
   % =============================================================================================================
   % book mode

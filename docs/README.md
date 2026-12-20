@@ -11,6 +11,8 @@ docs/
 │   ├── latex/                simcpp.cls (book class), simcfig.sty (palette, TikZ styles), simcfonts.sty (typefaces),
 │   │                         simcpp.ist (index style), conventions.tex (front matter of all books),
 │   │                         books.json (manifest for tools/md2latex.py), CMakeLists.txt (target pdf, test docs_pdf_build)
+│   ├── STYLE_GUIDE.md        the writing rules of every document (sources stated once, no internal ids in the text,
+│   │                         terms defined at first use, plain sentences); the checklist of every documentation review
 │   ├── history.csv           the history of behaviour changes relative to the Fortran (source of the user-manual appendix)
 │   └── figures/              simcpp_logo.png
 ├── manual/                   the user manual and the developer manual
