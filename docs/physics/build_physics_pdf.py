@@ -2,6 +2,7 @@
 """build_physics_pdf.py - build the SIMC++ physics notes and the bound "SIMC++ Physics Reference".
 
 usage: build_physics_pdf.py --source-root DIR --build-dir DIR [--pdf-dir DIR] [--publish] [--note SOURCE ...] [--no-book]
+                            [--timeout SECONDS]
        build_physics_pdf.py --source-root DIR --lint-only [--note SOURCE ...]
        build_physics_pdf.py --source-root DIR --lint-file FILE [--lint-file FILE ...]
        build_physics_pdf.py --source-root DIR --check-copies
@@ -22,6 +23,10 @@ Steps (all intermediate files under --build-dir):
   4. the PDFs are copied to --pdf-dir (default: the build directory). With --publish they are also copied to
      docs/physics/pdf/ (the masters) and every note to each source folder listed under "copies" in notes.json (the
      plug-in folders of its reaction): the copies are the same bytes as the master and are written only here.
+Before the first pass of a note or of the book, its auxiliary files (.aux .toc .lof .lot .out .idx .ind .ilg) are
+removed: a build that was killed leaves a truncated .aux behind, on which every later xelatex run stops. Every xelatex
+run has a time limit (--timeout, default 300 s); a run that exceeds it is killed and reported as a failure naming the
+note and the pass, and its auxiliary files are removed again. The time per note is printed.
 --check-copies compares the committed masters with their copies (CTest docs_physics_pdf_copies), checks that each copy
 folder has a README.md naming the PDF, and that the book is present.
 Exit status: 0 ok, 1 failure, 77 xelatex not installed (CTest SKIP).
@@ -34,8 +39,10 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 
 SKIP = 77
+AUX_EXT = ('.aux', '.toc', '.lof', '.lot', '.out', '.idx', '.ind', '.ilg')
 BOOK_SOURCE = 'physics_reference.tex'
 DISPLAY_FORBIDDEN = [r'\\begin\{(equation|align|gather|multline|eqnarray|displaymath)\*?\}', r'\\\[', r'\$\$']
 CXX_CITATION = re.compile(r'\.(cpp|h)\b')
@@ -43,9 +50,24 @@ F_CITATION = re.compile(r'\.(f|inc)\b|\bnone\b')
 FINDING_ID = re.compile(r'\bD-\d{3}\b|\bU-(?:A|B|D|DEV)\d+\b|\bP\d+(?:\.\w+)?\s+Q\d+\b|\bP\d+\.F\d+\b')
 
 
-def run(cmd, cwd, env=None):
-    return subprocess.run(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                          errors='replace')
+class Timeout(Exception):
+    pass
+
+
+def run(cmd, cwd, env=None, timeout=None):
+    try:
+        return subprocess.run(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                              errors='replace', timeout=timeout)
+    except subprocess.TimeoutExpired:
+        raise Timeout()
+
+
+def clean_aux(directory, job):
+    """Remove the auxiliary files of `job` (a killed run leaves them truncated; xelatex then fails on every run)."""
+    for ext in AUX_EXT:
+        p = os.path.join(directory, job + ext)
+        if os.path.exists(p):
+            os.remove(p)
 
 
 def strip_comments(text):
@@ -169,10 +191,21 @@ def check_copies(root, manifest):
     return 1 if bad else 0
 
 
-def compile_tex(xelatex, src, job, bdir, env):
+def compile_tex(xelatex, src, job, bdir, env, timeout):
     """xelatex until stable. Return (ok, errors, overfull, big, passes)."""
+    clean_aux(bdir, job)
     for p in range(1, 6):
-        r = run([xelatex, '-interaction=nonstopmode', '-halt-on-error', '-jobname', job, src], bdir, env)
+        try:
+            r = run([xelatex, '-interaction=nonstopmode', '-halt-on-error', '-jobname', job, src], bdir, env,
+                    timeout=timeout)
+        except Timeout:
+            clean_aux(bdir, job)
+            pdf = os.path.join(bdir, job + '.pdf')
+            if os.path.exists(pdf):
+                os.remove(pdf)   # truncated
+            return False, [f'pass {p}: xelatex on {os.path.basename(src)} did not finish within {timeout:.0f} s and '
+                           f'was killed (probably an infinite loop in TeX; log, possibly incomplete: '
+                           f'{os.path.join(bdir, job + ".log")})'], 0, 0, p
         errs, overfull, big, rerun = latex_problems(os.path.join(bdir, job + '.log'))
         if r.returncode != 0:
             errs = [e for e in errs if e.startswith('LaTeX error')] or errs or ['xelatex exit %d' % r.returncode]
@@ -197,6 +230,8 @@ def main(argv):
     ap.add_argument('--lint-only', action='store_true')
     ap.add_argument('--lint-file', action='append', help='lint this file (e.g. the template) and exit')
     ap.add_argument('--check-copies', action='store_true')
+    ap.add_argument('--timeout', type=float, default=300.0,
+                    help='time limit of one xelatex run in seconds (default 300); a run that exceeds it is a failure')
     a = ap.parse_args(argv[1:])
     root = os.path.abspath(a.source_root)
     ldir = os.path.join(root, 'docs', 'physics', 'latex')
@@ -278,14 +313,15 @@ def main(argv):
         if n['source'] not in wanted:
             continue
         job = os.path.splitext(n['source'])[0]
-        ok, errs, overfull, big, p = compile_tex(xelatex, os.path.join(ldir, n['source']), job, bdir, env)
+        t0 = time.monotonic()
+        ok, errs, overfull, big, p = compile_tex(xelatex, os.path.join(ldir, n['source']), job, bdir, env, a.timeout)
         if not ok:
             failures.append(f'{job}: ' + '; '.join(sorted(set(errs))[:20]))
             continue
         built = os.path.join(bdir, job + '.pdf')
         where = deliver(built, n['output'], n.get('copies', []))
-        print(f'build_physics_pdf: {job}: {pages_of(built)} pages, {p} xelatex passes, {overfull} overfull boxes '
-              f'({big} > 3pt) -> {where}')
+        print(f'build_physics_pdf: {job}: {pages_of(built)} pages, {p} xelatex passes in {time.monotonic() - t0:.1f} s, '
+              f'{overfull} overfull boxes ({big} > 3pt) -> {where}')
 
     # 3b. the book
     if do_book:
@@ -295,14 +331,15 @@ def main(argv):
                 if n['source'] != '00_common.tex':
                     f.write('\\simcinputnote{%s}\n' % os.path.splitext(n['source'])[0])
         job = os.path.splitext(BOOK_SOURCE)[0]
-        ok, errs, overfull, big, p = compile_tex(xelatex, os.path.join(ldir, BOOK_SOURCE), job, bdir, env)
+        t0 = time.monotonic()
+        ok, errs, overfull, big, p = compile_tex(xelatex, os.path.join(ldir, BOOK_SOURCE), job, bdir, env, a.timeout)
         if not ok:
             failures.append(f'{job}: ' + '; '.join(sorted(set(errs))[:20]))
         else:
             built = os.path.join(bdir, job + '.pdf')
             where = deliver(built, book['output'], [])
-            print(f'build_physics_pdf: {job}: {pages_of(built)} pages, {p} xelatex passes, {overfull} overfull boxes '
-                  f'({big} > 3pt) -> {where}')
+            print(f'build_physics_pdf: {job}: {pages_of(built)} pages, {p} xelatex passes in '
+                  f'{time.monotonic() - t0:.1f} s, {overfull} overfull boxes ({big} > 3pt) -> {where}')
 
     for f in failures:
         print('build_physics_pdf: FAIL: ' + f)

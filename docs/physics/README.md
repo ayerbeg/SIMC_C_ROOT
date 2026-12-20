@@ -106,6 +106,10 @@ ctest --test-dir <build> -R docs_physics          # the build in its own directo
 python3 -I docs/physics/build_physics_pdf.py --source-root . --build-dir /tmp/simcpp_physics [--note 02_quasielastic_eep.tex]
 ```
 
+The script removes the auxiliary files (`.aux`, `.toc`, ...) of a note or of the book before its first pass, since a
+killed run leaves them truncated, kills an `xelatex` run that exceeds `--timeout` seconds (default 300), naming the note
+and the pass in the error, and prints the build time of each note.
+
 Requirements: XeLaTeX with the packages listed at the top of `latex/simcnote.cls` (TeX Live), the fonts of
 `docs/common/latex/simcfonts.sty` and TeX Gyre Pagella Math, and `pdfinfo` (optional, for the page count).
 
