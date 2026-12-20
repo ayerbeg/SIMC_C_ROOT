@@ -23,10 +23,14 @@ namespace geometry {
 
 // ---- apertures_shms.inc:9-28 ----
 constexpr double r_HBx = 11.2;                              ///< HB vertical radius.
-constexpr double r_HBfym = -4.13, r_HBfyp = 11.75;          ///< HB entrance -y / +y.
-constexpr double r_HBmenym = -5.45, r_HBmenyp = 11.74;      ///< HB magnetic entrance -y / +y.
-constexpr double r_HBmexym = -10.25, r_HBmexyp = 11.71;     ///< HB magnetic exit -y / +y.
-constexpr double r_HBbym = -11.71, r_HBbyp = 11.70;         ///< HB exit -y / +y.
+constexpr double r_HBfym = -4.13;     ///< HB entrance -y.
+constexpr double r_HBfyp = 11.75;     ///< HB entrance +y.
+constexpr double r_HBmenym = -5.45;   ///< HB magnetic entrance -y.
+constexpr double r_HBmenyp = 11.74;   ///< HB magnetic entrance +y.
+constexpr double r_HBmexym = -10.25;  ///< HB magnetic exit -y.
+constexpr double r_HBmexyp = 11.71;   ///< HB magnetic exit +y.
+constexpr double r_HBbym = -11.71;    ///< HB exit -y.
+constexpr double r_HBbyp = 11.70;     ///< HB exit +y.
 constexpr double r_Q1 = 20.00;   ///< Q1 radius.
 constexpr double r_Q2 = 30.00;   ///< Q2 radius.
 constexpr double r_Q3 = 30.00;   ///< Q3 radius.

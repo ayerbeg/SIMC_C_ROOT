@@ -5,10 +5,10 @@
  *
  * One home for every radiation length that the spectrometer kernels use: the hut PARAMETERs of mc_hms_hut.f,
  * shms/hut.inc, mc_sos_hut.f, mc_hrs[lr]_hut.f and the coll_radl of mc_hms_coll.f / mc_shms_coll.f. The hut constants
- * headers (src/spectrometers/<arm>/<Arm>HutConstants.h) and, through them, the MSC.1 layer tables
- * (src/spectrometers/<arm>/<Arm>Layers.cpp) refer to these names; nothing re-types a radiation length.
+ * headers (src/spectrometers/ARM/ArmHutConstants.h) and, through them, the MSC.1 layer tables
+ * (src/spectrometers/ARM/ArmLayers.cpp) refer to these names; nothing re-types a radiation length.
  *
- * Values are the Fortran literals, unchanged (real*8 under -fdefault-real-8; `30420.` and `30420.0` are the same
+ * Values are the Fortran literals, unchanged (real*8 under -fdefault-real-8; 30420. and 30420.0 are the same
  * double). A material whose radiation length is the same number in several Fortran files has one shared entry (with
  * every Fortran file:line that uses it). Where an arm's Fortran uses a different number for a similar material (SHMS
  * aluminium 8.89 vs 8.90, helium-bag Mylar 28.53 vs 28.7, ...) the arm value has its own name in the arm namespace and
@@ -49,7 +49,7 @@ constexpr double dc_wire = 0.35;
 constexpr double becu_cathode = 7.2;
 /// Hodoscope scintillator: mc_hms_hut.f:112, shms/hut.inc:62, mc_sos_hut.f:71, mc_hrs[lr]_hut.f:82.
 constexpr double scintillator = 42.4;
-/// Cherenkov mirror (75 um glass + 2 cm Rotacell, effective): mc_hms_hut.f:130, shms/hut.inc:106 (`400.`),
+/// Cherenkov mirror (75 um glass + 2 cm Rotacell, effective): mc_hms_hut.f:130, shms/hut.inc:106 (written 400.),
 /// mc_sos_hut.f:84, mc_hrs[lr]_hut.f:99.
 constexpr double cherenkov_mirror = 400.0;
 /// Aerogel radiator: mc_hms_hut.f:97 (mc_sos_hut.f:99 has the same value but SOS never uses it).

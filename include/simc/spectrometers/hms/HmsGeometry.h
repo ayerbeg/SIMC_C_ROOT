@@ -29,12 +29,19 @@ constexpr int spectr = 1;   ///< mc_hms.f:41, HMS is spec #1.
 constexpr double r_Q1 = 20.50;   ///< Q1 radius.
 constexpr double r_Q2 = 30.22;   ///< Q2 radius.
 constexpr double r_Q3 = 30.22;   ///< Q3 radius.
-constexpr double x_d1 = 34.29, y_d1 = 12.07;   ///< dipole aperture (hit_dipole), corner 1.
-constexpr double x_d2 = 27.94, y_d2 = 18.42;   ///< corner 2.
-constexpr double x_d3 = 13.97, y_d3 = 18.95;   ///< corner 3.
-constexpr double x_d4 = 1.956, y_d4 = 20.32;   ///< corner 4.
-constexpr double x_d5 = 27.94, y_d5 = 12.065, r_d5 = 6.35;   ///< rounded corner.
-constexpr double a_d6 = -0.114, b_d6 = 20.54;   ///< slanted piece.
+constexpr double x_d1 = 34.29;    ///< dipole aperture (hit_dipole), corner 1, x.
+constexpr double y_d1 = 12.07;    ///< corner 1, y.
+constexpr double x_d2 = 27.94;    ///< corner 2, x.
+constexpr double y_d2 = 18.42;    ///< corner 2, y.
+constexpr double x_d3 = 13.97;    ///< corner 3, x.
+constexpr double y_d3 = 18.95;    ///< corner 3, y.
+constexpr double x_d4 = 1.956;    ///< corner 4, x.
+constexpr double y_d4 = 20.32;    ///< corner 4, y.
+constexpr double x_d5 = 27.94;    ///< rounded corner, centre x.
+constexpr double y_d5 = 12.065;   ///< rounded corner, centre y.
+constexpr double r_d5 = 6.35;     ///< rounded corner, radius.
+constexpr double a_d6 = -0.114;   ///< slanted piece, slope.
+constexpr double b_d6 = 20.54;    ///< slanted piece, intercept.
 
 // ---- HMS-100 collimator (octagon): mc_hms.f:70-84, repeated verbatim in mc_hms_coll.f:22-29 ----
 constexpr double h_entr = 4.575;    ///< horizontal half-gap at the entrance.
