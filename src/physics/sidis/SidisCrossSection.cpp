@@ -9,6 +9,7 @@
 
 #include "simc/core/Errors.h"
 #include "simc/core/SimcConstants.h"
+#include "simc/core/SpectrometerId.h"
 #include "simc/physics/sidis/F1F2In21.h"
 
 namespace simc {
@@ -405,13 +406,13 @@ double peepiX(const Event& vertex, const Event& vertex0, MainEvent& main, double
     // l.600-627: survival probability for main.weight when the decay is not simulated (applied to the weight by
     // complete_main for doing_semika only, event.f:1560)
     if (!cfg.doing_decay) {
-        if (cfg.hadron_arm == 1) {
+        if (Is(cfg.hadron_arm, SpectrometerId::HMS)) {
             st.zaero = -331.491;   // aero at 40.199 cm, last project=371.69 cm
-        } else if (cfg.hadron_arm == 2) {
+        } else if (Is(cfg.hadron_arm, SpectrometerId::SOS)) {
             st.zaero = -82.8;   // From Rick: aero at 263.2cm,last project=346(cal).
-        } else if (cfg.hadron_arm == 3) {
+        } else if (Is(cfg.hadron_arm, SpectrometerId::HRSR)) {
             st.zaero = -183.;   // aero at 130cm,last project=313(S2)
-        } else if (cfg.hadron_arm == 4) {
+        } else if (Is(cfg.hadron_arm, SpectrometerId::HRSL)) {
             st.zaero = -183.;
         } else if (cfg.survival_path_fixed) {
             // FORTRAN-BUG(D-051 F6, as D-043 F6): original Fortran semi_physics.f:611-620 has no branch for hadron_arm 5

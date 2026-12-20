@@ -15,6 +15,7 @@
 #include <cstdlib>
 #include <fstream>
 
+#include "simc/core/FortranLiterals.h"
 #include "simc/core/SimcConstants.h"
 #include "simc/reactions/EventChain.h"
 
@@ -146,7 +147,7 @@ ExclfitResult exclfit(double t, double thetacm, double phicm, double q2_gev, dou
                           1.0;
 
     r.sig = sig219 * 8.539 / sq(s_gev - sq(mtar_gev));
-    r.sig = r.sig / 2.0 / 3.1415928 / 1.0e+06;   // the Fortran literal 3.1415928 (not constants.inc pi)
+    r.sig = r.sig / 2.0 / fortran_literals::pi_physics_pion / 1.0e+06;   // 3.1415928, not constants.inc pi
     return r;
 }
 

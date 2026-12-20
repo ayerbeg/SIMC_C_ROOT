@@ -84,7 +84,7 @@ const SpectrometerInfo& Info(SpectrometerId id);
  * @param id The spectrometer.
  * @return The `.inp`/JSON number (1..5, 7, 8).
  */
-inline int Code(SpectrometerId id) { return static_cast<int>(id); }
+constexpr int Code(SpectrometerId id) { return static_cast<int>(id); }
 /**
  * @brief The lower-case key of a spectrometer.
  * @param id The spectrometer.
@@ -116,7 +116,7 @@ inline const char* StopKey(SpectrometerId id) { return Info(id).stop_key; }
  * @param id The spectrometer.
  * @return True if @p code is the arm code of @p id.
  */
-inline bool Is(int code, SpectrometerId id) { return code == Code(id); }
+constexpr bool Is(int code, SpectrometerId id) { return code == Code(id); }
 
 /**
  * @brief The input error message for an arm code, if any.

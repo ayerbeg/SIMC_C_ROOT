@@ -5,12 +5,14 @@
 #ifndef SIMC_SRC_SPECTROMETERS_SOS_HUTCONSTANTS_H
 #define SIMC_SRC_SPECTROMETERS_SOS_HUTCONSTANTS_H
 
+#include "simc/core/FortranLiterals.h"
+
 namespace simc {
 namespace sos {
 namespace hut {
 
 // Math constants (mc_sos_hut.f:26-30; this routine has its own, shorter pi)
-constexpr double pi = 3.141592654;
+constexpr double pi = fortran_literals::pi_mc_sos_hut;   // 3.141592654
 constexpr double d_r = pi / 180.;
 
 // spectrometer exit window, 15 mil Kevlar, 5 mil Mylar (use 20 mil,X0=53.3) (l.43-48)

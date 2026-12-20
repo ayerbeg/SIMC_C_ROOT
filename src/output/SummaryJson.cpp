@@ -4,6 +4,7 @@
 // both codes are compared through the same keys. Also the text rendering and a small JSON-schema validator.
 // Fortran: simc.f:report (l.644-1142) for the .hist layout, simc.f l.462-532 for the .geni.
 #include "simc/output/SummaryJson.h"
+#include "simc/core/SimcConstants.h"
 #include "simc/core/SpectrometerId.h"
 #include "simc/output/HcanaNames.h"
 #include "simc/core/Units.h"
@@ -19,7 +20,6 @@ namespace simc {
 
 namespace {
 
-constexpr double kHbarc = 197.327053;   // constants.inc hbarc
 
 std::vector<std::string> splitLines(const std::string& t) {
     std::vector<std::string> v;
@@ -143,7 +143,7 @@ Json BuildSummaryJson(const RunSetup& s, const RunSummary& r) {
                           {"charge_mC", r.charge},
                           {"targetfac", r.targetfac},
                           {"luminosity_ub", r.luminosity},
-                          {"luminosity_GeV2", r.luminosity * ((kHbarc / 100000.) * (kHbarc / 100000.))},
+                          {"luminosity_GeV2", r.luminosity * ((constants::hbarc / 100000.) * (constants::hbarc / 100000.))},
                           {"genvol", r.genvol},
                           {"normfac", r.normfac}};
 

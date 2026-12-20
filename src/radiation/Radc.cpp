@@ -87,7 +87,7 @@ double peakedRadWeight(const RadcRun& run, RadcState& st, const Event& vertex, d
     constexpr double zero = 0.0;
     const double ein = vertex.Ein;
     const double eout = vertex.e.E;
-    const double eul = 0.577215665;
+    const double eul = constants::euler;   // l.558: eul=0.577215665 (constants.inc euler)
     double r, dhard = 0;
     double dsoft_int_primemin = 0, dsoft_int_primemax = 0;
 

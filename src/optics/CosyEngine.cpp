@@ -17,6 +17,7 @@
 #include <string>
 
 #include "simc/core/SimcConstants.h"
+#include "simc/core/SpectrometerId.h"
 #include "simc/setup/KinematicsUtils.h"
 #include "simc/stages/IRandom.h"
 
@@ -431,11 +432,11 @@ CosyEngine::CosyEngine() : log_(&std::cout) {}
 // Fortran: transp.f:300-314
 std::string CosyEngine::defaultForwardFile(int spectr) {
     switch (spectr) {
-        case 1: return "hms/forward_cosy.dat";
-        case 2: return "sos/forward_cosy.dat";
-        case 3: return "hrsr/hrs_forward_cosy.dat";
-        case 4: return "hrsl/hrs_forward_cosy.dat";
-        case 5: return "shms/shms_forward.dat";
+        case Code(SpectrometerId::HMS): return "hms/forward_cosy.dat";
+        case Code(SpectrometerId::SOS): return "sos/forward_cosy.dat";
+        case Code(SpectrometerId::HRSR): return "hrsr/hrs_forward_cosy.dat";
+        case Code(SpectrometerId::HRSL): return "hrsl/hrs_forward_cosy.dat";
+        case Code(SpectrometerId::SHMS): return "shms/shms_forward.dat";
         case 6: throw FortranStop("LSA tune for SHMS no longer used! (transp.f:312)");
         default: throw FortranStop("transp_init: unknown spectrometer " + std::to_string(spectr));
     }
@@ -443,11 +444,11 @@ std::string CosyEngine::defaultForwardFile(int spectr) {
 
 // Fortran: mc_hms_recon.f:73, mc_sos_recon.f:73, mc_shms_recon.f:79
 std::string CosyEngine::defaultReconFile(int spectr) {
-    if (spectr == 1) return "hms/recon_cosy.dat";
-    if (spectr == 2) return "sos/recon_cosy.dat";
-    if (spectr == 3) return "hrsr/hrs_recon_cosy.dat";   // mc_hrsr_recon.f:73
-    if (spectr == 4) return "hrsl/hrs_recon_cosy.dat";   // mc_hrsl_recon.f:74
-    if (spectr == 5) return "shms/shms_recon.dat";
+    if (Is(spectr, SpectrometerId::HMS)) return "hms/recon_cosy.dat";
+    if (Is(spectr, SpectrometerId::SOS)) return "sos/recon_cosy.dat";
+    if (Is(spectr, SpectrometerId::HRSR)) return "hrsr/hrs_recon_cosy.dat";   // mc_hrsr_recon.f:73
+    if (Is(spectr, SpectrometerId::HRSL)) return "hrsl/hrs_recon_cosy.dat";   // mc_hrsl_recon.f:74
+    if (Is(spectr, SpectrometerId::SHMS)) return "shms/shms_recon.dat";
     // (mc_shms_recon.f also STOPs for the retired SHMS LSA tune; the input rejects that arm code, D-032.)
     throw FortranStop("no reconstruction matrix for spectrometer " + std::to_string(spectr) + " (1-5 only)");
 }
@@ -726,11 +727,11 @@ void CosyEngine::recon(int spectr, const Track& t, double fry, double& delta_p, 
     hut[2] = t.ys / 100.;   // cm --> m
     hut[3] = t.dydzs;       // slope
     hut[4] = fry / 100.;    // vert. position at target (cm --> m)
-    if (spectr == 2) {
+    if (Is(spectr, SpectrometerId::SOS)) {
         // mc_sos_recon.f:120-122: do i=1,5; if (abs(hut(i)).le.1.e-30) hut(i)=1.e-30
         for (int i = 0; i < 5; ++i)
             if (std::fabs(hut[i]) <= 1.e-30) hut[i] = 1.e-30;
-    } else if (spectr == 3 || spectr == 4) {
+    } else if (Is(spectr, SpectrometerId::HRSR) || Is(spectr, SpectrometerId::HRSL)) {
         // mc_hrs*_recon.f:118: if (abs(hut(5)).le.1.d-30) hut(5)=1.d-30 — 1.d-30 is REAL(16) under -fdefault-real-8:
         // the comparison is done in binary128, the assignment rounds the quad 1e-30 to real*8.
         __extension__ typedef __float128 quad;

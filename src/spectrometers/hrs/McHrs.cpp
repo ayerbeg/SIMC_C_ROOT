@@ -4,6 +4,7 @@
 #include "simc/spectrometers/hrs/kernel/McHrs.h"
 
 #include "simc/core/DataPath.h"
+#include "simc/core/SimcConstants.h"
 
 #include <cmath>
 #include <cstring>
@@ -33,7 +34,7 @@ constexpr double y_off = 0.0;
 constexpr double x_off = 0.0;
 constexpr double z_off = 0.0;
 
-constexpr double pi = 3.141592653589793;   // constants.inc (mock sieve only)
+using constants::pi;   // constants.inc (mock sieve only)
 
 // z_entr = <lit>d0 + z_off, z_exit = z_entr + 8.0d0: REAL(16) parameter expressions rounded to the real*8 PARAMETERs.
 double zEntr(unsigned long long tenths) {

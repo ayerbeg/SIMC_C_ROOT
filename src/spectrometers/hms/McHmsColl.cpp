@@ -4,6 +4,7 @@
 // ray is outside the octagon opening. Only called by mc_hms when using_HMScoll and 100 < sqrt(m2) < 200 MeV.
 #include <cmath>
 
+#include "simc/core/FortranLiterals.h"
 #include "simc/spectrometers/hms/kernel/McHms.h"
 #include "simc/stages/IRandom.h"
 
@@ -30,7 +31,7 @@ double timesQuad1em27(double x) {
 // (and should Tpi <= 85 MeV extrapolate)? Kept in both modes.
 double pionCollAbsorb(double ppi, double thick) {
     constexpr double Navagadro = 6.0221367e+23;
-    constexpr double mpi = 139.56995;
+    constexpr double mpi = fortran_literals::Mpi_pion_coll_absorb;   // l.16: 139.56995 (not constants.inc Mpi)
     static const double T[14] = {85.0,   125.0,   165.0,   205.0,   245.0,   315.0,  584.02,
                                  711.95, 870.12,  1227.57, 1446.58, 1865.29, 2858.0, 4159.0};
     static const double sigreac[14] = {26.03, 84.47, 117.3, 117.4, 101.9, 69.58, 42.5,

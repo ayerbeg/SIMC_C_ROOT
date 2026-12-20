@@ -10,6 +10,14 @@
 * **Ownership**: `std::unique_ptr` for stages, value types for events and settings, references for collaborators that
   outlive the user, raw pointers only for optional non-owning collaborators (`StageContext`). RAII for files.
 * **No global mutable state** (chapter 4 §4.7). Constants are `constexpr` (`SimcConstants.h`, `Units.h`).
+* **One source per constant.** pi, twopi, degrad, the masses, alpha, hbarc, euler come from `simc/core/SimcConstants.h`
+  (the constants.inc values); never re-type them in a source file, not even as a local `constexpr`. A Fortran routine
+  that types its OWN, different literal (pi = 3.14159 or 3.1415928, the proton mass in GeV, ...) keeps that value in
+  both modes, under one name in `simc/core/FortranLiterals.h` with the Fortran file:line; the source uses the name.
+  Never replace one by the other: a constant computed differently (`4*atan(1)`, `Mp/1000`) is not the same double.
+  The unit test `lint_constants` enforces this (exceptions, with a reason, in `tests/unit/lint_constants_allow.txt`,
+  empty today). Spectrometer numbers are compared through `SpectrometerId` (`Is(code, SpectrometerId::HMS)`), not as
+  raw integers.
 * **Errors**: `FortranStop`, `NotPorted`, `std::invalid_argument` (configuration), `std::logic_error` (misuse); never
   `exit()` in library code.
 * **Kernels**: keep the operation order and the random-number order of a kernel exactly; do not "modernise" a kernel

@@ -4,6 +4,7 @@
 #include "simc/spectrometers/hms/kernel/McHms.h"
 
 #include "simc/core/DataPath.h"
+#include "simc/core/SimcConstants.h"
 
 #include <cmath>
 #include <iostream>
@@ -46,7 +47,7 @@ constexpr double z_dip3 = z_dip2 + 115.57e0;   // 45.5 inch pipe
 // real*8 x_offset_pipes/2.8/, y_offset_pipes/0.0/ (SAVEd variables, never changed)
 constexpr double x_offset_pipes = 2.8;
 constexpr double y_offset_pipes = 0.0;
-constexpr double pi = 3.141592653589793;   // constants.inc
+using constants::pi;   // constants.inc
 
 const char* const kNames[kNumCounters + 1] = {"",       "trials", "slit_hor", "slit_vert", "slit_oct", "Q1_in",
                                               "Q1_mid", "Q1_out", "Q2_in",    "Q2_mid",    "Q2_out",   "Q3_in",

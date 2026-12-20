@@ -48,8 +48,16 @@ while IFS= read -r l; do
 done < <(grep -rnE --include='*.cpp' --include='*.h' --include='*.hpp' -i \
            "(constexpr|const)|3\.14159|57\.29|938\.27|\.93827|939\.56|\.93956|139\.57|\.13957|134\.97|\.13497|493\.67|\.49367|1875\.61|931\.49|197\.32|137\.03|\.51099|\.00051099|\.5772156" \
            src include tools 2>/dev/null)
+# stale allow-list entries (the line is gone or changed) are errors too: the list must stay minimal
+if [[ -f $ALLOW ]]; then
+  while IFS= read -r a; do
+    [[ -z $a || $a == \#* ]] && continue
+    p="${a%%: *}"; s="${a#*: }"
+    if ! grep -qF -- "$s" "$p" 2>/dev/null; then echo "$ALLOW: stale entry: $a"; bad=$((bad + 1)); fi
+  done < "$ALLOW"
+fi
 if [[ $bad -gt 0 ]]; then
-  echo "$bad line(s): use simc::constants (SimcConstants.h) or a named simc::fortran_literals entry (FortranLiterals.h),"
+  echo "$bad problem(s): use simc::constants (SimcConstants.h) or a named simc::fortran_literals entry (FortranLiterals.h),"
   echo "or list the line in $ALLOW with the reason."
   exit 1
 fi

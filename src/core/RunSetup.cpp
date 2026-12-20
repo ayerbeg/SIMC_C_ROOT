@@ -6,11 +6,12 @@
 
 #include <cmath>
 
+#include "simc/core/SimcConstants.h"
+
 namespace simc {
 
 namespace {
-constexpr double kPi = 3.141592653589793;
-constexpr double kDegrad = 180.0 / kPi;   // constants.inc degrad
+using constants::degrad;   // constants.inc degrad
 int nint(double x) { return static_cast<int>(std::lround(x)); }
 // Collects the dbase.f STOP conditions (the caller decides whether a problem is fatal: the set-up refuses the run).
 void problem(std::vector<std::string>* v, const std::string& s) { if (v) v->push_back(s); }
@@ -122,10 +123,10 @@ RunSetup RunSetup::FromParameters(const SimcParameters& p, const std::string& ru
     s.run_name = run_name;
     // dbase.f:239-244: central angles in rad (the input is in degrees; the sign of theta only selects the side of the
     // beam, which is carried by the arm phi)
-    s.e_theta = std::abs(p.spec.e.theta) / kDegrad;
+    s.e_theta = std::abs(p.spec.e.theta) / degrad;
     s.e_cos_th = std::cos(s.e_theta);
     s.e_sin_th = std::sin(s.e_theta);
-    s.p_theta = std::abs(p.spec.p.theta) / kDegrad;
+    s.p_theta = std::abs(p.spec.p.theta) / degrad;
     s.p_cos_th = std::cos(s.p_theta);
     s.p_sin_th = std::sin(s.p_theta);
     return s;

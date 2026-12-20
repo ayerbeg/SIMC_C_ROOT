@@ -17,6 +17,14 @@ their established short names (\code{main.\allowbreak{}SP.\allowbreak{}p.\allowb
 \item \textbf{Ownership}: \code{std::\allowbreak{}unique\_\allowbreak{}ptr} for stages, value types for events and settings, references for collaborators that
 outlive the user, raw pointers only for optional non-owning collaborators (\code{StageContext}\simcidx{Classes and interfaces!StageContext@\code{StageContext}}). RAII for files.
 \item \textbf{No global mutable state} (chapter 4 §4.7). Constants are \code{constexpr} (\code{SimcConstants.\allowbreak{}h}, \code{Units.\allowbreak{}h}).
+\item \textbf{One source per constant.} pi, twopi, degrad, the masses, alpha, hbarc, euler come from \code{simc/\allowbreak{}core/\allowbreak{}Simc\allowbreak{}Constants.\allowbreak{}h}
+(the constants.inc values); never re-type them in a source file, not even as a local \code{constexpr}. A Fortran routine
+that types its OWN, different literal (pi = 3.14159 or 3.1415928, the proton mass in GeV, ...) keeps that value in
+both modes, under one name in \code{simc/\allowbreak{}core/\allowbreak{}Fortran\allowbreak{}Literals.\allowbreak{}h} with the Fortran file:line; the source uses the name.
+Never replace one by the other: a constant computed differently (\code{4*atan(\allowbreak{}1)}, \code{Mp/\allowbreak{}1000}) is not the same double.
+The unit test \code{lint\_\allowbreak{}constants} enforces this (exceptions, with a reason, in \code{tests/\allowbreak{}unit/\allowbreak{}lint\_\allowbreak{}constants\_\allowbreak{}allow.\allowbreak{}txt},
+empty today). Spectrometer numbers are compared through \code{SpectrometerId} (\code{Is(\allowbreak{}code,\ SpectrometerId::\allowbreak{}HMS)}), not as
+raw integers.
 \item \textbf{Errors}: \code{FortranStop}\simcidx{Classes and interfaces!FortranStop@\code{FortranStop}}, \code{NotPorted}\simcidx{Classes and interfaces!NotPorted@\code{NotPorted}}, \code{std::\allowbreak{}invalid\_\allowbreak{}argument} (configuration),\allowbreak{} \code{std::\allowbreak{}logic\_\allowbreak{}error} (misuse); never
 \code{exit(\allowbreak{})} in library code.
 \item \textbf{Kernels}: keep the operation order and the random-number order of a kernel exactly; do not "modernise" a kernel

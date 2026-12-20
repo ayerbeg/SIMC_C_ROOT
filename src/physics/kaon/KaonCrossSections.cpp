@@ -13,7 +13,9 @@
 #include <sstream>
 
 #include "simc/core/Errors.h"
+#include "simc/core/FortranLiterals.h"
 #include "simc/core/SimcConstants.h"
+#include "simc/core/SpectrometerId.h"
 #include "simc/material/FortranFormat.h"
 #include "simc/reactions/EventChain.h"
 
@@ -23,6 +25,8 @@ namespace kaon {
 namespace {
 
 inline double sq(double x) { return x * x; }
+// physics_kaon.f:219/227: the proton mass in GeV of the fact_w fit (w2val-0.93827**2), not constants.inc Mp
+constexpr double kMpGeV = fortran_literals::Mp_GeV_physics_kaon;
 // gfortran MAX of two reals: mvar = a; if (b > mvar || isnan(mvar)) mvar = b (as physics_pion / PionProduction)
 inline double fmaxF(double a, double b) { return (b > a || std::isnan(a)) ? b : a; }
 
@@ -474,7 +478,7 @@ PhspwghtResult phspwght(double delta, double theta, double phi, int electron_arm
     PhspwghtResult res;
     float pa[78] = {};
     double weight;
-    if (electron_arm == 1 && hadron_arm == 2) {   // e- in HMS, K in SOS
+    if (Is(electron_arm, SpectrometerId::HMS) && Is(hadron_arm, SpectrometerId::SOS)) {   // e- in HMS, K in SOS
         const int pn = 2;
         const float px[2] = {static_cast<float>(theta), static_cast<float>(phi)};
         const int pna[2] = {20, 50};
@@ -488,7 +492,7 @@ PhspwghtResult phspwght(double delta, double theta, double phi, int electron_arm
             ps = ps + 0.003;
         }
         weight = fintSeen(pn, px, pna, pa, tab.weightc.data(), opt.fint_value);
-    } else if (electron_arm == 2 && hadron_arm == 1) {   // e- in SOS, K in HMS
+    } else if (Is(electron_arm, SpectrometerId::SOS) && Is(hadron_arm, SpectrometerId::HMS)) {   // e- in SOS, K in HMS
         const int pn = 3;
         const float px[3] = {static_cast<float>(delta), static_cast<float>(theta), static_cast<float>(phi)};
         const int pna[3] = {8, 40, 30};
@@ -555,14 +559,14 @@ double sigFactorized(double q2, double w, double t, double pk, double mrec, SigF
         fact_q = 1. / sq(q2val + 2.67);
         fact_t = std::exp(-2.1 * (tval - tminval));
         if (w2val != 0) {   // =0 for central event!!!
-            fact_w = 0.959 * 4.1959 * pkval / (std::sqrt(w2val) * (w2val - 0.93827 * 0.93827));
+            fact_w = 0.959 * 4.1959 * pkval / (std::sqrt(w2val) * (w2val - kMpGeV * kMpGeV));
             fact_w = fact_w + (0.18 * (1.72 * 1.72) * (0.10 * 0.10)) /
                                   (sq(w2val - 1.72 * 1.72) + (1.72 * 1.72) * (0.10 * 0.10));
         }
     } else {
         fact_q = 1. / sq(q2val + 0.79);
         fact_t = std::exp(-1.0 * (tval - tminval));
-        if (w2val != 0) fact_w = 0.959 * 4.1959 * pkval / (std::sqrt(w2val) * (w2val - 0.93827 * 0.93827));
+        if (w2val != 0) fact_w = 0.959 * 4.1959 * pkval / (std::sqrt(w2val) * (w2val - kMpGeV * kMpGeV));
     }
     return fact_q * fact_t * fact_w;
 }
@@ -620,13 +624,13 @@ double peeK(const Event& vertex, MainEvent& main, double& survivalprob, const Pe
 
     // l.148-165: survival probability when the decay is not simulated
     if (!cfg.doing_decay) {
-        if (cfg.hadron_arm == 1) {
+        if (Is(cfg.hadron_arm, SpectrometerId::HMS)) {
             st.zaero = 0.;   // no aerogel yet, use full length.
-        } else if (cfg.hadron_arm == 2) {
+        } else if (Is(cfg.hadron_arm, SpectrometerId::SOS)) {
             st.zaero = -82.8;   // From Rick: aero at 263.2cm,last project=346(cal).
-        } else if (cfg.hadron_arm == 3) {
+        } else if (Is(cfg.hadron_arm, SpectrometerId::HRSR)) {
             st.zaero = -183.;   // aero at 130cm,last project=313(S2)
-        } else if (cfg.hadron_arm == 4) {
+        } else if (Is(cfg.hadron_arm, SpectrometerId::HRSL)) {
             st.zaero = -183.;
         } else if (cfg.survival_path_fixed) {
             // FORTRAN-BUG(D-043 F6): original Fortran physics_kaon.f:149-158 has no branch for hadron_arm 5 (SHMS): zaero

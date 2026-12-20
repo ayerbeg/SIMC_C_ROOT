@@ -4,6 +4,8 @@
 #include "simc/spectrometers/shms/kernel/McShms.h"
 
 #include "simc/core/DataPath.h"
+#include "simc/core/SimcConstants.h"
+#include "simc/core/SpectrometerId.h"
 
 #include <cmath>
 #include <iostream>
@@ -65,7 +67,7 @@ constexpr double zd_d1mid = 36.406263;   // zd_d1mid1..7
 constexpr double zd_d1mex = 36.406263;
 constexpr double zd_d1out = 60.68;   // COSY class 31: 60.68058
 constexpr double zd_fp = 307.95;     // COSY class 32: 307.9514
-constexpr double pi = 3.141592653589793;   // constants.inc
+using constants::pi;   // constants.inc
 
 const char* const kNamesArr[kNumSlots + 1] = {
     "",        "trials",  "successes", "targ_hor", "targ_vert", "targ_oct", "slit_hor", "slit_vert", "slit_oct",
@@ -117,7 +119,7 @@ void McShms::setLog(std::ostream* os) {
 // later call with another spectr would run on maps that were never loaded. Checked on every call (both modes; the
 // Fortran cannot run such a configuration at all, and the input already rejects the retired arm code).
 void McShms::ensureForward(int spectr) {
-    if (spectr != 5) {
+    if (!Is(spectr, SpectrometerId::SHMS)) {
         if (log_) *log_ << " LSA tune no longer in use!\n";
         throw simc::FortranStop("mc_shms: spectr = " + std::to_string(spectr) + " (LSA tune no longer in use!)");
     }

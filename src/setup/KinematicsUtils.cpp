@@ -12,10 +12,12 @@
 #include <cmath>
 #include <iomanip>
 
+#include "simc/core/SimcConstants.h"
+
 namespace simc {
 
 namespace {
-constexpr double kPi = 3.141592653589793;   // constants.inc pi
+using constants::pi;   // constants.inc pi
 }
 
 // Fortran: event.f:physics_angles (l.1572-1616)
@@ -30,7 +32,7 @@ void PhysicsAngles(double theta0, double phi0, double dx, double dy, double& the
     if (std::abs(cosph) > 0.0001) {   // phi not at +/- pi/2 (event.f:1596-1599)
         if (log) {
             *log << " theta,phi will be incorrect if phi0 <> pi/2 or 3*pi/2\n";
-            *log << std::setprecision(17) << " phi0=   " << phi0 << "      =   " << phi0 * 180 / kPi
+            *log << std::setprecision(17) << " phi0=   " << phi0 << "      =   " << phi0 * 180 / pi
                  << "      degrees\n";
         }
     }
@@ -41,8 +43,8 @@ void PhysicsAngles(double theta0, double phi0, double dx, double dy, double& the
     theta = std::acos((costh - dy * sinth * sinph) / r);
     if (dx != 0.0) {
         phi = std::atan((dy * costh + sinth * sinph) / dx);   // gives -90 to 90 deg.
-        if (phi <= 0) phi = phi + kPi;                        // make 0 to 180 deg.
-        if (sinph < 0.) phi = phi + kPi;                      // add pi to phi for HMS
+        if (phi <= 0) phi = phi + pi;                        // make 0 to 180 deg.
+        if (sinph < 0.) phi = phi + pi;                      // add pi to phi for HMS
     } else {
         phi = phi0;
     }

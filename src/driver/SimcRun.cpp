@@ -16,6 +16,7 @@
 
 #include "simc/core/DataPath.h"
 #include "simc/core/Errors.h"
+#include "simc/core/FortranLiterals.h"
 #include "simc/core/Registry.h"
 #include "simc/core/random/Mt64Random.h"
 #include "simc/core/random/RanluxRandom.h"
@@ -203,7 +204,7 @@ void SimcRun::initialise() {
         log(" SIDIS: central event kinematics");
         item("Pt", std::sqrt(v0.pt2) / 1.e3);
         item("z", v0.zhad);
-        item("thpq", v0.theta_pq * 180.0 / 3.1415926536);
+        item("thpq", v0.theta_pq * 180.0 / fortran_literals::pi_simc_thpq);
         item("Q2", v0.Q2);
         item("xbj", v0.xbj);
         item("Ein", v0.Ein);

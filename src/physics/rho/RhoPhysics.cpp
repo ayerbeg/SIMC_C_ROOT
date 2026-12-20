@@ -8,7 +8,9 @@
 #include <string>
 
 #include "simc/core/Errors.h"
+#include "simc/core/FortranLiterals.h"
 #include "simc/core/SimcConstants.h"
+#include "simc/core/SpectrometerId.h"
 #include "simc/setup/KinematicsUtils.h"
 
 namespace simc {
@@ -191,7 +193,7 @@ double peerho(const Event& vertex, MainEvent& main, const PeerhoConfig& cfg, std
 
     // l.220-228 (sintcm, costcm, sinto2cm, costo2cm are unused)
     double phicm = std::atan2(ppicm_newy, ppicm_newx);
-    if (phicm < 0.) phicm = 2. * 3.141592654 + phicm;   // FORTRAN-QUIRK: the literal 3.141592654
+    if (phicm < 0.) phicm = 2. * fortran_literals::pi_rho_physics + phicm;   // FORTRAN-QUIRK: 3.141592654
     main.thetacm = thetacm;
     main.phicm = phicm;
 
@@ -489,8 +491,8 @@ RhoDecayResult rhoDecay(Event& orig, double p_spec, double epsilon, bool success
 
     // l.92-106: is the pion going toward the spectrometer? (rotate by theta_spec about x)
     const int arm = cfg.hadron_arm;
-    const bool right = arm == 1 || arm == 3;
-    const bool left = arm == 2 || arm == 4 || arm == 5;
+    const bool right = Is(arm, SpectrometerId::HMS) || Is(arm, SpectrometerId::HRSR);
+    const bool left = Is(arm, SpectrometerId::SOS) || Is(arm, SpectrometerId::HRSL) || Is(arm, SpectrometerId::SHMS);
     const double th = cfg.spec_p_theta;
     double pzprime;
     if (right)

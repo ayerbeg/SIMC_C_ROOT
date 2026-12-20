@@ -10,6 +10,7 @@
 #include <sstream>
 
 #include "simc/core/Errors.h"
+#include "simc/core/FortranLiterals.h"
 #include "simc/core/SimcConstants.h"
 #include "simc/material/FortranFormat.h"
 #include "simc/stages/IRandom.h"
@@ -229,7 +230,7 @@ double SfTable::lookupDiff(double Em, double Pm) {
         // (default mode) because the bin probability must be divided by the volume of ITS bin (4 pi Pmval^2 dPm dEm
         // with the widths of the file), not by the event's own Pm^2 (+Inf/NaN at Pm = 0) and fixed 5 x 20 widths.
         const double SF = lookup(Em, Pm);
-        return SF / 4 / 3.1415926535 / (Pm * Pm) / 5.0 / 20.0;
+        return SF / 4 / fortran_literals::pi_sf_lookup / (Pm * Pm) / 5.0 / 20.0;
     }
     if (std::isnan(Em) || std::isnan(Pm)) return 0.0;
     return interpolate(dens_, Em, Pm, false);

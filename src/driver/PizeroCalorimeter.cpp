@@ -7,6 +7,7 @@
 #include <cmath>
 
 #include "simc/core/Errors.h"
+#include "simc/core/SpectrometerId.h"
 
 namespace simc {
 namespace driver {
@@ -15,7 +16,7 @@ namespace driver {
 // of the beam: arm 8 = SHMS side), then the slopes dx/dz, dy/dz.
 PhotonSlopes rotateToCalorimeter(const std::array<double, 4>& g, double theta, int arm) {
     PhotonSlopes s;
-    if (arm == 8) {
+    if (Is(arm, SpectrometerId::CALO_SHMS_SIDE)) {
         s.ex = g[1];
         s.ey = g[2] * std::cos(theta) - g[3] * std::sin(theta);
         s.ez = g[2] * std::sin(theta) + g[3] * std::cos(theta);

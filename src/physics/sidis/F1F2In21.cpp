@@ -8,6 +8,7 @@
 #include <string>
 
 #include "simc/core/Errors.h"
+#include "simc/core/FortranLiterals.h"
 
 namespace simc {
 namespace sidis {
@@ -28,8 +29,8 @@ double resmod(Nucleon n, int sf, double w2, double q2, const double* xv) {
     double intwidth[8], kr[8], kcmr[8], ppicmr[8], ppi2cmr[8], petacmr[8], epicmr[8], epi2cmr[8];
     double eetacmr[8], br[8][4], ang[8], pgam[8], pwid[8][4], x0[8], xpr[3];
 
-    const double mp = P ? 0.9382727 : 0.939565;
-    const double mpi = 0.134977;
+    const double mp = P ? fortran_literals::Mp_GeV_f1f2in21_resmod : fortran_literals::Mn_GeV_f1f2in21_resmodn;
+    const double mpi = fortran_literals::Mpi0_GeV_f1f2in21_resmod;
     const double meta = 0.547862;
     const double mp2 = mp * mp;
     const double W = std::sqrt(w2);
@@ -257,11 +258,11 @@ void rescsn(double w2, double q2, double& sigtn, double& sigln) {
 
 // Fortran: F1F2IN21_v1.0.f:SF (l.2345-2371)
 NucleonSF sf(double w2, double q2) {
-    const double mp = 0.938272;
+    const double mp = fortran_literals::Mp_GeV_f1f2in21_sf;
     const double mp2 = mp * mp;
-    const double pi = 3.14159;
+    const double pi = fortran_literals::pi_f1f2in21_sf;
     const double pi2 = pi * pi;
-    const double alpha = 1 / 137.03599;
+    const double alpha = fortran_literals::alpha_f1f2in21_sf;
     const double x = q2 / (q2 + w2 - mp2);
     double sigTp, sigLp, sigTn, sigLn;
     rescsp(w2, q2, sigTp, sigLp);

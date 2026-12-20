@@ -10,6 +10,9 @@
 #ifndef SIMC_MATERIAL_MATERIALCONSTANTS_H
 #define SIMC_MATERIAL_MATERIALCONSTANTS_H
 
+#include "simc/core/FortranLiterals.h"
+#include "simc/core/SimcConstants.h"
+
 namespace simc {
 namespace material {
 
@@ -42,12 +45,12 @@ constexpr double X0_air = 36.66;  ///< radiation length of air [g/cm^2].
 constexpr double X0_cm_air = X0_air / rho_air;  ///< radiation length of air [cm].
 
 constexpr double inch_cm = 2.54;  ///< centimetres per inch.
-/// target.inc: "stupid name to avoid conflict with definition in constants.inc" — note it is
-/// 3.14159265358979, NOT constants.inc pi = 3.141592653589793.
-constexpr double target_pi = 3.14159265358979;
+/// target.inc:32: "stupid name to avoid conflict with definition in constants.inc" — note it is
+/// 3.14159265358979, NOT constants.inc pi = 3.141592653589793 (fortran_literals::pi_target_inc).
+constexpr double target_pi = fortran_literals::pi_target_inc;
 
-/// enerloss_new.f: parameter(me=0.51099906)
-constexpr double me_eloss = 0.51099906;
+/// enerloss_new.f:17: parameter(me=0.51099906), the constants.inc Me.
+constexpr double me_eloss = constants::Me;
 
 /// @}
 

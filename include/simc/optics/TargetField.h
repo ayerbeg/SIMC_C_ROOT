@@ -32,6 +32,8 @@
 #include <string>
 #include <vector>
 
+#include "simc/core/FortranLiterals.h"
+
 namespace simc {
 namespace optics {
 
@@ -139,7 +141,7 @@ public:
     double rr(int i) const { return rr_[static_cast<std::size_t>(i - 1)]; }
 
     /// Fortran: trg_track.f:273 PARAMETER pi180 = 3.141592653/180. (truncated pi, T7)
-    static constexpr double pi180 = 3.141592653 / 180.;
+    static constexpr double pi180 = fortran_literals::pi_trg_track / 180.;
 
 private:
     static std::size_t idx(int iz, int ir) {   // column-major B_field_z(iz,ir), 1-based

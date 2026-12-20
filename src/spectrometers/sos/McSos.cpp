@@ -3,6 +3,7 @@
 #include "simc/spectrometers/sos/kernel/McSos.h"
 
 #include "simc/core/DataPath.h"
+#include "simc/core/SimcConstants.h"
 
 #include <cmath>
 #include <iostream>
@@ -42,7 +43,7 @@ constexpr double v_exit = 4.935;
 constexpr double z_entr = 126.3e0;          // nominally 1.263 m
 constexpr double z_exit = z_entr + 6.3e0;   // 6.3 cm thick
 
-constexpr double pi = 3.141592653589793;   // constants.inc (used by the mock sieve only)
+using constants::pi;   // constants.inc (used by the mock sieve only)
 
 const char* const kNames[kNumCounters + 1] = {"",        "trials",   "slit_hor", "slit_vert", "slit_oct",
                                               "quad_in", "quad_mid", "quad_out", "bm01_in",   "bm01_out",

@@ -22,6 +22,7 @@
 #include <string>
 #include <vector>
 
+#include "simc/core/FortranLiterals.h"
 #include "simc/physics/pion/PionCrossSections.h"
 
 namespace simc {
@@ -138,7 +139,7 @@ double SigMultipole::operator()(double& nu, double efer, double qstar, double tf
     if (first_) {
         first_ = false;
         root_two_ = std::sqrt(2.);
-        mpi_to_microbarn_ = 197.327 / mh;   // SAVEd: the mh of the first call
+        mpi_to_microbarn_ = fortran_literals::hbarc_physics_pion_multipole / mh;   // SAVEd: the mh of the first call
         cleb_[0][0] = root_two_;
         cleb_[0][1] = root_two_ / 3.;
         cleb_[0][2] = -root_two_ / 3.;

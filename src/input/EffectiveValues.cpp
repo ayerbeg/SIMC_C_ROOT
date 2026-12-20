@@ -12,6 +12,7 @@
 //   cuts%Em opened to +-1e6 (l.534-538), correct_Eloss forced off (l.542-545),
 //   using_Coulomb off for Z=1 (l.547), extrad_flag default (init.f:radc_init l.621-626).
 #include "simc/input/EffectiveValues.h"
+#include "simc/core/SimcConstants.h"
 #include "simc/core/Units.h"
 
 #include <cmath>
@@ -22,8 +23,7 @@ namespace simc {
 
 namespace {
 
-constexpr double kPi = 3.141592653589793;     // constants.inc
-constexpr double kDegrad = 180.0 / kPi;       // constants.inc degrad
+using constants::degrad;   // constants.inc degrad
 
 std::string num(double v) {
     char buf[64];
@@ -80,7 +80,7 @@ std::vector<EffectiveRow> EffectiveValues(const SimcParameters& in) {
             r.rule = "dbase.f:238 dEbeam=Ebeam*dEbeam/100";
         } else if (n == "spec%e%theta" || n == "spec%p%theta") {
             const double th = (n == "spec%e%theta") ? p.spec.e.theta : p.spec.p.theta;
-            r.effective = num(std::abs(th) / kDegrad);
+            r.effective = num(std::abs(th) / degrad);
             r.units = "rad";
             r.rule = "dbase.f:239-244 abs()/degrad";
         } else if (n == "targ%thick") {
@@ -88,7 +88,7 @@ std::vector<EffectiveRow> EffectiveValues(const SimcParameters& in) {
             r.units = "g/cm^2";
             r.rule = "dbase.f:451 /1000";
         } else if (n == "targ%angle") {
-            double a = p.targ.angle / kDegrad;
+            double a = p.targ.angle / degrad;
             r.rule = "dbase.f:453 /degrad";
             if (cryo && std::abs(a) > 0.0001) {
                 a = 0.0;
@@ -97,7 +97,7 @@ std::vector<EffectiveRow> EffectiveValues(const SimcParameters& in) {
             r.effective = num(a);
             r.units = "rad";
         } else if (n == "targ_Bangle" || n == "targ_Bphi") {
-            r.effective = num((n == "targ_Bangle" ? p.targ_Bangle : p.targ_Bphi) / kDegrad);
+            r.effective = num((n == "targ_Bangle" ? p.targ_Bangle : p.targ_Bphi) / degrad);
             r.units = "rad";
             r.rule = "dbase.f:454-455 /degrad";
         } else if (n.find("offset%xptar") != std::string::npos || n.find("offset%yptar") != std::string::npos) {

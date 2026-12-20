@@ -4,6 +4,8 @@
 // diagnostics to check the maps independently of the acceptance; a callback sees the track at every plane.
 #include "simc/optics/ForwardChains.h"
 
+#include "simc/core/SpectrometerId.h"
+
 namespace simc {
 namespace optics {
 
@@ -188,7 +190,7 @@ bool shmsChain(CosyEngine& eng, Track& t, double& pathlen, const ChainCallback& 
 
 // zd passed to transp by mc_hms.f / mc_shms.f for magnet classes (reference driver drv_chain.f:zdm).
 double mcMagnetZd(int spectr, int k) {
-    if (spectr == 1) {
+    if (Is(spectr, SpectrometerId::HMS)) {
         switch (k) {
             case 2: return 125.233e0;
             case 3: return 62.617e0;
@@ -200,7 +202,7 @@ double mcMagnetZd(int spectr, int k) {
             default: return 0.;
         }
     }
-    if (spectr == 5) {
+    if (Is(spectr, SpectrometerId::SHMS)) {
         if (k == 3) return 80.0;
         if (k == 7 || k == 8) return 93.65;
         if (k == 12 || k == 13 || k == 17 || k == 18) return 79.35;

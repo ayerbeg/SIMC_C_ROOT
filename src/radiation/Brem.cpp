@@ -9,6 +9,8 @@
 #include <cmath>
 #include <ostream>
 
+#include "simc/core/FortranLiterals.h"
+#include "simc/core/SimcConstants.h"
 #include "simc/material/FortranFormat.h"
 
 namespace simc {
@@ -17,12 +19,13 @@ namespace radiation {
 namespace {
 
 // brem.f local PARAMETERs (brem l.11-15, bremos l.359-364, inter/inter_prime/spence l.224-225, srad l.257-259)
-constexpr double pi = 3.141592653589793;
-constexpr double twopi = 2. * pi;
-constexpr double am = .93827231;     // brem: proton mass [GeV]
-constexpr double mp = .93827231;     // bremos
-constexpr double ame = .00051099906;
-constexpr double e2 = 1. / 137.0359895;
+// (pi and e2 = 1./137.0359895 are the constants.inc values; the GeV masses are brem.f literals, FortranLiterals.h)
+using constants::pi;
+using constants::twopi;
+constexpr double am = fortran_literals::Mp_GeV_brem;    // brem: proton mass [GeV]
+constexpr double mp = fortran_literals::Mp_GeV_brem;    // bremos
+constexpr double ame = fortran_literals::Me_GeV_brem;   // electron mass [GeV]
+constexpr double e2 = constants::alpha;                 // brem.f e2 = 1./137.0359895
 
 // PARAMETER**integer is folded by gfortran with MPFR (correctly rounded). ame**2 and am**2 are single
 // products (x*x is correctly rounded as well); ame**4 and am**4 need the correctly rounded 4th power, which the
@@ -232,7 +235,7 @@ double inter(bool calculate_spence, double alpha, double ar1, double ar2, double
 // Fortran: brem.f:srad (l.251-283)
 SradValues srad(double ak, double akp, double eang, double q2, double ame_, double am_, double ap, double de,
                 bool produce_output, std::ostream* log) {
-    constexpr double alpha = 1. / 137.0359895;
+    constexpr double alpha = constants::alpha;   // srad l.259: 1./137.0359895
     SradValues v;
     const double ep = std::sqrt(sq(ap) + sq(am_));
     const double dhard = -13. / 12. * (std::log(q2 / sq(ame_)) - 1.) + 17. / 36.;

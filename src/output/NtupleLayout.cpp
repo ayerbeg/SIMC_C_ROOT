@@ -12,6 +12,7 @@
 #include <map>
 #include <mutex>
 
+#include "simc/core/SimcConstants.h"
 #include "simc/core/SpectrometerId.h"
 #include "simc/core/Units.h"
 
@@ -22,7 +23,6 @@
 namespace simc {
 
 namespace {
-constexpr double kMp = 938.27231;   // constants.inc Mp
 }
 
 const std::vector<NtupleColumn>& EepNtupleColumns() {
@@ -528,7 +528,7 @@ bool FillEepNtuple(const RunSetup& s, const MainEvent& main, const Event& /*vert
     // results_write.f:54-62
     // sin(..)**2 is x*x in gfortran; std::pow(x,2) is NOT folded to x*x by gcc 16 under -fmath-errno (not bitwise)
     const double sinh2 = std::sin(recon.e.theta / 2.);
-    const double poftheta = kMp * Ebeam / (2 * Ebeam * (sinh2 * sinh2) + kMp);
+    const double poftheta = constants::Mp * Ebeam / (2 * Ebeam * (sinh2 * sinh2) + constants::Mp);
     double corrsing = recon.e.P - poftheta;
     const double uqyz = std::sqrt(recon.uq.y * recon.uq.y + recon.uq.z * recon.uq.z);
     double Pm_Heepz = -(recon.Pmy * recon.uq.y + recon.Pmz * recon.uq.z) / uqyz;

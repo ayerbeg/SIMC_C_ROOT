@@ -282,6 +282,7 @@ private header of a module, not installed.
 | `simc/core/DetectorOptions.h` | `DetectorOptions`: material model, detector configuration and MSC.1 corrections of a run (JSON `materials`, `detectors`, `corrections`) |
 | `simc/core/Errors.h` | `Error`, `FortranStop`, `NotPorted` |
 | `simc/core/Event.h` | `Event`, `MainEvent`, `NtupVars`, `FermiMomentum`, `HadronMass`, `GeneratedHadronArm` |
+| `simc/core/FortranLiterals.h` | the named Fortran literals that differ from constants.inc (truncated pi, GeV masses, ...), each with its Fortran file:line |
 | `simc/core/Fwd.h` | forward declarations of the data model |
 | `simc/core/Json.h` | the JSON library choice (`simc::Json` = nlohmann::json) |
 | `simc/core/Registry.h` | `Registry<I>`, `SIMC_REGISTER` |
