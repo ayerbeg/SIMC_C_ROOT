@@ -1,6 +1,7 @@
 % docs/physics/latex/04_pion.tex - SIMC++ physics note 04: exclusive pion electroproduction.
 % Standalone PDF docs/physics/pdf/SIMCpp_Physics_04_pion.pdf (copied to src/reactions/pion/ and src/physics/pion/); a
-% chapter of the book SIMC++ Physics Reference. Rules: docs/physics/README.md; structure: template_reaction.tex.
+% chapter of the book SIMC++ Physics Reference. Rules: docs/physics/README.md, docs/common/STYLE_GUIDE.md; structure:
+% template_reaction.tex.
 \documentclass{simcnote}
 \simccommon
 \begin{document}
@@ -14,23 +15,62 @@ struck nucleon also gets a Fermi momentum and a missing energy, and the pion ene
 with a nucleon, a $\Delta(1232)$ of Breit--Wigner mass or the final nucleus as recoil. The cross section is the 2021 fit
 of P. Bosted to exclusive $\pi^\pm$ data, joined to the MAID2007 tables below $W=2$ GeV, transformed from
 $\mathrm{d}\sigma/\mathrm{d}t\,\mathrm{d}\varphi^*$ to the laboratory with an exact jacobian and multiplied by the
-virtual-photon flux. A $\pi^0$ is decayed into two photons for a calorimeter, a charged pion can decay in flight in the
-spectrometer. Notation, glossary and common physics: note 00.}
+virtual-photon flux. A $\pi^0$ decays into two photons, which can be detected in a calorimeter; a charged pion can decay
+in flight in the spectrometer. Note 00 gives the notation, the glossary and the physics common to all reactions.}
 \simcnotetoc
+
+\begin{simcsources}
+\simcsourcesfortran
+\simcsourcesolder
+\textbf{Other Fortran versions named here.} Commit \texttt{20d46fc} of 30 July 2026, called \emph{SIMC (July 2026)},
+removed the stop of the Fortran on H(e,e\pr$\pi^-$)$\Delta^{++}$. Commit \texttt{39d7de0} of 12 August 2026, which
+\simcF{} contains, changed the weight of the $\Delta$ final states (\secr{sec:cgfactors}).\par
+\simcsourcescpp
+\simcsourcesmodes
+\end{simcsources}
 
 % =====================================================================================================================
 \section{The reaction in SIMC++}\lbl{sec:reaction}
 
+\subsection{Terms used in this note}
+\input{frag_terms_eep}
+\begin{simctable}{footnotesize}{L{0.24\linewidth}L{0.72\linewidth}}
+\caption{Terms used in this note (one term per row; note 00 has the complete glossary). Here the ``hadron'' is the
+pion.}\lbl{tab:terms}\\
+\toprule\rowcolor{simchead}\simcth{term} & \simcth{meaning}\\\midrule\endfirsthead
+\toprule\rowcolor{simchead}\simcth{term} & \simcth{meaning}\\\midrule\endhead
+\bottomrule\endlastfoot
+\simctermseeprows
+struck nucleon & the nucleon $N$ that absorbs the virtual photon: the free proton of hydrogen, or a nucleon bound in deuterium or a heavier nucleus. Its mass $M_N$ is \code{targ\%Mtar\_struck} of the code\\
+recoil $X$ & the undetected particle produced with the pion: a nucleon, a $\Delta(1232)$ or, in coherent production, the final nucleus. Its mass is $M_X$\\
+quasi-free production & production on one bound nucleon, the rest of the nucleus being a spectator\\
+coherent production & production on the whole nucleus, which stays bound; SIMC++ treats it like production on a free nucleon of mass $M_A$\\
+Fermi momentum $\vec p_F$ & the momentum of the struck nucleon inside the nucleus; zero for hydrogen and coherent production\\
+missing energy $E_m$ & the energy needed to remove the struck nucleon from the nucleus\\
+momentum distribution & a table of the probability of each Fermi momentum, used to draw $p_F$\\
+spectral function $S(E_m,p)$ & the probability density of finding a nucleon of momentum $p$ with missing energy $E_m$; used to draw $E_m$ for $A\ge3$\\
+\code{which\_pion} & the input code of the final state (\tabr{tab:finalstates})\\
+\code{doing\_pizero} & the input flag that turns the charged pion into a $\pi^0$\\
+centre-of-mass frame & the rest frame of the virtual photon and the struck nucleon; its quantities carry a star: the pion polar angle $\theta^*$ and azimuth $\varphi^*$, the invariant mass $W^*$\\
+$-t$ & the four-momentum transfer to the recoil, $-t=-(q-p_\pi)^2>0$, with $q$ and $p_\pi$ the four-momenta of the virtual photon and the pion. The code stores $-t$ under the name \code{t}\\
+$\varepsilon$ & the polarisation of the virtual photon\\
+virtual-photon flux $\Gamma$ & the factor that turns a virtual-photon cross section into an electron cross section\\
+MAID2007 & a model of pion electroproduction in the resonance region \citer{maid}, used here as tables\\
+decay in flight & the decay $\pi\to\mu\nu$ of a charged pion between the target and the detectors (input \code{doing\_decay})\\
+calorimeter & the hadron-arm codes 7 and 8: a photon calorimeter that detects the two photons of a $\pi^0$\\
+\end{simctable}
+
 \subsection{Process and scope}
-The reaction is $e + N \to e' + \pi + X$ on a nucleon $N$ (free for hydrogen, bound in D or a heavier nucleus), with the
-pion detected in the hadron arm. The recoil $X$ is not detected. \tabr{tab:finalstates} lists the final states: one
-input integer, \code{which\_pion}, chooses the charge of the pion, the struck nucleon and the recoil (nucleon,
-$\Delta(1232)$, or the whole nucleus for coherent production), and \code{doing\_pizero} turns the charged pion into a
-$\pi^0$ (mass $M_{\pi^0}=134.9766$ MeV instead of $M_\pi=139.57018$ MeV).
+The reaction is $e + N \to e' + \pi + X$ on a nucleon $N$, with the pion detected in the hadron arm. The nucleon is
+free for hydrogen and bound in deuterium or a heavier nucleus. The recoil $X$ is not detected. \tabr{tab:finalstates}
+lists the final states. One input integer, \code{which\_pion}, chooses the charge of the pion, the struck nucleon and
+the recoil: a nucleon, a $\Delta(1232)$, or the whole nucleus for coherent production. The flag \code{doing\_pizero}
+turns the charged pion into a $\pi^0$, of mass $M_{\pi^0}=134.9766$ MeV instead of $M_\pi=139.57018$ MeV.
 
 \begin{simctable}{footnotesize}{L{0.08\linewidth}L{0.07\linewidth}L{0.31\linewidth}L{0.09\linewidth}L{0.17\linewidth}L{0.28\linewidth}}
-\caption{Final states (input \code{which\_pion}, $\pi^0$ = \code{doing\_pizero}): struck mass $M_N$, recoil mass $M_X$ and the number of
-target nucleons $n_\mathrm{tgt}$ of the weight (one final state per row).}\lbl{tab:finalstates}\\
+\caption{Final states: the input \code{which\_pion}, the flag \code{doing\_pizero} (column $\pi^0$), the mass $M_N$
+of the struck nucleon, the recoil mass $M_X$, the allowed targets and the number of target nucleons $n_\mathrm{tgt}$ of
+the weight (one final state per row).}\lbl{tab:finalstates}\\
 \toprule\rowcolor{simchead}\simcth{value} & \simcth{$\pi^0$} & \simcth{process} & \simcth{$M_N$} & \simcth{$M_X$} & \simcth{targets, $n_\mathrm{tgt}$}\\\midrule\endfirsthead
 \toprule\rowcolor{simchead}\simcth{value} & \simcth{$\pi^0$} & \simcth{process} & \simcth{$M_N$} & \simcth{$M_X$} & \simcth{targets, $n_\mathrm{tgt}$}\\\midrule\endhead
 \bottomrule\endlastfoot
@@ -46,14 +86,16 @@ target nucleons $n_\mathrm{tgt}$ of the weight (one final state per row).}\lbl{t
 3 & yes & $\gamma^*n\to\pi^0\Delta^0$ & $M_n$ & $M_\Delta$ (sampled) & D, A (refused on H); \eqr{eq:cgfactors}\\
 \end{simctable}
 
-What is simulated: the quasi-free production on a nucleon of momentum $\vec p_F$ (D and $A\ge3$) or at rest
-(H, coherent production), the unpolarised cross section of \secr{sec:xsec} in the photon--nucleon centre-of-mass frame,
-the $\Delta(1232)$ recoil mass distribution, the event chain of note 00 (radiation on the three legs, energy loss and
-multiple scattering of the pion, Coulomb correction of the electron), the decay $\pi^0\to\gamma\gamma$ and the decay
-in flight of a charged pion inside the spectrometer. What is not simulated: final-state interactions of the pion or
-the recoil (no pion absorption or transparency factor in the nucleus, no Pauli blocking), a cross-section model for
-nuclei other than the nucleon fit (coherent production uses the nucleon model with $M_N=M_A$), the decay of the
-$\Delta$, and polarisation observables (the MAID polarised terms are computed and discarded).
+SIMC++ simulates production on a nucleon with the Fermi momentum $\vec p_F$ (D and $A\ge3$) or at rest (H and
+coherent production). It uses the unpolarised cross section of \secr{sec:xsec}, given in the centre-of-mass frame, and
+draws the mass of a $\Delta(1232)$ recoil from its distribution. It runs the event chain of note 00: radiation by the
+three particles, energy loss and multiple scattering of the pion, and the Coulomb correction of the electron. It decays
+a $\pi^0$ into two photons, and a charged pion can decay in flight inside the spectrometer.
+
+SIMC++ does not simulate final-state interactions of the pion or of the recoil: there is no pion absorption, no
+transparency factor and no Pauli blocking in the nucleus. It has no cross-section model for nuclei: coherent production
+uses the nucleon model with $M_N=M_A$. The $\Delta$ does not decay. Polarisation observables are not simulated; the
+polarised terms of MAID are computed and discarded.
 
 \subsection{Components}
 \begin{simctable}{footnotesize}{L{0.15\linewidth}L{0.16\linewidth}L{0.15\linewidth}L{0.25\linewidth}L{0.29\linewidth}}
@@ -78,15 +120,18 @@ beam, target, radiation, arms, outputs & as in note 00 & \code{standard}, \code{
 \end{simctable}
 
 \subsection{Selection and override}
-The input \code{doing\_pion} = 1 selects \code{pion\_production} with the model \code{pion} (\ctabr{tab:defaults});
-\code{doing\_pion} together with \code{doing\_semi} selects semi-inclusive production instead. The set-up derives the
-case from the target: H for $\mathrm{nint}(A)=1$, D for $\mathrm{nint}(A)=2$, $A\ge3$ otherwise, and coherent production
-(treated like hydrogen, with $M_N=M_A$) for \code{which\_pion} $\ge10$. It sets $M_h$, $M_N$ and $M_X$ of
-\tabr{tab:finalstates}, forces $M_A=M_p$ for H and $M_A=M_d$, $M_\mathrm{rec}=M_p+M_n-M_N$ for D, and replaces the
-input recoil mass of coherent production by $M_A+M_N^\mathrm{struck}-M_N^\mathrm{recoil}$ when the two differ by more than
-100 MeV. Inputs that the Fortran stops on (π$^-$ on hydrogen, coherent production on H, D, He-4 and coherent π$^-$ on
-He-3, $\gamma^*n\to\pi^0\Delta^0$ on hydrogen, \code{pizero\_ngamma} other than 1 or 2) stop SIMC++ too; the
-corrected mode also refuses π$^0$ from the neutron on hydrogen. The missing-mass cut window is opened to $\pm10^6$ MeV.
+The input \code{doing\_pion} = 1 selects \code{pion\_production} with the model \code{pion} (\ctabr{tab:defaults}).
+\code{doing\_pion} together with \code{doing\_semi} selects semi-inclusive production instead (note 08). The set-up
+derives the case from the target: H for $\mathrm{nint}(A)=1$, D for $\mathrm{nint}(A)=2$ and $A\ge3$ otherwise.
+\code{which\_pion} $\ge10$ selects coherent production, which is treated like hydrogen with $M_N=M_A$. The set-up sets
+$M_h$, $M_N$ and $M_X$ of \tabr{tab:finalstates}. It forces $M_A=M_p$ for H, and $M_A=M_d$ and
+$M_\mathrm{rec}=M_p+M_n-M_N$ for D. For coherent production it replaces the input recoil mass by
+$M_A+M_N^\mathrm{struck}-M_N^\mathrm{recoil}$ when the two differ by more than 100 MeV.
+
+The Fortran stops on the following inputs, and SIMC++ stops too: a $\pi^-$ on hydrogen; coherent production on H, D
+and He-4; a coherent $\pi^-$ on He-3; $\gamma^*n\to\pi^0\Delta^0$ on hydrogen; \code{pizero\_ngamma} other than 1 or
+2. The default mode also refuses a $\pi^0$ from the neutron on hydrogen. The window of the missing-mass cut is opened
+to $\pm10^6$ MeV.
 
 \begin{simctable}{footnotesize}{L{0.3\linewidth}L{0.38\linewidth}L{0.32\linewidth}}
 \caption{JSON keys of this reaction and its model (one key per row).}\lbl{tab:json}\\
@@ -98,9 +143,9 @@ corrected mode also refuses π$^0$ from the neutron on hydrogen. The missing-mas
 \code{pipeline.physics.data\_dir} & directory of the MAID tables (default \code{data/pion}) & \code{"data/pion"}\\
 \code{pipeline.physics.verbose} & print the warnings of the transform & \code{true}\\
 \end{simctable}
-A replacement model gets the completed vertex event and the main record (Fermi momentum, $\varepsilon$, $-t$,
-$\varphi_{pq}$) and must return $\mathrm{d}^5\sigma/\mathrm{d}E'\mathrm{d}\Omega_e\mathrm{d}\Omega_\pi$ per nucleon in
-$\mu$b/(MeV sr$^2$) (\secr{sec:require}), for example
+A replacement model gets the completed vertex event and the main record, which holds the Fermi momentum,
+$\varepsilon$, $-t$ and $\varphi_{pq}$. It must return $\mathrm{d}^5\sigma/\mathrm{d}E'\mathrm{d}\Omega_e\mathrm{d}\Omega_\pi$
+per nucleon in $\mu$b/(MeV sr$^2$) (\secr{sec:require}). An example of the JSON input that selects a model is
 \code{\{"pipeline": \{"reaction": "pion\_production", "physics": \{"type": "pion", "data\_dir": "/my/maid"\}\}\}}.
 
 \subsection{Event flow}
@@ -110,9 +155,9 @@ $\mu$b/(MeV sr$^2$) (\secr{sec:require}), for example
 \toprule\rowcolor{simchead}\simcth{\#} & \simcth{C++ call} & \simcth{what is specific to this reaction}\\\midrule\endhead
 \bottomrule\endlastfoot
 1 & \code{StandardBeam::generate} & nothing\\
-2 & \code{PionProduction::generate} & both slope pairs, $E'$, and for D/$A\ge3$ the Fermi momentum and $E_m$ (\secr{sec:gen})\\
-3 & \code{PionProduction::completeEv} & $M_\Delta$ for \code{which\_pion} 2/3, the pion energy (\eqr{eq:quad}), $W$, $\varepsilon$, $-t$, $\varphi_{pq}$, the $\pi^0$ photons\\
-4 & \code{SimcRadiator::radiate} & tail-1 limit from the electron-energy range (\eqr{eq:tail1}); a tail-1 photon calls \code{completeEv} again\\
+2 & \code{PionProduction::generate} & both slope pairs and $E'$; for D and $A\ge3$ also the Fermi momentum and $E_m$ (\secr{sec:gen})\\
+3 & \code{PionProduction::completeEv} & $M_\Delta$ for \code{which\_pion} 2 and 3, the pion energy (\eqr{eq:quad}), $W$, $\varepsilon$, $-t$, $\varphi_{pq}$, the $\pi^0$ photons\\
+4 & \code{SimcRadiator::radiate} & the limit of the tail-1 photon comes from the electron-energy range (\eqr{eq:tail1}). A tail-1 photon calls \code{completeEv} again\\
 5 & \code{MonteCarlo::run} & the pion crosses the hadron arm and may decay (\secr{sec:decay}); for a $\pi^0$ the two photons go to the calorimeter\\
 6 & \code{EepReactionBase::completeRecon} & $E_m^\mathrm{rec}$, missing masses and $-t^\mathrm{rec}$ (\secr{sec:recon})\\
 7 & \code{PionProduction::completeMain} & $S=1$; \code{PionModel::sigccMain}, the factors of \eqr{eq:cgfactors}, $n_\mathrm{tgt}$, the weight\\
@@ -134,8 +179,8 @@ recoil mass $M_X$ & fixed, or sampled for $\Delta$ & fixed, or sampled for $\Del
 pion energy $E_h$ & solved (\eqr{eq:quad}) & solved (\eqr{eq:quad})\\
 \end{simctable}
 The four slopes are drawn flat in their generation ranges, which are the edges of note 00, and converted to angles with
-\ceqr{eq:physang}. The electron energy is drawn flat inside the generated-energy range narrowed by the summed-energy limits
-$\Sigma$ (for this reaction $\Sigma$ limits the electron energy alone):
+\ceqr{eq:physang}. The electron energy is drawn flat inside the generated-energy range, narrowed by the limits
+$\Sigma$ on the summed generated energy. For this reaction $\Sigma$ limits the electron energy alone:
 \begin{feqa}{reactions/pion/PionProduction.cpp: PionProduction::generate}{event.f:276-286, 300-315}
 x' &= x'_\mathrm{min}+\xi\,(x'_\mathrm{max}-x'_\mathrm{min})\quad\text{(each of }y'_e, x'_e, y'_h, x'_h\text{)},\nonumber\\
 E'^\mathrm{lo} &= \max\bigl(E'^\mathrm{gen}_\mathrm{min},\Sigma_\mathrm{min}\bigr),\qquad
@@ -144,12 +189,12 @@ E' &= E'^\mathrm{lo}+\xi\,(E'^\mathrm{hi}-E'^\mathrm{lo}),\qquad
 w_\mathrm{gen}\leftarrow w_\mathrm{gen}\,\frac{E'^\mathrm{hi}-E'^\mathrm{lo}}{E'^\mathrm{gen}_\mathrm{max}-E'^\mathrm{gen}_\mathrm{min}},
 \lbl{eq:genee}
 \end{feqa}
-the try failing when $E'^\mathrm{lo}>E'^\mathrm{hi}$. The pion energy is not generated.
+The try fails when $E'^\mathrm{lo}>E'^\mathrm{hi}$. The pion energy is not generated.
 
 \subsection{Fermi momentum and missing energy (D and \texorpdfstring{$A\ge3$}{A>=3})}
-The momentum distribution is a table of nodes $p_i$ and cumulative probabilities $c_i$ ($i=1\ldots n$, normalised to
-$c_n=1$ when it is read): \code{deut.dat} for D, \code{he3.dat}, \code{he4.dat}, \code{c12.dat} for $A=3$, 4, 12, and
-\code{c12.dat} for every other $A$. With five uniform numbers:
+The momentum distribution is a table of nodes $p_i$ and cumulative probabilities $c_i$, $i=1\ldots n$, normalised to
+$c_n=1$ when it is read. The file is \code{deut.dat} for D; \code{he3.dat}, \code{he4.dat} and \code{c12.dat} for
+$A=3$, 4 and 12; and \code{c12.dat} for every other $A$. Four uniform numbers give the momentum and its direction:
 \begin{feqa}{reactions/pion/PionProduction.cpp: PionProduction::generate}{event.f:339-360; dbase.f:582-589}
 i &= \min\{i:\ \xi_1\le c_i\}\ (\text{or } n),\qquad
 p_\mathrm{lo} = \tfrac12(p_{i-1}+p_i)\ (0\text{ for } i=1),\nonumber\\
@@ -166,21 +211,22 @@ M_\mathrm{spec} &= M_A-M_N+E_m,\qquad E_F = M_A-\sqrt{M_\mathrm{spec}^2+p_F^2},
 \lbl{eq:efer}
 \end{feqa}
 and $E_F=M_N$, $p_F=0$, $E_m=0$ for H and coherent production. For $A\ge3$ the missing energy is drawn from the Benhar
-spectral-function table of note 02 (\code{benharsf\_3mod.dat}, \code{\_4}, \code{\_12}, \code{\_56}, \code{\_64},
-\code{\_197}, otherwise \code{benharsf\_12.dat}; the proton column for $M_N=M_p$, the neutron column for $M_N=M_n$):
+spectral-function table of note 02. The file is \code{benharsf\_3mod.dat}, \code{\_4}, \code{\_12}, \code{\_56},
+\code{\_64} or \code{\_197} for these $A$, and \code{benharsf\_12.dat} otherwise. The proton column is used for
+$M_N=M_p$, the neutron column for $M_N=M_n$:
 \begin{feq}{physics/nuclear/SpectralFunctionTables.cpp: SfTable::generateEm}{sf\_lookup.f:216-237}
 C_j = \sum_{k\le j} S(E_k,p_F)\Big/\sum_{k} S(E_k,p_F),\qquad
 j = \min\{j:\ \xi_5\le C_j\},\qquad E_m = E_j + \Delta E_j\,(\xi_6-\tfrac12),
 \lbl{eq:genem}
 \end{feq}
-with $S(E,p)$ interpolated in the table as in note 02 and $E_j$, $\Delta E_j$ the centres and widths of the energy
-bins. The momentum and the missing energy come from two different tables (the momentum distribution and the spectral
-function), so $p_F$ and $E_m$ are not drawn from one joint distribution. The energy $E_F$ of \eqr{eq:efer} is the
-nucleon's share of the target mass with the spectator on its mass shell, so the struck nucleon is off shell.
+with $S(E,p)$ interpolated in the table as in note 02, and $E_j$, $\Delta E_j$ the centres and widths of the energy
+bins. The momentum comes from the momentum distribution and the missing energy from the spectral function, two
+different tables: $p_F$ and $E_m$ are not drawn from one joint distribution. The energy $E_F$ of \eqr{eq:efer} is what
+remains of the target mass when the spectator is on its mass shell, so the struck nucleon is off its mass shell.
 
 \subsection{Limits}
-The vertex limits, the largest photon energy and the summed-energy limits are, with $M_X$ the recoil mass at set-up
-time (the nominal $M_\Delta=1232$ MeV for \code{which\_pion} 2/3):
+The set-up computes the vertex limits, the largest photon energy and the summed-energy limits with $M_X$ the recoil
+mass known at set-up time. For \code{which\_pion} 2 and 3 this is the nominal $M_\Delta=1232$ MeV:
 \begin{feqa}{setup/SetupLimits.cpp: BuildLimits}{init.f:344-358, 380-402}
 \text{H, coherent:}&\quad E_m = P_m = 0,\qquad M_\mathrm{rec}=T_\mathrm{rec}=0,\nonumber\\
 \text{D:}&\quad E_m = M_p+M_n-M_d,\qquad P_m\in[0,\ p_n],\nonumber\\
@@ -191,7 +237,7 @@ T_\mathrm{rec}^\mathrm{max}=\sqrt{(M_\mathrm{rec}^\mathrm{min})^2+(P_m^\mathrm{m
 T_X^\mathrm{max} &= E_b^\mathrm{max}+M_N-M_X-E'_\mathrm{min}-E_{h,\mathrm{min}}-E_m^\mathrm{min}-T_\mathrm{rec}^\mathrm{min},\qquad T_X^\mathrm{min}=0,
 \lbl{eq:vertexedge}
 \end{feqa}
-($p_n$ the last node of the momentum distribution, $T_X$ the kinetic energy of the recoil), and
+with $p_n$ the last node of the momentum distribution and $T_X$ the kinetic energy of the recoil. Further,
 \begin{feqa}{setup/SetupLimits.cpp: BuildLimits}{init.f:411-425, 456-469, 477-488, 500-513}
 E_\gamma^\mathrm{tot,max} &= E_b^\mathrm{max}+M_N-M_X-E'_\mathrm{min}-E_{h,\mathrm{min}}-E_m^\mathrm{min}-T_\mathrm{rec}^\mathrm{min},\nonumber\\
 \Sigma_\mathrm{max} &= \min\bigl(E_b^\mathrm{max}+M_N-M_X-E_{h,\mathrm{min}}-E_m^\mathrm{min}-T_\mathrm{rec}^\mathrm{min},\ E'_\mathrm{max}+E_{\gamma2}^\mathrm{max}\bigr)+d_E,\nonumber\\
@@ -200,36 +246,38 @@ E'^\mathrm{gen} &= \bigl[\max(\Sigma_\mathrm{min},E'_\mathrm{min}),\ \min(\Sigma
 E_h^\mathrm{gen} = \bigl[E_{h,\mathrm{min}},\ E_{h,\mathrm{max}}+E_{\gamma3}^\mathrm{max}\bigr],
 \lbl{eq:sumegen}
 \end{feqa}
-with $E_b^\mathrm{max,min}$ of \ceqr{eq:ebeamlimits} and $E_{\gamma i}^\mathrm{max}=E_\gamma^\mathrm{tot,max}$ for each
-enabled tail ($E_\gamma^\mathrm{tot,max}=0$ without radiation, \code{Egamma\_gen\_max} when set). The hadron range only
-serves the diagnostic histograms.
+with $E_b^\mathrm{max,min}$ of \ceqr{eq:ebeamlimits}. Each enabled tail has $E_{\gamma i}^\mathrm{max}=
+E_\gamma^\mathrm{tot,max}$. $E_\gamma^\mathrm{tot,max}$ is 0 without radiation, and the input \code{Egamma\_gen\_max}
+replaces it when that input is set. The hadron range only serves the diagnostic histograms.
 
 \subsection{Generation volume}
 \begin{feq}{reactions/EepReactionBase.cpp: EepReactionBase::genVolume}{simc.f:383-397}
 V_\mathrm{gen} = \Delta\Omega_e\,\Delta\Omega_h\,\bigl(E'^\mathrm{gen}_\mathrm{max}-E'^\mathrm{gen}_\mathrm{min}\bigr)\quad[\mathrm{sr^2\,MeV}],
 \lbl{eq:genvol}
 \end{feq}
-with $\Delta\Omega$ the products of the slope ranges (\ceqr{eq:genvol}). The Fermi momentum, the missing energy and the
+with each $\Delta\Omega$ the product of the two slope ranges of an arm (\ceqr{eq:genvol}). The Fermi momentum, the missing energy and the
 $\Delta$ mass are drawn from normalised distributions and add nothing to $V_\mathrm{gen}$.
 
 % =====================================================================================================================
 \section{Completing the event}\lbl{sec:complete}
 \subsection{Recoil mass of the \texorpdfstring{$\Delta$}{Delta} final states}
 For \code{which\_pion} 2 and 3 every call of the event completion draws a new recoil mass from the table
-\code{delta\_relativistic\_bw.inp} (a relativistic Breit--Wigner shape computed by P. Bosted, according to the code
-comment; the first 1000 lines, masses $m_i$ from 1.028 to 1.627 GeV in 1 MeV steps, weights $b_i$; the file holds the
-same table twice). With $B_i=\sum_{k\le i}b_k/\sum_k b_k$:
+\code{delta\_relativistic\_bw.inp}. According to the code comment, the table is a relativistic Breit--Wigner shape
+computed by P. Bosted. The code reads the first 1000 lines, each a mass $m_i$ and a weight $b_i$; the file holds the same
+table twice. The masses run from 1.028 to 1.627 GeV in steps of 0.6 MeV. The file prints them with three decimals, so
+that only 600 different values occur and neighbouring nodes often share a mass. With $B_i=\sum_{k\le i}b_k/\sum_k b_k$:
 \begin{feq}{reactions/pion/PionProduction.cpp: DeltaMassTable::sample}{event.f:478-495, 620-631}
 M_X = 1000\,m_{i^*}\ \mathrm{MeV},\qquad i^* = \text{the first } i \text{ with the smallest } |\xi-B_i|,
 \lbl{eq:deltamass}
 \end{feq}
-i.e.\ the node nearest in cumulative probability, not an interpolated inverse. The distribution peaks at
+that is, the node nearest in cumulative probability, not an interpolated inverse. The distribution peaks at
 $m=1.207$ GeV and 58\,\% of its weight lies below 1.232 GeV. A photon of tail 1 calls the completion again and draws
 a new mass (\secr{sec:rad}).
 
 \subsection{The pion energy}\lbl{sec:vertex}
-With $\hat p$ the pion direction, $E_F$ and $\vec p_F=p_F\hat p_F$ of \eqr{eq:efer}, energy and momentum conservation
-$\nu+E_F = E_h+E_X$, $\vec q+\vec p_F=\vec p_h+\vec p_X$, $E_X^2=M_X^2+p_X^2$ give, after squaring,
+Let $\hat p$ be the pion direction, and $E_F$ and $\vec p_F=p_F\hat p_F$ those of \eqr{eq:efer}. Energy and momentum
+conservation, $\nu+E_F = E_h+E_X$ and $\vec q+\vec p_F=\vec p_h+\vec p_X$, with $E_X^2=M_X^2+p_X^2$, give after
+squaring
 \begin{feqa}{reactions/pion/PionProduction.cpp: PionProduction::completeEv}{event.f:634-680}
 a &= -|\vec q|\,(\hat q\cdot\hat p) - p_F\,(\hat p_F\cdot\hat p),\qquad
 b = |\vec q|^2 + p_F^2 + 2|\vec q|\,p_F\,(\hat p_F\cdot\hat q),\qquad c = \nu + E_F,\nonumber\\
@@ -238,13 +286,13 @@ Q_A = 4(a^2-c^2),\quad Q_B = 4c\,\tau,\quad Q_C = -4a^2M_h^2-\tau^2,\nonumber\\
 E_h &= \frac{-Q_B-\sqrt{Q_B^2-4Q_AQ_C}}{2Q_A},\qquad P_h=\sqrt{E_h^2-M_h^2},\qquad \delta_h = 100\,(P_h-P_h^0)/P_h^0,
 \lbl{eq:quad}
 \end{feqa}
-where for H and coherent production $p_F=0$ and $c=\nu+M_A$ ($M_A=M_N$ there). The quadratic is that of
-$\tau-2cE_h = 2aP_h$ squared. The try fails when the discriminant is negative, when $E_h<0$, when the recoil energy
-$c-E_h\le M_X$ or when $E_h\le M_h$. Since $Q_A<0$, the chosen root is the larger energy, the forward solution in the
-centre of mass; the code comment says that the second solution is hoped never to fall in the acceptance, and it prints
-a warning in the first 5000 tries when that root lies inside the hadron energy edges. The sign condition
-$\tau-2cE_h=2aP_h$ is not tested (\secr{sec:origin}). The vertex missing quantities follow from
-\ceqr{eq:pm}; in addition $P_m=p_F$ (the generated value, not $|\vec P_m|$), $M_\mathrm{rec}=M_A-M_N+E_m$ and
+For H and coherent production $p_F=0$ and $c=\nu+M_A$, with $M_A=M_N$. The quadratic is the square of
+$\tau-2cE_h = 2aP_h$. The try fails when the discriminant is negative, when $E_h<0$, when the recoil energy $c-E_h$ is
+at most $M_X$, or when $E_h\le M_h$. Since $Q_A<0$, the chosen root is the larger energy, the forward solution in the
+centre of mass. The code comment hopes that the second solution never falls in the acceptance. The code prints a
+warning, in the first 5000 tries, when that root lies inside the hadron energy edges. The sign of $\tau-2cE_h=2aP_h$ is
+not tested after the squaring (\secr{sec:origin}). The vertex missing quantities follow from \ceqr{eq:pm}. In
+addition, $P_m=p_F$ is the generated value, not $|\vec P_m|$, $M_\mathrm{rec}=M_A-M_N+E_m$, and
 \begin{feq}{reactions/pion/PionProduction.cpp: PionProduction::completeEv}{event.f:947-951}
 T_\mathrm{rec} = 0\ \ (\text{H, coherent}),\qquad T_\mathrm{rec}=\sqrt{M_\mathrm{rec}^2+p_F^2}-M_\mathrm{rec}\ \ (\text{D},\ A\ge3).
 \lbl{eq:trec}
@@ -258,14 +306,14 @@ W^2 &= M_N^2+2M_N\nu-Q^2,\qquad \varepsilon = \Bigl[1+2\Bigl(1+\frac{\nu^2}{Q^2}
 \lbl{eq:tvertex}
 \end{feqa}
 and $\varphi_{pq}$ of \ceqr{eq:phipq}. The code keeps $-t$, the positive quantity $-(q-p_h)^2$, under the name
-\code{t}. These values ignore the Fermi motion ($W$ is that of a nucleon at rest); the model computes its own
-invariant mass with the Fermi motion (\eqr{eq:peepi}). For a deuteron or a heavier nucleus a relative momentum of the
-recoil pair is stored (D: $k=\sqrt{\max(0,M^2-4M_X^2)}$ with $M$ the vertex missing mass; $A\ge3$:
-$|\vec P_m+1.5\,\vec p_F|$, negative when $E_m<6$ MeV), which is not a tree column.
+\code{t}. These values ignore the Fermi motion: $W$ is that of a nucleon at rest. The model computes its own invariant
+mass with the Fermi motion (\eqr{eq:peepi}). For a deuteron or a heavier nucleus the code also stores a relative
+momentum of the recoil pair, which is not a tree column. For D it is $k=\sqrt{\max(0,M^2-4M_X^2)}$, with $M$ the vertex
+missing mass. For $A\ge3$ it is $|\vec P_m+1.5\,\vec p_F|$, with a negative sign when $E_m<6$ MeV.
 
 \subsection{\texorpdfstring{$\pi^0\to\gamma\gamma$}{pi0 -> 2 gamma}}
-For \code{doing\_pizero} the completion decays the $\pi^0$ isotropically in its rest frame (two uniform numbers, first
-the azimuth) and boosts the photons back along $\hat p$:
+With \code{doing\_pizero} the completion decays the $\pi^0$ isotropically in its rest frame and boosts the photons back
+along $\hat p$. It uses two uniform numbers, the first for the azimuth:
 \begin{feqa}{physics/pion/PizeroDecay.cpp: pizeroDecay}{pizero\_decay.f:37-70; loren.f:18-23}
 \beta &= \frac{P_h}{\sqrt{P_h^2+M_h^2}},\quad \gamma=(1-\beta^2)^{-1/2},\quad \varphi^\star=2\pi\xi_1,\quad \cos\theta^\star=2\xi_2-1,\quad
 \vec k_{1}^\star = \tfrac{M_h}{2}\hat n(\theta^\star,\varphi^\star) = -\vec k_2^\star,\nonumber\\
@@ -273,12 +321,12 @@ E_i &= \gamma\bigl(\tfrac{M_h}{2}-\vec b\cdot\vec k_i^\star\bigr),\qquad
 \vec k_i = \vec k_i^\star+\frac{\gamma^2}{1+\gamma}\,(\vec b\cdot\vec k_i^\star)\,\vec b-\gamma\,\tfrac{M_h}{2}\,\vec b,\qquad \vec b = -\beta\hat p,
 \lbl{eq:pi0decay}
 \end{feqa}
-the photon four-momenta $(E_i,\vec k_i)$ in MeV in the laboratory frame being written to the tree. The code warns when
+The photon four-momenta $(E_i,\vec k_i)$, in MeV in the laboratory frame, are written to the tree. The code warns when
 energy or momentum is not conserved to 0.001 MeV. The photons are traced to the calorimeter in \secr{sec:decay}.
 
 \subsection{Reconstruction}\lbl{sec:recon}
-From the reconstructed electron and pion (\ceqr{eq:recon}), with the hadron-arm reconstruction taken directly from the
-spectrometer-entrance values for a $\pi^0$ (no $\pi^0$ reconstruction):
+The reconstruction starts from the reconstructed electron and pion (\ceqr{eq:recon}). For a $\pi^0$ there is no
+reconstruction: the hadron-arm values are those at the spectrometer entrance. Then
 \begin{feqa}{reactions/EepReactionBase.cpp: EepReactionBase::completeRecon}{event.f:1325-1335, 1353-1354}
 E_m^\mathrm{rec} &= \nu^\mathrm{rec}+M_N-E_h^\mathrm{rec},\qquad
 m_N^2 = (E_m^\mathrm{rec})^2-(P_m^\mathrm{rec})^2,\qquad
@@ -287,9 +335,9 @@ m &= \operatorname{sign}(m^2)\sqrt{|m^2|}\quad(\text{for } m_N, m_A),\qquad
 -t^\mathrm{rec} = (Q^\mathrm{rec})^2-M_h^2+2\bigl(\nu^\mathrm{rec}E_h^\mathrm{rec}-P_h^\mathrm{rec}|\vec q^\mathrm{rec}|\cos\theta_{pq}^\mathrm{rec}\bigr),
 \lbl{eq:recmm}
 \end{feqa}
-the tree columns \code{missmass} ($m_N$), \code{mmnuc} ($m_A$) and \code{t}. For a free nucleon $m_N$ peaks at $M_X$
-(the neutron for $\pi^+$, the $\Delta$ distribution for \code{which\_pion} 2/3); the Fermi motion broadens it. The
-reconstructed $W$ uses $M_p$ (\ceqr{eq:w}).
+which are the tree columns \code{missmass} ($m_N$), \code{mmnuc} ($m_A$) and \code{t}. For a free nucleon $m_N$ peaks
+at $M_X$: at the neutron mass for $\pi^+$, and with the $\Delta$ distribution for \code{which\_pion} 2 and 3. The Fermi
+motion broadens it. The reconstructed $W$ uses $M_p$ (\ceqr{eq:w}).
 
 % =====================================================================================================================
 \section{Jacobians}\lbl{sec:jac}
@@ -303,12 +351,12 @@ No jacobian for the electron energy is needed: the pion energy is solved, and th
 $E'$, $\Omega_e$ and $\Omega_\pi$.
 
 \subsection{Centre-of-mass frame and \texorpdfstring{$\mathrm{d}t\,\mathrm{d}\varphi^*\to\mathrm{d}\Omega_\pi$}{dt dphi -> dOmega}}\lbl{sec:cm}
-The model gives $\mathrm{d}^2\sigma/\mathrm{d}t\,\mathrm{d}\varphi^*$ in the photon--nucleon centre of mass; the
-transformation to the laboratory pion solid angle is computed by \code{transformToCm}, called by the model. Work in the
-frame of \ceqr{eq:phipq} ($\hat z'\parallel\hat q$, $\hat y'\parallel\hat q\times\hat z$, $\hat x'=\hat y'\times\hat q$, in
-the replay orientation of note 00). The pion has polar angle $\theta_{pq}$ and azimuth $\varphi_{pq}$, the Fermi momentum
-the azimuth $\varphi_F$ (0 when its $x'$ component vanishes) and $\cos\theta_F'=\hat p_F\cdot\hat q$. The boost and the
-Lorentz transformation of a four-vector $(E,\vec p)$ are
+The model gives $\mathrm{d}^2\sigma/\mathrm{d}t\,\mathrm{d}\varphi^*$ in the centre-of-mass frame. The function
+\code{transformToCm}, called by the model, computes the transformation to the pion solid angle in the laboratory. It
+works in the frame of \ceqr{eq:phipq}: $\hat z'\parallel\hat q$, $\hat y'\parallel\hat q\times\hat z$ and $\hat
+x'=\hat y'\times\hat q$, in the replay orientation of note 00. The pion has the polar angle $\theta_{pq}$ and the azimuth
+$\varphi_{pq}$. The Fermi momentum has the azimuth $\varphi_F$, which is 0 when its $x'$ component vanishes, and
+$\cos\theta_F'=\hat p_F\cdot\hat q$. The boost and the Lorentz transformation of a four-vector $(E,\vec p)$ are
 \begin{feqa}{reactions/EventChain.cpp: transformToCm}{jacobians.f:57-133; loren.f:18-23}
 \vec\beta^* &= \frac{\bigl(p_Fp_{F,x'},\ p_Fp_{F,y'},\ |\vec q|+p_F\cos\theta_F'\bigr)}{\nu+E_F},\qquad
 \gamma^* = (1-\beta^{*2})^{-1/2},\nonumber\\
@@ -317,11 +365,12 @@ E^* &= \gamma^*(E-\vec\beta^*\cdot\vec p),\qquad
 \cos\theta^* &= \frac{\vec p^{\,*}_h\cdot\vec q^{\,*}}{|\vec p^{\,*}_h|\,|\vec q^{\,*}|},
 \lbl{eq:boost}
 \end{feqa}
-applied to the beam $(E_\mathrm{in}, E_\mathrm{in}\hat z)$, the photon $(\nu,|\vec q|\hat z')$, the pion
-$(E_h, P_h\hat n(\theta_{pq},\varphi_{pq}))$ ($\hat n$ the unit vector of polar angle $\theta_{pq}$ and azimuth
-$\varphi_{pq}$ in the frame of $\vec q$) and the nucleon $(E_F,\vec p_F)$ (a warning is printed when $|\beta^*|>1$). The azimuth $\varphi^*$ is that of $\vec p^{\,*}_h$ about
-$\vec q^{\,*}$ in the axes $\hat y^*\parallel\vec q^{\,*}\times\vec k^{\,*}_\mathrm{beam}$, $\hat x^*\parallel\hat
-y^*\times\vec q^{\,*}$, in $[0,2\pi)$. Without Fermi motion the boost is along $\vec q$ and $\varphi^*=\varphi_{pq}$.
+The code applies them to the beam $(E_\mathrm{in}, E_\mathrm{in}\hat z)$, the photon $(\nu,|\vec q|\hat z')$, the pion
+$(E_h, P_h\hat n(\theta_{pq},\varphi_{pq}))$ and the nucleon $(E_F,\vec p_F)$. Here $\hat n$ is the unit vector of polar
+angle $\theta_{pq}$ and azimuth $\varphi_{pq}$ in the frame of $\vec q$. A warning is printed when $|\beta^*|>1$. The
+azimuth $\varphi^*$, in $[0,2\pi)$, is that of $\vec p^{\,*}_h$ about $\vec q^{\,*}$ in the axes $\hat
+y^*\parallel\vec q^{\,*}\times\vec k^{\,*}_\mathrm{beam}$ and $\hat x^*\parallel\hat y^*\times\vec q^{\,*}$. Without
+Fermi motion the boost is along $\vec q$ and $\varphi^*=\varphi_{pq}$.
 
 The jacobian $|\partial(t,\varphi^*)/\partial(\cos\theta_{pq},\varphi_{pq})|$ is evaluated exactly for the non-collinear
 boost. With $R=|\vec q|+p_F\cos\theta_F'-P_h\cos\theta_{pq}$, $\psi=\cos\varphi_F\cos\varphi_{pq}+\sin\varphi_F\sin\varphi_{pq}$
@@ -337,9 +386,9 @@ and $D=\nu+E_F-E_h$:
 \frac{\partial t}{\partial\varphi_{pq}} = 2\bigl(|\vec q|\cos\theta_{pq}-\nu\tfrac{P_h}{E_h}\bigr)\frac{\partial P_h}{\partial\varphi_{pq}},
 \lbl{eq:dpdcos}
 \end{feqa}
-($t$ standing for the positive $-t$ of the code). For $\xi=\cos\theta_{pq}$ or $\varphi_{pq}$ the derivative of the boosted
-pion momentum follows from \eqr{eq:boost} with $\partial E_h/\partial\xi=(P_h/E_h)\,\partial P_h/\partial\xi$, and in the
-axes $(\hat x^*,\hat y^*)$
+where $t$ stands for the positive $-t$ of the code. For $\xi=\cos\theta_{pq}$ or $\varphi_{pq}$ the derivative of the
+boosted pion momentum follows from \eqr{eq:boost} with $\partial E_h/\partial\xi=(P_h/E_h)\,\partial P_h/\partial\xi$. In
+the axes $(\hat x^*,\hat y^*)$
 \begin{feqa}{reactions/EventChain.cpp: transformToCm}{jacobians.f:231-271}
 \frac{\partial\vec p^{\,*}_h}{\partial\xi} &= \frac{\partial\vec p_h}{\partial\xi}
 +\frac{\gamma^*-1}{\beta^{*2}}\Bigl(\vec\beta^*\cdot\frac{\partial\vec p_h}{\partial\xi}\Bigr)\vec\beta^*
@@ -349,26 +398,28 @@ J_\mathrm{cm} &= \Bigl|\frac{\partial t}{\partial\cos\theta_{pq}}\frac{\partial\
 -\frac{\partial t}{\partial\varphi_{pq}}\frac{\partial\varphi^*}{\partial\cos\theta_{pq}}\Bigr|\quad[\mathrm{MeV^2/sr}],
 \lbl{eq:jcm}
 \end{feqa}
-the code writing the components of $\partial\vec p_h/\partial\xi$ out term by term. $J_\mathrm{cm}$ enters the cross
-section (\eqr{eq:peepi}), not $J$. Without Fermi motion it reduces to $\partial t/\partial\cos\theta_{pq}$, the
+The code writes the components of $\partial\vec p_h/\partial\xi$ out term by term. $J_\mathrm{cm}$ enters the cross
+section (\eqr{eq:peepi}); $J$ does not. Without Fermi motion it reduces to $\partial t/\partial\cos\theta_{pq}$, the
 $2|\vec q|P_h\cdots$ factor of the collinear case. The code also keeps the older collinear approximation
 \begin{feq}{reactions/EventChain.cpp: transformToCm}{jacobians.f:275-278}
 J_\mathrm{old} = \frac{2\bigl(E_F-2p_F\hat p_{F,z}\tfrac{E_h}{P_h}\cos\theta_{pq}\bigr)\bigl(|\vec q|+p_F\hat p_{F,z}\bigr)P_h}
 {E_F+\nu-\bigl(|\vec q|+p_F\hat p_{F,z}\bigr)\tfrac{E_h}{P_h}\cos\theta_{pq}}-2P_hp_F,
 \lbl{eq:jold}
 \end{feq}
-which is stored in the main record and not used ($\hat p_{F,z}$ is the component along the beam, not along $\vec q$).
+which is stored in the main record and not used. In it, $\hat p_{F,z}$ is the component along the beam, not along
+$\vec q$.
 
 % =====================================================================================================================
 \section{Cross-section model}\lbl{sec:xsec}
 \subsection{What the reaction requires from a model}\lbl{sec:require}
-\code{PionProduction::completeMain} sets $S=1$ and calls \code{sigccMain(vertex, main)} of the run's
-\code{IPhysicsModel}. The model reads the vertex record ($E_\mathrm{in}$, $E'$, $\nu$, $Q^2$, $\vec q$, the pion), the main
-record ($\varepsilon$, $-t$, $\varphi_{pq}$, the Fermi momentum $p_F$, $\hat p_F$, $E_F$) and the set-up values $M_N$,
+The function \code{PionProduction::completeMain} sets the spectral-function weight $S=1$. It then calls the function
+\code{sigccMain(vertex, main)} of the physics model of the run (interface \code{IPhysicsModel}). The model reads three groups of values. From the
+vertex record it reads $E_\mathrm{in}$, $E'$, $\nu$, $Q^2$, $\vec q$ and the pion. From the main record it reads
+$\varepsilon$, $-t$, $\varphi_{pq}$ and the Fermi momentum $p_F$, $\hat p_F$, $E_F$. From the set-up it reads $M_N$,
 \code{which\_pion} and \code{doing\_pizero}. It must return the cross section per nucleon
 $\mathrm{d}^5\sigma/\mathrm{d}E'\mathrm{d}\Omega_e\mathrm{d}\Omega_\pi$ in $\mu$b/(MeV sr$^2$), with the pion solid angle
-in the laboratory, and may write the centre-of-mass angles, $W^*$, the jacobians and the tree value \code{sigcm} into
-the main record; \code{sigccRecon} returns 1. The reaction then applies the factors of \eqr{eq:cgfactors}, the
+in the laboratory. It may write the centre-of-mass angles, $W^*$, the jacobians and the tree value \code{sigcm} into
+the main record. \code{sigccRecon} returns 1. The reaction then applies the factors of \eqr{eq:cgfactors}, the
 Coulomb factor and $n_\mathrm{tgt}$.
 
 \subsection{The model \texttt{pion}: from the centre of mass to the laboratory}
@@ -381,17 +432,19 @@ f = \frac{1}{1-p_F\hat p_{F,z}/E_F}\,\frac{M_N}{E_F},\nonumber\\
 \quad[\mu\mathrm{b/(MeV\,sr^2)}],
 \lbl{eq:peepi}
 \end{feqa}
-($\cos\theta_F'$ set to 1 when it exceeds 1 by less than $10^{-8}$). $\Gamma$ is the Hand virtual-photon flux with the
-equivalent photon energy $k_\mathrm{eq}$ of a nucleon at rest; the code comments explain the choice of $M_N$ instead of
-the Fermi-moving nucleon energy (a 2000 version used $E_F-p_F\cos\theta_F'$, the 2001 version returned to $M_N$
-``more consistent with the phase space''), and $f$ as the non-collinear flux correction: the relative velocity
-$1-p_{F,z}/E_F$ of electron and nucleon and $E_F$ instead of $M_N$ in the flux $|v_1-v_2|\,2E_1\,2E_2$.
-$\mathrm{d}^2\sigma/\mathrm{d}t\,\mathrm{d}\varphi^*$ (in $\mu$b/(MeV$^2$ rad)) is the blend of \eqr{eq:blend}.
+The code sets $\cos\theta_F'$ to 1 when it exceeds 1 by less than $10^{-8}$. $\Gamma$ is the Hand virtual-photon flux
+with the equivalent photon energy $k_\mathrm{eq}$ of a nucleon at rest. The code comments explain why $M_N$ is used
+there instead of the energy of the moving nucleon: a version of 2000 used $E_F-p_F\cos\theta_F'$, and the version of
+2001 returned to $M_N$ as ``more consistent with the phase space''. The comments explain $f$ as the correction of the
+flux for non-collinear collisions. In the flux $|v_1-v_2|\,2E_1\,2E_2$ it uses the relative velocity $1-p_{F,z}/E_F$
+of electron and nucleon instead of 1, and $E_F$ instead of $M_N$. The factor
+$\mathrm{d}^2\sigma/\mathrm{d}t\,\mathrm{d}\varphi^*$, in $\mu$b/(MeV$^2$ rad), is the blend of \eqr{eq:blend}.
 
 \subsection{The 2021 fit of P. Bosted}
-The default centre-of-mass cross section is a fit to exclusive $\pi^+$ and $\pi^-$ data (code comment: ``April 2021 fit
-to exclusive pi+ and pi- data from fpi1, fpi2, CT, pt-SIDIS, CSV-SIDIS, and KLT''), evaluated with $s$, $Q^2$ and $-t$ in
-GeV$^2$ and the centre-of-mass angles of \secr{sec:cm}. With the parameter set $p_1\ldots p_{17}$ of \tabr{tab:pfit}:
+The default centre-of-mass cross section is a fit to exclusive $\pi^+$ and $\pi^-$ data. The code comment calls it the
+``April 2021 fit to exclusive pi+ and pi- data from fpi1, fpi2, CT, pt-SIDIS, CSV-SIDIS, and KLT''. It is evaluated
+with $s$, $Q^2$ and $-t$ in GeV$^2$ and the centre-of-mass angles of \secr{sec:cm}. With the parameter set
+$p_1\ldots p_{17}$ of \tabr{tab:pfit}:
 \begin{feqa}{physics/pion/PionCrossSections.cpp: exclfit}{physics\_pion.f:807-851}
 F_\pi &= \frac{\phi}{1+p_1Q^2+p_2Q^4},\qquad
 \sigma_L = \Bigl(p_3+\frac{p_{15}}{Q^2}\Bigr)\frac{|t|}{(|t|+0.02)^2}\,Q^2F_\pi^2\,e^{p_4|t|}\Big/\bigl(s^{p_{11}}+s^{p_{17}/2}\bigr),\nonumber\\
@@ -402,20 +455,21 @@ F_\pi &= \frac{\phi}{1+p_1Q^2+p_2Q^4},\qquad
 \frac{\mathrm{d}^2\sigma}{\mathrm{d}t\,\mathrm{d}\varphi^*}\Big|_{2021} &= \frac{8.539\,\sigma_\mathrm{u}}{(s-0.938^2)^2}\,\frac{1}{2\cdot3.1415928\cdot10^6},
 \lbl{eq:exclfit}
 \end{feqa}
-(the last factor converts GeV$^{-2}$ to MeV$^{-2}$ and $\mathrm{d}t\to\mathrm{d}t\,\mathrm{d}\varphi^*$). The charged
-pion uses $\phi=1$ and the set $p^+$ for \code{which\_pion} 0, 2, 10, $p^-$ for 1, 3, 11; the $\pi^0$ uses $\phi=0$
-(no pion pole, $\sigma_L=0$) and the average of the results of the two sets:
+The last factor converts GeV$^{-2}$ to MeV$^{-2}$ and $\mathrm{d}\sigma/\mathrm{d}t$ to
+$\mathrm{d}^2\sigma/\mathrm{d}t\,\mathrm{d}\varphi^*$. The charged pion uses $\phi=1$, with the set $p^+$ for
+\code{which\_pion} 0, 2 and 10 and the set $p^-$ for 1, 3 and 11. The $\pi^0$ has no pion pole: it uses $\phi=0$, so
+$\sigma_L=0$, and the average of the results of the two sets:
 \begin{feq}{physics/pion/PionCrossSections.cpp: sigParam2021}{physics\_pion.f:788-803}
 \frac{\mathrm{d}^2\sigma}{\mathrm{d}t\,\mathrm{d}\varphi^*}\Big|_{2021,\pi^0} = \tfrac12\Bigl(
 \frac{\mathrm{d}^2\sigma}{\mathrm{d}t\,\mathrm{d}\varphi^*}\Big|_{p^+,\phi=0}+\frac{\mathrm{d}^2\sigma}{\mathrm{d}t\,\mathrm{d}\varphi^*}\Big|_{p^-,\phi=0}\Bigr).
 \lbl{eq:pizerofit}
 \end{feq}
-Remarks from the code: the normalisation 8.539 and the denominator $(s-M^2)^2$ come from earlier fits scaled to a fixed
-$W$; the comment says $W=1.96$ GeV, while $(W^2-0.938^2)^2=8.539$ corresponds to $W=1.950$ GeV (with 1.96 it would be
-8.772). The proton mass is fixed at 0.938 GeV inside the fit and $\pi$ is written 3.1415928. The fit is used as it is
-for coherent production ($s$ of the photon--nucleus system); it is not clamped and can be negative. The parameters are
-transcribed from the code; there is no publication to compare them with (the code cites the output of a private
-program, \code{ptb.f}).
+According to the code comments, the normalisation 8.539 and the denominator $(s-M^2)^2$ come from earlier fits scaled
+to a fixed $W$. The comment says $W=1.96$ GeV, while $(W^2-0.938^2)^2=8.539$ corresponds to $W=1.950$ GeV; with 1.96 GeV
+it would be 8.772. The proton mass is fixed at 0.938 GeV inside the fit, and $\pi$ is written 3.1415928. For coherent
+production the fit is used as it is, with $s$ of the photon--nucleus system. It is not clamped and can be negative. The
+parameters are transcribed from the code. There is no publication to compare them with: the code cites the output of a
+private program, \code{ptb.f}.
 
 \begin{simctable}{footnotesize}{L{0.12\linewidth}L{0.2\linewidth}L{0.2\linewidth}L{0.48\linewidth}}
 \caption{Parameters of the 2021 fit \fsrc{physics\_pion.f:751-786} (one parameter per row).}\lbl{tab:pfit}\\
@@ -442,12 +496,12 @@ $p_{17}$ & $-0.01709$ & 0.05055 & $\sigma_L$ $\sqrt s$ power\\
 \end{simctable}
 
 \subsection{MAID2007 below \texorpdfstring{$W=2$}{W = 2} GeV}
-For $W^*<2$ GeV the code also evaluates the unpolarised MAID2007 cross section from tables produced by P. Bosted with
-code of L. Tiator (code comment), four files of 25 $Q^2$ $\times$ 46 $W$ $\times$ 23 angle rows of 18 response
-functions: \code{maidpi0p.dat} ($\pi^0p$, $i_\pi=1$), \code{maidpi0n.dat} ($\pi^0n$, 2), \code{maidpipn.dat}
-($\pi^+n$, 3), \code{maidpimp.dat} ($\pi^-p$, 4). $\pi^0$ uses $i_\pi=2$ for \code{which\_pion} 1 and 3, 1 otherwise;
-the charged pion uses 4 for \code{which\_pion} 1, 3, 11 and 3 otherwise. With $Q^2$, $W$, $E_0=E_\mathrm{in}$ in GeV,
-$m=0.9383$:
+For $W^*<2$ GeV the code also evaluates the unpolarised MAID2007 cross section from tables. According to the code
+comment, P. Bosted produced them with code of L. Tiator. There are four files, each of 25 $Q^2$ $\times$ 46 $W$
+$\times$ 23 angle rows of 18 response functions. The channel index $i_\pi$ selects the file: 1 for \code{maidpi0p.dat}
+($\pi^0p$), 2 for \code{maidpi0n.dat} ($\pi^0n$), 3 for \code{maidpipn.dat} ($\pi^+n$) and 4 for \code{maidpimp.dat}
+($\pi^-p$). A $\pi^0$ uses $i_\pi=2$ for \code{which\_pion} 1 and 3, and 1 otherwise. A charged pion uses 4 for
+\code{which\_pion} 1, 3 and 11, and 3 otherwise. With $Q^2$, $W$ and $E_0=E_\mathrm{in}$ in GeV and $m=0.9383$:
 \begin{feqa}{physics/pion/PionCrossSections.cpp: sigmaid}{physics\_pion.f:636-705}
 \nu_0 &= \frac{W^2-m^2+Q^2}{2m},\qquad \sin^2\tfrac{\theta_0}{2}=\frac{Q^2}{4E_0(E_0-\nu_0)},\nonumber\\
 \varepsilon_0 &= \Bigl[1+2\Bigl(1+\frac{\nu_0^2}{Q^2}\Bigr)\frac{\sin^2(\theta_0/2)}{1-\sin^2(\theta_0/2)}\Bigr]^{-1},\nonumber\\
@@ -459,10 +513,10 @@ w_f &= 1\ (W\le1.232),\qquad w_f=(W-1.132)/0.1\ (W>1.232),\nonumber\\
 &\quad+\sqrt{2\varepsilon_0(1+\varepsilon_0)}\cos\varphi^*\,\sigma_{LT}+\varepsilon_0\cos2\varphi^*\,\sigma_{TT}\quad[\mu\mathrm{b/sr}],
 \lbl{eq:maid}
 \end{feqa}
-with $R_j=R_j(i_\pi,i_Q,i_W,i_\theta)$ the table entries and $i_\theta$ the bin of $\cos\theta^*$ in the edges
-$-0.20$, 0.20, 0.44, 0.63, 0.78, 0.90, 1.0 (the last bin containing it; $\cos\theta^*<-0.2$ uses bin 1). The result is 0
-for $W<1.08$ GeV, $\nu_0>E_0$, or $\sin^2(\theta_0/2)\notin(0,1]$. The table is used at the bin found by truncation,
-without interpolation, and only the first six angle rows are reachable. $\varepsilon_0$ is that of a nucleon at rest at
+with $R_j=R_j(i_\pi,i_Q,i_W,i_\theta)$ the table entries. The angle bin $i_\theta$ is the last bin whose lower edge
+is below $\cos\theta^*$, with the edges $-0.20$, 0.20, 0.44, 0.63, 0.78, 0.90 and 1.0; $\cos\theta^*<-0.2$ uses bin 1.
+The result is 0 for $W<1.08$ GeV, for $\nu_0>E_0$, and for $\sin^2(\theta_0/2)$ outside $(0,1]$. The table is used at the
+bin found by truncation, without interpolation, and only the first six angle rows are reachable. $\varepsilon_0$ is that of a nucleon at rest at
 $(W,Q^2,E_0)$, not the event's $\varepsilon$. The target-polarisation responses $R_5\ldots R_{18}$ are combined into
 polarised cross sections that are not used. MAID2007 is the model of the reference cited below; the tables were not
 compared with it for this note.
@@ -474,21 +528,25 @@ The model value, in $\mu$b/(MeV$^2$ rad), is the blend
 \sigma_{2021}, & W^*\ge2\ \mathrm{GeV},\end{cases}\qquad f_W = \min\Bigl(1,\max\bigl(0,\tfrac{W^*-1.5}{0.4}\bigr)\Bigr),
 \lbl{eq:blend}
 \end{feq}
-with $\sigma_{2021}$ of \eqsr{eq:exclfit}{eq:pizerofit}, $p^*_h$, $q^*$ the centre-of-mass momenta in MeV
-($\mathrm{d}t=2p^*q^*\,\mathrm{d}\cos\theta^*$), $W^*$ in GeV in $f_W$. Below 1.5 GeV the cross section is MAID, above
-1.9 GeV the fit. The tree column \code{sigcm} is this value.
+with $\sigma_{2021}$ of \eqsr{eq:exclfit}{eq:pizerofit}, and $p^*_h$, $q^*$ the centre-of-mass momenta in MeV, since
+$\mathrm{d}t=2p^*q^*\,\mathrm{d}\cos\theta^*$. $W^*$ is in GeV in $f_W$. Below 1.5 GeV the cross section is MAID;
+above 1.9 GeV it is the fit. The tree column \code{sigcm} is this value.
 
 \subsection{Fits present in the code and not used}
-\code{sig\_blok} (a fit to the data of Brauel et al.\ \citer{brauel}, used by the Delta reaction, note 05), \code{sig\_param04}
-and \code{sig\_param\_3000} (earlier fits to the $F_\pi$ data) and \code{sig\_multipole} (a low-$W$ multipole model with
-CGLN \citer{cgln}, Walker \citer{walker} and Bartl \citer{bartl} amplitudes, \code{MULTIPOL.file}) are ported but their
-calls are commented out in the Fortran \fsrc{physics\_pion.f:94-123, 156-163}; SIMC++ keeps them for the L1 tests.
+The Fortran file contains four more models, whose calls are commented out \fsrc{physics\_pion.f:94-123, 156-163}:
+\begin{itemize}
+\item \code{sig\_blok}, a fit to the data of Brauel et al.\ \citer{brauel}, which the $\Delta$ reaction of note 05 uses;
+\item \code{sig\_param04} and \code{sig\_param\_3000}, earlier fits to the $F_\pi$ data;
+\item \code{sig\_multipole}, a multipole model for low $W$ with the amplitudes of CGLN \citer{cgln}, Walker
+  \citer{walker} and Bartl \citer{bartl}, read from \code{MULTIPOL.file}.
+\end{itemize}
+SIMC++ ports them and keeps them for the L1 tests, which compare a routine with tables of the Fortran routine.
 
-\subsection{\texorpdfstring{$\Delta$}{Delta} final states and the number of target nucleons}
-The cross section of $\gamma^*N\to\pi\Delta$ is the nucleon-recoil cross section scaled by empirical factors (code
-comment: ``Clebsch-Gordon coefficients ... updated from Peter Bosted's empirical checks'', 2021 and 2023). SIMC++
-applies, in both modes,
-\begin{feqa}{reactions/pion/PionProduction.cpp: PionProduction::completeMain}{event.f:1461-1503 (294f662: event.f:1458-1500)}
+\subsection{\texorpdfstring{$\Delta$}{Delta} final states and the number of target nucleons}\lbl{sec:cgfactors}
+The cross section of $\gamma^*N\to\pi\Delta$ is the nucleon-recoil cross section scaled by empirical factors. The code
+comment calls them ``Clebsch-Gordon coefficients ... updated from Peter Bosted's empirical checks'', of 2021 and 2023.
+SIMC++ applies, in both modes, the factors of \simcFold:
+\begin{feqa}{reactions/pion/PionProduction.cpp: PionProduction::completeMain}{event.f (January 2026):1458-1500; event.f:1461-1503}
 \text{\code{which\_pion} 2:}&\quad \sigma\leftarrow 0.55\,\sigma\ (\pi^0,\ \text{H, D}),\quad
 \sigma\leftarrow0.4\,\sigma\ (\pi^+,\ \text{H}),\quad \sigma\leftarrow(0.4+0.8)\,\sigma\ (\pi^+,\ \text{D}),\nonumber\\
 \text{\code{which\_pion} 3:}&\quad \sigma\leftarrow0.99\,\sigma\ (\pi^0,\ \text{D}),\quad
@@ -496,13 +554,15 @@ applies, in both modes,
 n_\mathrm{tgt} &= N\ (\text{\code{which\_pion} 1, 11}),\qquad n_\mathrm{tgt}=Z\ (\text{all other values}),
 \lbl{eq:cgfactors}
 \end{feqa}
-and no factor for $A\ge3$ (the branches exist for H and D only), so for $A\ge3$ the $\Delta$ final states are weighted
-with $Z$ times the nucleon-recoil cross section. Upstream SIMC 59ccdf6 changed this block: the D factors became
-$Z\cdot0.4+N\cdot0.8$ and $Z\cdot0.55+N\cdot0.99$ (and $Z$ times the H factors), and $n_\mathrm{tgt}$ is set only for
-\code{which\_pion} 0, 10 ($Z$) and 1, 11 ($N$), so that it stays 1 for 2 and 3. For H and D the weight is unchanged
-($Z=N=1$); for $A\ge3$ and \code{which\_pion} 2/3 the upstream weight is the SIMC++ weight divided by $Z$. SIMC++ keeps
-the earlier weight in both modes until the author of the change has answered (\secr{sec:origin}). For hydrogen
-$\gamma^*n\to\pi^0\Delta^0$ is set to 0 (and refused at set-up).
+There is no factor for $A\ge3$, since the branches exist for H and D only. So for $A\ge3$ the $\Delta$ final states are
+weighted with $Z$ times the nucleon-recoil cross section.
+
+\simcF{} changed this block. The D factors became $Z\cdot0.4+N\cdot0.8$ and $Z\cdot0.55+N\cdot0.99$, and the H factors
+were multiplied by $Z$. $n_\mathrm{tgt}$ is now set only for \code{which\_pion} 0 and 10 (to $Z$) and 1 and 11 (to $N$),
+so that it stays 1 for 2 and 3. For H and D the weight is unchanged, since $Z=N=1$. For $A\ge3$ and \code{which\_pion} 2
+and 3 the weight of \simcF{} is the SIMC++ weight divided by $Z$. The question whether this was intended has been sent to
+the author of the change. Until it is answered, SIMC++ keeps the weight of \simcFold{} in both modes (\secr{sec:origin}).
+For hydrogen the cross section of $\gamma^*n\to\pi^0\Delta^0$ is set to 0; the set-up also refuses this final state.
 
 \subsection{Weight and units}
 \begin{feq}{reactions/pion/PionProduction.cpp: PionProduction::completeMain}{event.f:1536-1538, 1561-1562}
@@ -510,41 +570,44 @@ w = J\cdot w_\mathrm{gen}\cdot\sigma\cdot n_\mathrm{tgt}\quad[\mu\mathrm{b/(MeV\
 \sigma\leftarrow\sigma\,(1+V_C/E_b)^2\ \text{with the Coulomb correction},
 \lbl{eq:weight}
 \end{feq}
-with $\sigma$ of \eqr{eq:peepi} times the factors of \eqr{eq:cgfactors}, $J$ of \eqr{eq:jac} and $w_\mathrm{gen}$ of
+with $\sigma$ of \eqr{eq:peepi} times the factors of \eqr{eq:cgfactors}, $J$ of \eqr{eq:jac}, and $w_\mathrm{gen}$ of
 \eqr{eq:genee} times the radiative weight. With $V_\mathrm{gen}$ in sr$^2$ MeV the products $w\,\mathcal L\,V_\mathrm{gen}
 /N_\mathrm{tried}$ are counts (\ceqr{eq:normfac}). The \texttt{.hist} line \code{CENTRAL.sigcc} is the model at the
-central kinematics; in the Fortran (and the compat mode) the central event has $\varepsilon=-t=\varphi_{pq}=0$, while the
-default mode sets the central $W$, $\varepsilon$, $\theta_{pq}$, $-t$ and $\varphi_{pq}$ first
+central kinematics. In the Fortran and in the compat mode the central event has $\varepsilon=-t=\varphi_{pq}=0$. The
+default mode first sets the central $W$, $\varepsilon$, $\theta_{pq}$, $-t$ and $\varphi_{pq}$
 (\code{PionProduction::prepareCentral}).
 
 % =====================================================================================================================
 \section{Radiation, energy loss and decays}\lbl{sec:rad}
 \subsection{Radiative tails}
-All three legs radiate; the pion tail uses $\lambda_3$ of \ceqr{eq:lambda} with the pion energy and momentum. The photon
-limits of this reaction are
+All three tails radiate. The pion tail uses $\lambda_3$ of \ceqr{eq:lambda} with the pion energy and momentum. The
+photon limits of this reaction are
 \begin{feqa}{radiation/Radc.cpp: generateRad}{radc.f:297-308, 372-389, 428-446}
 E_{\gamma1} &\in \bigl[-d_E,\ \min(\Sigma_\mathrm{max}-E',\ E_{\gamma1}^\mathrm{max})+d_E\bigr],\nonumber\\
 E_{\gamma2} &\in \bigl[E'-E'_\mathrm{max}-d_E,\ \min(E'-E'_\mathrm{min},\ E_\gamma^\mathrm{tot,max}-E_{\gamma1})+d_E\bigr],\nonumber\\
 E_{\gamma3} &\in \bigl[E_h-E_{h,\mathrm{max}}-d_E,\ \min(E_h-E_{h,\mathrm{min}},\ E_\gamma^\mathrm{tot,max}-E_{\gamma1}-E_{\gamma2})+d_E\bigr],
 \lbl{eq:tail1}
 \end{feqa}
-(\code{Egamma\_gen\_max} replaces the upper limits when set; the code comment calls the exact beam-energy limits of
-tail 1 ``too complicated'' for pion production and uses the remaining generated energy). A tail-1 photon lowers
-$E_\mathrm{in}$ and the event completion runs again with it: the pion energy is solved again and, for \code{which\_pion}
-2/3, a new $\Delta$ mass is drawn and, for a $\pi^0$, a new photon pair. The soft-photon factors assume elastic e--p
-kinematics (\ceqr{eq:bremkin}), and the internal radiator constant of the hadron uses $M_p$ for every hadron (note 00).
+The input \code{Egamma\_gen\_max} replaces the upper limits when it is set. The code comment calls the exact
+beam-energy limits of tail 1 ``too complicated'' for pion production, so the code uses the remaining generated energy
+instead. A tail-1 photon lowers $E_\mathrm{in}$, and the event completion runs again with the new value. It solves the
+pion energy again. For \code{which\_pion} 2 and 3 it draws a new $\Delta$ mass, and for a $\pi^0$ a new photon pair.
+The soft-photon factors assume elastic e--p kinematics (\ceqr{eq:bremkin}). The internal radiator constant of the
+hadron uses $M_p$ for every hadron (note 00).
 
 \subsection{Energy loss and multiple scattering}
 The pion loses energy in the target and the windows with its own mass in the Bethe--Bloch formula and scatters with
 $\beta=P_h/E_h$ (\csecr{sec:eloss}); the reconstruction adds back the most probable loss with \code{correct\_Eloss}.
-With \code{using\_HMScoll} or \code{using\_SHMScoll} the spectrometer collimator is stepped through, with energy loss,
-multiple scattering and a pion absorption probability; this belongs to the spectrometer models and is not described here.
+With \code{using\_HMScoll} or \code{using\_SHMScoll} the spectrometer model steps the pion through the collimator, with
+energy loss, multiple scattering and a probability of pion absorption. This belongs to the spectrometer models and is
+not described here.
 
 \subsection{Decay in flight}\lbl{sec:decay}
-With \code{doing\_decay} = 1 a charged pion can decay inside the HMS, SHMS, SOS and HRS models, along the whole path
-from the target plane (the first drift of each model starts there) to the detector hut; the mean decay length uses the input \code{ctau} (cm, 780.45 cm for the pion
-is the usual value; the code does not set it). In each field-free drift of length $L$ (along the central ray) the decay
-point is drawn and tested against the path of the ray:
+With \code{doing\_decay} = 1 a charged pion can decay inside the HMS, SHMS, SOS and HRS models. It can decay anywhere
+on its path from the target plane, where the first drift of each model starts, to the detector hut. The mean decay
+length uses the input \code{ctau}, in cm. The usual value for the pion is 780.45 cm; the code does not set it. In each
+field-free drift of length $L$, measured along the central ray, the decay point is drawn and tested against the path of
+the ray:
 \begin{feqa}{optics/CosyEngine.cpp: project}{shared/project.f:45-69}
 \beta &= \frac{p}{\sqrt{p^2+m^2}},\qquad \lambda = c\tau\,\beta\gamma,\qquad z_d=-\lambda\ln(1-\xi),\qquad
 \ell = L\sqrt{1+x'^2+y'^2},\nonumber\\
@@ -552,10 +615,10 @@ z_d>\ell&:\ \ \text{no decay; } d\leftarrow d+\ell,\nonumber\\
 z_d\le\ell&:\ \ \text{decay at } (x,y)\leftarrow(x,y)+(x',y')\,\frac{z_d}{\sqrt{1+x'^2+y'^2}},\ \ d\leftarrow d+z_d,
 \lbl{eq:decaypoint}
 \end{feqa}
-$d$ being the tree column \code{decdist} (reset to 0 for every try). The decay is isotropic in the pion rest frame,
-$\pi\to\mu\nu$ with the muon momentum $p^\star=29.783$ MeV/$c$ (the masses of note 00 give 29.792 MeV/$c$), and the muon
-is boosted along the track with \eqr{eq:boost} ($\vec\beta=-\beta\,(x',y',1)/\sqrt{1+x'^2+y'^2}$ in the loren
-convention):
+Here $d$ is the tree column \code{decdist}, reset to 0 for every try. The decay $\pi\to\mu\nu$ is isotropic in the
+pion rest frame. The muon momentum there is the fixed value $p^\star=29.783$ MeV/$c$; the masses of note 00 give
+29.792 MeV/$c$. The muon is boosted along the track with \eqr{eq:boost}, with $\vec\beta=-\beta\,(x',y',1)/\sqrt{1+x'^2+y'^2}$
+in the sign convention of the routine \code{loren}:
 \begin{feqa}{optics/CosyEngine.cpp: decayProducts}{shared/project.f:72-116; shared/transp.f:146-184}
 \varphi^\star&=2\pi\xi_1,\quad \cos\theta^\star=2\xi_2-1,\quad \vec p^{\,\star}=p^\star\hat n(\theta^\star,\varphi^\star),\quad
 E^\star=\sqrt{M_\mu^2+p^{\star2}},\nonumber\\
@@ -563,29 +626,31 @@ x' &\leftarrow p_x/p_z,\quad y'\leftarrow p_y/p_z,\quad \delta\leftarrow100\,(p/
 x &\leftarrow x+x'\,\Bigl(L-\frac{z_d}{\sqrt{1+x'^2+y'^2}}\Bigr)\ \ (\text{the rest of the drift}),
 \lbl{eq:decayproducts}
 \end{feqa}
-where the Fortran computes the remaining drift with the muon slopes, the default mode with the pion slopes (so that
-the track ends at the end of the drift). Inside a magnetic element of length $L$, whose transport is a COSY map that
-cannot be split, the decay is applied at the entrance when $z_d\le L/2$ (and the map transports the muon) or at the
-exit when $L/2<z_d\le L+\Delta L$ (with the pion's $\beta$, $\gamma$; $\Delta L$ the path-length correction of the map);
-$d$ grows by $z_d$ or by $L+\Delta L$ \fsrc{shared/transp.f:132-185, 231-276}. After a decay the muon is transported,
-scattered and reconstructed as if it were the pion, and \code{Mhadron} is $M_\mu$. Kaon decays use the same code
-(note on kaon production). A $\pi^0$ never decays in flight in SIMC++; the Fortran stops at the first decay test of a
-$\pi^0$ or of one of its photons (its mass is not within 2 MeV of $M_\pi$).
+The Fortran and the compat mode compute the remaining drift with the muon slopes. The default mode uses the pion
+slopes, so that the track ends at the end of the drift. Inside a magnetic element of length $L$ the transport is a COSY
+map, which cannot be split. The decay is then applied at the entrance of the element when $z_d\le L/2$, and the map
+transports the muon. It is applied at the exit when $L/2<z_d\le L+\Delta L$, with the $\beta$ and $\gamma$ of the pion;
+$\Delta L$ is the path-length correction of the map. $d$ grows by $z_d$ or by $L+\Delta L$
+\fsrc{shared/transp.f:132-185, 231-276}. After a decay the muon is transported, scattered and reconstructed as if it
+were the pion, and \code{Mhadron} is $M_\mu$. Kaon decays use the same code (note 06). A $\pi^0$ never decays in flight
+in SIMC++. The Fortran stops at the first decay test of a $\pi^0$ or of one of its photons, because their mass is not
+within 2 MeV of $M_\pi$.
 
 \subsection{\texorpdfstring{$\pi^0$}{pi0} photons in a calorimeter}
-With \code{doing\_pizero} and a calorimeter as hadron arm (codes 7, 8) each photon of \eqr{eq:pi0decay} is rotated
-into the frame of the calorimeter centred at the hadron-arm angle $\theta_h^0$ and traced to its face:
+With \code{doing\_pizero} and a calorimeter as hadron arm (codes 7 and 8), each photon of \eqr{eq:pi0decay} is rotated
+into the frame of the calorimeter, which is centred at the hadron-arm angle $\theta_h^0$, and traced to its face:
 \begin{feqa}{driver/PizeroCalorimeter.cpp: rotateToCalorimeter}{simc.f:1506-1526}
 \text{arm 8 (beam left):}&\quad k'_x=k_x,\quad k'_y=k_y\cos\theta_h^0-k_z\sin\theta_h^0,\quad k'_z=k_y\sin\theta_h^0+k_z\cos\theta_h^0,\nonumber\\
 \text{arm 7 (beam right):}&\quad k'_x=k_x,\quad k'_y=k_y\cos\theta_h^0+k_z\sin\theta_h^0,\quad k'_z=-k_y\sin\theta_h^0+k_z\cos\theta_h^0,\nonumber\\
 x'_\gamma &= k'_x/k'_z,\qquad y'_\gamma=k'_y/k'_z,
 \lbl{eq:calorot}
 \end{feqa}
-from the vertex position of the hadron arm. The try succeeds if both photons hit (\code{pizero\_ngamma} = 2) or at least
-one (\code{pizero\_ngamma} = 1). The hit positions go to the columns \code{xcal\_gamma1/2}, \code{ycal\_gamma1/2}
-($-10^{10}$ for a missed photon) and the hadron-arm focal-plane columns hold the last photon that hit. The photons are
-massless and stable in the default mode; each photon's path starts at 0. With a magnetic spectrometer as hadron arm
-the $\pi^0$ itself is transported as if it were charged, and its photons are only written to the tree.
+The tracing starts from the vertex position of the hadron arm. With \code{pizero\_ngamma} = 2 the try succeeds if both
+photons hit; with \code{pizero\_ngamma} = 1 it succeeds if at least one hits. The hit positions go to the columns
+\code{xcal\_gamma1}, \code{ycal\_gamma1}, \code{xcal\_gamma2} and \code{ycal\_gamma2}, with $-10^{10}$ for a missed
+photon. The focal-plane columns of the hadron arm hold the last photon that hit. In the default mode the photons are
+massless and stable, and the path of each photon starts at 0. With a magnetic spectrometer as hadron arm the $\pi^0$
+itself is transported as if it were charged, and its photons are only written to the tree.
 
 % =====================================================================================================================
 \section{Inputs and outputs}\lbl{sec:io}
@@ -609,15 +674,15 @@ manual, chapter 4).}\lbl{tab:inputs}\\
 \code{targ\%Z} & -- & 0 & $n_\mathrm{tgt}$, Coulomb correction\\
 \code{targ\%mass\_amu} & u & 0 & $M_A$ (forced for H and D)\\
 \code{targ\%mrec\_amu} & u & 0 & $M_\mathrm{rec}$ for $A\ge3$; final nucleus for coherent production (replaced when off by 100 MeV)\\
-\code{hadron\_arm} & code & 0 & pion spectrometer (7/8: calorimeter for $\pi^0$)\\
+\code{hadron\_arm} & code & 0 & pion spectrometer; 7 or 8 is the calorimeter for a $\pi^0$\\
 \code{spec\%p\%P} & MeV/$c$ & 0 & $P_h^0$\\
 \code{spec\%p\%theta} & deg & 0 & $\theta_h^0$; calorimeter angle\\
 \code{SPedge\%p\%yptar\%min} & mrad & 0 & generation range of $y'_h$, lower limit\\
 \code{SPedge\%p\%yptar\%max} & mrad & 0 & generation range of $y'_h$, upper limit\\
 \code{SPedge\%p\%xptar\%min} & mrad & 0 & generation range of $x'_h$, lower limit\\
 \code{SPedge\%p\%xptar\%max} & mrad & 0 & generation range of $x'_h$, upper limit\\
-\code{SPedge\%p\%delta\%min} & \% & 0 & hadron energy edges (limits, tail 3)\\
-\code{SPedge\%p\%delta\%max} & \% & 0 & hadron energy edges (limits, tail 3)\\
+\code{SPedge\%p\%delta\%min} & \% & 0 & lower hadron energy edge (limits, tail 3)\\
+\code{SPedge\%p\%delta\%max} & \% & 0 & upper hadron energy edge (limits, tail 3)\\
 \code{using\_tgt\_field} & flag & 0 & polarised-target field: tracking and the angles to the polarisation\\
 \end{simctable}
 The inputs \code{deForest\_flag}, \code{use\_benhar\_sf}, \code{transparency} and the $E_m$ cut have no effect on
@@ -626,9 +691,9 @@ this reaction.
 \subsection{Outputs}
 \input{frag_pion_columns}
 For pion production \code{siglab} is $\sigma$ of \eqr{eq:peepi} after the factors of \eqr{eq:cgfactors} and the Coulomb
-factor, \code{sigcm} the blend of \eqr{eq:blend}, and \code{Weight} $w$ of \eqr{eq:weight} in $\mu$b/(MeV sr$^2$).
-With \code{doing\_pizero} twelve columns follow (\tabr{tab:pi0columns}); with \code{using\_tgt\_field} eight more
-(the angles to the target polarisation), after them.
+factor. \code{sigcm} is the blend of \eqr{eq:blend}, and \code{Weight} is $w$ of \eqr{eq:weight} in $\mu$b/(MeV sr$^2$).
+With \code{doing\_pizero} twelve columns follow (\tabr{tab:pi0columns}). With \code{using\_tgt\_field} eight more
+columns follow after them, the angles to the target polarisation.
 
 \begin{simctable}{footnotesize}{L{0.06\linewidth}L{0.17\linewidth}L{0.11\linewidth}L{0.66\linewidth}}
 \caption{The $\pi^0$ columns (one column per row).}\lbl{tab:pi0columns}\\
@@ -676,30 +741,33 @@ With \code{doing\_pizero} twelve columns follow (\tabr{tab:pi0columns}); with \c
 \code{l1\_transp\_decay\_hms} & l1 & decay inside the HMS magnets\\
 \code{l1\_mc\_hms\_decay} & l1 & the HMS model with decay\\
 \code{l1\_decay\_fixedrng} & l1 & the decay kinematics with a fixed random stream\\
-\code{l1\_simcrun\_ranlux\_up\_pion\_h\_k1\_rad\_dec0\_A} & l1, replay, slow, upstream\_layout & full run, RANLUX, compat, against the upstream Fortran run\\
+\code{l1\_simcrun\_ranlux\_up\_pion\_h\_k1\_rad\_dec0\_A} & l1, replay, slow, upstream\_layout & full run with RANLUX, compat mode, against the run of \simcF\\
 \code{l1\_simcrun\_ranlux\_up\_upf1\_pion\_c12\_wp0\_A} & l1, replay, upstream\_layout & the same, C-12 quasi-free $\pi^+$\\
 \code{l1\_simcrun\_ranlux\_up\_upf1\_pion\_h\_wp3\_A} & l1, replay, slow, upstream\_layout & the same, H($\pi^-\Delta^{++}$)\\
-\code{l1\_pi0calo\_state} & l1 & the $\pi^0$/calorimeter set-up\\
+\code{l1\_pi0calo\_state} & l1 & the set-up of $\pi^0$ runs with a calorimeter\\
 \code{calo\_selftest} & l1, unit & the calorimeter and the $\pi^0$ photons\\
 \code{regression\_identity\_pion\_h\_k1\_rad\_dec1} & regression & compat-mode outputs against the baseline\\
 \code{regression\_corrected\_pion\_h\_k1\_rad\_dec1} & regression & default-mode outputs against the baseline\\
 \code{regression\_identity\_calo\_excl\_h\_ng2} & regression & $\pi^0$ with two photons, compat mode\\
-\code{regression\_upstream\_u59\_p15f1\_pi0\_shms\_A} & regression\_upstream, slow & $\pi^0$ in the SHMS, against the upstream run\\
+\code{regression\_upstream\_u59\_p15f1\_pi0\_shms\_A} & regression\_upstream, slow & $\pi^0$ in the SHMS, against the run of \simcF\\
 \code{regression\_shipped\_shipped\_test\_pion\_he\_pct} & regression\_shipped, slow & a shipped $A\ge3$ pion input\\
 \code{fortran\_diff\_D038\_F10\_sigcm2\_stale} & fortran\_diff, unit & a default-mode correction of the model (\secr{sec:origin})\\
 \end{simctable}
-Recorded in the validation ledger (\code{project\_control/VALIDATION\_LEDGER.md}): the L1 tables of the model
-(about 49\,000 rows, all columns bitwise, plug-in 5047 of 5047 rows; entry of 2026-10-06, task P9.1); the event tables,
-both capture replays and seven L2 comparisons with the Fortran in the compat mode, all passing, the default mode
-differing only by the central cross section and the hadron $\delta$ cut (entry of 2026-10-07, task P9.2). The
-\code{fortran\_diff\_*} tests of the findings of \secr{sec:origin} are listed in FORTRAN\_DIFFERENCES.md.
+The L1 tests compare one routine with a table written by the Fortran routine for the same inputs. On 6 October 2026
+the L1 tables of the model, about 49\,000 rows, agreed bitwise in all columns; the plug-in agreed on 5047 of 5047
+rows.\footnote{These results are recorded in the validation ledger of the project,
+\texttt{project\_control/VALIDATION\_LEDGER.md}, entries of 2026-10-06 and 2026-10-07.} On 7 October 2026 the event
+tables, both capture replays and seven statistical comparisons of full runs with the Fortran passed in the compat mode.
+The default mode differed only by the central cross section and by the upper $\delta$ cut of the hadron arm. The tests
+\code{fortran\_diff\_*} of the differences of \secr{sec:origin} are listed in FORTRAN\_DIFFERENCES.md.
 
 % =====================================================================================================================
-\section{Fortran origin and Fortran findings}\lbl{sec:origin}
+\section{Fortran origin and differences from the Fortran}\lbl{sec:origin}
 \begin{simctable}{footnotesize}{L{0.42\linewidth}L{0.58\linewidth}}
-\caption{Fortran routine $\to$ C++ function (one routine per row; the common routines are in \ctabr{tab:map}).}\lbl{tab:map}\\
-\toprule\rowcolor{simchead}\simcth{Fortran (upstream 59ccdf6)} & \simcth{C++ (src/...)}\\\midrule\endfirsthead
-\toprule\rowcolor{simchead}\simcth{Fortran (upstream 59ccdf6)} & \simcth{C++ (src/...)}\\\midrule\endhead
+\caption{The Fortran routines of pion production and the C++ functions that translate them (one routine per row; the
+common routines are in \ctabr{tab:map}).}\lbl{tab:map}\\
+\toprule\rowcolor{simchead}\simcth{Fortran routine (\simcF)} & \simcth{C++ function (src/...)}\\\midrule\endfirsthead
+\toprule\rowcolor{simchead}\simcth{Fortran routine (\simcF)} & \simcth{C++ function (src/...)}\\\midrule\endhead
 \bottomrule\endlastfoot
 \file{dbase.f:138}-161 (pion flags, stops) & \csrc{core/RunSetup.cpp: DeriveReactionFlags}; \csrc{setup/SetupBuilder.cpp: BuildRunSetup}\\
 \file{dbase.f:333}-393 (pion masses) & \csrc{setup/SetupReaction.cpp: BuildReactionAndKinematics}\\
@@ -733,61 +801,65 @@ differing only by the central cross section and the hadron $\delta$ cut (entry o
 \file{simc.f:394}-397 (genvol) & \csrc{reactions/EepReactionBase.cpp: EepReactionBase::genVolume}\\
 \end{simctable}
 
-\begin{simcfindings}{footnotesize}{L{0.18\linewidth}L{0.5\linewidth}L{0.32\linewidth}}
-\caption{Fortran findings that touch pion production (one finding per row; the common ones are in \ctabr{tab:findings}).}\lbl{tab:findings}\\
-\toprule\rowcolor{simchead}\simcth{id} & \simcth{Fortran behaviour} & \simcth{default / compat}\\\midrule\endfirsthead
-\toprule\rowcolor{simchead}\simcth{id} & \simcth{Fortran behaviour} & \simcth{default / compat}\\\midrule\endhead
+\begin{simcfindings}{footnotesize}{L{0.4\linewidth}L{0.17\linewidth}L{0.17\linewidth}L{0.2\linewidth}}
+\caption{Differences from the Fortran that concern pion production (one point per row; the common ones are in
+\ctabr{tab:findings}). ``As the Fortran'' means that the mode does what \simcF{} does. The last column is the identifier
+of the point in FORTRAN\_DIFFERENCES.md.}\lbl{tab:findings}\\
+\toprule\rowcolor{simchead}\simcth{Fortran behaviour} & \simcth{default mode} & \simcth{compat mode} & \simcth{identifier}\\\midrule\endfirsthead
+\toprule\rowcolor{simchead}\simcth{Fortran behaviour} & \simcth{default mode} & \simcth{compat mode} & \simcth{identifier}\\\midrule\endhead
 \bottomrule\endlastfoot
-\finding{U-A3} & 59ccdf6: \code{which\_pion} 2/3 on $A\ge3$ weighted per nucleon, without $Z$ (weight $\times1/Z$ against 294f662) & 294f662 weight in both modes (author asked)\\
-\finding{D-038 F1} & H($\pi^-\Delta^{++}$) stopped (fixed upstream in 20d46fc) & runs / runs (294f662 target: stop)\\
-\finding{D-038 F2} & $\pi^0$ from the neutron accepted on hydrogen & refused / accepted\\
-\finding{D-038 F5} & central cross section with $\varepsilon=-t=\varphi_{pq}=0$ & central kinematics / Fortran\\
-\finding{D-038 F10} & MAID value of an earlier event kept for $W\ge2$ GeV (not a tree column) & 0 / Fortran\\
-\finding{D-038 F15} & \texttt{.hist} final-state line missing for \code{which\_pion} 11 & printed / Fortran\\
-\finding{D-038 F3} & coherent production: the input final-nucleus mass is never used & kept in both\\
-\finding{D-038 F4} & coherent production with the nucleon model, $n_\mathrm{tgt}=Z$ or $N$, negative cross sections possible & kept in both\\
-\finding{D-038 F9} & a tail-1 photon draws a second $\Delta$ mass; the \texttt{.hist} shows the last one & kept in both\\
-\finding{D-038 F12} & unused multipole model in single precision with stale amplitudes & reproduced\\
-\finding{D-038 F11} & relative momentum of the recoil pair: stale local value & not an output\\
-\finding{D-038 F13} & unused fit with a pole at $|t|=0.02$ GeV$^2$ & dead code\\
-\finding{D-038 F14} & MAID: nearest lower bin, no interpolation, 6 of 23 angle rows & the coded model\\
-\finding{D-038 pi0 decay} & decay failure branch unreachable & reproduced\\
-\finding{D-038 F16} & every STOP exits with status 0 & exit status 2 or 3\\
-\finding{D-062 G1} & $\pi^0$ photons decayed with the $\pi^0$ mass: STOP with \code{doing\_decay} & massless, stable / Fortran\\
-\finding{D-062 G3} & second photon starts with the first photon's path length & each from 0 / Fortran\\
-\finding{D-062 G4} & focal-plane columns of the last photon that hit; no $\pi^0$ reconstruction & reproduced\\
-\finding{D-062 G8} & a tail-1 photon draws a second photon pair & kept in both\\
-\finding{D-065 P1} & $\pi^0$ transported through a magnetic spectrometer & kept in both (no decay in default)\\
-\finding{D-067 T13} & $\pi^0$ bent in the target field & kept in both\\
-\finding{D-067 T14} & field + $\pi^0$: photon columns overwrite the field columns (294f662 layout) & own columns / own columns\\
-\finding{U-A4} & field + $\pi^0$: 84 values in arrays of 80 (59ccdf6) & full layout in both\\
-\finding{D-037 F7} & remaining drift after a decay computed with the muon slopes & pion slopes / Fortran\\
-\finding{D-037 F8} & decay inside a magnet applied at its entrance or exit & kept in both\\
-\finding{D-037 F9} & decay of a non-$\pi$/K hadron stops the run & refused at input / stop\\
-\finding{D-006 pass\_cuts} & hadron $\delta$ upper cut with the electron limit & hadron limit / Fortran\\
+\simcF{} weights \code{which\_pion} 2 and 3 on $A\ge3$ per nucleon, without the factor $Z$: its weight is that of \simcFold{} divided by $Z$ (\secr{sec:cgfactors}) & weight of \simcFold; the author is asked & weight of \simcFold & \finding{U-A3}\\
+\simcFold{} stops on H(e,e\pr$\pi^-$)$\Delta^{++}$; SIMC (July 2026) removed the stop & runs & runs, as \simcF; stops when the January 2026 version is requested & \finding{D-038 F1}\\
+a $\pi^0$ from the neutron is accepted on hydrogen & refused & accepted, as the Fortran & \finding{D-038 F2}\\
+the central cross section is computed with $\varepsilon=-t=\varphi_{pq}=0$ & central kinematics set first & as the Fortran & \finding{D-038 F5}\\
+for $W\ge2$ GeV the MAID value of an earlier event is kept; it is not a tree column & 0 & as the Fortran & \finding{D-038 F10}\\
+the final-state line of the \texttt{.hist} report is missing for \code{which\_pion} 11 & printed & as the Fortran & \finding{D-038 F15}\\
+coherent production never uses the input mass of the final nucleus & as the Fortran & as the Fortran & \finding{D-038 F3}\\
+coherent production uses the nucleon model with $n_\mathrm{tgt}=Z$ or $N$, and the cross section can be negative & as the Fortran & as the Fortran & \finding{D-038 F4}\\
+a tail-1 photon draws a second $\Delta$ mass; the \texttt{.hist} report shows the last one & as the Fortran & as the Fortran & \finding{D-038 F9}\\
+the unused multipole model runs in single precision with amplitudes left from an earlier call & reproduced & reproduced & \finding{D-038 F12}\\
+the relative momentum of the recoil pair is set only for D and $A\ge3$; otherwise it keeps an earlier value & not an output & not an output & \finding{D-038 F11}\\
+the unused fit \code{sig\_param04} has a pole at $|t|=0.02$ GeV$^2$ & ported, not called & ported, not called & \finding{D-038 F13}\\
+MAID takes the nearest lower bin without interpolation, and reaches only 6 of 23 angle rows & as the Fortran & as the Fortran & \finding{D-038 F14}\\
+the failure branch of the $\pi^0$ decay cannot be reached & reproduced & reproduced & \finding{D-038 pi0 decay}\\
+every stop of the program exits with status 0 & exit status 2 or 3 & exit status 2 or 3 & \finding{D-038 F16}\\
+the $\pi^0$ photons are given the $\pi^0$ mass, so the run stops with \code{doing\_decay} = 1 & photons massless and stable & as the Fortran & \finding{D-062 G1}\\
+the second photon starts with the path length of the first & each path starts at 0 & as the Fortran & \finding{D-062 G3}\\
+the focal-plane columns hold the last photon that hit; there is no $\pi^0$ reconstruction & reproduced & reproduced & \finding{D-062 G4}\\
+a tail-1 photon draws a second photon pair & as the Fortran & as the Fortran & \finding{D-062 G8}\\
+a $\pi^0$ is transported through a magnetic spectrometer like a charged particle & as the Fortran, never decays & as the Fortran & \finding{D-065 P1}\\
+a $\pi^0$ is bent in the target field like a charged particle & as the Fortran & as the Fortran & \finding{D-067 T13}\\
+in the tree layout of \simcFold, with the target field and a $\pi^0$ the photon columns overwrite the field columns & each value in its own column & each value in its own column & \finding{D-067 T14}\\
+\simcF{} writes 84 values into arrays of 80 with the target field and a $\pi^0$ & all 84 columns & all 84 columns & \finding{U-A4}\\
+after a decay the remaining drift is computed with the muon slopes & pion slopes & as the Fortran & \finding{D-037 F7}\\
+a decay inside a magnet is applied at its entrance or at its exit & as the Fortran & as the Fortran & \finding{D-037 F8}\\
+the decay of a hadron other than a pion or a kaon stops the run & refused when the input is read & the run stops, as the Fortran & \finding{D-037 F9}\\
+the upper $\delta$ cut of the hadron arm in \code{pass\_cuts} uses the limit of the electron arm & hadron limit & as the Fortran & \finding{D-006 pass\_cuts}\\
 \end{simcfindings}
 
 \begin{simcfindingbox}
-\textbf{Root of the squared energy equation.} \eqr{eq:quad} squares $\tau-2cE_h=2aP_h$ and the code does not check
-the sign afterwards. A numerical check of the formula alone (Python, H($\pi^+$)n, $4\times10^5$ random $(\nu, Q^2,
-\theta_{pq})$ points, $\nu<8$ GeV) found that every accepted root with $\theta_{pq}>90^\circ$ violated momentum
-conservation (recoil mass $\ne M_X$), and none with $\theta_{pq}<90^\circ$. Usual set-ups keep $\theta_{pq}$ small,
-so runs are probably not affected; not checked on reference runs \fsrc{event.f:676-698}.
+\textbf{Root of the squared energy equation.} \eqr{eq:quad} squares $\tau-2cE_h=2aP_h$, and the code does not check
+the sign afterwards \fsrc{event.f:676-698}. A numerical check of the formula alone was made in Python for H($\pi^+$)n,
+with $4\times10^5$ random points in $(\nu, Q^2, \theta_{pq})$ and $\nu<8$ GeV. Every accepted root with
+$\theta_{pq}>90^\circ$ violated momentum conservation, giving a recoil mass different from $M_X$; no root with
+$\theta_{pq}<90^\circ$ did. Usual set-ups keep $\theta_{pq}$ small, so runs are probably not affected. This was not
+checked on reference runs.
 \end{simcfindingbox}
 
 \begin{simcfindingbox}
-\textbf{Generation limits with the nominal $\Delta$ mass.} The electron-energy and photon limits of
-\eqsr{eq:vertexedge}{eq:sumegen} are computed once with $M_X=M_\Delta=1232$ MeV \fsrc{dbase.f:361-367; init.f:399-462},
-while the event takes $M_X$ from 1028 to 1627 MeV (58\,\% below 1232 MeV, \eqr{eq:deltamass}). When the
+\textbf{Generation limits with the nominal $\Delta$ mass.} The limits of the electron energy and of the photons in
+\eqsr{eq:vertexedge}{eq:sumegen} are computed once, with $M_X=M_\Delta=1232$ MeV \fsrc{dbase.f:361-367; init.f:399-462}.
+The event takes $M_X$ between 1028 and 1627 MeV, 58\,\% of it below 1232 MeV (\eqr{eq:deltamass}). When the
 energy-conservation term is the active upper limit of $\Sigma_\mathrm{max}$, events with a light $\Delta$ and the
-largest electron energies are never generated. Found by reading the code; the size of the effect was not measured.
+largest electron energies are never generated. This was found by reading the code; the size of the effect was not
+measured.
 \end{simcfindingbox}
 
 \begin{simcfindingbox}
 \textbf{Coherent $\pi^0$.} \code{doing\_pizero} with \code{which\_pion} 10 or 11 passes the set-up checks for heavy
-targets, but the $\pi^0$ branch of the mass set-up has no case for them \fsrc{dbase.f:334-351}: $M_N$ stays 0 and $M_X$
-is set to the $A-1$ guess $M_A-M_p$. SIMC++ reproduces this (the model then refuses $M_N=0$ at start-up). Found by
-reading the code; not run in the Fortran.
+targets, but the $\pi^0$ branch of the mass set-up has no case for them \fsrc{dbase.f:334-351}. $M_N$ stays 0, and $M_X$
+is set to the guess $M_A-M_p$ for the nucleus $A-1$. SIMC++ reproduces this; the model then refuses $M_N=0$ at
+start-up. This was found by reading the code and was not run in the Fortran.
 \end{simcfindingbox}
 
 \begin{simcrefs}
