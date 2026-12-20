@@ -1,7 +1,8 @@
 % docs/physics/latex/03_nuclear_elastic.tex - SIMC++ physics note 03: A(e,e')A nuclear elastic scattering.
 % Standalone PDF docs/physics/pdf/SIMCpp_Physics_03_nuclear_elastic.pdf (copied to src/physics/nuclear/); a chapter of
-% the book SIMC++ Physics Reference. Rules: docs/physics/README.md. The event.f lines of this reaction are those of
-% upstream commit 20d46fc (written event.f@20d46fc), because upstream 59ccdf6 lost them.
+% the book SIMC++ Physics Reference. Rules: docs/physics/README.md, docs/common/STYLE_GUIDE.md. The event.f lines of
+% this reaction are those of SIMC (July 2026), written "event.f (July 2026):line", because SIMC (October 2026) lost them
+% (the commits are named once, in the Sources box).
 \documentclass{simcnote}
 \simccommon
 \begin{document}
@@ -12,29 +13,55 @@
 \simcabstract{Elastic scattering of the electron from the nucleus as a whole, with the recoiling nucleus as the
 ``hadron''. The event is generated like H(e,e\pr p) (only the electron direction is drawn), with the nuclear mass in
 the elastic kinematics. The cross section is the Mott cross section times $Z^2F^2(Q^2)$ and the recoil factor, with a
-parametrised charge form factor and no magnetic term. The reaction was added to SIMC in upstream commit 4df7351 and lost
-from its event routine in commit e4dd175; SIMC++ implements it as in commit 20d46fc in both modes. Notation, glossary
-and common physics: note 00.}
+parametrised charge form factor and no magnetic term. The reaction was added to the Fortran SIMC in April 2026 and
+lost from its event routine at the end of July 2026. SIMC++ implements it, in both modes, as the last Fortran version
+that had it. Note 00 gives the notation, the glossary and the physics common to all reactions.}
 \simcnotetoc
+
+\begin{simcsources}
+\simcsourcesfortran
+\simcsourcesolder
+\textbf{Fortran history of this reaction.} Nuclear elastic scattering was added to SIMC by commit \texttt{4df7351} of
+29 April 2026. Commit \texttt{20d46fc} of 30 July 2026 still contains it; this version is called \emph{SIMC (July 2026)}
+here. The next commit, \texttt{e4dd175} of the same day, rebuilt the event and output routines from a copy older than
+\texttt{4df7351} and so removed the nuclear-elastic branches, which \simcF{} therefore lacks. A Fortran citation marked
+``(July 2026)'', for example \fsrc{event.f (July 2026):517-523}, points into SIMC (July 2026); every other citation points
+into \simcF.\par
+\simcsourcescpp
+\simcsourcesmodes
+\end{simcsources}
 
 % =====================================================================================================================
 \section{The reaction in SIMC++}\lbl{sec:reaction}
 
+\subsection{Terms used in this note}
+\input{frag_terms_eep}
+\begin{simctable}{footnotesize}{L{0.24\linewidth}L{0.72\linewidth}}
+\caption{Terms used in this note (one term per row; note 00 has the complete glossary). Here the ``hadron'' is the
+recoil nucleus.}\lbl{tab:terms}\\
+\toprule\rowcolor{simchead}\simcth{term} & \simcth{meaning}\\\midrule\endfirsthead
+\toprule\rowcolor{simchead}\simcth{term} & \simcth{meaning}\\\midrule\endhead
+\bottomrule\endlastfoot
+\simctermseeprows
+recoil nucleus & the target nucleus after the collision, in its ground state, detected in the hadron arm\\
+charge form factor $F(Q^2)$ & the Fourier transform of the nuclear charge distribution, normalised to $F(0)=1$\\
+missing energy $E_m$ & $\nu+M_A-E_A$, zero for an elastic event without radiation\\
+\end{simctable}
+
 \subsection{Process and scope}
-The reaction is $e + A \to e' + A$ with the nucleus left in its ground state. What is simulated: the elastic
-kinematics with the nuclear mass, the charge form factor of \secr{sec:xsec}, and the beam, target, radiation and
-spectrometers of note 00, with the recoil nucleus transported through the hadron arm. What is not: magnetic scattering
-(the transverse structure function is 0, correct only for spin-0 nuclei), any nuclear-structure model beyond the
-two-parameter form factor, excited states, the quasi-elastic background, Coulomb distortion beyond the focusing factor of
-note 00 (the minima of the form factor are not filled), and an energy-loss model for heavy ions (the recoil nucleus uses
-the formula of singly charged particles).
+The reaction is $e + A \to e' + A$ with the nucleus left in its ground state. SIMC++ simulates the elastic kinematics
+with the nuclear mass and the charge form factor of \secr{sec:xsec}. It also simulates the beam, the target, the
+radiation and the spectrometers of note 00, and transports the recoil nucleus through the hadron arm. It does not
+simulate magnetic scattering: the transverse structure function is 0, which is correct only for spin-0 nuclei. It has
+no nuclear-structure model beyond the two-parameter form factor, no excited states and no quasi-elastic background.
+The only Coulomb distortion is the focusing factor of note 00, so the minima of the form factor are not filled. There is
+no energy-loss model for heavy ions: the recoil nucleus loses energy as a singly charged particle.
 
 \begin{simcwarning}
-\textbf{Status in the Fortran.} In upstream SIMC 59ccdf6 the nuclear-elastic branches of the event and output routines
-are missing (removed by commit e4dd175, which rebuilt the files from a copy older than commit 4df7351): the electron
-energy is never computed, every try fails in the radiation step and the run does not end. SIMC++ implements the
-reaction as in commit 20d46fc, in the default and in the compat mode, with the (e,e\pr p) tree layout. The event-routine
-lines cited in this note are those of 20d46fc (\fsrc{event.f@20d46fc:line}).
+\textbf{Status in the Fortran.} In \simcF{} the nuclear-elastic branches of the event and output routines are missing
+(box \emph{Sources and versions}). The electron energy is never computed, every try fails in the radiation step, and
+the run does not end. SIMC++ implements the reaction as SIMC (July 2026) does, in the default and in the compat mode,
+with the (e,e\pr p) tree layout. The event-routine lines cited in this note are those of SIMC (July 2026).
 \end{simcwarning}
 
 \subsection{Components}
@@ -52,18 +79,19 @@ beam, target, radiation, arms, outputs & as in note 00 & \code{standard}, \code{
 \end{simctable}
 
 \subsection{Selection and override}
-The input flag \code{doing\_nuc\_elast}=1 selects \code{nuclear\_elastic} with \code{nuc\_elastic}
-(\ctabr{tab:defaults}); SIMC++ refuses it together with another reaction flag or \code{doing\_phsp}. The set-up uses
+The input flag \code{doing\_nuc\_elast} = 1 selects the reaction \code{nuclear\_elastic} with the model
+\code{nuc\_elastic} (\ctabr{tab:defaults}). SIMC++ refuses it together with another reaction flag or with
+\code{doing\_phsp}. The set-up uses
 \begin{feq}{core/RunSetup.cpp: DeriveReactionFlags; setup/SetupReaction.cpp: BuildReactionAndKinematics}{dbase.f:216-228, 272}
 M_h = M_A = \text{\code{targ\%mass\_amu}}\cdot u,
 \lbl{eq:mh}
 \end{feq}
-while the struck-nucleon mass stays $M_N=M_p$ (the reaction belongs to the (e,e\pr p) family) and $M_\mathrm{rec}$ is
-the input \code{targ\%mrec\_amu}$\cdot u$, replaced by $M_A-M_p$ when it is more than 100 MeV away (the shipped example
-\code{ee\_calcium48.inp} gives \code{mrec\_amu} = \code{mass\_amu} and is replaced). $M_N$ and $M_\mathrm{rec}$ are used
-only in the limits (\secr{sec:gen}) and in the reconstructed $W$; the kinematics use $M_A$. A JSON input can replace the
-form factor by another \code{IPhysicsModel} returning $\mathrm{d}\sigma/\mathrm{d}\Omega_e$ in $\mu$b/sr
-(\code{"physics": "my\_model"}).
+The struck-nucleon mass stays $M_N=M_p$, because the reaction belongs to the (e,e\pr p) family. The residual mass
+$M_\mathrm{rec}$ is the input \code{targ\%mrec\_amu}$\cdot u$, replaced by $M_A-M_p$ when it is more than 100 MeV
+away. The shipped example \code{ee\_calcium48.inp} sets \code{mrec\_amu} = \code{mass\_amu}, so its value is
+replaced. $M_N$ and $M_\mathrm{rec}$ are used only in the limits (\secr{sec:gen}) and in the reconstructed $W$; the
+kinematics use $M_A$. A JSON input can replace the form factor by another physics model that returns
+$\mathrm{d}\sigma/\mathrm{d}\Omega_e$ in $\mu$b/sr, for example \code{"physics": "my\_model"}.
 
 \subsection{Event flow}
 \begin{simctable}{footnotesize}{L{0.05\linewidth}L{0.33\linewidth}L{0.62\linewidth}}
@@ -107,7 +135,7 @@ which is negative by about $M_A-M_p$ for every nucleus heavier than the proton (
 \section{Completing the event}\lbl{sec:complete}
 \subsection{Vertex}
 The completion is that of H(e,e\pr p) with $M_h=M_A$:
-\begin{feqa}{reactions/EepReactionBase.cpp: EepReactionBase::completeEv}{event.f@20d46fc:517-523, 546-562, 937-938}
+\begin{feqa}{reactions/EepReactionBase.cpp: EepReactionBase::completeEv}{event.f (July 2026):517-523, 546-562, 937-938}
 E' &= \frac{E_\mathrm{in}\,M_A}{M_A+E_\mathrm{in}(1-\cos\theta_e)}\quad(\text{fail if }E'>E_\mathrm{in}),\qquad
 \hat p = \hat q,\qquad P_A = |\vec q|,\qquad E_A = \sqrt{P_A^2+M_A^2},\nonumber\\
 E_m &= P_m = M_\mathrm{rec} = T_\mathrm{rec} = 0,
@@ -115,12 +143,12 @@ E_m &= P_m = M_\mathrm{rec} = T_\mathrm{rec} = 0,
 \end{feqa}
 with $\nu$, $Q^2$, $\vec q$ of \ceqr{eq:nuq2}, the recoil slopes from \ceqr{eq:specang} and $\delta_A =
 100(P_A-P_h^0)/P_h^0$. For a heavy nucleus $E'\approx E_\mathrm{in}$ and the recoil has a small momentum
-$|\vec q|\approx2E_\mathrm{in}\sin(\theta_e/2)$ at an angle near $90^\circ$; in the shipped example ($\theta_e^0 =
-4.51^\circ$, $E_b=2118$ MeV) $|\vec q|\approx167$ MeV/$c$ at $87.6^\circ$, the inputs \code{spec\%p\%P} and
-\code{spec\%p\%theta}.
+$|\vec q|\approx2E_\mathrm{in}\sin(\theta_e/2)$ at an angle near $90^\circ$. In the shipped example, with $\theta_e^0 =
+4.51^\circ$ and $E_b=2118$ MeV, the recoil has $|\vec q|\approx167$ MeV/$c$ at $87.6^\circ$; these are the settings
+\code{spec\%p\%P} and \code{spec\%p\%theta} of the hadron arm.
 
 \subsection{Reconstruction}
-\begin{feq}{reactions/EepReactionBase.cpp: EepReactionBase::completeRecon}{event.f@20d46fc:1344-1346}
+\begin{feq}{reactions/EepReactionBase.cpp: EepReactionBase::completeRecon}{event.f (July 2026):1344-1346}
 T^\mathrm{rec}_\mathrm{rec} = 0,\qquad E_m^\mathrm{rec} = \nu^\mathrm{rec}+M_A-E_A^\mathrm{rec},
 \lbl{eq:recem}
 \end{feq}
@@ -128,7 +156,7 @@ while $W^\mathrm{rec}$ uses $M_p$ like every reaction (\ceqr{eq:w}).
 
 % =====================================================================================================================
 \section{Jacobians}\lbl{sec:jac}
-\begin{feq}{reactions/EepReactionBase.cpp: EepReactionBase::completeEv}{event.f@20d46fc:498, 1013-1014}
+\begin{feq}{reactions/EepReactionBase.cpp: EepReactionBase::completeEv}{event.f (July 2026):498, 1013-1014}
 J = \bigl(1+x_e'^2+y_e'^2\bigr)^{-3/2},
 \lbl{eq:jac}
 \end{feq}
@@ -137,9 +165,10 @@ the electron solid-angle factor only (the recoil direction is not generated).
 % =====================================================================================================================
 \section{Cross-section model}\lbl{sec:xsec}
 \subsection{What the reaction requires from a model}
-$S=1$; the run's model receives the vertex event and must return $\mathrm{d}\sigma/\mathrm{d}\Omega_e$ in $\mu$b/sr,
-reading $E_\mathrm{in}$, $E'$, $\theta_e$ and $Q^2$. The weight is
-\begin{feq}{reactions/EventChain.cpp: assembleWeight}{event.f@20d46fc:1540-1542, 1565-1566}
+The spectral-function weight is $S=1$. The physics model of the run receives the vertex event, reads
+$E_\mathrm{in}$, $E'$, $\theta_e$ and $Q^2$, and must return $\mathrm{d}\sigma/\mathrm{d}\Omega_e$ in $\mu$b/sr. The
+weight is
+\begin{feq}{reactions/EventChain.cpp: assembleWeight}{event.f (July 2026):1540-1542, 1565-1566}
 w = J\cdot w_\mathrm{gen}\cdot\sigma\cdot\bigl(1+V_C/E_b\bigr)^2_{[\text{with \code{using\_Coulomb}}]}\quad[\mu\mathrm{b/sr}],
 \lbl{eq:weight}
 \end{feq}
@@ -196,28 +225,31 @@ tails 2 and 3 have the limits of note 01 with $M_A$ in the recoil edges, and eve
 $E_\gamma^\mathrm{tot,max}$ of \eqr{eq:egammatot}.
 
 \begin{simcfindingbox}
-\textbf{Negative photon limit.} Because the struck mass is $M_p$ but the recoil edge uses $M_A$,
-$E_\gamma^\mathrm{tot,max}\approx E_b+M_p-E'-M_A<0$ and the photon limits of all tails are negative: with
-\code{using\_rad}=1 and no \code{Egamma\_gen\_max} every radiated tail fails and no event is ever accepted. The shipped
-example works only because it sets \code{Egamma\_gen\_max} = 1000 MeV. Measured with SIMC++ (compat mode, \code{mt64}
-random numbers, seed 4242, \code{ee\_calcium48} with \code{ngen} = $-3000$): photon limit $-43296.1$ MeV and 0 successes
-in 3000 tries without \code{Egamma\_gen\_max}, 265 successes with 1000 MeV (run folders
-\code{simc\_runs/20261123\_171324\_PHYS.1\_nucel\_noEgmax} and \code{simc\_runs/20261123\_171615\_PHYS.1\_nucel\_Egmax1000}).
-The same code path exists in the 20d46fc Fortran. Kept in both modes.
+\textbf{Negative photon limit.} The struck mass is $M_p$ but the recoil edge uses $M_A$. Therefore
+$E_\gamma^\mathrm{tot,max}\approx E_b+M_p-E'-M_A<0$, and the photon limits of all tails are negative. With
+\code{using\_rad} = 1 and no \code{Egamma\_gen\_max}, every radiated tail fails and no event is ever accepted. The
+shipped example works only because it sets \code{Egamma\_gen\_max} = 1000 MeV. SIMC++ runs of the example
+\code{ee\_calcium48} with 3000 tries (compat mode, \code{mt64} random numbers, seed 4242) show it: without
+\code{Egamma\_gen\_max} the photon limit is $-43296.1$ MeV and no try succeeds; with 1000 MeV, 265 tries
+succeed.\footnote{SIMC++ run folders \texttt{simc\_runs/20261123\_171324\_PHYS.1\_nucel\_noEgmax} and
+\texttt{simc\_runs/20261123\_171615\_PHYS.1\_nucel\_Egmax1000} of the project.} SIMC (July 2026) has the same code
+path. Kept in both modes.
 \end{simcfindingbox}
 
-\paragraph{Soft and hard factors.} The recoil nucleus is the third radiating particle: $\lambda_3$ with $E_A$, $P_A$
-(\ceqr{eq:lambda}), and $c^\mathrm{int}_3$ with $M_p$ in its normalisation. The soft-photon calculation rebuilds the
-electron angle and $Q^2$ from elastic electron--\emph{proton} kinematics (\ceqr{eq:bremkin}); for a nucleus $E'$ is much
-closer to $E_\mathrm{in}$ than for a proton at the same angle, so the rebuilt
-$\sin^2(\theta/2)=\frac{M_p}{2E_\mathrm{in}}\bigl(\frac{E_\mathrm{in}}{E'}-1\bigr)$ is smaller than the true one by about
-$M_p/M_A$, and $\delta_\mathrm{hard}$ and the electron interference term are evaluated at that smaller $Q^2$. This is the
+\paragraph{Soft and hard factors.} The recoil nucleus is the third radiating particle (tail 3). Its equivalent radiator
+$\lambda_3$ uses $E_A$ and $P_A$ (\ceqr{eq:lambda}), and its normalisation $c^\mathrm{int}_3$ uses $M_p$. The
+soft-photon calculation rebuilds the electron angle and $Q^2$ from elastic electron--\emph{proton} kinematics
+(\ceqr{eq:bremkin}). For a nucleus $E'$ is much closer to $E_\mathrm{in}$ than for a proton at the same angle. The rebuilt
+$\sin^2(\theta/2)=\frac{M_p}{2E_\mathrm{in}}\bigl(\frac{E_\mathrm{in}}{E'}-1\bigr)$ is therefore smaller than the true
+one by about $M_p/M_A$, and $\delta_\mathrm{hard}$ and the electron interference term are evaluated at that smaller
+$Q^2$. This is the
 general approximation of note 00, largest for this reaction. The proton terms of that calculation use the proton mass,
 not $M_A$.
 
-\paragraph{Energy loss, multiple scattering, decays.} The recoil nucleus is passed through the target and windows with
-$m=M_A$ (\csecr{sec:eloss}); the energy-loss formula is that of a singly charged particle (no $z^2$ of the projectile),
-and the reconstruction applies the most-probable correction to it as to a proton. Nothing decays.
+\paragraph{Energy loss, multiple scattering, decays.} The recoil nucleus is passed through the target and the windows
+with $m=M_A$ (\csecr{sec:eloss}). The energy-loss formula is that of a singly charged particle: it lacks the factor $z^2$
+of the projectile charge. The reconstruction applies the most-probable correction to the nucleus as to a proton. Nothing
+decays.
 
 % =====================================================================================================================
 \section{Inputs and outputs}\lbl{sec:io}
@@ -242,9 +274,9 @@ H(e,e\pr p) are in note 01, \S7).}\lbl{tab:inputs}\\
 
 \subsection{Outputs}
 \input{frag_eep_columns}
-For A(e,e\pr)A the hadron columns describe the recoil nucleus, \code{Em} is \eqr{eq:recem}, and the columns
-\code{corrsing}, \code{Pmx}, \code{Pmy}, \code{Pmz} are always 0 (the Fortran fills them only for the proton reactions and
-keeps 0 otherwise). \code{sigcc} is $\sigma$ of \eqr{eq:signuc} in $\mu$b/sr.
+For A(e,e\pr)A the hadron columns describe the recoil nucleus, and \code{Em} is given by \eqr{eq:recem}. The columns
+\code{corrsing}, \code{Pmx}, \code{Pmy} and \code{Pmz} are always 0, because the Fortran fills them only for the proton
+reactions. \code{sigcc} is $\sigma$ of \eqr{eq:signuc} in $\mu$b/sr.
 
 % =====================================================================================================================
 \section{Validation in SIMC++}\lbl{sec:validation}
@@ -254,46 +286,49 @@ keeps 0 otherwise). \code{sigcc} is $\sigma$ of \eqr{eq:signuc} in $\mu$b/sr.
 \toprule\rowcolor{simchead}\simcth{test} & \simcth{labels} & \simcth{what it checks}\\\midrule\endhead
 \bottomrule\endlastfoot
 \code{l1\_nuc\_elastic} & l1 & \code{Fgauss} (108 rows) and \eqr{eq:signuc} (288 rows) against the Fortran tables\\
-\code{l1\_simcrun\_ranlux\_up\_ee\_calcium48\_cap1000\_20d46fc} & l1, replay & 1000 captured events of the 20d46fc Fortran, bitwise\\
-\code{l1\_simcrun\_ranlux\_up\_ee\_calcium48\_20d46fc} & l1, replay, slow & the 5000-event run, all outputs identical to the 20d46fc Fortran\\
+\code{l1\_simcrun\_ranlux\_up\_ee\_calcium48\_cap1000\_20d46fc} & l1, replay & 1000 captured events of SIMC (July 2026), bit for bit\\
+\code{l1\_simcrun\_ranlux\_up\_ee\_calcium48\_20d46fc} & l1, replay, slow & the 5000-event run; all outputs identical to those of SIMC (July 2026)\\
 \code{fortran\_diff\_U\_DEV1\_nuc\_elast\_combination} & fortran\_diff & refusal of the flag combinations\\
 \end{simctable}
-The validation ledger (\code{project\_control/VALIDATION\_LEDGER.md}, entry of 2026-11-20) records the bitwise agreement
-of these tests with the 20d46fc Fortran references. No statistical comparison exists: the shipped kinematics give
-\code{wtcontr} = 0 because no event passes \code{pass\_cuts}.
+These tests agree bit for bit with reference runs of SIMC (July 2026), as recorded on 20 November
+2026.\footnote{Validation ledger of the project, \texttt{project\_control/VALIDATION\_LEDGER.md}, entry of
+2026-11-20.} No statistical comparison exists: with the shipped kinematics no event passes \code{pass\_cuts}, so
+\code{wtcontr} = 0.
 
 % =====================================================================================================================
-\section{Fortran origin and Fortran findings}\lbl{sec:origin}
+\section{Fortran origin and differences from the Fortran}\lbl{sec:origin}
 \begin{simctable}{footnotesize}{L{0.44\linewidth}L{0.56\linewidth}}
-\caption{Fortran routine $\to$ C++ function (one routine per row; the common routines are in \ctabr{tab:map}).}\lbl{tab:map}\\
-\toprule\rowcolor{simchead}\simcth{Fortran} & \simcth{C++ (src/...)}\\\midrule\endfirsthead
-\toprule\rowcolor{simchead}\simcth{Fortran} & \simcth{C++ (src/...)}\\\midrule\endhead
+\caption{The Fortran routines of A(e,e\pr)A and the C++ functions that translate them (one routine per row; the common routines are in \ctabr{tab:map}). Rows marked ``(July 2026)'' cite SIMC (July 2026), the others \simcF.}\lbl{tab:map}\\
+\toprule\rowcolor{simchead}\simcth{Fortran routine} & \simcth{C++ function (src/...)}\\\midrule\endfirsthead
+\toprule\rowcolor{simchead}\simcth{Fortran routine} & \simcth{C++ function (src/...)}\\\midrule\endhead
 \bottomrule\endlastfoot
-dbase.f:216-219 (59ccdf6) & \csrc{core/RunSetup.cpp: DeriveReactionFlags}\\
-event.f@20d46fc generate, l.276-414 & \csrc{reactions/HydrogenElastic.cpp: HydrogenElastic::generate}\\
-event.f@20d46fc complete\_ev, l.507-563, 937-938 & \csrc{reactions/EepReactionBase.cpp: EepReactionBase::completeEv}\\
-event.f@20d46fc complete\_recon\_ev, l.1344-1346 & \csrc{reactions/EepReactionBase.cpp: EepReactionBase::completeRecon}\\
-event.f@20d46fc complete\_main, l.1399-1401 & \csrc{reactions/HydrogenElastic.cpp: HydrogenElastic::spectralWeight}\\
-event.f@20d46fc complete\_main, l.1457-1459 & \csrc{reactions/EventChain.cpp: assembleWeight}\\
+dbase.f:216-219 & \csrc{core/RunSetup.cpp: DeriveReactionFlags}\\
+event.f (July 2026) generate, l.276-414 & \csrc{reactions/HydrogenElastic.cpp: HydrogenElastic::generate}\\
+event.f (July 2026) complete\_ev, l.507-563, 937-938 & \csrc{reactions/EepReactionBase.cpp: EepReactionBase::completeEv}\\
+event.f (July 2026) complete\_recon\_ev, l.1344-1346 & \csrc{reactions/EepReactionBase.cpp: EepReactionBase::completeRecon}\\
+event.f (July 2026) complete\_main, l.1399-1401 & \csrc{reactions/HydrogenElastic.cpp: HydrogenElastic::spectralWeight}\\
+event.f (July 2026) complete\_main, l.1457-1459 & \csrc{reactions/EventChain.cpp: assembleWeight}\\
 nuclear\_elastic.f sig\_nuc\_elastic & \csrc{physics/nuclear/NuclearElastic.cpp: SigNucElastic}\\
 nuclear\_elastic.f NUC\_FORM\_FACTOR & \csrc{physics/nuclear/NuclearElastic.cpp: NucFormFactor}\\
 nuclear\_elastic.f Fgauss & \csrc{physics/nuclear/NuclearElastic.cpp: Fgauss}\\
-radc.f:278-286 (59ccdf6) & \csrc{radiation/Radc.cpp: generateRad}\\
-results\_write.f@20d46fc:246 & \csrc{output/NtupleLayout.cpp: UsesEepLayout, FillUpstreamNtuple}\\
+radc.f:278-286 & \csrc{radiation/Radc.cpp: generateRad}\\
+results\_write.f (July 2026):246 & \csrc{output/NtupleLayout.cpp: UsesEepLayout, FillUpstreamNtuple}\\
 \end{simctable}
 
-\begin{simcfindings}{footnotesize}{L{0.17\linewidth}L{0.5\linewidth}L{0.33\linewidth}}
-\caption{Fortran findings that touch A(e,e\pr)A (one finding per row; the common ones are in \ctabr{tab:findings}).}\lbl{tab:findings}\\
-\toprule\rowcolor{simchead}\simcth{id} & \simcth{Fortran behaviour} & \simcth{default / compat}\\\midrule\endfirsthead
-\toprule\rowcolor{simchead}\simcth{id} & \simcth{Fortran behaviour} & \simcth{default / compat}\\\midrule\endhead
+\begin{simcfindings}{footnotesize}{L{0.4\linewidth}L{0.17\linewidth}L{0.17\linewidth}L{0.2\linewidth}}
+\caption{Differences from the Fortran that concern A(e,e\pr)A (one point per row; the common ones are in
+\ctabr{tab:findings}). ``As the Fortran'' means that the mode does what \simcF{} does. The last column is the identifier
+of the point in FORTRAN\_DIFFERENCES.md; ``candidate'' marks a point found for this note and not yet in that list.}\lbl{tab:findings}\\
+\toprule\rowcolor{simchead}\simcth{Fortran behaviour} & \simcth{default mode} & \simcth{compat mode} & \simcth{identifier}\\\midrule\endfirsthead
+\toprule\rowcolor{simchead}\simcth{Fortran behaviour} & \simcth{default mode} & \simcth{compat mode} & \simcth{identifier}\\\midrule\endhead
 \bottomrule\endlastfoot
-\finding{U-A1} & upstream 59ccdf6 lost the event and output branches: endless run & the 20d46fc code in both modes\\
-\finding{U-B2} & no magnetic term, the \code{Fgauss} model, $W$ with $M_p$, \code{corrsing} and \code{Pm*} never computed & kept in both\\
-\finding{U-D1} & the example input quirks (\code{Ebeam = 2118.0.}, no seed, \code{mrec\_amu} replaced) & followed\\
-\finding{U-DEV1} & the flag can be combined with another reaction & refused at set-up\\
-\finding{P5.F1 Q8} & soft and hard factors with elastic e--p kinematics & kept in both\\
-candidate & $E_\gamma^\mathrm{tot,max}<0$ without \code{Egamma\_gen\_max} (\secr{sec:rad}) & kept; reported\\
-candidate & $\langle r^2\rangle = R^2+(2.4\ \mathrm{fm})^2$ in \code{Fgauss} (\secr{sec:xsec}) & kept; reported\\
+\simcF{} lacks the nuclear-elastic branches of the event and output routines; the run does not end & the code of SIMC (July 2026) & the code of SIMC (July 2026) & \finding{U-A1}\\
+no magnetic term; the \code{Fgauss} form factor; $W$ computed with $M_p$; \code{corrsing} and the $P_m$ components never computed & as the Fortran & as the Fortran & \finding{U-B2}\\
+quirks of the shipped example input: \code{Ebeam = 2118.0.} with two decimal points, no random seed, \code{mrec\_amu} replaced & followed & followed & \finding{U-D1}\\
+\code{doing\_nuc\_elast} can be combined with another reaction flag & refused at set-up & refused at set-up & \finding{U-DEV1}\\
+the soft and hard factors use elastic electron--proton kinematics & as the Fortran & as the Fortran & \finding{P5.F1 Q8}\\
+$E_\gamma^\mathrm{tot,max}<0$ without \code{Egamma\_gen\_max} (\secr{sec:rad}) & as the Fortran; reported & as the Fortran & candidate\\
+$\langle r^2\rangle = R^2+(2.4\ \mathrm{fm})^2$ in \code{Fgauss} (\secr{sec:xsec}) & as the Fortran; reported & as the Fortran & candidate\\
 \end{simcfindings}
 
 \begin{simcrefs}
