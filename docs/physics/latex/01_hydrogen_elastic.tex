@@ -1,6 +1,7 @@
 % docs/physics/latex/01_hydrogen_elastic.tex - SIMC++ physics note 01: H(e,e'p) elastic scattering.
 % Standalone PDF docs/physics/pdf/SIMCpp_Physics_01_hydrogen_elastic.pdf (copied to src/physics/proton/); a chapter of
-% the book SIMC++ Physics Reference. Rules: docs/physics/README.md; structure: template_reaction.tex.
+% the book SIMC++ Physics Reference. Rules: docs/physics/README.md, docs/common/STYLE_GUIDE.md; structure:
+% template_reaction.tex.
 \documentclass{simcnote}
 \simccommon
 \begin{document}
@@ -11,19 +12,37 @@
 \simcabstract{Elastic electron--proton scattering detected in coincidence: the electron in one spectrometer, the recoil
 proton in the other. Only the electron direction is generated; the electron energy and the proton follow from
 two-body kinematics. The weight is the Rosenbluth cross section with the Bosted fit of the proton form factors, the
-solid-angle jacobian and, with radiation on, the radiative weight. Notation, glossary and common physics: note 00.}
+solid-angle jacobian and, with radiation on, the radiative weight. Note 00 gives the notation, the glossary and the
+physics common to all reactions.}
 \simcnotetoc
+
+\begin{simcsources}
+\simcsourcesfortran
+\simcsourcesolder
+\simcsourcescpp
+\simcsourcesmodes
+\end{simcsources}
 
 % =====================================================================================================================
 \section{The reaction in SIMC++}\lbl{sec:reaction}
 
+\subsection{Terms used in this note}
+\input{frag_terms_eep}
+\begin{simctable}{footnotesize}{L{0.24\linewidth}L{0.72\linewidth}}
+\caption{Terms used in this note (one term per row; note 00 has the complete glossary).}\lbl{tab:terms}\\
+\toprule\rowcolor{simchead}\simcth{term} & \simcth{meaning}\\\midrule\endfirsthead
+\toprule\rowcolor{simchead}\simcth{term} & \simcth{meaning}\\\midrule\endhead
+\bottomrule\endlastfoot
+\simctermseeprows
+\end{simctable}
+
 \subsection{Process and scope}
-The reaction is $e + p \to e' + p$ on a hydrogen target. What is simulated: the beam (energy spread, spot, raster), the
-vertex along the target, energy loss and multiple scattering of the three particles, radiation in the peaking
-approximation on all three legs, both spectrometers and the reconstruction, and the weight of \secr{sec:xsec}. What is
-not: two-photon exchange, any form-factor model other than the fixed fit, a Coulomb correction (switched off for $Z=1$),
-and any inelastic process (the only events away from the elastic line are the radiative ones). The proton does not
-decay.
+The reaction is $e + p \to e' + p$ on a hydrogen target. SIMC++ simulates the beam (energy spread, spot, raster), the
+vertex along the target, and the energy loss and multiple scattering of the three particles. It simulates radiation in
+the peaking approximation for all three tails, both spectrometers and the reconstruction, and it weights each event as
+in \secr{sec:xsec}. It does not simulate two-photon exchange, any form-factor model other than the fixed fit, or any
+inelastic process: the only events away from the elastic line are the radiative ones. There is no Coulomb correction,
+since it is switched off for $Z=1$. The proton does not decay.
 
 \subsection{Components}
 \begin{simctable}{footnotesize}{L{0.17\linewidth}L{0.15\linewidth}L{0.17\linewidth}L{0.22\linewidth}L{0.29\linewidth}}
@@ -48,12 +67,12 @@ The pipeline selects \code{hydrogen\_elastic} with \code{sigep} when no reaction
 \code{doing\_kaon}, \code{doing\_delta}, \code{doing\_semi}, \code{doing\_rho}, \code{doing\_nuc\_elast} all 0) and
 $\mathrm{nint}(A)=1$ (\ctabr{tab:defaults}). The set-up then forces $M_A=M_p$, $M_\mathrm{rec}=0$, $M_N=M_p$ and
 $M_h=M_p$ (core/RunSetup.cpp, setup/SetupReaction.cpp; \fsrc{dbase.f:220-226, 279-283, 297-300}). A JSON input can
-replace the cross section without touching the reaction, for example with the compiled test model of the developer
+replace the cross section without changing the reaction. An example is the compiled test model of the developer
 manual:
 \begin{center}\code{\{"pipeline": \{"reaction": "hydrogen\_elastic", "physics": \{"type": "example\_flat", "value": 2.5\}\}\}}\end{center}
 A replacement model must return $\mathrm{d}\sigma/\mathrm{d}\Omega_e$ in $\mu$b/sr at the vertex kinematics
-(\secr{sec:xsec}). With \code{doing\_phsp}=1 on hydrogen the pipeline chooses \code{phase\_space}, which uses the
-kinematics of this note with $\sigma=1$ and normfac $=1$.
+(\secr{sec:xsec}). With \code{doing\_phsp} = 1 on hydrogen, SIMC++ chooses the reaction \code{phase\_space} instead
+(note 09). It uses the kinematics of this note with $\sigma=1$ and \code{normfac} $=1$.
 
 \subsection{Event flow}
 \begin{simctable}{footnotesize}{L{0.05\linewidth}L{0.33\linewidth}L{0.62\linewidth}}
@@ -64,7 +83,7 @@ kinematics of this note with $\sigma=1$ and normfac $=1$.
 1 & \code{StandardBeam::generate} & nothing\\
 2 & \code{HydrogenElastic::generate} & draws the two electron slopes only (\eqr{eq:genslopes})\\
 3 & \code{EepReactionBase::completeEv} & elastic $E'$, the proton along $\vec q$ (\eqsr{eq:eprime}{eq:proton})\\
-4 & \code{SimcRadiator::radiate} & tail-1 limits from the elastic relation (\eqr{eq:radlimits}); a tail-1 photon recomputes the elastic event at the lower beam energy\\
+4 & \code{SimcRadiator::radiate} & the limits of the tail-1 photon come from the elastic relation (\eqr{eq:radlimits}). A tail-1 photon makes SIMC++ recompute the elastic event at the lower beam energy\\
 5 & \code{MonteCarlo::run} & the proton crosses the hadron arm; its acceptance decides whether the try succeeds\\
 6 & \code{EepReactionBase::completeRecon} & $E_m^\mathrm{rec}$ with $M_A=M_p$ (\eqr{eq:recem})\\
 7 & \code{EepReactionBase::completeMain} & $S=1$; \code{SigEPModel::sigcc} (\eqr{eq:sigep})\\
@@ -91,8 +110,8 @@ the energy ranges serving only the diagnostic histograms. The largest photon ene
 E_\gamma^\mathrm{tot,max} = E_b^\mathrm{max} + M_p - E'_\mathrm{min} - E_{h,\mathrm{min}},
 \lbl{eq:egammatot}
 \end{feq}
-(0 without radiation; replaced by \code{Egamma\_gen\_max} when that is set); each enabled tail has
-$E_{\gamma i}^\mathrm{max} = E_\gamma^\mathrm{tot,max}$. The generation volume is the electron solid angle,
+It is 0 without radiation, and the input \code{Egamma\_gen\_max} replaces it when that input is set. Each enabled
+tail has $E_{\gamma i}^\mathrm{max} = E_\gamma^\mathrm{tot,max}$. The generation volume is the electron solid angle,
 \begin{feq}{reactions/EepReactionBase.cpp: EepReactionBase::genVolume}{simc.f:383, 390}
 V_\mathrm{gen} = \Delta\Omega_e = (y'_{e,\mathrm{max}}-y'_{e,\mathrm{min}})(x'_{e,\mathrm{max}}-x'_{e,\mathrm{min}})\quad[\mathrm{sr}],
 \lbl{eq:genvol}
@@ -129,8 +148,8 @@ T_\mathrm{rec}^\mathrm{rec} = 0,\qquad E_m^\mathrm{rec} = \nu^\mathrm{rec} + M_p
 \end{feq}
 with the other reconstructed variables of \csecr{sec:kinvars}. Without radiation $E_m^\mathrm{rec}$ and $P_m^\mathrm{rec}$
 peak at 0 with the width of the resolution and of the energy-loss fluctuations; radiation produces the tail to positive
-$E_m^\mathrm{rec}$. With hard cuts, events with $E_m^\mathrm{rec}$ above \code{cuts\%Em\%max} are not successes (when the
-input minimum equals the maximum the window is opened to $\pm10^6$ MeV).
+$E_m^\mathrm{rec}$. With hard cuts, events with $E_m^\mathrm{rec}$ above \code{cuts\%Em\%max} are not successes. When
+the input minimum \code{cuts\%Em\%min} equals the maximum, the window is opened to $\pm10^6$ MeV.
 
 % =====================================================================================================================
 \section{Jacobians}\lbl{sec:jac}
@@ -144,8 +163,9 @@ J = \bigl(1+x_e'^2+y_e'^2\bigr)^{-3/2}.
 % =====================================================================================================================
 \section{Cross-section model}\lbl{sec:xsec}
 \subsection{What the reaction requires from a model}
-\code{EepReactionBase::completeMain} sets $S=1$ and calls the run's \code{IPhysicsModel}: \code{sigcc(vertex)} enters
-the weight, \code{sigccRecon(recon)} is kept as a diagnostic. The model receives the completed vertex event and must
+\code{EepReactionBase::completeMain} sets the spectral-function weight $S=1$ and calls the physics model of the run
+(interface \code{IPhysicsModel}). Its value at the vertex, \code{sigcc(vertex)}, enters the weight. Its value at the
+reconstructed kinematics, \code{sigccRecon(recon)}, is kept as a diagnostic. The model receives the completed vertex event and must
 return $\mathrm{d}\sigma/\mathrm{d}\Omega_e$ in $\mu$b/sr; it reads $E_\mathrm{in}$, $E'$, $\theta_e$ and $Q^2$. The
 default model \code{sigep} evaluates the Rosenbluth formula below; any model with the same interface and units can
 replace it (\csecr{sec:pipeline}).
@@ -169,8 +189,8 @@ w = J\cdot w_\mathrm{gen}\cdot\sigma\qquad(S = 1,\ n_\mathrm{tgt}=1,\ \text{no C
 \end{feq}
 with $w_\mathrm{gen}=1$ without radiation and the radiative weight of \ceqr{eq:radweight} with it. With $V_\mathrm{gen}$ in
 sr and $\mathcal L$ in $\mu$b$^{-1}$, \code{wtcontr} is a number of counts. The \texttt{.hist} line
-\code{CENTRAL.sigcc} is \code{sigep} at the central kinematics, $E'=P_e^0$, $\theta_e=\theta_e^0$,
-$E_\mathrm{in}=E_b^\mathrm{ave}$, which is in general not a point of the elastic line.
+\code{CENTRAL.sigcc} is \code{sigep} at the central kinematics $E'=P_e^0$, $\theta_e=\theta_e^0$,
+$E_\mathrm{in}=E_b^\mathrm{ave}$. In general this is not a point of the elastic line.
 
 % =====================================================================================================================
 \section{Radiation, energy loss and decays}\lbl{sec:rad}
@@ -184,11 +204,11 @@ E_{\gamma2} &\in \bigl[E'-E'_\mathrm{max}-d_E,\ \min(E'-E'_\mathrm{min},\ E_\gam
 E_{\gamma3} &\in \bigl[E_p-E_{h,\mathrm{max}}-d_E,\ \min(E_p-E_{h,\mathrm{min}},\ E_\gamma^\mathrm{tot,max}-E_{\gamma1}-E_{\gamma2})+d_E\bigr],
 \lbl{eq:radlimits}
 \end{feqa}
-$E_b^{(\mathrm{max,min})}$ being the beam energies that give an elastic electron at the electron edges at this angle (a code
-comment notes that this is not the true beam-energy extreme at very large angles). The missing-energy limits that the
-radiation code applies to (e,e\pr p)-type reactions are open for hydrogen (they are set only for A(e,e\pr p)). After a
-tail-1 photon the event is recomputed with \eqr{eq:eprime} at $E_\mathrm{in}-E_{\gamma1}$, and the cross section is
-evaluated there. The elastic kinematics assumed by the soft-photon calculation (\ceqr{eq:bremkin}) are exact for this
+Here $E_b^{(\mathrm{max})}$ and $E_b^{(\mathrm{min})}$ are the beam energies that give an elastic electron at the
+electron edges at this angle. A code comment notes that they are not the true extremes of the beam energy at very large
+angles. The radiation code also applies missing-energy limits to (e,e\pr p)-type reactions; for hydrogen they are open,
+since they are set only for A(e,e\pr p). After a tail-1 photon the event is recomputed with \eqr{eq:eprime} at
+$E_\mathrm{in}-E_{\gamma1}$, and the cross section is evaluated there. The elastic kinematics assumed by the soft-photon calculation (\ceqr{eq:bremkin}) are exact for this
 reaction.
 
 The proton loses energy and scatters in the target and the windows like any hadron (\csecr{sec:eloss}), with
@@ -273,17 +293,20 @@ reconstructed electron from the elastic line, \code{sigcc} is $\sigma$ of \eqr{e
 \code{regression\_identity\_norad} & regression & the same without radiation\\
 \code{threads\_reproducibility\_eep} & regression, threads & reproducibility with several threads\\
 \end{simctable}
-Statistical comparisons with the Fortran (\code{validation/simc\_compare}, seed 4242, $2\times10^5$ events) of the
-default mode, recorded in the validation ledger (\code{project\_control/VALIDATION\_LEDGER.md}, entries of 2026-10-01)
-and in FORTRAN\_DIFFERENCES.md \S7: \code{eep\_h\_elastic\_norad} 1 failed comparison of 206, \code{eep\_h\_elastic\_rad}
-0 of 214 (worst $p$ = 0.062, largest $|$pull$|$ 1.71), and the kinematics K2, K3, K4 at most 2 failed of 219.
+The statistical comparisons with the Fortran use the tool \code{validation/simc\_compare}. It compares the
+distributions of the tree columns and the quantities of the \texttt{.hist} report of a SIMC++ run in the default mode
+with those of a Fortran run of the same input, both with seed 4242 and $2\times10^5$ events. The results of 1 October
+2026 are listed in FORTRAN\_DIFFERENCES.md \S7.\footnote{They are also recorded in the validation ledger of the
+project, \texttt{project\_control/VALIDATION\_LEDGER.md}, entries of 2026-10-01.} The run \code{eep\_h\_elastic\_norad}
+fails 1 of its 206 comparisons. The run \code{eep\_h\_elastic\_rad} fails none of 214; its worst $p$-value is 0.062 and
+its largest pull is 1.71 in absolute value. The kinematics K2, K3 and K4 fail at most 2 of 219 comparisons each.
 
 % =====================================================================================================================
-\section{Fortran origin and Fortran findings}\lbl{sec:origin}
+\section{Fortran origin and differences from the Fortran}\lbl{sec:origin}
 \begin{simctable}{footnotesize}{L{0.42\linewidth}L{0.58\linewidth}}
-\caption{Fortran routine $\to$ C++ function (one routine per row; the common routines are in \ctabr{tab:map}).}\lbl{tab:map}\\
-\toprule\rowcolor{simchead}\simcth{Fortran (upstream 59ccdf6)} & \simcth{C++ (src/...)}\\\midrule\endfirsthead
-\toprule\rowcolor{simchead}\simcth{Fortran (upstream 59ccdf6)} & \simcth{C++ (src/...)}\\\midrule\endhead
+\caption{The Fortran routines of H(e,e\pr p) and the C++ functions that translate them (one routine per row; the common routines are in \ctabr{tab:map}).}\lbl{tab:map}\\
+\toprule\rowcolor{simchead}\simcth{Fortran routine (\simcF)} & \simcth{C++ function (src/...)}\\\midrule\endfirsthead
+\toprule\rowcolor{simchead}\simcth{Fortran routine (\simcF)} & \simcth{C++ function (src/...)}\\\midrule\endhead
 \bottomrule\endlastfoot
 \file{dbase.f:220}-226 (reaction flags) & \csrc{core/RunSetup.cpp: DeriveReactionFlags}\\
 \file{dbase.f:279}-300 (masses) & \csrc{setup/SetupReaction.cpp: BuildReactionAndKinematics}\\
@@ -299,23 +322,25 @@ and in FORTRAN\_DIFFERENCES.md \S7: \code{eep\_h\_elastic\_norad} 1 failed compa
 \file{simc.f:390} & \csrc{reactions/EepReactionBase.cpp: genVolume}\\
 \end{simctable}
 
-\begin{simcfindings}{footnotesize}{L{0.18\linewidth}L{0.5\linewidth}L{0.32\linewidth}}
-\caption{Fortran findings that touch H(e,e\pr p) (one finding per row; the common ones are in \ctabr{tab:findings}).}\lbl{tab:findings}\\
-\toprule\rowcolor{simchead}\simcth{id} & \simcth{Fortran behaviour} & \simcth{default / compat}\\\midrule\endfirsthead
-\toprule\rowcolor{simchead}\simcth{id} & \simcth{Fortran behaviour} & \simcth{default / compat}\\\midrule\endhead
+\begin{simcfindings}{footnotesize}{L{0.4\linewidth}L{0.17\linewidth}L{0.17\linewidth}L{0.2\linewidth}}
+\caption{Differences from the Fortran that concern H(e,e\pr p) (one point per row; the common ones are in
+\ctabr{tab:findings}). ``As the Fortran'' means that the mode does what \simcF{} does. The last column is the identifier
+of the point in FORTRAN\_DIFFERENCES.md.}\lbl{tab:findings}\\
+\toprule\rowcolor{simchead}\simcth{Fortran behaviour} & \simcth{default mode} & \simcth{compat mode} & \simcth{identifier}\\\midrule\endfirsthead
+\toprule\rowcolor{simchead}\simcth{Fortran behaviour} & \simcth{default mode} & \simcth{compat mode} & \simcth{identifier}\\\midrule\endhead
 \bottomrule\endlastfoot
-\finding{D-028 F2} & a NaN proton $y'$ by rounding in \code{spectrometer\_angles} & $y'=0$ / NaN\\
-\finding{D-006 pass\_cuts} & the proton $\delta$ cut uses the electron upper limit & proton limit / Fortran\\
-\finding{D-024 H elastic W} & vertex $W$, $\varepsilon$, $\theta_{pq}$, $\varphi_{pq}$ never set & kept in both\\
-\finding{D-024 Pm} & vertex $P_m=0$, so $P_{m,\perp}=0$ & kept in both\\
-\finding{D-024 $\theta=0$} & $E'$ above $E_\mathrm{in}$ by one ulp at $\theta_e=0$ & kept in both\\
-\finding{P4.F1 Q4} & the hadron \code{physics\_angles} call uses the previous try's slopes (overwritten) & kept, no effect\\
-\finding{U-B1} & tree columns \code{Wi}, \code{epsiloni} always 0 & kept in both\\
-\finding{D-009 elastic in phsp} & phase space on hydrogen keeps the elastic kinematics & kept (open question)\\
-\finding{D-009 radiation in phsp} & phase space keeps the radiative tails & kept (open question)\\
-\finding{D-028 F1} & phase space: struck mass 0 in the photon limit & kept (open question)\\
-\finding{D-037 F9} & a decaying proton stops the Fortran run & refused at input / Fortran stop\\
-\finding{P1.6} & quadruple-precision return of the real*8 functions; form factors for timelike $Q^2$ & reproduced\\
+\code{spectrometer\_angles} can return a NaN proton $y'$ by rounding & $y'=0$ & NaN, as the Fortran & \finding{D-028 F2}\\
+the upper $\delta$ cut of the proton arm in \code{pass\_cuts} uses the limit of the electron arm & proton limit & as the Fortran & \finding{D-006 pass\_cuts}\\
+the vertex $W$, $\varepsilon$, $\theta_{pq}$ and $\varphi_{pq}$ are never computed & as the Fortran & as the Fortran & \finding{D-024 H elastic W}\\
+the vertex $P_m$ is 0, so the vertex $P_{m,\perp}$ is 0 & as the Fortran & as the Fortran & \finding{D-024 Pm}\\
+at $\theta_e=0$ rounding can make $E'$ exceed $E_\mathrm{in}$ by one unit in the last place, and the try fails & as the Fortran & as the Fortran & \finding{D-024 $\theta=0$}\\
+the call of \code{physics\_angles} for the hadron uses the slopes of the previous try; \code{completeEv} overwrites the result, so it has no effect & as the Fortran & as the Fortran & \finding{P4.F1 Q4}\\
+the tree columns \code{Wi} and \code{epsiloni} are always 0 & as the Fortran & as the Fortran & \finding{U-B1}\\
+a phase-space run on hydrogen keeps the elastic kinematics (note 09) & as the Fortran; open question & as the Fortran & \finding{D-009 elastic in phsp}\\
+a phase-space run keeps the radiative tails (note 09) & as the Fortran; open question & as the Fortran & \finding{D-009 radiation in phsp}\\
+in a phase-space run the struck-nucleon mass is 0 in the photon limit (note 09) & as the Fortran; open question & as the Fortran & \finding{D-028 F1}\\
+a decaying proton (\code{doing\_decay} = 1) stops the Fortran run & refused when the input is read & the run stops, as the Fortran & \finding{D-037 F9}\\
+numerical details of \file{physics\_proton.f}: the Fortran build returns its real*8 functions in quadruple precision, and the form-factor fit is also evaluated for $Q^2<0$ & reproduced & reproduced & \finding{P1.6}\\
 \end{simcfindings}
 
 \begin{simcrefs}

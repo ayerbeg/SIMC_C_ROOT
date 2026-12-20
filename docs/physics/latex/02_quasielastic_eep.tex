@@ -1,6 +1,7 @@
 % docs/physics/latex/02_quasielastic_eep.tex - SIMC++ physics note 02: D(e,e'p) and A(e,e'p) quasi-elastic knock-out.
 % Standalone PDF docs/physics/pdf/SIMCpp_Physics_02_quasielastic_eep.pdf (copied to src/physics/proton/ and
-% src/physics/nuclear/); a chapter of the book SIMC++ Physics Reference. Rules: docs/physics/README.md.
+% src/physics/nuclear/); a chapter of the book SIMC++ Physics Reference. Rules: docs/physics/README.md,
+% docs/common/STYLE_GUIDE.md.
 \documentclass{simcnote}
 \simccommon
 \begin{document}
@@ -12,19 +13,46 @@
 cross section is the product of an off-shell electron--proton cross section (de Forest's $\sigma_{cc1}$ or
 $\sigma_{cc2}$) and a spectral function $S(E_m,P_m)$ that also carries the nuclear transparency as a constant factor.
 For deuterium the missing energy is fixed and the proton energy is solved from the kinematics, with a jacobian; for
-$A\ge3$ both final energies are generated. Notation, glossary and common physics: note 00.}
+$A\ge3$ both final energies are generated. Note 00 gives the notation, the glossary and the physics common to all
+reactions.}
 \simcnotetoc
+
+\begin{simcsources}
+\simcsourcesfortran
+\simcsourcesolder
+\simcsourcescpp
+\simcsourcesmodes
+\end{simcsources}
 
 % =====================================================================================================================
 \section{The reaction in SIMC++}\lbl{sec:reaction}
 
+\subsection{Terms used in this note}
+\input{frag_terms_eep}
+\begin{simctable}{footnotesize}{L{0.24\linewidth}L{0.72\linewidth}}
+\caption{Terms used in this note (one term per row; note 00 has the complete glossary).}\lbl{tab:terms}\\
+\toprule\rowcolor{simchead}\simcth{term} & \simcth{meaning}\\\midrule\endfirsthead
+\toprule\rowcolor{simchead}\simcth{term} & \simcth{meaning}\\\midrule\endhead
+\bottomrule\endlastfoot
+\simctermseeprows
+missing momentum $\vec P_m$ & $\vec p_p-\vec q$: in the impulse approximation, minus the momentum of the struck proton before the collision (\ceqr{eq:pm})\\
+missing energy $E_m$ & the energy needed to remove the proton from the nucleus; its definition at the vertex and in the reconstruction is given in \secr{sec:complete}\\
+residual system & the unobserved $A-1$ nucleons, of mass $M_\mathrm{rec}$ and kinetic energy $T_\mathrm{rec}$\\
+spectral function $S(E_m,P_m)$ & the probability density of finding a proton with missing momentum $P_m$ and missing energy $E_m$ in the nucleus; here it also carries the transparency\\
+transparency & the probability that the struck proton leaves the nucleus without interacting, a constant factor here\\
+theory file & a data file of momentum distributions per shell, read for deuterium and, by default, for $A\ge3$ (\secr{sec:theory})\\
+Benhar table & a tabulated spectral function of O.~Benhar, used for $A\ge3$ with the input \code{use\_benhar\_sf} = 1 (\secr{sec:benhar})\\
+summed generated energy $\Sigma$ & the range allowed by energy conservation for $E'$ (deuterium) or for $E'+E_p$ ($A\ge3$)\\
+\end{simctable}
+
 \subsection{Process and scope}
-The reaction is $e + A \to e' + p + (A-1)$ with the proton detected in coincidence with the electron. What is simulated:
-the impulse-approximation cross section with a proton spectral function and a constant transparency, and the event
-chain of note 00 (radiation on the three legs, energy loss, Coulomb correction of the electron for $Z>1$, both
-spectrometers). What is not: final-state interactions other than the constant attenuation, meson-exchange currents,
-neutron knock-out (the hadron is always a proton, with proton form factors), correlated two-nucleon emission beyond what
-the spectral function contains, and the Coulomb distortion of the proton.
+The reaction is $e + A \to e' + p + (A-1)$ with the proton detected in coincidence with the electron. SIMC++ simulates
+the impulse-approximation cross section with a proton spectral function and a constant transparency. It also simulates
+the event chain of note 00: radiation by the three tails, energy loss, the Coulomb correction of the electron for $Z>1$,
+and both spectrometers. It does not simulate final-state interactions other than the constant attenuation,
+meson-exchange currents, or the Coulomb distortion of the proton. It does not simulate neutron knock-out: the hadron is
+always a proton, with proton form factors. Correlated two-nucleon emission is included only as far as the spectral
+function contains it.
 
 \subsection{Components}
 \begin{simctable}{footnotesize}{L{0.15\linewidth}L{0.2\linewidth}L{0.17\linewidth}L{0.23\linewidth}L{0.25\linewidth}}
@@ -53,10 +81,11 @@ With no reaction flag the pipeline selects \code{deuterium\_eep} for $\mathrm{ni
 $\mathrm{nint}(A)\ge3$, both with the model \code{deforest}, whose flavour follows the input \code{deForest\_flag}
 (\ctabr{tab:defaults}). The set-up uses $M_h=M_N=M_p$, $M_A=M_d$ and $M_\mathrm{rec}=M_n$ for $A=2$, and for $A\ge3$
 $M_A$ = \code{targ\%mass\_amu}$\cdot u$ and $M_\mathrm{rec}$ = \code{targ\%mrec\_amu}$\cdot u$, replaced by $M_A-M_p$
-when the two differ by more than 100 MeV. After the theory file has been read, the deuterium case is re-decided as ``one
-momentum distribution and $E_\mathrm{Fermi}<1$ MeV''. The spectral function is chosen in the reaction's
-\code{init()} from the input (\code{use\_benhar\_sf}) and the target $A$ (\secr{sec:theory}, \secr{sec:benhar}).
-JSON overrides (\tabr{tab:json}): the model flavour, and the spectral-function type, file and transparency.
+when the two differ by more than 100 MeV. After reading the theory file, SIMC++ decides again whether the target is
+treated as deuterium: it is when the file holds one momentum distribution and $E_\mathrm{Fermi}<1$ MeV
+\fsrc{init.f:889}. The reaction chooses the spectral function when it is initialised, from the input
+\code{use\_benhar\_sf} and the target $A$ (\secr{sec:theory} and \secr{sec:benhar}). A JSON input can override the
+flavour of the model, and the type, file and transparency of the spectral function (\tabr{tab:json}).
 
 \begin{simctable}{footnotesize}{L{0.36\linewidth}L{0.3\linewidth}L{0.34\linewidth}}
 \caption{JSON keys of this reaction and its model (one key per row).}\lbl{tab:json}\\
@@ -77,9 +106,9 @@ JSON overrides (\tabr{tab:json}): the model flavour, and the spectral-function t
 \toprule\rowcolor{simchead}\simcth{\#} & \simcth{C++ call} & \simcth{what is specific to this reaction}\\\midrule\endhead
 \bottomrule\endlastfoot
 1 & \code{StandardBeam::generate} & nothing\\
-2 & \code{NuclearEep::generate} & both slope pairs; for $A\ge3$ the proton energy then the electron energy, for D the electron energy (\eqr{eq:genheavy})\\
-3 & \code{EepReactionBase::completeEv} & D: proton energy and jacobian (\eqr{eq:dquad}, \eqr{eq:djac}); $A\ge3$: $E_m$, $P_m$ (\eqr{eq:heavyem})\\
-4 & \code{SimcRadiator::radiate} & photon limits of \eqsr{eq:tail1}{eq:tail23}; $A\ge3$: vertex $E_m$, $P_m$ tested against their limits\\
+2 & \code{NuclearEep::generate} & draws the slopes of both arms. For $A\ge3$ it then draws the proton energy and the electron energy; for D only the electron energy (\eqr{eq:genheavy})\\
+3 & \code{EepReactionBase::completeEv} & for D, solves the proton energy and computes the jacobian (\eqr{eq:dquad}, \eqr{eq:djac}). For $A\ge3$, computes $E_m$ and $P_m$ (\eqr{eq:heavyem})\\
+4 & \code{SimcRadiator::radiate} & photon limits of \eqsr{eq:tail1}{eq:tail23}. For $A\ge3$ the vertex $E_m$ and $P_m$ are tested against their limits\\
 5 & \code{MonteCarlo::run} & nothing\\
 6 & \code{EepReactionBase::completeRecon} & $E_m^\mathrm{rec}$ with the residual kinetic energy (\eqr{eq:recem})\\
 7 & \code{NuclearEep::spectralWeight}, \code{assembleWeight} & $S$ from the spectral function, $\sigma$ from \code{deforest}\\
@@ -99,8 +128,8 @@ electron energy $E'$ & flat & flat, drawn after $E_p$\\
 missing energy $E_m$ & fixed (\eqr{eq:dem}) & derived (\eqr{eq:heavyem})\\
 missing momentum $P_m$ & derived & derived\\
 \end{simctable}
-For $A\ge3$ the proton energy is drawn in the part of its range compatible with the summed-energy limits, then the
-electron energy in the range left by that proton ($\Sigma$ the limits of $E'+E_p$, \eqr{eq:sumegen}):
+For $A\ge3$ the reaction first draws the proton energy, in the part of its range that is compatible with the limits
+$\Sigma$ of $E'+E_p$ (\eqr{eq:sumegen}). It then draws the electron energy in the range left by that proton:
 \begin{feqa}{reactions/NuclearEep.cpp: NuclearEep::generate}{event.f:289-316}
 E_p^\mathrm{lo} &= \max\bigl(E^\mathrm{gen}_{p,\mathrm{min}},\ \Sigma_\mathrm{min}-E'^\mathrm{gen}_\mathrm{max}\bigr),\qquad
 E_p^\mathrm{hi} = \min\bigl(E^\mathrm{gen}_{p,\mathrm{max}},\ \Sigma_\mathrm{max}-E'^\mathrm{gen}_\mathrm{min}\bigr),\nonumber\\
@@ -130,8 +159,8 @@ A\ge3:\quad & 0\le P_m\le\max_i\max(|P^\mathrm{th}_{i,\mathrm{min}}|,|P^\mathrm{
 \end{feqa}
 where the superscripts (min), (max) denote the vertex limits; with Benhar tables $E_\mathrm{Fermi}=0$.
 
-\paragraph{Missing-energy edge ($A\ge3$).} The input window of $E_m^\mathrm{rec}$ (\code{cuts\%Em\%min/max}) is
-widened by the total slop $s_{E_m}$, the sum of the beam, electron and proton contributions:
+\paragraph{Missing-energy edge ($A\ge3$).} The inputs \code{cuts\%Em\%min} and \code{cuts\%Em\%max} give a window of
+$E_m^\mathrm{rec}$. It is widened by the total slop $s_{E_m}$, the sum of the beam, electron and proton contributions:
 \begin{feqa}{setup/SetupLimits.cpp: BuildLimits}{init.f:285-302}
 s_\mathrm{beam} &= \tfrac12\Delta E_b + (\Delta E_1^\mathrm{max}-\Delta E_1^\mathrm{min}),\qquad
 s_e = \tfrac{\mathrm{slop}^\delta_e}{100}P_e^0 + (\Delta E_2^\mathrm{max}-\Delta E_2^\mathrm{min}),\nonumber\\
@@ -141,9 +170,9 @@ s_{E_m} &= s_\mathrm{beam}+s_e+s_p+d_E,\qquad
 [E_{m,\mathrm{min}}^\mathrm{edge},E_{m,\mathrm{max}}^\mathrm{edge}] = \bigl[\max(0,\ E^\mathrm{cut}_{m,\mathrm{min}}-s_{E_m}),\ E^\mathrm{cut}_{m,\mathrm{max}}+s_{E_m}\bigr],
 \lbl{eq:emedge}
 \end{feqa}
-($\mathrm{slop}^\delta$ the spectrometer slop in $\delta$; the Coulomb terms are 0 because $V_C$ is the same for every
-event). When the input minimum equals the maximum the window is opened to $\pm10^6$ MeV. For deuterium the missing-energy
-edge is open ($\pm10^{10}$ MeV).
+Here $\mathrm{slop}^\delta$ is the spectrometer slop in $\delta$. The Coulomb terms are 0 because $V_C$ is the same for
+every event. When the input minimum equals the maximum, the window is opened to $\pm10^6$ MeV. For deuterium the
+missing-energy edge is open: $\pm10^{10}$ MeV.
 
 \paragraph{Photon limit.}
 \begin{feqa}{setup/SetupLimits.cpp: BuildLimits}{init.f:411-430}
@@ -154,7 +183,8 @@ A\ge3:\quad E_\gamma^\mathrm{tot,max} &\leftarrow \min\bigl(E_\gamma^\mathrm{tot
 E_m^{(\mathrm{max})}\leftarrow\min\bigl(E_m^{(\mathrm{max})},\ E^\mathrm{edge}_{m,\mathrm{max}}\bigr),
 \lbl{eq:egammatot}
 \end{feqa}
-(0 without radiation; \code{Egamma\_gen\_max} when set); every enabled tail has $E^\mathrm{max}_{\gamma i}=E^\mathrm{tot,max}_\gamma$.
+$E_\gamma^\mathrm{tot,max}$ is 0 without radiation, and the input \code{Egamma\_gen\_max} replaces it when that input
+is set. Every enabled tail has $E^\mathrm{max}_{\gamma i}=E^\mathrm{tot,max}_\gamma$.
 
 \paragraph{Summed generated energy.} $\Sigma$ limits $E'$ for D and $E'+E_p$ for $A\ge3$:
 \begin{feqa}{setup/SetupLimits.cpp: BuildLimits}{init.f:442-469}
@@ -221,10 +251,10 @@ P_m = P_\mathrm{miss},\qquad M^*_\mathrm{rec} = \sqrt{E_\mathrm{miss}^2-P_m^2},\
 T_\mathrm{rec} = \sqrt{M^{*2}_\mathrm{rec}+P_m^2}-M^*_\mathrm{rec},
 \lbl{eq:heavyem}
 \end{feq}
-i.e.\ $E_m$ is defined through the invariant mass $M^*_\mathrm{rec}$ of the unobserved system. When
-$E_\mathrm{miss}^2<P_m^2$ the Fortran produces NaN (which then passes the vertex tests); the default mode of SIMC++ fails
-the try. The vertex $P_{m,\perp}$ is computed by the Fortran before $P_m$ is assigned, i.e.\ with the previous try's
-value; the default mode uses the current value (no output depends on it).
+so $E_m$ is defined through the invariant mass $M^*_\mathrm{rec}$ of the unobserved system. When
+$E_\mathrm{miss}^2<P_m^2$ the Fortran produces NaN, which then passes the vertex tests. The compat mode keeps this; the
+default mode makes the try fail. The Fortran computes the vertex $P_{m,\perp}$ before it assigns $P_m$, so it uses the
+value of the previous try. The default mode uses the current value. No output depends on it.
 
 \subsection{Reconstruction}
 The reconstruction uses the nominal residual mass and the recoil kinetic energy:
@@ -265,22 +295,28 @@ J^{A} = \bigl(1+x_e'^2+y_e'^2\bigr)^{-3/2}\bigl(1+x_p'^2+y_p'^2\bigr)^{-3/2}.
 % =====================================================================================================================
 \section{Cross-section model}\lbl{sec:xsec}
 \subsection{What the reaction requires from a model and a spectral function}
-\code{EepReactionBase::completeMain} asks the reaction's \code{ISpectralFunction} for $S$ (\code{weight(vertex)}, from
-the vertex $E_m$ and $P_m$) and the run's \code{IPhysicsModel} for $\sigma$ (\code{sigcc(vertex)}), then forms
+\code{EepReactionBase::completeMain} asks the spectral function of the reaction (interface
+\code{ISpectralFunction}, method \code{weight}) for $S$ at the vertex $E_m$ and $P_m$. It asks the physics model of the
+run (interface \code{IPhysicsModel}, method \code{sigcc}) for $\sigma$ at the vertex. It then forms
 \begin{feq}{reactions/EventChain.cpp: assembleWeight}{event.f:1536-1538, 1561-1562}
 w = S\cdot J\cdot w_\mathrm{gen}\cdot\sigma\cdot\bigl(1+V_C/E_b\bigr)^2\quad(\text{Coulomb factor with \code{using\_Coulomb}; }V_C=0\text{ for D}).
 \lbl{eq:weight}
 \end{feq}
-The code factorises $\mathrm{d}^6\sigma = K\,S\,\sigma_{ep}$: the model returns $\mathrm{d}^6\sigma/S = K\sigma_{ep}
-= E'P_p\sigma_\mathrm{Mott}\sum a_iW_i$, in $\mu$b\,MeV$^2$/sr$^2$ (code comment \fsrc{physics\_proton.f:51-62}). A
-spectral function must return a density per proton momentum in MeV$^{-3}$ for D (the jacobian $J_E$ is dimensionless)
-and per momentum and missing energy in MeV$^{-4}$ for $A\ge3$; $w$ is then in $\mu$b/(MeV\,sr$^2$) for D and
-$\mu$b/(MeV$^2$\,sr$^2$) for $A\ge3$, the units of $V_\mathrm{gen}^{-1}$ (\eqr{eq:genvol}). Any model or spectral function
-with these units can replace the built-in ones.
+The code factorises the six-fold cross section as $\mathrm{d}^6\sigma = K\,S\,\sigma_{ep}$, with the kinematic
+factor $K=E_pP_p$ of the outgoing proton. The model returns $\mathrm{d}^6\sigma/S = K\sigma_{ep}
+= E_pP_p\,\sigma_\mathrm{Mott}\sum a_iW_i$, in $\mu$b\,MeV$^2$/sr$^2$. A code comment states this. It also explains
+that the factors of $E_p$ and $\bar E$ in the $W_i$ combine with $K$ into the overall factor $P_p/\bar E$ of
+\eqr{eq:deforest}
+\fsrc{physics\_proton.f:51-62}. For D a spectral function must return a density per unit proton momentum
+in MeV$^{-3}$, since the jacobian $J_E$ is dimensionless. For $A\ge3$ it must return a density per unit momentum and
+missing energy in MeV$^{-4}$. The weight $w$ is then in $\mu$b/(MeV\,sr$^2$) for D and in $\mu$b/(MeV$^2$\,sr$^2$) for
+$A\ge3$, the units of $V_\mathrm{gen}^{-1}$ (\eqr{eq:genvol}). Any model or spectral function with these units can
+replace the built-in ones.
 
 \subsection{The model \code{deforest}: de Forest off-shell cross sections}\lbl{sec:deforest}
-The flavour is set by \code{deForest\_flag} (0: $\sigma_{cc1}$, 1: $\sigma_{cc2}$, $-1$: $\sigma_{cc1}$ on shell; other
-values are refused) or by the registered names of \tabr{tab:components}. The literature reference is de Forest
+The input \code{deForest\_flag} sets the flavour: 0 gives $\sigma_{cc1}$, 1 gives $\sigma_{cc2}$, and $-1$ gives
+$\sigma_{cc1}$ on shell. SIMC++ refuses other values. The registered names of \tabr{tab:components} fix the flavour
+too. The literature reference is de Forest
 \citer{deforest}, whose names $\sigma_{cc1}$, $\sigma_{cc2}$ the code uses without citing the paper. The code writes the
 four-vector products with the metric $(+,-,-,-)$ and puts them into de Forest's formulas (metric $(-,+,+,+)$) with
 reversed signs. The off-shell kinematics ($q^2\equiv|\vec q|^2$, $q_\mu^2=-Q^2$):
@@ -368,9 +404,9 @@ A\ge3:\quad S &= \sum_i n_i\,\rho_i(P_m)\,\frac{1}{\pi I_i}\,\frac{\Gamma_i/2}{(
 \end{feqa}
 ($\rho_i=0$ outside $0\le r\le n$). The files tabulate $\rho_i$ from $-490$ to $+490$ MeV/$c$ in steps of 10 MeV/$c$; only
 $P_m\ge0$ is used. Summing $\rho_i\,4\pi p^2\Delta p$ over the positive half of each block reproduces $N_i$ to 2.5\,\%
-or better (our check of the files: 0.9957 for \code{h2.theory}; 0.9632 and 0.9718 for the two shells of
-\code{c12.theory}, whose $N_i$ are 0.960 and 0.972), so $\rho_i/N_i$ is a density normalised to about 1 in the tabulated
-range and $S$ integrates to $\eta\sum_in_i$, the number of protons times the absorption factor.
+or better. A check of the files for this note gives 0.9957 for \code{h2.theory}, and 0.9632 and 0.9718 for the two
+shells of \code{c12.theory}, whose $N_i$ are 0.960 and 0.972. Therefore $\rho_i/N_i$ is a density normalised to about 1
+in the tabulated range, and $S$ integrates to $\eta\sum_in_i$, the number of protons times the absorption factor.
 
 \begin{simctable}{footnotesize}{L{0.2\linewidth}L{0.1\linewidth}L{0.12\linewidth}L{0.15\linewidth}L{0.15\linewidth}L{0.14\linewidth}L{0.14\linewidth}}
 \caption{Shells of the theory files (one shell per row).}\lbl{tab:theory}\\
@@ -463,11 +499,11 @@ E_{\gamma3} &\in\bigl[\max(E_p-E_{h,\mathrm{max}},\ E^\mathrm{edge}_{m,\mathrm{m
 &\qquad\quad E^\mathrm{tot,max}_\gamma-E_{\gamma1}-E_{\gamma2})\bigr],
 \lbl{eq:tail23}
 \end{feqa}
-each widened by $d_E$ (the tail-2 lower missing-energy bound only when one tail is chosen or the proton does not
-radiate); for deuterium the missing-energy edge is open and these terms are void. When all tails radiate at once
-(\code{rad\_flag} 3), the deuterium tail-1 lower limit keeps the value of an earlier event. After a tail-1 photon the
-event is recomputed at the lower beam energy (D: new proton energy and jacobian; $A\ge3$: new $E_m$, $P_m$, tested
-against the vertex limits). The soft and hard factors use elastic electron--proton kinematics (\ceqr{eq:bremkin}): for a
+Each limit is widened by $d_E$. The lower missing-energy bound of tail 2 applies only when one tail is chosen per event
+or when the proton does not radiate. For deuterium the missing-energy edge is open, and these terms have no effect.
+When all tails radiate at once (\code{rad\_flag} 3), the deuterium tail-1 lower limit keeps the value of an earlier
+event. After a tail-1 photon the event is recomputed at the lower beam energy. For D this gives a new proton energy and
+jacobian; for $A\ge3$ new values of $E_m$ and $P_m$, which are tested against the vertex limits. The soft and hard factors use elastic electron--proton kinematics (\ceqr{eq:bremkin}): for a
 quasi-elastic event $E'$ is below the elastic value and the angle rebuilt there is not the event's angle.
 
 The proton loses energy and scatters as in \csecr{sec:eloss} with $M_h=M_p$; the Coulomb correction applies to the
@@ -535,18 +571,19 @@ $E_\mathrm{miss}$ and $P_\mathrm{miss}$, \code{corrsing} is the hydrogen-elastic
 \code{fortran\_diff\_D033\_F7\_heavy\_mrec\_guard} & fortran\_diff & the NaN guard of \eqr{eq:heavyem}\\
 \code{fortran\_diff\_D014\_deforest\_cos\_phi\_warning} & fortran\_diff & the $\cos\phi$ warning\\
 \end{simctable}
-Statistical comparisons with the Fortran (seed 4242, $2\times10^5$ events per run; validation ledger,
-\code{project\_control/VALIDATION\_LEDGER.md}, entry of 2026-10-05; FORTRAN\_DIFFERENCES.md \S8): every run passes in
-both modes (D, C-12, Fe-56, Au-197, He-4 with the C-12 spectral function, Fe-56 with the Benhar table), with at most 4
-failed comparisons of 230. The default-mode \code{wtcontr} is lower by 0.5 to 2.8\,\% because of the corrected hadron
-$\delta$ cut of \code{pass\_cuts}, the same shift as measured on the Fortran trees.
+The statistical comparisons with the Fortran use seed 4242 and $2\times10^5$ events per run. Their results of
+5 October 2026 are listed in FORTRAN\_DIFFERENCES.md \S8.\footnote{They are also recorded in the validation ledger of
+the project, \texttt{project\_control/VALIDATION\_LEDGER.md}, entry of 2026-10-05.} Every run passes in both modes:
+D, C-12, Fe-56, Au-197, He-4 with the C-12 spectral function, and Fe-56 with the Benhar table. No run fails more than 4
+of its comparisons, of which there are about 230 per run. In the default mode \code{wtcontr} is lower by 0.5 to 2.8\,\% because the hadron $\delta$ cut
+of \code{pass\_cuts} is corrected; the Fortran trees show the same shift when the corrected cut is applied to them.
 
 % =====================================================================================================================
-\section{Fortran origin and Fortran findings}\lbl{sec:origin}
+\section{Fortran origin and differences from the Fortran}\lbl{sec:origin}
 \begin{simctable}{footnotesize}{L{0.42\linewidth}L{0.58\linewidth}}
-\caption{Fortran routine $\to$ C++ function (one routine per row; the common routines are in \ctabr{tab:map}).}\lbl{tab:map}\\
-\toprule\rowcolor{simchead}\simcth{Fortran (upstream 59ccdf6)} & \simcth{C++ (src/...)}\\\midrule\endfirsthead
-\toprule\rowcolor{simchead}\simcth{Fortran (upstream 59ccdf6)} & \simcth{C++ (src/...)}\\\midrule\endhead
+\caption{The Fortran routines of D(e,e\pr p) and A(e,e\pr p) and the C++ functions that translate them (one routine per row; the common routines are in \ctabr{tab:map}).}\lbl{tab:map}\\
+\toprule\rowcolor{simchead}\simcth{Fortran routine (\simcF)} & \simcth{C++ function (src/...)}\\\midrule\endfirsthead
+\toprule\rowcolor{simchead}\simcth{Fortran routine (\simcF)} & \simcth{C++ function (src/...)}\\\midrule\endhead
 \bottomrule\endlastfoot
 dbase.f:220-226 (reaction flags) & \csrc{core/RunSetup.cpp: DeriveReactionFlags}\\
 dbase.f:272-300, 446-452 (masses) & \csrc{setup/SetupReaction.cpp: BuildReactionAndKinematics}\\
@@ -566,24 +603,26 @@ physics\_proton.f (call of deForest) & \csrc{physics/proton/ProtonModels.cpp: De
 radc.f:229-308, 351-363 & \csrc{radiation/Radc.cpp: generateRad}\\
 \end{simctable}
 
-\begin{simcfindings}{footnotesize}{L{0.2\linewidth}L{0.48\linewidth}L{0.32\linewidth}}
-\caption{Fortran findings that touch D/A(e,e\pr p) (one finding per row; the common ones are in \ctabr{tab:findings}).}\lbl{tab:findings}\\
-\toprule\rowcolor{simchead}\simcth{id} & \simcth{Fortran behaviour} & \simcth{default / compat}\\\midrule\endfirsthead
-\toprule\rowcolor{simchead}\simcth{id} & \simcth{Fortran behaviour} & \simcth{default / compat}\\\midrule\endhead
+\begin{simcfindings}{footnotesize}{L{0.4\linewidth}L{0.17\linewidth}L{0.17\linewidth}L{0.2\linewidth}}
+\caption{Differences from the Fortran that concern D(e,e\pr p) and A(e,e\pr p) (one point per row; the common ones are
+in \ctabr{tab:findings}). ``As the Fortran'' means that the mode does what \simcF{} does. The last column is the
+identifier of the point in FORTRAN\_DIFFERENCES.md.}\lbl{tab:findings}\\
+\toprule\rowcolor{simchead}\simcth{Fortran behaviour} & \simcth{default mode} & \simcth{compat mode} & \simcth{identifier}\\\midrule\endfirsthead
+\toprule\rowcolor{simchead}\simcth{Fortran behaviour} & \simcth{default mode} & \simcth{compat mode} & \simcth{identifier}\\\midrule\endhead
 \bottomrule\endlastfoot
-\finding{D-033 F3} & Benhar weight divided by the event's $P_m^2$ and fixed widths & node widths / Fortran\\
-\finding{D-033 F5} & vertex $P_{m,\perp}$ from the previous try's $P_m$ & current $P_m$ / Fortran\\
-\finding{D-033 F6} & last-node lookup uses the previous call & last interval / Fortran\\
-\finding{D-033 F7} & NaN $M^*_\mathrm{rec}$ accepted & try fails / Fortran\\
-\finding{D-014} & $\cos\phi$ warning never printed & printed / not printed\\
-\finding{D-033 F4} & no proton solid-angle jacobian for D & kept in both (open question)\\
-\finding{D-033 F1} & other $A$ silently use the C-12 spectral function & kept, with a warning; JSON can name a file\\
-\finding{D-019 Egamma\_min(1)} & stale deuterium tail-1 lower limit with \code{rad\_flag} 3 & kept in both\\
-\finding{D-033 F8/F9} & Benhar: $E_\mathrm{Fermi}=0$, $P_m$ limit 790 MeV/$c$ & kept in both\\
-\finding{D-033 F12} & two-root warning only in the first 5000 tries & kept in both\\
-\finding{D-033 doing\_deuterium} & the deuterium case re-decided from the theory file & kept in both\\
-\finding{D-033 F6 logsf} & a linear interpolation stored in a variable called \code{logsf} & kept in both\\
-\finding{D-033 F8 krel} & \code{krel} never set for (e,e\pr p) & not an output\\
+the Benhar weight divides by the $P_m^2$ of the event and by fixed bin widths (\eqr{eq:benhar}) & each node divided by its own bin volume (\eqr{eq:benharcorr}) & as the Fortran & \finding{D-033 F3}\\
+the vertex $P_{m,\perp}$ uses the $P_m$ of the previous try & current $P_m$ & as the Fortran & \finding{D-033 F5}\\
+an $E_m$ exactly on the last node of a Benhar table reuses the interpolation of the previous call & last interval & as the Fortran & \finding{D-033 F6}\\
+a NaN $M^*_\mathrm{rec}$ (when $E_\mathrm{miss}^2<P_m^2$) passes the vertex tests & the try fails & as the Fortran & \finding{D-033 F7}\\
+the warning on $|\cos\phi|>1$ in \code{deForest} is never printed & printed & not printed, as the Fortran & \finding{D-014}\\
+no solid-angle jacobian for the proton in D(e,e\pr p) & as the Fortran; open question & as the Fortran & \finding{D-033 F4}\\
+a target $A$ without its own spectral function silently uses the C-12 one & as the Fortran, with a warning; a JSON input can name another file & as the Fortran, with a warning & \finding{D-033 F1}\\
+with \code{rad\_flag} 3 the deuterium tail-1 lower photon limit keeps the value of an earlier event & as the Fortran & as the Fortran & \finding{D-019 Egamma\_min(1)}\\
+with Benhar tables $E_\mathrm{Fermi}=0$ and the vertex $P_m$ limit is 790 MeV/$c$ for every table & as the Fortran & as the Fortran & \finding{D-033 F8/F9}\\
+the warning on a second root of \eqr{eq:dquad} is printed only during the first 5000 tries & as the Fortran & as the Fortran & \finding{D-033 F12}\\
+the deuterium case is decided again from the contents of the theory file & as the Fortran & as the Fortran & \finding{D-033 doing\_deuterium}\\
+a linear interpolation is stored in a variable called \code{logsf} & as the Fortran & as the Fortran & \finding{D-033 F6 logsf}\\
+the variable \code{krel} is never set for (e,e\pr p); it is not an output & as the Fortran & as the Fortran & \finding{D-033 F8 krel}\\
 \end{simcfindings}
 
 \begin{simcrefs}
