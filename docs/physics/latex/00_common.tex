@@ -1,43 +1,50 @@
 % docs/physics/latex/00_common.tex - SIMC++ physics note 00: the elements common to every reaction.
 % Standalone PDF docs/physics/pdf/SIMCpp_Physics_00_common.pdf; Part I of the book SIMC++ Physics Reference.
-% Rules of the notes: docs/physics/README.md and the header of simcnote.cls. Every display is feq/feqa with the C++
-% function first and its Fortran origin (simc_gfortran upstream 59ccdf6) second. Labels: \lbl (prefix N00-); the
-% reaction notes refer to them with \ceqr, \csecr, \ctabr.
+% Rules of the notes: docs/physics/README.md, docs/common/STYLE_GUIDE.md and the header of simcnote.cls. Every display
+% is feq/feqa with the C++ function first and its Fortran origin (SIMC October 2026, see the Sources box) second.
+% Labels: \lbl (prefix N00-); the reaction notes refer to them with \ceqr, \csecr, \ctabr.
 \documentclass{simcnote}
 \begin{document}
 \simcnotemeta{00}{Common elements}{Common elements of the SIMC++ physics}%
   {The plug-in architecture, the event chain, notation and glossary, frames, kinematics, generation and weighting,
    target effects, the Coulomb correction, radiative corrections and the common cross-section ingredients}
 \simcnotemaketitle
-\simcabstract{What every reaction of SIMC++ shares. The first part describes how a reaction is built in SIMC++: the
-stage interfaces and plug-ins, how the pipeline chooses them and how a JSON input overrides the choice, and the order
-in which one event passes through them. The second part defines the notation and the terms used in all the notes, and
-gives the physics common to all reactions: frames and kinematic variables, the generation limits and the event weight,
-the effects of the target, the Coulomb correction, the radiative corrections, and the Mott cross section and proton
-form factors used by several cross-section models. The reaction notes refer to this note instead of repeating it.}
+\simcabstract{What every reaction of SIMC++ shares. The first part describes how SIMC++ builds a reaction from
+exchangeable software components (plug-ins), how it chooses them from the input, how a JSON input overrides the
+choice, and the order in which one event passes through them. The second part defines the notation and the terms used
+in all the notes. It then gives the physics common to all reactions: frames and kinematic variables, the generation
+limits and the event weight, the effects of the target, the Coulomb correction, the radiative corrections, and the
+Mott cross section and proton form factors used by several cross-section models. The reaction notes refer to this note
+instead of repeating it.}
 \simcnotetoc
+
+\begin{simcsources}
+\simcsourcesfortran
+\simcsourcescpp
+\simcsourcesmodes
+\end{simcsources}
 
 % =====================================================================================================================
 \section{How to read the physics notes}\lbl{sec:reading}
 
-\paragraph{One note per reaction.} Each reaction note describes one reaction as SIMC++ builds it: the reaction
-plug-in and the physics-model plug-in, how they are selected, and then every formula they evaluate. The sections of a
+\paragraph{One note per reaction.} Each reaction note describes one reaction as SIMC++ builds it. It names the
+component that generates the events of the reaction (the reaction plug-in) and the component that computes its cross
+section (the physics-model plug-in, \secr{sec:arch}), says how they are selected, and then gives every formula they
+evaluate. The sections of a
 reaction note are always the same: (1) the reaction in SIMC++, (2) kinematics, generated variables and generation
 volume, (3) completing the event, (4) jacobians, (5) cross-section model, (6) radiation, energy loss and decays,
 (7) inputs and outputs, (8) validation in SIMC++, (9) Fortran origin and Fortran findings. The notes are also bound as
 the book \emph{SIMC++ Physics Reference}, and each reaction note is copied into the source folders of its plug-ins.
 
-\paragraph{Citations.} Under each displayed equation two citations are printed: first the C++ function that computes
-it (\csrc{File.cpp: Function}, path relative to \texttt{src/} unless stated), second the Fortran lines it was translated
-from (\fsrc{file.f:lines} of SIMC, \texttt{simc\_gfortran} upstream commit \texttt{59ccdf6}). The Fortran is the
-specification: SIMC++ evaluates the same formula, with the same constants and the same order of operations. Where the
-code differs from the literature it cites, contains an approximation or a hard-coded number, the text says so.
+\paragraph{Citations.} Under each displayed equation two citations are printed. The first is the C++ function that
+computes it (\csrc{File.cpp: Function}, path relative to \texttt{src/} unless stated). The second is the Fortran lines it
+was translated from (\fsrc{file.f:lines} of \simcF, see the box \emph{Sources and versions}). The Fortran is the
+specification: SIMC++ evaluates the same formula, with the same constants and the same order of operations. The text
+says so where the code differs from the literature it cites, makes an approximation or uses a hard-coded number.
 
-\paragraph{Two modes.} By default SIMC++ corrects the clear bugs of the Fortran; the run option
-\code{-{}-fortran-compat} restores the Fortran behaviour exactly. Every place where the two differ, or where an odd
-Fortran behaviour is kept, is an entry of \code{docs/translation/markdown/FORTRAN\_DIFFERENCES.md}. The text of the
-notes describes such places in words; their identifiers appear only in the findings table of the last section of each
-note.
+\paragraph{Two modes.} The default mode and the compat mode are defined in the box \emph{Sources and versions}. The
+text of the notes describes in words each place where they differ. The table ``Differences from the Fortran'' at the end
+of each note lists these places once more, with their identifiers in the list of differences.
 
 \paragraph{Units.} The internal SIMC units are used throughout (\tabr{tab:units}). The reaction notes state the units of
 each cross section.
@@ -65,12 +72,14 @@ tree column $Q^2$ & (GeV/$c$)$^2$ & converted when written\\
 \section{The SIMC++ plug-in architecture}\lbl{sec:arch}
 
 \subsection{Stages and plug-ins}\lbl{sec:stages}
-SIMC++ builds a run from \emph{stages}. Each stage is a C++ interface (\texttt{include/simc/stages/}); each
-implementation is a \emph{plug-in} registered under a name with the macro \code{SIMC\_REGISTER(Interface, "name", Class)}
-in its \texttt{.cpp} file. A stage is created by name from the registry, then \code{configure(json, params)} reads its
-JSON configuration and the input parameters, and \code{init(StageContext)} builds its tables and takes its
-collaborators (the run set-up, the target, the radiator, the physics model). \tabr{tab:plugins} lists the plug-ins that
-the physics notes refer to.
+SIMC++ builds a run from \emph{stages}. A stage is one task of the simulation: the random-number source, the
+beam, the target, the reaction, the cross-section model, the radiative corrections, a spectrometer, or an output
+writer (called a \emph{sink}). Each stage is defined by a C++ interface (\texttt{include/simc/stages/}). Each
+implementation of a stage is a \emph{plug-in}: a class registered under a name with the macro
+\code{SIMC\_REGISTER(Interface, "name", Class)} in its \texttt{.cpp} file. SIMC++ creates a plug-in by its name. The
+plug-in then reads its JSON configuration and the input parameters (method \code{configure}). Finally it builds its
+tables and receives the other stages it works with, such as the target or the physics model (method \code{init}).
+\tabr{tab:plugins} lists the plug-ins that the physics notes refer to.
 
 \begin{simctable}{footnotesize}{L{0.18\linewidth}L{0.17\linewidth}L{0.25\linewidth}L{0.4\linewidth}}
 \caption{Stage interfaces and the built-in plug-ins used by the notes (one plug-in per row).}\lbl{tab:plugins}\\
@@ -119,11 +128,17 @@ the physics notes refer to.
 \end{simctable}
 
 \subsection{How the pipeline selects the plug-ins}\lbl{sec:pipeline}
-\code{PipelineConfig::Defaults} (driver/Pipeline.cpp) reproduces the choice of the Fortran from the input flags; the
-first matching row of \tabr{tab:defaults} wins. The spectrometer plug-ins follow the arm codes \code{electron\_arm},
-\code{hadron\_arm}; the random source is \code{mt64}, the target \code{hallc\_cryo}, the beam \code{standard}, the
-radiator \code{simc\_rad}, and the sinks are \code{root\_tree} (when \code{Nntu} $>0$), \code{run\_summary},
-\code{gen\_hist} and \code{fortran\_hist}.
+The \emph{pipeline} is the ordered set of stages of a run. Without a JSON override, the function
+\code{PipelineConfig::Defaults} (driver/Pipeline.cpp) chooses the plug-ins as the Fortran chooses its code branches.
+The reaction and the physics model follow from the \emph{reaction flags}, the input switches \code{doing\_pion},
+\code{doing\_kaon}, \code{doing\_delta}, \code{doing\_semi}, \code{doing\_rho}, \code{doing\_nuc\_elast} and
+\code{doing\_phsp}, and from the target mass number $A$. The first matching row of \tabr{tab:defaults} wins. An
+\emph{arm} is one of the two spectrometers of the experiment: the electron arm detects the scattered electron, the
+hadron arm the hadron. The inputs \code{electron\_arm} and \code{hadron\_arm} give the spectrometer of each arm as a
+code (1 HMS, 2 SOS, 3 HRS-R, 4 HRS-L, 5 SHMS, 7 and 8 calorimeter), and the spectrometer plug-ins follow these codes. The
+other stages are fixed: the random source \code{mt64}, the target \code{hallc\_cryo}, the beam \code{standard} and the
+radiator \code{simc\_rad}. The sinks are \code{root\_tree} (when the input \code{Nntu} is positive),
+\code{run\_summary}, \code{gen\_hist} and \code{fortran\_hist}.
 
 \begin{simctable}{footnotesize}{L{0.36\linewidth}L{0.2\linewidth}L{0.17\linewidth}L{0.2\linewidth}}
 \caption{Default reaction and physics model (\code{PipelineConfig::Defaults}; one rule per row; the reaction flags are
@@ -131,7 +146,7 @@ derived from the inputs by \code{DeriveReactionFlags}, core/RunSetup.cpp).}\lbl{
 \toprule\rowcolor{simchead}\simcth{condition} & \simcth{reaction} & \simcth{physics model} & \simcth{note}\\\midrule\endfirsthead
 \toprule\rowcolor{simchead}\simcth{condition} & \simcth{reaction} & \simcth{physics model} & \simcth{note}\\\midrule\endhead
 \bottomrule\endlastfoot
-\code{doing\_phsp} = 1 (runs only with nint($A$) = 1 and no other reaction flag) & \code{phase\_space} & \code{sigep} (not used, $\sigma=1$) & 09\\
+\code{doing\_phsp} = 1; SIMC++ accepts it only with nint($A$) = 1 and no other reaction flag & \code{phase\_space} & \code{sigep}, never called ($\sigma=1$) & 09\\
 no reaction flag, nint($A$) = 1 & \code{hydrogen\_elastic} & \code{sigep} & 01\\
 no reaction flag, nint($A$) = 2 & \code{deuterium\_eep} & \code{deforest} & 02\\
 no reaction flag, nint($A$) $\ge3$ & \code{nucleus\_eep} & \code{deforest} & 02\\
@@ -166,13 +181,15 @@ defaults, one stage per key (\tabr{tab:jsonkeys}). A stage is given as a name or
 \end{simctable}
 
 \subsection{What a reaction and a physics model implement}\lbl{sec:interfaces}
-A reaction plug-in implements \code{IReaction} (\tabr{tab:ireaction}); the (e,e\pr p) family shares the base class
-\code{reactions::EepReactionBase} (reactions/EepReactionBase.cpp), whose \code{completeEv}, \code{completeRecon},
-\code{completeMain} and \code{genVolume} contain the branches of all the (e,e\pr p)-type reactions, and the derived
-plug-ins implement \code{generate} and \code{spectralWeight}. A physics model implements \code{IPhysicsModel}
-(\tabr{tab:imodel}): it receives the completed vertex event and returns the cross section in the units the reaction
-expects. Replacing a model therefore needs no change of the reaction, as long as the new model keeps those units and
-the kinematic conventions of this note.
+A reaction plug-in implements the interface \code{IReaction} (\tabr{tab:ireaction}). Every built-in reaction
+derives from the base class \code{reactions::EepReactionBase} (reactions/EepReactionBase.cpp). Its methods
+\code{completeEv}, \code{completeRecon}, \code{completeMain} and \code{genVolume} contain the code branches of the
+(e,e\pr p)-type reactions: H(e,e\pr p), D(e,e\pr p), A(e,e\pr p), A(e,e\pr)A and the phase-space run. The plug-ins
+of these reactions implement only \code{generate} and \code{spectralWeight}. The meson reactions derive from
+\code{PionProduction}, which replaces some of these methods (notes 04 to 08). A physics model implements
+\code{IPhysicsModel} (\tabr{tab:imodel}). It receives the completed event at the vertex and returns the cross section
+in the units the reaction expects. A model can therefore be replaced without any change of the reaction, as long as the
+new model keeps those units and the kinematic conventions of this note.
 
 \begin{simctable}{footnotesize}{L{0.18\linewidth}L{0.27\linewidth}L{0.55\linewidth}}
 \caption{The methods of \code{IReaction} (include/simc/stages/IReaction.h; one method per row).}\lbl{tab:ireaction}\\
@@ -195,7 +212,7 @@ the kinematic conventions of this note.
 \toprule\rowcolor{simchead}\simcth{method} & \simcth{role}\\\midrule\endhead
 \bottomrule\endlastfoot
 \code{sigcc} & cross section at the vertex kinematics; enters the weight\\
-\code{sigccRecon} & cross section at the reconstructed kinematics (diagnostic; 1 where the Fortran does not compute it)\\
+\code{sigccRecon} & cross section at the reconstructed kinematics, kept as a diagnostic; 1 where the Fortran does not compute it\\
 \code{sigccMain} & vertex cross section for models that also write fields of the event (meson models)\\
 \code{beginEvent} & optional: event counter for warning messages\\
 \end{simctable}
@@ -204,23 +221,30 @@ the kinematic conventions of this note.
 \section{The event chain in SIMC++}\lbl{sec:chain}
 
 \subsection{Event records}\lbl{sec:records}
+SIMC++ keeps several copies of the kinematics of one event (\tabr{tab:records}). They differ by the radiated photons and
+by what the target and the spectrometers do to the particles. The radiative corrections (\secr{sec:radiation}) let three
+particles radiate, each along its own direction: the incoming electron (\emph{tail 1}), the scattered electron
+(\emph{tail 2}) and the outgoing hadron (\emph{tail 3}).
+
 \begin{simctable}{footnotesize}{L{0.18\linewidth}L{0.2\linewidth}L{0.56\linewidth}}
-\caption{The records of one event (struct \code{Event} / \code{MainEvent}; one record per row).}\lbl{tab:records}\\
+\caption{The records of one event (structs \code{Event} and \code{MainEvent}; one record per row).}\lbl{tab:records}\\
 \toprule\rowcolor{simchead}\simcth{record} & \simcth{symbol} & \simcth{content}\\\midrule\endfirsthead
 \toprule\rowcolor{simchead}\simcth{record} & \simcth{symbol} & \simcth{content}\\\midrule\endhead
 \bottomrule\endlastfoot
-\code{vertex} & no mark ($E'$, $\nu$, \ldots) & kinematics at the scattering vertex, used for the cross section and the spectral function: after the photon of tail 1, before those of tails 2 and 3\\
-\code{orig} & superscript ``orig'' & the particles leaving the vertex: the vertex event with the photons of tails 2 and 3 removed and with the beam energy before tail 1; equal to \code{vertex} without radiation\\
-\code{main.SP} & superscript ``SP'' & the particles at the spectrometer entrance: after energy loss, Coulomb deceleration and multiple scattering in the target and windows\\
-\code{main.FP} & -- & the focal-plane track of the spectrometer model\\
-\code{main.RECON} & -- & the target quantities reconstructed by the spectrometer model ($=$ SP when the arm has no model)\\
+\code{vertex} & no mark ($E'$, $\nu$, \ldots) & kinematics at the scattering vertex, used for the cross section and the spectral function. The photon of tail 1 has already been emitted; those of tails 2 and 3 not yet\\
+\code{orig} & superscript ``orig'' & the particles leaving the vertex: the vertex event with the energies of the photons of tails 2 and 3 subtracted, and with the beam energy before tail 1. Without radiation it equals \code{vertex}\\
+\code{main.SP} & superscript ``SP'' & the particles at the spectrometer entrance, after energy loss, Coulomb deceleration and multiple scattering in the target and the windows\\
+\code{main.FP} & -- & the track at the focal plane (the detector plane) given by the spectrometer model\\
+\code{main.RECON} & -- & the target quantities reconstructed by the spectrometer model. Equal to SP when the arm is not simulated by a model\\
 \code{recon} & superscript ``rec'' & the reconstructed event: momenta and angles from the reconstruction, corrected for the most probable energy loss, completed by \code{completeRecon}\\
 \end{simctable}
 
 \subsection{One try}\lbl{sec:onetry}
-\code{SimcRun::step} (driver/SimcRun.cpp) runs one try; \tabr{tab:chain} gives the order of the calls. A failed step
-ends the try, which still counts as tried. The order of the calls and of every random-number draw is the order of the
-Fortran, which makes an exact replay possible with the RANLUX source and \code{-{}-fortran-compat}.
+A \emph{try} is one attempt to produce an event: one pass through the chain of \tabr{tab:chain}, which
+\code{SimcRun::step} (driver/SimcRun.cpp) runs. A step can fail, for example when a particle misses the spectrometer.
+A failed step ends the try, and the try is still counted in the number of tries $N_\mathrm{tried}$ (\code{ntried}). A
+try that passes every step is a \emph{success}. The calls and the random-number draws come in the same order as in the
+Fortran. This is what lets the compat mode with the RANLUX source replay a Fortran run exactly.
 
 \begin{center}
 \begin{tikzpicture}[node distance=4.2mm and 3mm, every node/.style={simc/stage, text width=29mm, font=\sffamily\scriptsize}]
@@ -241,15 +265,15 @@ Fortran, which makes an exact replay possible with the RANLUX source and \code{-
 \toprule\rowcolor{simchead}\simcth{\#} & \simcth{C++ call} & \simcth{what happens} & \simcth{Fortran origin}\\\midrule\endfirsthead
 \toprule\rowcolor{simchead}\simcth{\#} & \simcth{C++ call} & \simcth{what happens} & \simcth{Fortran origin}\\\midrule\endhead
 \bottomrule\endlastfoot
-1 & \code{IBeam::generate} & beam spot and raster, vertex $z$ (\code{ITarget::generateZ}), beam energy loss, beam energy at the vertex (\eqr{eq:ein}) & \file{event.f:147}-212\\
+1 & \code{IBeam::generate} & beam spot and raster; vertex $z$, drawn by \code{ITarget::generateZ}; beam energy loss; beam energy at the vertex (\eqr{eq:ein}) & \file{event.f:147}-212\\
 2 & \code{IReaction::generate} & the reaction's generated variables (\secr{sec:generation} and the reaction note) & \file{event.f:217}-373\\
 3 & \code{IReaction::completeEv} & vertex kinematics, jacobian, traversals of the outgoing particles, \code{IRadiator::initEvent} & \file{event.f:432}-1054\\
 4 & \code{IRadiator::radiate} & photons of the tails and the \code{orig} event; a tail-1 photon calls \code{completeEv} again & \file{event.f:398}-414, \file{radc.f:120}-528\\
 5 & \code{MonteCarlo::run} & spectrometer-entrance quantities, \code{ISpectrometer::transport} of each arm, reconstruction, most-probable energy-loss correction & \file{simc.f:1320}-1862\\
 6 & \code{IReaction::completeRecon} & reconstructed kinematics & \file{event.f:1058}-1362\\
 7 & \code{IReaction::completeMain} & spectral-function weight, \code{IPhysicsModel::sigcc}, Coulomb factor, event weight & \file{event.f:1366}-1572\\
-8 & \code{PassCuts}, hard cuts & acceptance cuts on the reconstructed event (\secr{sec:glossary}) & \file{simc.f:236}-253\\
-9 & \code{IOutputSink::fill} & every try is offered to the sinks; the tree keeps the successes & \file{simc.f:255}-346\\
+8 & \code{PassCuts}, hard cuts & acceptance cuts on the reconstructed event (\code{pass\_cuts} and hard cuts in \tabr{tab:glossary}) & \file{simc.f:236}-253\\
+9 & \code{IOutputSink::fill} & every try is offered to the sinks (the output writers); the tree keeps only the successes & \file{simc.f:255}-346\\
 \end{simctable}
 
 % =====================================================================================================================
@@ -310,24 +334,26 @@ $w$ & event weight & per reaction & \code{main.weight}\\
 \toprule\rowcolor{simchead}\simcth{term} & \simcth{definition}\\\midrule\endhead
 \bottomrule\endlastfoot
 try & one pass through the event chain (\tabr{tab:chain}); counted in $N_\mathrm{tried}$ (\code{ntried}) whether or not it succeeds\\
-success & a try that passes every step: generation, radiation, both spectrometers, reconstruction, a positive spectral-function weight and, with hard cuts, the cuts. Successes are counted in $N_\mathrm{event}$ (\code{nevent}), written to the tree and fill the reconstructed histograms. A run stops after \code{ngen} successes (or $|\code{ngen}|$ tries if \code{ngen} $<0$)\\
+success & a try that passes every step: generation, radiation, both spectrometers, reconstruction, a positive spectral-function weight and, with hard cuts, the cuts. Successes are counted in $N_\mathrm{event}$ (\code{nevent}), written to the tree and fill the reconstructed histograms. A run stops after \code{ngen} successes when the input \code{ngen} is positive, and after $|\code{ngen}|$ tries when it is negative\\
 contributing event & a success that also passes \code{pass\_cuts}; only contributing events enter \code{wtcontr} and the resolution sums\\
-slope & $x'=\mathrm{d}x/\mathrm{d}z$ (\code{xptar}, vertical, $x$ down, the dispersive direction) and $y'=\mathrm{d}y/\mathrm{d}z$ (\code{yptar}, horizontal) of a track relative to the central ray of its arm, at the target\\
+slope & the direction of a track at the target, relative to the central ray of its arm: $x'=\mathrm{d}x/\mathrm{d}z$ (\code{xptar}) in the vertical, dispersive direction ($x$ down), and $y'=\mathrm{d}y/\mathrm{d}z$ (\code{yptar}) in the horizontal direction\\
 delta & $\delta = 100(P-P^0)/P^0$, in \%\\
 acceptance & the input limits \code{SPedge} of $\delta$, $y'$, $x'$ of each arm (slopes entered in mrad)\\
-slop & a margin added to a limit: the spectrometer slops (\code{slop\_param\_*}, the resolution of each arm's reconstruction, hard-coded per spectrometer), and the total slop of the missing energy\\
+slop & a margin added to a limit. The spectrometer slops (\code{slop\_param\_*}) are the resolution of each arm's reconstruction, hard-coded per spectrometer. The total slop of the missing energy is defined in note 02\\
 edge & a limit at an intermediate stage, derived from the acceptance by adding slops, energy losses, Coulomb shifts and multiple-scattering angles (\secr{sec:edges})\\
 generation limits & the ranges in which the generated variables are drawn (\code{gen}); for the slopes they equal the edges\\
 pass\_cuts & the test that the reconstructed $\delta$, $y'$, $x'$ of both arms lie inside the acceptance shrunk by the spectrometer slops\\
 hard cuts & input \code{hard\_cuts} = 1: events failing \code{pass\_cuts}, and (e,e\pr p)-type events with $E_m^\mathrm{rec}$ above \code{cuts\%Em\%max}, are not successes\\
 generation volume & $V_\mathrm{gen}$ (\code{genvol}), the product of the full generation ranges (\eqr{eq:genvol})\\
-normfac & $\mathcal L V_\mathrm{gen}N_\mathrm{event}/N_\mathrm{tried}$ (\eqr{eq:normfac}); weight a tree histogram with $w\cdot\mathrm{normfac}/N_\mathrm{event}$ to obtain counts\\
+normfac & the normalisation factor $\mathcal L V_\mathrm{gen}N_\mathrm{event}/N_\mathrm{tried}$ (\eqr{eq:normfac}). A histogram of tree entries weighted with $w\cdot\mathrm{normfac}/N_\mathrm{event}$ gives counts\\
 wtcontr & the expected number of counts of the simulated charge inside the cuts, printed in the \texttt{.hist} (\eqr{eq:normfac})\\
 Weight & the tree column holding the event weight $w$ (\eqr{eq:weight})\\
 tail & one of the three radiating legs: 1 incoming electron, 2 scattered electron, 3 outgoing hadron\\
 central event & the event at the central momenta and angles of both arms, used for the \texttt{.hist} line \code{CENTRAL.sigcc}\\
 default mode & SIMC++ with the clear Fortran bugs corrected\\
-compat mode & SIMC++ with \code{-{}-fortran-compat}: the exact Fortran behaviour\\
+compat mode & SIMC++ run with the option \code{-{}-fortran-compat}: the exact Fortran behaviour\\
+reaction flag & one of the input switches \code{doing\_pion}, \code{doing\_kaon}, \code{doing\_delta}, \code{doing\_semi}, \code{doing\_rho}, \code{doing\_nuc\_elast}, \code{doing\_phsp}\\
+arm & one of the two spectrometers: the electron arm and the hadron arm\\
 \end{simctable}
 
 \subsection{Constants}
@@ -357,15 +383,16 @@ downstream. A direction is given by its polar angle $\theta$ to the beam and its
 \hat u = (\sin\theta\cos\varphi,\ \sin\theta\sin\varphi,\ \cos\theta).
 \lbl{eq:unitvector}
 \end{feq}
-The arms on the beam right (HMS, HRS-R, calorimeter code 7) have $\varphi_0 = 3\pi/2$, those on the beam left (SOS,
-HRS-L, SHMS, calorimeter code 8) $\varphi_0 = \pi/2$; $\theta_0$ is the input angle made positive
-(core/SpectrometerId.cpp; \fsrc{dbase.f:243-268}). A code comment of the Fortran describes the beam-spot coordinates
-\code{main\%target\%x,y} with $y$ up and $x$ to the right \fsrc{event.f:151-154}, which is not the orientation of
-the frame above; the spot is symmetric in the default configuration, and the tree column \code{fry} is minus the
-vertical raster coordinate.
+The arms on the beam right (HMS, HRS-R, calorimeter code 7) have the central azimuth $\varphi_0 = 3\pi/2$. Those on
+the beam left (SOS, HRS-L, SHMS, calorimeter code 8) have $\varphi_0 = \pi/2$. The central angle $\theta_0$ is the
+absolute value of the input angle (core/SpectrometerId.cpp; \fsrc{dbase.f:243-268}). A code comment of the Fortran
+describes the beam-spot coordinates \code{main\%target\%x,y} with $y$ up and $x$ to the right, which is not the
+orientation of the frame above \fsrc{event.f:151-154}. The difference does not matter for the default beam spot, which
+is symmetric. The tree column \code{fry} is minus the vertical raster coordinate.
 
 \subsection{Spectrometer variables}\lbl{sec:specvars}
-Each arm describes a track by $\delta$ and the slopes $x'$, $y'$ at the target (\tabr{tab:glossary}). For an electron
+Each arm describes a track by its relative momentum $\delta = 100(P-P^0)/P^0$ (in \%, with $P^0$ the central momentum
+of the arm) and its slopes $x'$, $y'$ at the target (\tabr{tab:glossary}). For an electron
 $P = E$ (the electron mass is neglected in the kinematics). The physics angles follow from the slopes with
 $r=\sqrt{1+x'^2+y'^2}$:
 \begin{feqa}{setup/KinematicsUtils.cpp: PhysicsAngles}{event.f:1594-1614}
@@ -394,8 +421,8 @@ x_\mathrm{arm} &\leftarrow x_\mathrm{arm} - z_\mathrm{arm}\,x',\qquad
 y_\mathrm{arm} \leftarrow y_\mathrm{arm} - z_\mathrm{arm}\,y',\qquad z_\mathrm{arm}\leftarrow 0,
 \lbl{eq:transport}
 \end{feqa}
-with $(x_t,y_t,z_t)$ the vertex position and the offsets those of the inputs \code{spec\%e(p)\%offset} (the slope
-offsets are subtracted from the slopes).
+with $(x_t,y_t,z_t)$ the vertex position and the offsets taken from the inputs \code{spec\%e\%offset} and
+\code{spec\%p\%offset}. The slope offsets of the same inputs are subtracted from the slopes.
 
 \subsection{The angle \texorpdfstring{$\varphi_{pq}$}{phi\_pq}}\lbl{sec:phipq}
 $\varphi_{pq}$ is defined in the Hall C analysis frame, $x_\mathrm{a}=-y$, $y_\mathrm{a}=x$, $z_\mathrm{a}=z$. With
@@ -406,9 +433,9 @@ $y'\parallel\hat q\times\hat z$, $x'=y'\times\hat q$ is built and
 \varphi_{pq}\in[0,2\pi),
 \lbl{eq:phipq}
 \end{feq}
-(\code{atan2}$(\hat p\cdot\hat y',\hat p\cdot\hat x')$, shifted by $2\pi$ when negative); $\varphi_{pq}=0$ for a hadron in the scattering plane on
-the downstream side of $\vec q$. The reconstructed value is computed for every reaction; the vertex value only by the
-meson reactions.
+computed as \code{atan2}$(\hat p\cdot\hat y',\hat p\cdot\hat x')$ and shifted by $2\pi$ when negative.
+$\varphi_{pq}=0$ for a hadron in the scattering plane on the downstream side of $\vec q$. Every reaction computes the
+reconstructed value; only the meson reactions compute the vertex value.
 
 % =====================================================================================================================
 \section{Kinematic variables}\lbl{sec:kinvars}
@@ -441,11 +468,12 @@ W &= \operatorname{sign}(W^2)\sqrt{|W^2|},
 \lbl{eq:w}\\
 \varepsilon &= \Bigl[1+2\bigl(1+\nu^2/Q^2\bigr)\tan^2(\theta_e/2)\Bigr]^{-1}.\lbl{eq:epsilon}
 \end{feqa}
-The reconstructed $W$ always uses the proton mass, as the Hall C analysis does. The vertex values of $W$,
-$\varepsilon$, $\theta_{pq}$, $\varphi_{pq}$ and $t$ are computed only by the meson reactions; for the (e,e\pr p)-type
-reactions they stay 0 (so are the tree columns \code{Wi} and \code{epsiloni}).
+The reconstructed $W$ always uses the proton mass, as the Hall C analysis does. Only the meson reactions compute the
+vertex values of $W$, $\varepsilon$, $\theta_{pq}$, $\varphi_{pq}$ and $t$. For the (e,e\pr p)-type reactions they
+stay 0, and so do the tree columns \code{Wi} and \code{epsiloni} that hold them.
 
-\paragraph{Hadron side.} $\theta_{pq} = \arccos(\hat p\cdot\hat q)$ (argument limited to 1 in the reconstruction).
+\paragraph{Hadron side.} The angle between the hadron and $\vec q$ is $\theta_{pq} = \arccos(\hat p\cdot\hat q)$; the
+reconstruction limits the argument to 1.
 The missing-momentum vector and the missing energy of the whole target are
 \begin{feq}{reactions/EepReactionBase.cpp: completeEv, completeRecon}{event.f:914-918, 1312-1315}
 \vec P_m = P_h\,\hat p - |\vec q|\,\hat q,\qquad P_\mathrm{miss}=|\vec P_m|,\qquad E_\mathrm{miss} = \nu + M_A - E_h,
@@ -468,8 +496,11 @@ computes $z = E_h/\nu$ and $p_T^2 = P_h^2\sin^2\theta_{pq}$.
 \section{Beam, vertex and generation}\lbl{sec:generation}
 
 \subsection{Beam and vertex}\lbl{sec:beam}
-The beam spot is a Gaussian truncated at $3\sigma$ (widths \code{gen\%xwid}, \code{gen\%ywid}) plus the raster
-($\xi_i$ uniform random numbers, $f_{1,2}$ = \code{targ\%fr1,fr2}, $L$ the target length):
+The beam spot is a Gaussian truncated at $3\sigma$, with the widths \code{gen\%xwid} and \code{gen\%ywid}. The raster
+adds a displacement whose pattern is chosen by the input \code{targ\%fr\_pattern}: 1 the old bedpost-shaped rectangle,
+2 a ring, 3 a flat rectangle. With $\xi_i$ uniform random numbers in $[0,1)$, $f_{1,2}$ the raster sizes
+\code{targ\%fr1} and \code{targ\%fr2} (half-widths for patterns 1 and 3, inner and outer radii for pattern 2), and $L$
+the target length:
 \begin{feqa}{reactions/StandardBeam.cpp: StandardBeam::generate; material/HallCCryoTarget.cpp: generateZ}{event.f:156-187}
 \text{pattern 1:}&\quad (x_r,y_r) = (f_1\cos\pi\xi_1,\ f_2\cos\pi\xi_2),\nonumber\\
 \text{pattern 2:}&\quad (x_r,y_r)=\rho\,(\cos2\pi\xi_1,\ \sin2\pi\xi_1),\quad \rho=\sqrt{\xi_2}\,(f_2-f_1)+f_1,\nonumber\\
@@ -481,14 +512,17 @@ The beam energy at the vertex is
 E_\mathrm{in} = E_b + (\xi-0.5)\,\Delta E_b + V_C - \Delta E_1,
 \lbl{eq:ein}
 \end{feq}
-with $\Delta E_b$ = \code{Ebeam}$\cdot$\code{dEbeam}/100, $\Delta E_1$ the sampled energy loss of the beam up to $z_t$
-(0 without \code{using\_Eloss}) and $V_C$ the Coulomb energy (0 without \code{using\_Coulomb}). The random numbers for
+with $\Delta E_b$ = \code{Ebeam}$\cdot$\code{dEbeam}/100 the full width of the beam-energy spread. $\Delta E_1$ is the
+sampled energy loss of the beam up to $z_t$; it is 0 when the energy-loss switch \code{using\_Eloss} is off. $V_C$ is
+the Coulomb energy of \secr{sec:coulomb}; it is 0 when the switch \code{using\_Coulomb} is off. The random numbers for
 the spread and the energy loss are drawn even when they are not used, so that the random stream does not depend on
 these switches.
 
 \subsection{Edges}\lbl{sec:edges}
-The limits used for the generation are derived once at start-up from the acceptance of each arm, by widening it with
-the spectrometer slops (only for an arm with a model), and propagating it to the vertex:
+The \emph{acceptance} of an arm is the range of $\delta$, $y'$ and $x'$ given by the inputs \code{SPedge}. An
+\emph{edge} is a limit derived from it for an earlier stage of the event, finally for the vertex. SIMC++ computes the
+edges once at start-up. It widens the acceptance by the spectrometer slops (only for an arm simulated by a spectrometer
+model), then adds the energy losses, the Coulomb shift and the multiple-scattering angles:
 \begin{feqa}{setup/SetupLimits.cpp: BuildLimits}{init.f:209-232, 260-271}
 E'_\mathrm{min} &= (1+\delta^\mathrm{acc}_\mathrm{min}/100)P_e^0 + V_C - d_E + \Delta E_2^\mathrm{min},\nonumber\\
 E'_\mathrm{max} &= (1+\delta^\mathrm{acc}_\mathrm{max}/100)P_e^0 + V_C + d_E + \Delta E_2^\mathrm{max},\nonumber\\
@@ -498,21 +532,21 @@ x'_\mathrm{min} &= x'^\mathrm{acc}_\mathrm{min}-\theta^\mathrm{ms}_\mathrm{max},
 x'_\mathrm{max} = x'^\mathrm{acc}_\mathrm{max}+\theta^\mathrm{ms}_\mathrm{max}\quad(\text{same for }y'),
 \lbl{eq:edges}
 \end{feqa}
-where the acceptance limits already include the slops, $\Delta E_i^\mathrm{min/max}$ are the extreme energy losses of
-particle $i$ in the target (\code{extremeLosses}, \fsrc{target.f:310-544}) and $\theta^\mathrm{ms}_\mathrm{max}$ is
-$3.5$ times the r.m.s.\ multiple-scattering angle for the thickest path. The generated slopes are drawn inside these
-edges. The beam-energy limits are
+where the limits marked ``acc'' are those of the acceptance widened by the slops. $\Delta E_i^\mathrm{min}$ and $\Delta E_i^\mathrm{max}$ are
+the smallest and largest energy losses of particle $i$ in the target, computed by \code{extremeLosses}
+\fsrc{target.f:310-544}. $\theta^\mathrm{ms}_\mathrm{max}$ is $3.5$ times the r.m.s.\ multiple-scattering angle for
+the thickest path. The generated slopes are drawn inside these edges. The beam-energy limits are
 \begin{feq}{setup/SetupLimits.cpp: BuildLimits}{init.f:281, 285-286}
 E_b^\mathrm{max/min} = E_b\pm\Delta E_b/2 - \Delta E_1^\mathrm{min/max} + V_C,\qquad
 E_b^\mathrm{ave} = E_b+V_C-\Delta E_1^\mathrm{mp},
 \lbl{eq:ebeamlimits}
 \end{feq}
-and the limits on the vertex missing energy and momentum, on the summed generated energy $\Sigma$, on the generated
-energies and on the photon energies follow from energy conservation per reaction (reaction notes, \S2).
+Each reaction note derives from energy conservation the other limits: on the vertex missing energy and momentum, on the
+summed generated energy $\Sigma$, on the generated energies and on the photon energies (section 2 of each note).
 
 \subsection{Flat generation and the generation volume}
-Every generated variable is drawn flat in its range, $v = v_\mathrm{min}+\xi(v_\mathrm{max}-v_\mathrm{min})$. When the
-range of an energy is narrowed event by event (by the summed-energy limits), the event receives the factor
+Every generated variable is drawn flat in its range, $v = v_\mathrm{min}+\xi(v_\mathrm{max}-v_\mathrm{min})$. The
+summed-energy limits can narrow the range of an energy event by event. The event then receives the factor
 \begin{feq}{reactions/NuclearEep.cpp: NuclearEep::generate}{event.f:293, 312}
 w_\mathrm{gen} \leftarrow w_\mathrm{gen}\,\frac{E_\mathrm{hi}-E_\mathrm{lo}}{E^\mathrm{gen}_\mathrm{max}-E^\mathrm{gen}_\mathrm{min}},
 \lbl{eq:genweight}
@@ -524,8 +558,9 @@ so that the generation volume is the product of the full ranges:
 V_\mathrm{gen} &= \Delta\Omega_e\ \times\bigl[\Delta\Omega_h\,\Delta E'\bigr]\times\bigl[\Delta E_h\bigr],
 \lbl{eq:genvol}
 \end{feqa}
-the first bracket for every reaction except H(e,e\pr p) and A(e,e\pr)A, the second for A(e,e\pr p) and SIDIS
-($\Delta\Omega$ in sr, $\Delta E$ in MeV; $4\pi$ replaces $\Delta\Omega_h$ for the $\rho$).
+The first bracket enters for every reaction except H(e,e\pr p) and A(e,e\pr)A. The second bracket enters for
+A(e,e\pr p) and SIDIS. Solid angles $\Delta\Omega$ are in sr and energy ranges $\Delta E$ in MeV. For the $\rho$
+reaction $4\pi$ replaces $\Delta\Omega_h$.
 
 \subsection{The solid-angle jacobian}\lbl{sec:jacobian}
 The slopes are generated flat, but the cross sections are per unit solid angle, and
@@ -534,8 +569,9 @@ $\mathrm{d}\Omega = \mathrm{d}x'\,\mathrm{d}y'/r^3$. Each generated pair of slop
 J_\Omega = r^{-3},\qquad r = \sqrt{1+x'^2+y'^2} = 1/\cos(\theta-\theta_0),
 \lbl{eq:jacomega}
 \end{feq}
-applied for the electron in every reaction and for the hadron in A(e,e\pr p) and the meson reactions (not for D(e,e\pr p),
-see note 02). Reaction-specific jacobians multiply into the same $J$.
+It is applied for the electron in every reaction, and for the hadron in A(e,e\pr p) and in the meson reactions. It is
+not applied for the hadron in D(e,e\pr p) (note 02). The jacobian $J$ of an event is the product of these factors and of
+the jacobians specific to the reaction.
 
 % =====================================================================================================================
 \section{Event weight and normalisation}\lbl{sec:weight}
@@ -545,11 +581,15 @@ see note 02). Reaction-specific jacobians multiply into the same $J$.
 w = S\cdot J\cdot w_\mathrm{gen}\cdot\sigma\cdot n_\mathrm{tgt}\ [\cdot P_\mathrm{surv}],
 \lbl{eq:weight}
 \end{feq}
-with $S$ the spectral-function weight (1 for reactions without one), $J$ the jacobian, $w_\mathrm{gen}$ the generation
-weight (\eqr{eq:genweight}) times the radiative weight (\eqr{eq:radweight}), $\sigma$ the cross section at the vertex
-times the Coulomb factor (\eqr{eq:coulombfocus}), $n_\mathrm{tgt}$ the number of nucleons that can take part (meson
-reactions; 1 otherwise) and $P_\mathrm{surv}$ the survival probability of a kaon whose decay is not simulated. An
-event with $S\le0$ is not a success. The tree column \code{Weight} is $w$, the column \code{sigcc} is $\sigma$.
+The factors are:
+$S$, the spectral-function weight, which gives the probability density of the initial momentum and binding energy of the
+struck nucleon (1 for reactions without one);
+$J$, the jacobian;
+$w_\mathrm{gen}$, the generation weight (\eqr{eq:genweight}) times the radiative weight (\eqr{eq:radweight});
+$\sigma$, the cross section at the vertex times the Coulomb factor (\eqr{eq:coulombfocus});
+$n_\mathrm{tgt}$, the number of nucleons that can take part, for the meson reactions (1 otherwise);
+$P_\mathrm{surv}$, the survival probability of a kaon whose decay is not simulated.
+An event with $S\le0$ is not a success. The tree column \code{Weight} is $w$ and the column \code{sigcc} is $\sigma$.
 
 \subsection{Luminosity and normalisation}\lbl{sec:norm}
 \begin{feqa}{setup/SetupBuilder.cpp: BuildRunSetup}{simc.f:101-108}
@@ -557,16 +597,20 @@ f_\mathrm{tgt} &= \frac{A_\mathrm{amu}}{3.75914\times10^{6}\cdot(a/100)}\cdot\fr
 \qquad \mathcal{L} = \frac{Q\,[\mathrm{mC}]}{f_\mathrm{tgt}}\quad[\mu\mathrm{b}^{-1}],
 \lbl{eq:lumi}
 \end{feqa}
-with $A_\mathrm{amu}$ = \code{targ\%mass\_amu}, $a$ = \code{targ\%abundancy} (\%), $t$ = \code{targ\%thick},
-$\theta_\mathrm{tgt}$ = \code{targ\%angle} and $Q$ = \code{EXPER\%charge}. The constant is (electrons per mC)$\times
-N_A\times$(mg$\to$g)$\times$(cm$^2\to\mu$b); the CODATA 2018 value of this product is $3.758724\times10^6$, so the
-hard-coded value is larger by $1.1\times10^{-4}$. The quotient is evaluated in quadruple precision, as in the Fortran
-build. The target length is $L=t/\rho$. After the loop
+with the target mass $A_\mathrm{amu}$ = \code{targ\%mass\_amu} in atomic mass units, the abundance
+$a$ = \code{targ\%abundancy} in \%, the thickness $t$ = \code{targ\%thick}, the target angle
+$\theta_\mathrm{tgt}$ = \code{targ\%angle} and the beam charge $Q$ = \code{EXPER\%charge}. The constant
+$3.75914\times10^{6}$ combines the number of electrons per mC, Avogadro's number and the unit conversions from mg to g
+and from cm$^2$ to $\mu$b. The CODATA 2018 value of this product is $3.758724\times10^6$, so the hard-coded value is
+larger by $1.1\times10^{-4}$. The quotient is evaluated in quadruple precision, as in the Fortran build. The target
+length is $L=t/\rho$. After the event loop, with $N_\mathrm{event}$ the number of successes and $N_\mathrm{tried}$ the
+number of tries,
 \begin{feq}{driver/RunReport.cpp: Normalise}{simc.f:375, 403-405, 930}
 \mathrm{normfac} = \frac{\mathcal{L}\,V_\mathrm{gen}\,N_\mathrm{event}}{N_\mathrm{tried}}\ (1\text{ for phase space}),\qquad
 \mathrm{wtcontr} = \frac{\mathcal{L}\,V_\mathrm{gen}}{N_\mathrm{tried}}\sum_{\text{contributing}} w_i.
 \lbl{eq:normfac}
 \end{feq}
+A \emph{contributing event} is a success that also passes the acceptance cuts \code{pass\_cuts}.
 $\sum w_i/N_\mathrm{tried}$ is the Monte Carlo estimate of the mean of $w$ over the generation volume, so
 \code{wtcontr} is the number of counts of the simulated experiment inside the cuts.
 
@@ -579,10 +623,11 @@ The true (\code{orig}) particles become the quantities at the spectrometer entra
 y'^\mathrm{SP} &= y' + \theta^\mathrm{ms}_1 + \theta^\mathrm{ms,beam}_1,\qquad x'^\mathrm{SP} = x' + \theta^\mathrm{ms}_2 + \theta^\mathrm{ms,beam}_2\cos\theta_0,
 \lbl{eq:sp}
 \end{feqa}
-with $\Delta E_{2,3}$ sampled in \code{completeEv} and the multiple-scattering angles of \eqr{eq:musc} (only with
-\code{mc\_smear}; the beam angles, drawn with $t_1$, are added to both arms). The electron loses $V_C$ when it leaves
-the nucleus; the hadron is not affected by the Coulomb field. After the spectrometer model the momenta are rebuilt from
-the reconstructed $\delta$ and, with \code{correct\_Eloss}, the most probable losses at the target centre are added back:
+with $\Delta E_{2,3}$ sampled in \code{completeEv}. The multiple-scattering angles are those of \eqr{eq:musc}; they
+are added only when the input switch \code{mc\_smear} is on. The beam angles, drawn with the thickness $t_1$ seen by the
+beam, are added to both arms. The electron loses $V_C$ when it leaves the nucleus; the hadron is not affected by the
+Coulomb field. After the spectrometer model the momenta are rebuilt from the reconstructed $\delta$. When the input
+switch \code{correct\_Eloss} is on, the most probable losses at the target centre are added back:
 \begin{feqa}{driver/MonteCarlo.cpp: MonteCarlo::run}{simc.f:1633-1655, 1829-1853}
 P^\mathrm{rec} &= P^0(1+\delta^\mathrm{rec}/100),\nonumber\\
 E_h^\mathrm{rec} &= \max\Bigl(\sqrt{(P_h^\mathrm{rec})^2+M_h^2}+\Delta E_3^\mathrm{mp},\ \sqrt{M_h^2+10^{-6}}\Bigr),\nonumber\\
@@ -598,8 +643,9 @@ The reconstructed $\delta$ itself is not corrected, and the electron energy is n
 \code{HallCCryoTarget::tripThruTarget} returns the energy loss and the thickness in radiation lengths seen by the beam
 (1), the scattered electron (2) or the hadron (3) for a vertex at $z$ from the target centre. A target is ``liquid'' when
 $Z<2.4$. The beam crosses $(L/2+z)/|\cos\theta_\mathrm{tgt}|$ of target and, for a liquid, the cell entrance window
-(\tabr{tab:cells}); a scattered particle crosses $(L/2-z)/|\cos(\theta\pm\theta_\mathrm{tgt})|$ of target (or the shorter
-path to the cell wall of a liquid cell), the cell wall, the exit windows and the air of its arm (\tabr{tab:windows}).
+(\tabr{tab:cells}). A scattered particle crosses $(L/2-z)/|\cos(\theta\pm\theta_\mathrm{tgt})|$ of target, or the
+shorter path to the side wall of a liquid cell. It then crosses the cell wall, the exit windows and the air of its arm
+(\tabr{tab:windows}).
 
 \begin{simctable}{footnotesize}{L{0.2\linewidth}L{0.22\linewidth}L{0.52\linewidth}}
 \caption{Cryogenic cells (\code{targ\%can}; \fsrc{target.f:34-44, 106-168}; one cell per row).}\lbl{tab:cells}\\
@@ -631,7 +677,8 @@ mylar & 1.39 & 4.545 & 8.735 & 39.95\\
 kevlar & 0.74 & 2.67 & 4.67 & 55.2\\
 air & 0.00121 & 7.2 & 14.4 & 36.66\\
 \end{simctable}
-The calorimeter arms 7/8 have no window description of their own (they keep the values of the previous arm).
+The calorimeter arms (codes 7 and 8) have no window description of their own: they keep the values of the previous
+arm.
 
 \subsection{Radiation length of the target}\lbl{sec:x0}
 \begin{feqa}{material/HallCCryoTarget.cpp: HallCCryoTarget::targetInit}{init.f:19-44}
@@ -658,9 +705,9 @@ C_0+X_{10}\ln10 & 3\le X_{10}<4.7\\ C_0+4.7\ln10 & X_{10}\ge4.7\end{cases}\nonum
 \Delta E &= \Delta_\mathrm{mp} + \lambda\,\xi_L,\qquad \xi_L = \frac{0.307075}{2}\frac{Z}{A}\frac{x}{\beta^2},\qquad \lambda = -2\ln X,
 \lbl{eq:enerloss}
 \end{feqa}
-($I$, $m_e$, $\xi$ in MeV inside the logarithms) with $X=|g|$ for a Gaussian $g$ truncated at $10\sigma$ when the loss
-is sampled, $X=3$ for the minimum loss ($\lambda=-2.197$), $X=0.0067$ for the maximum ($\lambda=9.99$) and $X=1$ for
-the most probable value ($\lambda=0$). A loss above the kinetic energy is limited to $E-m-10^{-7}$ MeV. The expression
+with $I$, $m_e$ and $\xi$ in MeV inside the logarithms. $X=|g|$ for a sampled loss, where $g$ is a Gaussian random
+number truncated at $10\sigma$. $X=3$ gives the minimum loss ($\lambda=-2.197$), $X=0.0067$ the maximum
+($\lambda=9.99$) and $X=1$ the most probable value ($\lambda=0$). A loss above the kinetic energy is limited to $E-m-10^{-7}$ MeV. The expression
 has the form of the Landau most-probable loss $\xi[\ln(2m_e\beta^2\gamma^2/I)+\ln(\xi/I)+j-\beta^2-\delta]$, but with the
 constant 1.063 where $\ln2+j=0.893$ for the usual $j=0.200$; the density term $\delta_d$ has no cited source in the code.
 The sampled distribution of $\lambda=-2\ln|g|$ approximates the Landau tail; it is not the Landau function.
@@ -699,9 +746,10 @@ The hadron is neither decelerated nor deflected.
 \section{Radiative corrections}\lbl{sec:radiation}
 
 \subsection{Model and inputs}
-The radiator \code{simc\_rad} (\code{SimcRadiator}, radiation/) radiates in the peaking approximation: each charged leg
-(tail 1 the incoming electron, tail 2 the scattered electron, tail 3 the outgoing hadron) emits photons collinear with
-it, internal and external bremsstrahlung being combined into one power-law spectrum per tail. The formalism is that of
+The radiator \code{simc\_rad} (class \code{SimcRadiator}, folder radiation/) works in the peaking approximation.
+Each charged particle (a \emph{tail}: tail 1 the incoming electron, tail 2 the scattered electron, tail 3 the outgoing
+hadron) emits photons along its own direction. Internal and external bremsstrahlung are combined into one power-law
+spectrum per tail. The formalism is that of
 N.\ Makins' thesis \citer{makins}; its published description is Ent et al.\ \citer{ent}. The vertex kinematics are
 those after the photon of tail 1, so the cross section is evaluated at the lowered beam energy.
 
@@ -722,22 +770,23 @@ those after the photon of tail 1, so the cross section is evaluated at the lower
 \end{simctable}
 
 \subsection{Per-event constants}\lbl{sec:radconst}
-At the end of \code{completeEv} \code{IRadiator::initEvent} computes the constants from the vertex kinematics. The
-external radiator thicknesses use the factor $b$ (named \code{etatzai} in the code):
+At the end of \code{completeEv}, the radiator (method \code{IRadiator::initEvent}) computes the constants of the event
+from the vertex kinematics. The external radiator thicknesses use the factor $b$, named \code{etatzai} in the code:
 \begin{feqa}{radiation/RadcInit.cpp: radcInit, radcInitEv}{init.f:634, 682-688}
 b &= \frac{1}{9}\Bigl(12 + \frac{Z+1}{Z L_1+L_2}\Bigr),\qquad bt_i = b\,t_i\quad(i=1,2),
 \lbl{eq:bt}
 \end{feqa}
-($t_1$ the material before the vertex, $t_2$ after it on the electron side; the hadron has no external radiation). The
-internal equivalent radiators (extended peaking approximation) are
+Here $t_1$ is the material that the beam crosses before the vertex and $t_2$ the material that the scattered electron
+crosses after it, both in radiation lengths. The hadron has no external radiation. The internal equivalent radiators of
+the extended peaking approximation are
 \begin{feqa}{radiation/Radc.cpp: lambdaDave}{radc.f:792-827}
 \lambda_1 &= \frac{\alpha}{\pi}\Bigl[2\ln\frac{2E_\mathrm{in}}{m_e}-1+\ln\frac{1-\cos\theta_e}{2}+2\ln\frac{E_\mathrm{in}}{E'}\cdot\Theta_3\Bigr],\nonumber\\
 \lambda_2 &= \frac{\alpha}{\pi}\Bigl[2\ln\frac{2E'}{m_e}-1+\ln\frac{1-\cos\theta_e}{2}+2\ln\frac{E_\mathrm{in}}{E'}\cdot\Theta_3\Bigr],\nonumber\\
 \lambda_3 &= \frac{\alpha}{\pi}\Bigl[\frac{E_h}{P_h}\ln\frac{E_h+P_h}{E_h-P_h}-2\Bigr]\cdot\Theta_3\ \ (\text{set to 0 if negative}),
 \lbl{eq:lambda}
 \end{feqa}
-with $\Theta_3=1$ if tail 3 is enabled, 0 otherwise (the input values \code{lambda} are not used). The hadron radiates in
-an event when $\lambda_3>0$. The exponents and normalisations of the power-law spectra $c\,E_\gamma^{g-1}$ are
+with $\Theta_3=1$ if tail 3 is enabled and 0 otherwise. The input values \code{lambda} are not used. The hadron radiates
+in an event when $\lambda_3>0$. The exponents and normalisations of the power-law spectra $c\,E_\gamma^{g-1}$ are
 \begin{feqa}{radiation/RadcInit.cpp: basicradInitEv}{init.f:758-810}
 g_1 &= \lambda_1+bt_1,\quad g_2=\lambda_2+bt_2,\quad g_3=\lambda_3,\quad g_0=g_1+g_2+g_3,\nonumber\\
 c^\mathrm{int}_{1,2} &= \frac{\lambda_{1,2}}{(E_\mathrm{in}E')^{\lambda_{1,2}/2}}\frac{e^{-\gamma_E\lambda_{1,2}}}{\Gamma(1+\lambda_{1,2})},\qquad
@@ -746,11 +795,11 @@ c^\mathrm{ext}_{i} &= \frac{bt_{i}}{E_{i}^{bt_{i}}\,\Gamma(1+bt_{i})}\ \ (E_1=E_
 c_{i} &= c^\mathrm{int}_ic^\mathrm{ext}_i\,\frac{g_i}{\lambda_i\,bt_i}\,\frac{\Gamma(1+\lambda_i)\Gamma(1+bt_i)}{\Gamma(1+g_i)}\ \ (i=1,2),\qquad c_3 = c^\mathrm{int}_3,
 \lbl{eq:basicconst}
 \end{feqa}
-and the combined constants $c^\mathrm{int}_0$ (exponent $g_\mathrm{int}=\lambda_1+\lambda_2+\lambda_3$),
-$c^\mathrm{ext}_0$ ($g_\mathrm{ext}=bt_1+bt_2$) and $c_0$ follow the convolution rule
-$c_ac_b\,\frac{g_a+g_b}{g_ag_b}\frac{\Gamma(1+g_a)\Gamma(1+g_b)}{\Gamma(1+g_a+g_b)}$. The mass in $c^\mathrm{int}_3$ is $M_p$
-for every hadron (a code comment notes that it should be $M_p$). The hard correction and the exponent of the combined
-tail are
+The combined constants follow the convolution rule
+$c_ac_b\,\frac{g_a+g_b}{g_ag_b}\frac{\Gamma(1+g_a)\Gamma(1+g_b)}{\Gamma(1+g_a+g_b)}$: $c^\mathrm{int}_0$ with the
+exponent $g_\mathrm{int}=\lambda_1+\lambda_2+\lambda_3$, $c^\mathrm{ext}_0$ with $g_\mathrm{ext}=bt_1+bt_2$, and
+$c_0$. The mass in $c^\mathrm{int}_3$ is $M_p$ for every hadron. A code comment says that these masses should be $M_p$
+\fsrc{init.f:768}. The hard correction and the exponent of the combined tail are
 \begin{feqa}{radiation/RadcInit.cpp: radcInitEv, basicradInitEv}{init.f:700-715, 723-725, 809-810}
 H &= \frac{1}{1-\delta_\mathrm{hard}},\qquad
 g_4 = -E_c\,\frac{\mathrm{d}\delta_\mathrm{soft}}{\mathrm{d}E}\Big|_{E_c} + bt_1+bt_2,\quad E_c = 450\ \mathrm{MeV},\nonumber\\
@@ -762,9 +811,9 @@ with $\delta_\mathrm{hard}$ and $\mathrm{d}\delta_\mathrm{soft}/\mathrm{d}E$ fro
 (\secr{sec:brem}); $H$ is \code{hardcorfac} and $f_i$ are the probabilities of the tails when one tail is chosen.
 
 \subsection{Generating the photons}\lbl{sec:basicrad}
-For each radiating tail a photon energy is drawn between limits $E_\gamma^\mathrm{min}$ and $E_\gamma^\mathrm{max}$ (given
-in the reaction notes; they keep the radiated event inside the edges and the energy budget) from the normalised power
-law of exponent $g$:
+For each radiating tail, a photon energy is drawn from the normalised power law of exponent $g$, between the limits
+$E_\gamma^\mathrm{min}$ and $E_\gamma^\mathrm{max}$. The reaction notes give these limits; they keep the radiated event
+inside the edges and inside the available energy:
 \begin{feqa}{radiation/Radc.cpp: basicrad}{radc.f:61-84}
 y &= y_\mathrm{min}+\xi(1-y_\mathrm{min}),\quad y_\mathrm{min} = (E_\gamma^\mathrm{min}/E_\gamma^\mathrm{max})^g,\quad
 E_\gamma = y^{1/g}E_\gamma^\mathrm{max},\nonumber\\
@@ -776,8 +825,8 @@ $g\le0$ gives no photon and $w=1$. When one tail is chosen per event (\code{rad\
 probabilities $f_i$ and the photon is drawn with $(g_4,c_4)$; with \code{rad\_flag} 2 or 3 each tail uses its own
 $(g_i,c_i)$. The photon of tail 1 lowers the vertex beam energy and \code{completeEv} is called again, so the vertex
 kinematics, the jacobian and the radiative constants are recomputed. Tails 2 and 3 change only the \code{orig} event:
-$E'^\mathrm{orig} = E' - E_{\gamma2}$ (the try fails if $\le0$) and $E_h^\mathrm{orig}=E_h-E_{\gamma3}$ (fails if
-$\le M_h$).
+$E'^\mathrm{orig} = E' - E_{\gamma2}$ and $E_h^\mathrm{orig}=E_h-E_{\gamma3}$. The try fails if
+$E'^\mathrm{orig}\le0$ or $E_h^\mathrm{orig}\le M_h$.
 
 \subsection{The radiative weight}\lbl{sec:radweight}
 For \code{rad\_flag} 2 and 3 the weight is the product of $w_\mathrm{basic}\,\phi_i$ over the radiated tails, with
@@ -796,8 +845,8 @@ w_\mathrm{peak} &= \frac{c^\mathrm{ext}_0}{g_\mathrm{ext}}\Bigl[e^{-\delta_\math
  &\quad\times\frac{e^{-\gamma_E g_4}}{\Gamma(1+g_4)}\,\frac{\Gamma(1+g_4-bt_1-bt_2)\,\Gamma(1+bt_1)\,\Gamma(1+bt_2)}{\Gamma(1+g_4)},
 \lbl{eq:peaked}
 \end{feqa}
-with $\delta_\mathrm{soft}(E)$ the internal soft factor at the cut-off $E$ (the $E_\gamma^\mathrm{min}$ term is dropped when
-$E_\gamma^\mathrm{min}\le0$; a negative weight is set to 0). It is the probability that the total radiated energy lies
+with $\delta_\mathrm{soft}(E)$ the internal soft factor at the cut-off $E$. The $E_\gamma^\mathrm{min}$ term is dropped when
+$E_\gamma^\mathrm{min}\le0$, and a negative weight is set to 0. $w_\mathrm{peak}$ is the probability that the total radiated energy lies
 between the limits, $e^{-\delta_\mathrm{soft}(E)}$ playing the role of the integrated internal spectrum. The Friedrich
 external terms are computed but not used; $\Gamma(1+g_4)$ appears twice in the denominator, and with $g_4\approx0.05$
 to $0.15$ the Gamma-function factor is $1+O(g_4^2)$. With \code{rad\_flag} 1 and \code{extrad\_flag} 3 the code reaches
@@ -807,8 +856,8 @@ becomes
 w_\mathrm{gen}\leftarrow w_\mathrm{gen}\cdot\frac{w_\mathrm{rad}}{H} = w_\mathrm{gen}\,w_\mathrm{rad}\,(1-\delta_\mathrm{hard}),
 \lbl{eq:radweight}
 \end{feq}
-where $w_\mathrm{rad}$ is the last weight assigned (when one tail is chosen it is the peaked weight of that tail) and $H$
-is the one of the last \code{completeEv} (after a tail-1 photon, at the lowered beam energy). Events in which a disabled
+where $w_\mathrm{rad}$ is the last weight assigned; when one tail is chosen, it is the peaked weight of that tail. $H$ is
+the value of the last call of \code{completeEv}; after a tail-1 photon, it is computed at the lowered beam energy. Events in which a disabled
 tail is chosen keep $w_\mathrm{rad}=1$. The tree column \code{radphot} is $E_{\gamma1}+E_{\gamma2}+E_{\gamma3}$.
 
 \subsection{Soft and hard factors}\lbl{sec:brem}
@@ -831,8 +880,8 @@ b_{ee} = -kk'(1-\cos\theta)\,I_{ee},\nonumber\\
 \delta_\mathrm{hard} = -\frac{\alpha}{\pi}\Bigl(-\frac{28}{9}+\frac{13}{6}\ln\frac{Q^2}{m_e^2}\Bigr),
 \lbl{eq:brem}
 \end{feqa}
-where $I_{ee}$ is the integral of \code{inter} (logarithms plus Spence functions, the latter replaced by the
-approximation $\mathrm{Sp}(x)=0$ for $|x|\le1$ and $-\frac12\ln^2|x|$ otherwise). The off-shell variant takes the
+where $I_{ee}$ is the integral computed by \code{inter}, made of logarithms and Spence functions. The Spence functions
+are replaced by the approximation $\mathrm{Sp}(x)=0$ for $|x|\le1$ and $-\frac12\ln^2|x|$ otherwise. The off-shell variant takes the
 four-vectors of the event and places the initial proton at rest. The Schwinger form used for \code{intcor\_mode} 0 is
 \begin{feqa}{radiation/Radc.cpp: schwinger}{radc.f:732-745}
 \delta_\mathrm{soft}^\mathrm{S} &= \frac{\alpha}{\pi}\Bigl(\ln\frac{Q^2}{m_e^2}-1\Bigr)\ln\frac{E_\mathrm{in}E'\,b_\eta}{E_c^2},\quad
@@ -877,9 +926,11 @@ $G_M/\mu_p$ & 0.35 & 2.44 & 0.5 & 1.04 & 0.34\\
 
 % =====================================================================================================================
 \section{Validation of the common parts}\lbl{sec:validation}
-The common routines are tested routine by routine against tables computed with the Fortran (CTest label \code{l1}, with
-the tolerance 0 in compat mode unless the test says otherwise), and as a whole by the reaction runs of the reaction
-notes. \tabr{tab:tests} lists the tests of the common parts.
+The common routines are tested in two ways. The level-1 tests (CTest label \code{l1}) evaluate one routine on the
+inputs of a table computed with the Fortran and compare the outputs; the tolerance is 0 in compat mode unless the test
+says otherwise. The tests with the label \code{fortran\_diff} check one point of the list of Fortran differences in both
+modes. The reaction runs of the reaction notes then test the routines as a whole. \tabr{tab:tests} lists the tests of
+the common parts.
 
 \begin{simctable}{footnotesize}{L{0.36\linewidth}L{0.14\linewidth}L{0.44\linewidth}}
 \caption{CTest tests of the common parts (one test per row; run with \code{ctest -R <name>}).}\lbl{tab:tests}\\
@@ -912,11 +963,11 @@ notes. \tabr{tab:tests} lists the tests of the common parts.
 \end{simctable}
 
 % =====================================================================================================================
-\section{Fortran origin and Fortran findings}\lbl{sec:origin}
+\section{Fortran origin and differences from the Fortran}\lbl{sec:origin}
 \begin{simctable}{footnotesize}{L{0.42\linewidth}L{0.55\linewidth}}
-\caption{Fortran routine $\to$ C++ function, common parts (one routine per row).}\lbl{tab:map}\\
-\toprule\rowcolor{simchead}\simcth{Fortran (upstream 59ccdf6)} & \simcth{C++ (src/...)}\\\midrule\endfirsthead
-\toprule\rowcolor{simchead}\simcth{Fortran (upstream 59ccdf6)} & \simcth{C++ (src/...)}\\\midrule\endhead
+\caption{The Fortran routines of the common parts and the C++ functions that translate them (one routine per row).}\lbl{tab:map}\\
+\toprule\rowcolor{simchead}\simcth{Fortran routine (\simcF)} & \simcth{C++ function (src/...)}\\\midrule\endfirsthead
+\toprule\rowcolor{simchead}\simcth{Fortran routine (\simcF)} & \simcth{C++ function (src/...)}\\\midrule\endhead
 \bottomrule\endlastfoot
 \file{simc.f} main loop, l.176-358 & \csrc{driver/SimcRun.cpp: SimcRun::step}\\
 \file{simc.f} pass\_cuts, l.236-253 & \csrc{driver/SimcRun.cpp: PassCuts}\\
@@ -962,33 +1013,34 @@ call\_ranlux.f, cern/ranlux.f & \csrc{core/random/RanluxRandom.cpp: RanluxRandom
 \file{dbase.f} masses and kinematics & \csrc{setup/SetupReaction.cpp: BuildReactionAndKinematics}\\
 \end{simctable}
 
-\begin{simcfindings}{footnotesize}{L{0.19\linewidth}L{0.47\linewidth}L{0.3\linewidth}}
-\caption{Fortran findings that concern every reaction (FORTRAN\_DIFFERENCES.md; one finding per row).}\lbl{tab:findings}\\
-\toprule\rowcolor{simchead}\simcth{id} & \simcth{Fortran behaviour} & \simcth{default / compat}\\\midrule\endfirsthead
-\toprule\rowcolor{simchead}\simcth{id} & \simcth{Fortran behaviour} & \simcth{default / compat}\\\midrule\endhead
+\begin{simcfindings}{footnotesize}{L{0.4\linewidth}L{0.17\linewidth}L{0.17\linewidth}L{0.2\linewidth}}
+\caption{Differences from the Fortran that concern every reaction (one point per row). ``As the Fortran'' means that
+the mode does what \simcF{} does. The last column is the identifier of the point in FORTRAN\_DIFFERENCES.md.}\lbl{tab:findings}\\
+\toprule\rowcolor{simchead}\simcth{Fortran behaviour} & \simcth{default mode} & \simcth{compat mode} & \simcth{identifier}\\\midrule\endfirsthead
+\toprule\rowcolor{simchead}\simcth{Fortran behaviour} & \simcth{default mode} & \simcth{compat mode} & \simcth{identifier}\\\midrule\endhead
 \bottomrule\endlastfoot
-\finding{D-006 pass\_cuts} & the hadron $\delta$ upper cut uses the electron limit (\file{simc.f:244}) & hadron limit / Fortran\\
-\finding{D-028 F2} & NaN $y'$ from \code{spectrometer\_angles} (\file{event.f:1645}) & $y'=0$ / NaN\\
-\finding{D-017} & the hadron extreme path uses the electron angle (\file{target.f:501}) & hadron angle / Fortran\\
-\finding{D-024 grnd dEbeam=0} & a random number is drawn for $E_\mathrm{in}$ even when $\Delta E_b=0$ & kept in both\\
-\finding{D-024 Eloss gaussians} & energy-loss Gaussians drawn without \code{using\_Eloss} & kept in both\\
-\finding{D-024 stale orig} & a failed radiation leaves \code{orig} of the previous try & kept in both\\
-\finding{D-019 rad\_weight} & the peaked weight overwrites the product of the radiated tails & kept in both\\
-\finding{D-019 tail-1 COMMON} & $H$ recomputed by the second \code{completeEv} after a tail-1 photon & kept in both\\
-\finding{D-019 intcor\_mode 0} & $g_4$ without the soft-factor derivative & kept in both\\
-\finding{D-019 Q4 phi\_ext} & the external terms of \eqr{eq:peaked} unused & kept in both\\
-\finding{D-019 Q4 dsoft\_int} & \code{rad\_flag} 1 with \code{extrad\_flag} 3 uses stale internal factors & kept in both\\
-\finding{D-019 one\_tail} & a disabled tail can be chosen (no photon) & kept in both\\
-\finding{D-019 doing\_proton} & the tail-3 switch also removes the interference term of $\lambda_{1,2}$ & kept in both\\
-\finding{D-005 lambda input} & the input $\lambda$ values are overwritten & kept in both\\
-\finding{P5.F1 Q8} & the soft and hard factors use elastic e--p kinematics & kept in both\\
-\finding{D-012 F2} & guards of the Gaussian and of the logarithm in the energy loss & kept in both\\
-\finding{D-012 F3} & energy loss limited to the kinetic energy & kept in both\\
-\finding{D-012 F4} & no windows for the calorimeter arms & kept in both\\
-\finding{D-012 F5} & Gaussian truncations $3.5\sigma$, $10\sigma$ & kept in both\\
-\finding{D-019 gamma} & the polynomial \code{gamma} of \file{radc.f} is not used (library $\Gamma$) & as the Fortran binary\\
-\finding{P8.2 targetfac} & quadruple-precision \code{targetfac} & reproduced\\
-\finding{D-002 RNG} & RANLUX in the Fortran & \code{mt64} by default, \code{ranlux} on request\\
+the upper $\delta$ cut of the hadron arm in \code{pass\_cuts} uses the limit of the electron arm (\file{simc.f:244}) & hadron limit & as the Fortran & \finding{D-006 pass\_cuts}\\
+\code{spectrometer\_angles} returns a NaN $y'$ when rounding makes the argument of the square root negative (\file{event.f:1645}) & $y'=0$ & NaN, as the Fortran & \finding{D-028 F2}\\
+the largest hadron path through the target is computed with the electron angle (\file{target.f:501}) & hadron angle & as the Fortran & \finding{D-017}\\
+a random number is drawn for the beam-energy spread even when $\Delta E_b=0$ & as the Fortran & as the Fortran & \finding{D-024 grnd dEbeam=0}\\
+the energy-loss Gaussians are drawn even when \code{using\_Eloss} is off & as the Fortran & as the Fortran & \finding{D-024 Eloss gaussians}\\
+a try whose radiation fails keeps the \code{orig} record of the previous try & as the Fortran & as the Fortran & \finding{D-024 stale orig}\\
+with \code{rad\_flag} 0 or 1 the peaked weight replaces the weight accumulated for the radiated tail instead of multiplying it (\file{radc.f:339-342}) & as the Fortran & as the Fortran & \finding{D-019 rad\_weight}\\
+after a tail-1 photon, the second call of \code{completeEv} recomputes the hard correction $H$ at the lower beam energy & as the Fortran & as the Fortran & \finding{D-019 tail-1 COMMON}\\
+with \code{intcor\_mode} 0 the exponent $g_4$ is computed without the derivative of the soft factor & as the Fortran & as the Fortran & \finding{D-019 intcor\_mode 0}\\
+the external terms of \eqr{eq:peaked} are computed but not used & as the Fortran & as the Fortran & \finding{D-019 Q4 phi\_ext}\\
+\code{rad\_flag} 1 with \code{extrad\_flag} 3 uses internal factors left from an earlier call & as the Fortran & as the Fortran & \finding{D-019 Q4 dsoft\_int}\\
+a tail switched off with \code{one\_tail} can still be chosen; it then emits no photon & as the Fortran & as the Fortran & \finding{D-019 one\_tail}\\
+switching off tail 3 also removes the interference term $2\ln(E_\mathrm{in}/E')$ from $\lambda_1$ and $\lambda_2$ & as the Fortran & as the Fortran & \finding{D-019 doing\_proton}\\
+the input values of $\lambda$ are overwritten by \eqr{eq:lambda} & as the Fortran & as the Fortran & \finding{D-005 lambda input}\\
+the soft and hard factors use elastic electron--proton kinematics for every reaction (\eqr{eq:bremkin}) & as the Fortran & as the Fortran & \finding{P5.F1 Q8}\\
+guards on the Gaussian random number and on the logarithm in the energy loss & as the Fortran & as the Fortran & \finding{D-012 F2}\\
+the energy loss is limited to the kinetic energy & as the Fortran & as the Fortran & \finding{D-012 F3}\\
+the calorimeter arms have no windows of their own & as the Fortran & as the Fortran & \finding{D-012 F4}\\
+Gaussians truncated at $3.5\sigma$ (multiple scattering) and $10\sigma$ (energy loss) & as the Fortran & as the Fortran & \finding{D-012 F5}\\
+the polynomial \code{gamma} function of \file{radc.f} is not used; the Fortran binary calls the library $\Gamma$ & library $\Gamma$, as the Fortran binary & library $\Gamma$, as the Fortran binary & \finding{D-019 gamma}\\
+the target factor of the luminosity (\code{targetfac}) is computed in quadruple precision & reproduced & reproduced & \finding{P8.2 targetfac}\\
+the Fortran uses the RANLUX random-number generator & Mersenne Twister (\code{mt64}); RANLUX on request & Mersenne Twister (\code{mt64}); RANLUX on request & \finding{D-002 RNG}\\
 \end{simcfindings}
 
 \begin{simcrefs}

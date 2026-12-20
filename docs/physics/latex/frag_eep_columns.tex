@@ -1,13 +1,16 @@
 % docs/physics/latex/frag_eep_columns.tex - the (e,e'p)-type tree layout, \input by the notes 01, 02 and 03.
 % C++: output/NtupleLayout.cpp (UpstreamEepColumns, FillUpstreamNtuple; legacy layout EepNtupleColumns, FillEepNtuple).
-% Fortran: results_write.f:28-313 (upstream 59ccdf6). One column per row. No displayed equations here.
-The sink \code{root\_tree} writes one entry of the tree \code{h10} per success, with the 53 columns of
-\tabr{tab:eepcolumns} (the layout of upstream SIMC 59ccdf6; \code{-{}-tree-layout legacy} gives the 46 columns of SIMC
-294f662, without \code{xbj} and the vertex columns 33--40, and with \code{thetapq}, \code{phipq} after \code{Pm}). The
-first twelve columns (prefix \code{hs}) describe the \emph{electron} arm when it is on the beam right (HMS, HRS-R,
-calorimeter 7) and the \emph{hadron} arm otherwise; columns 13--24 (prefix \code{ss}) describe the other arm. With the
-usual Hall C set-ups (HMS beam right, SHMS or SOS beam left) \code{hs} is therefore the HMS and \code{ss} the SHMS/SOS.
-Reconstructed quantities are those of the \code{recon} record, ``true'' ones those of the \code{orig} record.
+% Fortran: results_write.f:28-313 (SIMC October 2026). One column per row. No displayed equations here.
+% Version names: \simcF and \simcFold of simcnote.cls (docs/common/STYLE_GUIDE.md, rule R1); no commit hashes here.
+The output writer \code{root\_tree} writes one entry of the tree \code{h10} per success. By default the tree has the 53
+columns of \tabr{tab:eepcolumns}, the layout of \simcF. The run option \code{-{}-tree-layout legacy} gives instead the 46
+columns of \simcFold: it lacks \code{xbj} and the vertex columns 33--40, and it has \code{thetapq} and \code{phipq}
+after \code{Pm}. The first twelve columns, with the prefix \code{hs}, describe the arm on the beam right: the
+\emph{electron} arm when it is on the beam right (HMS, HRS-R, calorimeter 7), the \emph{hadron} arm otherwise. Columns
+13--24, with the prefix \code{ss}, describe the other arm. With the usual Hall C set-ups, HMS on the beam right and SHMS
+or SOS on the beam left, \code{hs} is therefore the HMS and \code{ss} the SHMS or the SOS. Reconstructed quantities are
+those of the \code{recon} record. The ``true'' quantities, whose names end in \code{i}, come from the \code{orig} record
+for the arm columns 9--12 and 21--24, and from the vertex kinematics for the physics columns 33--40.
 
 \begin{simctable}{footnotesize}{L{0.06\linewidth}L{0.15\linewidth}L{0.12\linewidth}L{0.67\linewidth}}
 \caption{The (e,e\pr p)-type tree columns (one column per row).}\lbl{tab:eepcolumns}\\

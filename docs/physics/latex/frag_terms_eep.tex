@@ -1,0 +1,31 @@
+% docs/physics/latex/frag_terms_eep.tex - the terms shared by the (e,e'p)-type notes 01, 02, 03 and 09 (rule R3 of
+% docs/common/STYLE_GUIDE.md: every note defines its terms before their first use). \input it right after the
+% "Sources and versions" box. It only defines \simctermseeprows, the rows of the table "Terms used in this note"; the
+% note writes the table itself so that it can add its own rows:
+%   \input{frag_terms_eep}
+%   \begin{simctable}{footnotesize}{L{0.24\linewidth}L{0.72\linewidth}} <caption, header> \simctermseeprows
+%   <rows of the note> \end{simctable}
+% No displayed equations here.
+\def\simctermseeprows{%
+arm & one of the two spectrometers of the experiment: the \emph{electron arm} detects the scattered electron, the \emph{hadron arm} the hadron. The inputs \code{electron\_arm} and \code{hadron\_arm} give each arm as a code: 1 HMS, 2 SOS, 3 HRS-R, 4 HRS-L, 5 SHMS, 7 and 8 calorimeter\\
+central momentum $P^0$, central angle $\theta^0$ & the momentum and angle settings of an arm (inputs \code{spec\%e\%P}, \code{spec\%e\%theta} for the electron arm, \code{spec\%p\%P}, \code{spec\%p\%theta} for the hadron arm)\\
+relative momentum $\delta$ & $\delta=100(P-P^0)/P^0$, in \%\\
+slopes $x'$, $y'$ & the direction of a track at the target relative to the central ray of its arm: $x'=\mathrm{d}x/\mathrm{d}z$ in the vertical, dispersive direction, $y'=\mathrm{d}y/\mathrm{d}z$ in the horizontal direction (tree names \code{xptar}, \code{yptar})\\
+acceptance & the ranges of $\delta$, $y'$, $x'$ accepted by each arm, given by the inputs \code{SPedge} (slopes in mrad)\\
+slop & a margin added to the acceptance for the resolution of each arm's reconstruction, hard-coded per spectrometer\\
+edge & a limit derived from the acceptance for an earlier stage of the event, finally for the vertex (\csecr{sec:edges})\\
+try & one attempt to produce an event, from the beam to the cuts. Every try is counted in the number of tries $N_\mathrm{tried}$ (\code{ntried}), whether it succeeds or not\\
+success & a try that passes every step. Successes are counted in $N_\mathrm{event}$ (\code{nevent}) and written to the tree\\
+\code{pass\_cuts} & the test that the reconstructed $\delta$, $y'$, $x'$ of both arms lie inside the acceptance narrowed by the slops\\
+contributing event & a success that also passes \code{pass\_cuts}\\
+hard cuts & with the input \code{hard\_cuts} = 1, a try that fails \code{pass\_cuts}, or whose reconstructed missing energy exceeds \code{cuts\%Em\%max}, is not a success\\
+tail & one of the three particles that radiate photons: tail 1 the incoming electron, tail 2 the scattered electron, tail 3 the outgoing hadron\\
+vertex, \code{orig}, \code{recon} & the three event records: the kinematics at the scattering vertex (no mark); the particles leaving the vertex after radiation (\code{orig}); the event reconstructed from the spectrometers (superscript ``rec'')\\
+jacobian $J$ & the factor that converts the density of the generated variables into that of the variables of the cross section\\
+generation volume $V_\mathrm{gen}$ (\code{genvol}) & the product of the full ranges in which the variables are generated\\
+event weight $w$ & the weight of one event, tree column \code{Weight} (\ceqr{eq:weight})\\
+\code{normfac} & the normalisation factor $\mathcal L\,V_\mathrm{gen}N_\mathrm{event}/N_\mathrm{tried}$, with $\mathcal L$ the luminosity (\ceqr{eq:normfac})\\
+\code{wtcontr} & the expected number of counts inside the cuts, printed in the \texttt{.hist} report (\ceqr{eq:normfac})\\
+reaction flag & one of the input switches \code{doing\_pion}, \code{doing\_kaon}, \code{doing\_delta}, \code{doing\_semi}, \code{doing\_rho}, \code{doing\_nuc\_elast}, \code{doing\_phsp}, which select the reaction\\
+plug-in & an exchangeable component of SIMC++, chosen by its registered name (\csecr{sec:arch})\\
+tree \code{h10} & the ROOT tree of the events, one entry per success, written by the plug-in \code{root\_tree}\\}

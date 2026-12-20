@@ -1,10 +1,11 @@
-% docs/physics/latex/frag_hcana_names.tex - task OUT.1: the analyzer (hcana / Podd) names of the arm columns 1-24 of the
+% docs/physics/latex/frag_hcana_names.tex - the analyzer (hcana / Podd) names of the arm columns 1-24 of the
 % tree, \input after the column tables (frag_eep_columns, frag_pion_columns, notes 06, 07, 08). C++: output/HcanaNames.cpp
 % (BuildOutputNaming), output/RootTreeSink.cpp (aliases, branches, simc_info). The analyzer sources of every convention
 % (hcana/Podd file:line) are in docs/manual/markdown/reference/OUTPUT_FORMAT.md section 1h. No displayed equations here.
-The arm columns 1--24 also carry the names that the analyzer of the spectrometer uses (\tabr{tab:hcananames}). The prefix
-\code{X} is the spectrometer that the side holds in the run: \code{H}, \code{P}, \code{S} for HMS, SHMS, SOS (hcana) and
-\code{L}, \code{R} for HRS-L, HRS-R (Podd); the calorimeter arms have none. With \code{electron\_arm} = 5 and
+The arm columns 1--24 also carry the names that the analysis program of the spectrometer uses (\tabr{tab:hcananames}):
+hcana in Hall~C, Podd in Hall~A. The prefix \code{X} names the spectrometer that the side holds in the run: \code{H},
+\code{P} and \code{S} for HMS, SHMS and SOS (hcana), \code{L} and \code{R} for HRS-L and HRS-R (Podd). The calorimeter
+arms have no prefix. With \code{electron\_arm} = 5 and
 \code{hadron\_arm} = 1, for example, \code{H.gtr.dp} is \code{hsdelta} (HMS, hadron) and \code{P.gtr.dp} is
 \code{ssdelta} (SHMS, electron). SIMC and hcana use the same transport coordinates and reconstruction, so the hcana
 names are the columns themselves; Podd uses metres and a fractional $\delta$. \code{X.gtr.p} = $P_0(1+\delta/100)$ is

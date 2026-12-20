@@ -1,13 +1,15 @@
 % docs/physics/latex/frag_pion_columns.tex - the meson tree layout of the pion and Delta reactions, \input by the notes
 % 04 (pion_production) and 05 (delta_production). C++: output/NtupleLayout.cpp (UpstreamMesonColumns,
 % FillUpstreamNtuple; legacy layout PionNtupleColumns, FillPionNtuple). Fortran: NtupleInit.f:34-224 and
-% results_write.f:120-286 (upstream 59ccdf6). One column per row. No displayed equations here.
-The sink \code{root\_tree} writes one entry of the tree \code{h10} per success. With the layout of upstream SIMC 59ccdf6
-(the default) the tree has the 64 columns of \tabr{tab:columns}; \code{-{}-tree-layout legacy} gives the layout of SIMC
-294f662. Columns 1--24 are those of the (e,e\pr p) layout: \code{hs} is the arm on the beam right, \code{ss} the arm on
-the beam left, whatever particle each detects; the reconstructed columns come from the \code{recon} record, the
-``true'' ones (suffix \code{i}) from the \code{orig} record for the arm columns and from the \code{vertex} record
-for the physics columns. ``Hadron'' is the detected hadron: the pion in note 04, the proton in note 05.
+% results_write.f:120-286 (SIMC October 2026). One column per row. No displayed equations here.
+% Version names: \simcF and \simcFold of simcnote.cls (docs/common/STYLE_GUIDE.md, rule R1); no commit hashes here.
+The output writer \code{root\_tree} writes one entry of the tree \code{h10} per success. By default the tree has the 64
+columns of \tabr{tab:columns}, the layout of \simcF. The run option \code{-{}-tree-layout legacy} gives instead the
+layout of \simcFold. Columns 1--24 are those of the (e,e\pr p) layout: \code{hs} is the arm on the beam right and
+\code{ss} the arm on the beam left, whatever particle each detects. The reconstructed columns come from the \code{recon}
+record. The ``true'' columns, whose names end in \code{i}, come from the \code{orig} record for the arm columns and from
+the \code{vertex} record for the physics columns. ``Hadron'' means the detected hadron: the pion in note 04, the proton in
+note 05.
 
 \begin{simctable}{footnotesize}{L{0.06\linewidth}L{0.15\linewidth}L{0.13\linewidth}L{0.66\linewidth}}
 \caption{Tree columns of the pion and Delta reactions (default layout; one column per row).}\lbl{tab:columns}\\
