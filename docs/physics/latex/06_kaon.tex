@@ -1,6 +1,7 @@
 % docs/physics/latex/06_kaon.tex - SIMC++ physics note 06: kaon electroproduction N(e,e'K+)Y.
 % Standalone PDF docs/physics/pdf/SIMCpp_Physics_06_kaon.pdf (copied to src/reactions/kaon/ and src/physics/kaon/);
-% a chapter of the book SIMC++ Physics Reference. Rules: docs/physics/README.md; structure: template_reaction.tex.
+% a chapter of the book SIMC++ Physics Reference. Rules: docs/physics/README.md, docs/common/STYLE_GUIDE.md; structure:
+% template_reaction.tex.
 \documentclass{simcnote}
 \simccommon
 \begin{document}
@@ -8,32 +9,71 @@
   {Reaction plug-in \texttt{kaon\_production} with the physics model \texttt{kaon}: the factorized cross section, the
    Saghai amplitude tables, \texorpdfstring{$\Lambda$, $\Sigma^0$, $\Sigma^-$}{Lambda, Sigma0, Sigma-} and bound final states, and the kaon decay in flight}
 \simcnotemaketitle
-\simcabstract{Exclusive K$^+$ electroproduction with the electron and the kaon detected in coincidence and the hyperon
+\simcabstract{Exclusive K$^+$ electroproduction, with the electron and the kaon detected in coincidence and the hyperon
 ($\Lambda$, $\Sigma^0$ or $\Sigma^-$) or the hypernucleus missing. Both directions and the electron energy are
-generated; the kaon momentum follows from two-body kinematics on a nucleon that moves with a Fermi momentum for D and
-heavier targets. The weight is a factorized fit in $Q^2$, $W$ and $t$ boosted from the photon--nucleon centre of mass,
-times the virtual-photon flux; the Saghai amplitude model is evaluated for a diagnostic column only. The kaon either
-decays in flight in the spectrometer or the weight carries its survival probability. Notation and common physics: note
-00.}
+generated. The kaon momentum follows from two-body kinematics on a nucleon, which moves with a Fermi momentum for D and
+heavier targets. The weight is a factorized fit in $Q^2$, $W$ and $t$, transformed from the photon--nucleon centre of
+mass and multiplied by the virtual-photon flux. The Saghai amplitude model is evaluated for a diagnostic column only.
+Either the kaon decays in flight in the spectrometer, or the weight carries its survival probability. Note 00 gives the
+notation, the glossary and the physics common to all reactions.}
 \simcnotetoc
+
+\begin{simcsources}
+\simcsourcesfortran
+\simcsourcesolder
+\textbf{Kaon decay products.} Commit \texttt{1fae2d7} of 3 September 2026, which \simcF{} contains, gave the pion of
+a $K\to\pi\pi$ decay the pion mass (\secr{sec:decay}). The run option \code{-{}-compat-target 294f662} makes the compat
+mode follow \simcFold{} instead of \simcF{} where the two differ.\par
+\simcsourcescpp
+\simcsourcesmodes
+\end{simcsources}
 
 % =====================================================================================================================
 \section{The reaction in SIMC++}\lbl{sec:reaction}
 
-\subsection{Process and scope}
-The reaction is $e + N \to e' + K^+ + Y$ with $Y=\Lambda$ or $\Sigma^0$ on the proton and $Y=\Sigma^-$ on the neutron,
-on hydrogen (quasi-free on a proton at rest), deuterium and heavier nuclei (quasi-free on a moving nucleon), or the
-coherent production $e + A \to e' + K^+ + {}_Y\!A'$ of a bound hypernucleus, treated as production on a ``heavy
-nucleon'' of mass $M_A$. The kaon is detected in the hadron arm; the hyperon is the missing particle and is not
-followed (it neither decays nor radiates).
+\subsection{Terms used in this note}
+\input{frag_terms_eep}
+\begin{simctable}{footnotesize}{L{0.24\linewidth}L{0.72\linewidth}}
+\caption{Terms used in this note (one term per row; note 00 has the complete glossary). Here the ``hadron'' is the
+kaon.}\lbl{tab:terms}\\
+\toprule\rowcolor{simchead}\simcth{term} & \simcth{meaning}\\\midrule\endfirsthead
+\toprule\rowcolor{simchead}\simcth{term} & \simcth{meaning}\\\midrule\endhead
+\bottomrule\endlastfoot
+\simctermseeprows
+struck nucleon & the nucleon that absorbs the virtual photon, of mass $M_N$; in coherent production the whole nucleus\\
+hyperon $Y$ & the undetected baryon produced with the kaon: $\Lambda$, $\Sigma^0$ or $\Sigma^-$; in coherent production the hypernucleus. Its mass is $M_Y$\\
+quasi-free production & production on one bound nucleon, the rest of the nucleus being a spectator\\
+coherent production & production on the whole nucleus, which becomes a bound hypernucleus\\
+\code{which\_kaon} & the input code of the final state (\tabr{tab:masses})\\
+Fermi momentum $\vec p_F$ & the momentum of the struck nucleon inside the nucleus; zero for hydrogen and coherent production\\
+missing energy $E_m$ & the energy needed to remove the struck nucleon from the nucleus\\
+momentum distribution & a table of the probability of each Fermi momentum, used to draw $p_F$\\
+spectral function & the probability density of finding a nucleon of momentum $p$ with missing energy $E_m$; used to draw $E_m$ for $A\ge3$\\
+spectator system & the rest of the nucleus after the struck nucleon is removed, of mass $M_\mathrm{rec}$\\
+centre-of-mass frame & the rest frame of the virtual photon and the struck nucleon; its quantities carry a star ($\theta^*$, $\varphi^*$, $P^*_h$)\\
+$-t$ & the four-momentum transfer $-(q-p_K)^2>0$ from the virtual photon to the kaon; the code stores it under the name \code{t}\\
+$\varepsilon$ & the polarisation of the virtual photon\\
+virtual-photon flux & the factor that turns a virtual-photon cross section into an electron cross section\\
+decay in flight & the decay of the kaon between the target and the detectors (input \code{doing\_decay} = 1)\\
+survival probability & the probability that the kaon reaches the detector without decaying; it multiplies the weight when \code{doing\_decay} = 0\\
+\end{simctable}
 
-What is simulated: the beam, the vertex, energy loss and multiple scattering, radiation on the three legs (the kaon is
-the radiating hadron), the Fermi motion of the struck nucleon (D and $A\ge3$), the spectrometers, the kaon decay in
-flight inside the spectrometers (\code{doing\_decay} = 1) or, without it, a survival weight, and the factorized cross
-section of \secr{sec:xsec}. What is not simulated: final-state interactions and nuclear transparency, Pauli blocking,
-the decay of the hyperon, any $\varphi$ dependence of the cross section (the factorized model has none, the Saghai
-diagnostic is evaluated at $\varphi=0$), and a nuclear model for coherent production (the nucleon fit is used with the
-photon--nucleus $W$).
+\subsection{Process and scope}
+The reaction is $e + N \to e' + K^+ + Y$, with $Y=\Lambda$ or $\Sigma^0$ on the proton and $Y=\Sigma^-$ on the neutron.
+On hydrogen it is quasi-free production on a proton at rest; on deuterium and heavier nuclei, on a moving nucleon.
+Coherent production $e + A \to e' + K^+ + {}_Y\!A'$ of a bound hypernucleus is treated as production on a ``heavy
+nucleon'' of mass $M_A$. The kaon is detected in the hadron arm. The hyperon is the missing particle and is not
+followed: it neither decays nor radiates.
+
+SIMC++ simulates the beam, the vertex, energy loss and multiple scattering, and radiation by the three particles, of
+which the kaon is the radiating hadron. It simulates the Fermi motion of the struck nucleon for D and $A\ge3$, and the
+spectrometers. With \code{doing\_decay} = 1 the kaon decays in flight inside the spectrometers; without it, the weight
+carries a survival probability. The weight uses the factorized cross section of \secr{sec:xsec}.
+
+SIMC++ does not simulate final-state interactions, nuclear transparency or Pauli blocking, nor the decay of the hyperon.
+The cross section has no dependence on $\varphi$: the factorized model has none, and the Saghai diagnostic is evaluated
+at $\varphi=0$. There is no nuclear model for coherent production: the nucleon fit is used with the photon--nucleus
+$W$.
 
 \subsection{Components}
 \begin{simctable}{footnotesize}{L{0.15\linewidth}L{0.15\linewidth}L{0.16\linewidth}L{0.25\linewidth}L{0.29\linewidth}}
@@ -60,16 +100,18 @@ spectrometers & \code{ISpectrometer} & from the arm codes & e.g.\ \code{shms::Sh
 \end{simctable}
 
 \subsection{Selection and override}
-\code{doing\_kaon} = 1 selects \code{kaon\_production} with the model \code{kaon} (\ctabr{tab:defaults}), unless
-\code{doing\_semi} is also set (then the run is kaon SIDIS, another note) or \code{doing\_phsp} = 1. The set-up
-(\code{DeriveReactionFlags}, \code{BuildReactionAndKinematics}) sets $M_h = M_K = 493.677$ MeV and the masses of
-\tabr{tab:masses}; the target flags are ``hydrogen'' for $A=1$ and for every coherent case, ``deuterium'' for $A=2$ and
-``nucleus'' for $A\ge3$ \fsrc{dbase.f:163-180}. $\Sigma^-$ on hydrogen, coherent production on H or D and any other
-\code{which\_kaon} stop the run at start-up. For coherent production the input final-nucleus mass is replaced twice
-(first by $M_A-M_p$ as for every heavy target, then by the guess of the table) and is therefore never used.
+\code{doing\_kaon} = 1 selects \code{kaon\_production} with the model \code{kaon} (\ctabr{tab:defaults}). Two
+exceptions apply. With \code{doing\_semi} also set, the run is semi-inclusive kaon production (note 08). With
+\code{doing\_phsp} = 1 it is a phase-space run (note 09). The set-up functions \code{DeriveReactionFlags} and
+\code{BuildReactionAndKinematics} set $M_h = M_K = 493.677$ MeV and the masses of \tabr{tab:masses}. The target flag
+is ``hydrogen'' for $A=1$ and for every coherent case, ``deuterium'' for $A=2$ and ``nucleus'' for $A\ge3$
+\fsrc{dbase.f:163-180}. The run stops at start-up for $\Sigma^-$ on hydrogen, for coherent production on H or D, and for
+any other value of \code{which\_kaon}. For coherent production the input mass of the final nucleus is replaced twice:
+first by $M_A-M_p$, as for every heavy target, and then by the guess of the table. It is therefore never used.
 
 \begin{simctable}{footnotesize}{L{0.11\linewidth}L{0.23\linewidth}L{0.16\linewidth}L{0.2\linewidth}L{0.3\linewidth}}
-\caption{Final states (\code{which\_kaon}; one value per row; $n_\mathrm{tgt}$ is the nucleon count of the weight).}\lbl{tab:masses}\\
+\caption{Final states, chosen by the input \code{which\_kaon} (one value per row). $n_\mathrm{tgt}$ is the number of
+target nucleons in the weight.}\lbl{tab:masses}\\
 \toprule\rowcolor{simchead}\simcth{which\_kaon} & \simcth{process} & \simcth{$M_N$ (struck)} & \simcth{$M_Y$ (recoil)} & \simcth{$n_\mathrm{tgt}$}\\\midrule\endfirsthead
 \toprule\rowcolor{simchead}\simcth{which\_kaon} & \simcth{process} & \simcth{$M_N$ (struck)} & \simcth{$M_Y$ (recoil)} & \simcth{$n_\mathrm{tgt}$}\\\midrule\endhead
 \bottomrule\endlastfoot
@@ -80,11 +122,11 @@ spectrometers & \code{ISpectrometer} & from the arm codes & e.g.\ \code{shms::Sh
 11 & $A(e,e'K^+){}_{\Sigma^0} A'$ & $M_A$ & $M_A - M_p + M_{\Sigma^0}$ & $Z$\\
 12 & $A(e,e'K^+){}_{\Sigma^-} A'$ & $M_A$ & $M_A - M_n + M_{\Sigma^-}$ & $N$\\
 \end{simctable}
-In this note $M_N$ is the struck mass and $M_Y$ the recoil mass of \tabr{tab:masses}; for coherent production there is
-no residual system ($M_\mathrm{rec}=0$).
+In this note $M_N$ is the struck mass and $M_Y$ the recoil mass of \tabr{tab:masses}. For coherent production there is
+no spectator system: $M_\mathrm{rec}=0$.
 
-The model reads its four tables from the data directory's \file{kaon/} (\code{l1\_kaon\_data\_files} checks that they
-are the Fortran files). The JSON input can override the model or its options:
+The model reads its four tables from the folder \file{kaon/} of the data directory. The test \code{l1\_kaon\_data\_files}
+checks that they are the Fortran files. The JSON input can override the model or its options:
 \begin{simctable}{footnotesize}{L{0.27\linewidth}L{0.3\linewidth}L{0.37\linewidth}}
 \caption{JSON keys of the reaction and the model (one key per row).}\lbl{tab:json}\\
 \toprule\rowcolor{simchead}\simcth{key} & \simcth{meaning} & \simcth{example}\\\midrule\endfirsthead
@@ -95,8 +137,9 @@ are the Fortran files). The JSON input can override the model or its options:
 \code{pipeline.physics.data\_dir} & directory of the four tables & \code{"data/kaon"}\\
 \code{pipeline.physics.verbose} & print the table messages and the model warnings & \code{true}\\
 \end{simctable}
-A replacement model must return the five-fold cross section of \secr{sec:xsec} in $\mu$b/(MeV\,sr$^2$), and, when the
-decay is not simulated, provide the survival probability in the event (\code{main.ntup.decdist}) as \code{kaon} does.
+A replacement model must return the five-fold cross section of \secr{sec:xsec} in $\mu$b/(MeV\,sr$^2$). When the
+decay is not simulated, it must also store the survival probability in the event (\code{main.ntup.decdist}), as
+\code{kaon} does.
 
 \subsection{Event flow}
 \begin{simctable}{footnotesize}{L{0.05\linewidth}L{0.33\linewidth}L{0.62\linewidth}}
@@ -106,9 +149,9 @@ decay is not simulated, provide the survival probability in the event (\code{mai
 \bottomrule\endlastfoot
 0 & \code{PionProduction::prepareCentral} & once per run: the central-event quantities read by the model (\secr{sec:central})\\
 1 & \code{StandardBeam::generate} & nothing\\
-2 & \code{PionProduction::generate} & both pairs of slopes, $E'$, and for D/A the Fermi momentum and $E_m$ (\eqsr{eq:genslopes}{eq:fermi})\\
+2 & \code{PionProduction::generate} & both pairs of slopes and $E'$; for D and $A\ge3$ also the Fermi momentum and $E_m$ (\eqsr{eq:genslopes}{eq:fermi})\\
 3 & \code{PionProduction::completeEv} & the kaon energy from the two-body equation (\eqr{eq:quad}), $W$, $\varepsilon$, $t$, $\varphi_{pq}$, both solid-angle factors\\
-4 & \code{SimcRadiator::radiate} & photon limits of \eqr{eq:radlimits}; a tail-1 photon recomputes the kaon at the lower beam energy\\
+4 & \code{SimcRadiator::radiate} & photon limits of \eqr{eq:radlimits}. A tail-1 photon makes the completion recompute the kaon at the lower beam energy\\
 5 & \code{MonteCarlo::run} & the kaon crosses the hadron arm; with \code{doing\_decay} it may decay in flight (\eqr{eq:decay})\\
 6 & \code{EepReactionBase::completeRecon} & missing mass and $-t$ of the reconstructed event (\eqr{eq:recon})\\
 7 & \code{KaonProduction::completeMain} & \code{KaonModel::sigccMain} (\eqr{eq:peek}), $n_\mathrm{tgt}$, the survival probability (\eqr{eq:weight})\\
@@ -125,14 +168,14 @@ E' &= E'_\mathrm{lo} + \xi_5\,(E'_\mathrm{hi}-E'_\mathrm{lo}),\nonumber\\
 E'_\mathrm{lo} &= \max(E'^\mathrm{gen}_\mathrm{min},\Sigma_\mathrm{min}),\qquad E'_\mathrm{hi} = \min(E'^\mathrm{gen}_\mathrm{max},\Sigma_\mathrm{max}),
 \lbl{eq:genslopes}
 \end{feqa}
-with the generation weight of \ceqr{eq:genweight} for $E'$ (1 in practice, since the generation range of $E'$ already lies
-inside $[\Sigma_\mathrm{min},\Sigma_\mathrm{max}]$); the try fails if $E'_\mathrm{lo}>E'_\mathrm{hi}$. Both directions are
-converted to physics angles (\ceqr{eq:physang}). The kaon momentum is not generated.
+with the generation weight of \ceqr{eq:genweight} for $E'$. This weight is 1 in practice, since the generation range
+of $E'$ already lies inside $[\Sigma_\mathrm{min},\Sigma_\mathrm{max}]$. The try fails if $E'_\mathrm{lo}>E'_\mathrm{hi}$.
+Both directions are converted to physics angles (\ceqr{eq:physang}). The kaon momentum is not generated.
 
-\paragraph{Fermi motion (D and $A\ge3$, quasi-free only).} The struck nucleon gets a momentum $p_F$ drawn from the
-cumulative momentum distribution $C(p_i)$ of the target (\code{deut.dat}; \code{he3.dat}, \code{he4.dat},
-\code{c12.dat} for $A=3,4,12$; \code{c12.dat} with a message for other $A$), normalised to $C(p_n)=1$, and an isotropic
-direction $\hat p_F$:
+\paragraph{Fermi motion (D and $A\ge3$, quasi-free only).} The struck nucleon gets a momentum $p_F$ and an isotropic
+direction $\hat p_F$. The momentum is drawn from the cumulative momentum distribution $C(p_i)$ of the target,
+normalised to $C(p_n)=1$. The file is \code{deut.dat} for D; \code{he3.dat}, \code{he4.dat} and \code{c12.dat} for
+$A=3$, 4 and 12; and \code{c12.dat}, with a message, for any other $A$:
 \begin{feqa}{reactions/pion/PionProduction.cpp: PionProduction::generate}{event.f:336-372; dbase.f:567-591}
 i &= \min\{i:\ \xi_6\le C(p_i)\}\ (\le n),\qquad p_F = p_\mathrm{lo}+\xi_7\,(p_\mathrm{hi}-p_\mathrm{lo}),\nonumber\\
 p_\mathrm{lo} &= \tfrac12(p_{i-1}+p_i)\ (0\text{ for }i=1),\qquad p_\mathrm{hi} = \tfrac12(p_i+p_{i+1})\ (p_n\text{ for }i=n),\nonumber\\
@@ -142,11 +185,11 @@ E_m &= M_p+M_n-M_d\ (\text{D}),\qquad E_m = E_m^\mathrm{SF}(p_F)\ (A\ge3),\nonum
 E_F &= M_A - \sqrt{(M_A - M_N + E_m)^2 + p_F^2},
 \lbl{eq:fermi}
 \end{feqa}
-where $E_m^\mathrm{SF}(p_F)$ is drawn from the Benhar spectral function of the target at $P_m=p_F$ (the $E_m$
-distribution summed over the table nodes, a node chosen with one uniform number and smeared flat over its bin with a
-second; the neutron columns for $\Sigma^-$), and $E_F$ is the energy of the off-shell struck nucleon when the
-spectator system of mass $M_A-M_N+E_m$ is on shell with momentum $-\vec p_F$. For hydrogen and coherent production
-$p_F=0$, $E_m=0$ and $E_F=M_N$.
+Here $E_m^\mathrm{SF}(p_F)$ is drawn from the Benhar spectral function of the target at $P_m=p_F$. The code sums the
+$E_m$ distribution over the table nodes, chooses a node with one uniform number and smears it flat over its bin with a
+second. For $\Sigma^-$ it uses the neutron columns. $E_F$ is the energy of the off-shell struck nucleon when the
+spectator system, of mass $M_A-M_N+E_m$, is on its mass shell with momentum $-\vec p_F$. For hydrogen and coherent
+production $p_F=0$, $E_m=0$ and $E_F=M_N$.
 
 \subsection{Limits}
 The vertex limits of the missing energy and momentum of the spectator system are
@@ -161,7 +204,7 @@ T_\mathrm{rec}^\mathrm{min} = \sqrt{(M^\mathrm{V,max}_\mathrm{rec})^2+P_{m,\math
 \lbl{eq:vertexlimits}
 \end{feqa}
 with $p_n$ the last node of the momentum distribution, $E_m^\mathrm{SF,max}$ the last $E_m$ node of the spectral
-function and $T_Y$ the kinetic energy of the recoiling hyperon, for which only energy conservation gives a limit.
+function, and $T_Y$ the kinetic energy of the recoiling hyperon. Only energy conservation limits $T_Y$.
 The largest photon energy and the range of the generated electron energy then follow from energy conservation:
 \begin{feqa}{setup/SetupLimits.cpp: BuildLimits}{init.f:411-425, 456-469, 477-488}
 E_\gamma^\mathrm{tot,max} &= E_b^\mathrm{max}+M_N-M_Y-E'_\mathrm{min}-E_{h,\mathrm{min}}-E_{m,\mathrm{min}}-T^\mathrm{min}_\mathrm{rec},\nonumber\\
@@ -171,10 +214,11 @@ E_\gamma^\mathrm{tot,max} &= E_b^\mathrm{max}+M_N-M_Y-E'_\mathrm{min}-E_{h,\math
 [E'^\mathrm{gen}_\mathrm{min},E'^\mathrm{gen}_\mathrm{max}] &= [\max(\Sigma_\mathrm{min},E'_\mathrm{min}),\ \min(\Sigma_\mathrm{max},E'_\mathrm{max}+E_{\gamma2}^\mathrm{max})],
 \lbl{eq:sumegen}
 \end{feqa}
-($E_\gamma^\mathrm{tot,max}=0$ without radiation, \code{Egamma\_gen\_max} when that is set; each enabled tail has
-$E_{\gamma i}^\mathrm{max}=E_\gamma^\mathrm{tot,max}$), where $\Sigma$ is here the generated electron energy. The hadron
-energy range $[E_{h,\mathrm{min}},E_{h,\mathrm{max}}+E^\mathrm{max}_{\gamma3}]$ serves only the diagnostic histograms;
-the kaon slopes are generated inside the hadron edges.
+where $\Sigma$ is here the generated electron energy. $E_\gamma^\mathrm{tot,max}$ is 0 without radiation, and the input
+\code{Egamma\_gen\_max} replaces it when that input is set. Each enabled tail has
+$E_{\gamma i}^\mathrm{max}=E_\gamma^\mathrm{tot,max}$. The hadron energy range
+$[E_{h,\mathrm{min}},E_{h,\mathrm{max}}+E^\mathrm{max}_{\gamma3}]$ serves only the diagnostic histograms. The kaon slopes
+are generated inside the hadron edges.
 
 \subsection{Generation volume}
 \begin{feq}{reactions/EepReactionBase.cpp: EepReactionBase::genVolume}{simc.f:383-397}
@@ -196,11 +240,12 @@ k &= c^2-b+M_h^2-M_Y^2,\qquad Q_A = 4(a^2-c^2),\qquad Q_B = 4ck,\qquad Q_C = -4a
 E_h &= \frac{-Q_B-\sqrt{Q_B^2-4Q_AQ_C}}{2Q_A},\qquad P_h = \sqrt{E_h^2-M_h^2},\qquad \delta_h = 100\,(P_h-P_h^0)/P_h^0,
 \lbl{eq:quad}
 \end{feqa}
-the brackets applying to D and $A\ge3$ ($M_A=M_p$ for hydrogen and the nucleus mass for coherent production, where
-$E_F=M_A$ is the same thing). The quadratic is the square of $k-2cE_h=2aP_h$; since $Q_A<0$ the chosen root is the
-larger one, the kaon going forward in the centre of mass. The try fails when the discriminant is negative, when
-$E_h<0$, when the recoil energy $c-E_h\le M_Y$ or when $E_h\le M_h$. When the other root falls inside the hadron
-energy edges a warning is printed (only in the first 5000 tries): the backward kaon is assumed never to be accepted.
+The terms in brackets apply to D and $A\ge3$. $M_A$ is $M_p$ for hydrogen and the nucleus mass for coherent
+production, where $E_F=M_A$ means the same. The quadratic is the square of $k-2cE_h=2aP_h$. Since $Q_A<0$ the chosen root
+is the larger one, with the kaon going forward in the centre of mass. The try fails when the discriminant is negative,
+when $E_h<0$, when the recoil energy $c-E_h$ is at most $M_Y$, or when $E_h\le M_h$. When the other root falls inside
+the hadron energy edges, a warning is printed in the first 5000 tries only. The code assumes that the backward kaon is
+never accepted.
 The meson variables of the vertex follow (\ceqsr{eq:w}{eq:epsilon}, \ceqr{eq:phipq}):
 \begin{feqa}{reactions/pion/PionProduction.cpp: PionProduction::pionMainKinematics}{event.f:723-771}
 W^2 &= M_N^2+2M_N\nu-Q^2,\qquad \theta_{pq} = \arccos(\hat p\cdot\hat q),\nonumber\\
@@ -208,8 +253,8 @@ W^2 &= M_N^2+2M_N\nu-Q^2,\qquad \theta_{pq} = \arccos(\hat p\cdot\hat q),\nonumb
 -t_\mathrm{min} = Q^2-M_h^2+2\nu E_h-2P_h|\vec q|,
 \lbl{eq:mesonvars}
 \end{feqa}
-$W$ being the photon--nucleon mass for a nucleon at rest (the photon--nucleus mass for coherent production; the model
-uses its own $W$ with the Fermi momentum, \eqr{eq:wcm}). $-t$ is positive; the code stores $-t$ under the name $t$.
+Here $W$ is the photon--nucleon mass for a nucleon at rest, and the photon--nucleus mass for coherent production. The
+model uses its own $W$ with the Fermi momentum (\eqr{eq:wcm}). $-t$ is positive; the code stores $-t$ under the name $t$.
 The spectator system has $P_m=p_F$, $M_\mathrm{rec}=M_A-M_N+E_m$ and
 \begin{feq}{reactions/pion/PionProduction.cpp: PionProduction::completeEv}{event.f:634-635, 947-951}
 T_\mathrm{rec} = \sqrt{M_\mathrm{rec}^2+p_F^2}-M_\mathrm{rec}\quad(\text{D},\ A\ge3),\qquad T_\mathrm{rec}=0\quad(\text{H, coherent}).
@@ -219,7 +264,7 @@ The vertex $\vec P_m$, $E_\mathrm{miss}$ (\ceqr{eq:pm}), $z$ and $p_T^2$ are fil
 not limited by the generation: its momentum may lie anywhere, and the hadron-arm model decides.
 
 \subsection{Reconstruction}
-From the reconstructed electron and kaon (\ceqr{eq:recon}):
+The reconstruction starts from the reconstructed electron and kaon (\ceqr{eq:recon}):
 \begin{feqa}{reactions/EepReactionBase.cpp: EepReactionBase::completeRecon}{event.f:1325-1336, 1353-1354}
 E_m^\mathrm{rec} &= \nu^\mathrm{rec}+M_N-E_h^\mathrm{rec},\qquad
 M_x = \operatorname{sign}(m^2)\sqrt{|m^2|},\ \ m^2 = (E_m^\mathrm{rec})^2-(P_m^\mathrm{rec})^2,\nonumber\\
@@ -227,8 +272,8 @@ M_x^A &= \operatorname{sign}(m_A^2)\sqrt{|m_A^2|},\ \ m_A^2 = (\nu^\mathrm{rec}+
 -t^\mathrm{rec} &= (Q^\mathrm{rec})^2-M_h^2+2\bigl(\nu^\mathrm{rec}E_h^\mathrm{rec}-P_h^\mathrm{rec}|\vec q^\mathrm{rec}|\cos\theta^\mathrm{rec}_{pq}\bigr),
 \lbl{eq:recon}
 \end{feqa}
-$M_x$ (tree column \code{missmass}) peaks at $M_Y$ for hydrogen; $M_x^A$ (\code{mmnuc}) is the missing mass of the
-whole target. The reconstructed $W$ uses $M_p$ (\ceqr{eq:w}).
+$M_x$, the tree column \code{missmass}, peaks at $M_Y$ for hydrogen. $M_x^A$, the column \code{mmnuc}, is the missing
+mass of the whole target. The reconstructed $W$ uses $M_p$ (\ceqr{eq:w}).
 
 % =====================================================================================================================
 \section{Jacobians}\lbl{sec:jac}
@@ -243,13 +288,14 @@ model (\eqr{eq:jcm}), not of $J$.
 % =====================================================================================================================
 \section{Cross-section model}\lbl{sec:xsec}
 \subsection{What the reaction requires from a model}
-\code{KaonProduction::completeMain} sets $S=1$ and calls \code{sigccMain(vertex, main)}, which must return the
-five-fold cross section $\mathrm{d}^5\sigma/\mathrm{d}E'\mathrm{d}\Omega_e\mathrm{d}\Omega_h$ in $\mu$b/(MeV\,sr$^2$)
-in the laboratory and may write the centre-of-mass quantities and the diagnostic cross sections into the event
-(tree columns \code{sigcm}, \code{saghai}, \code{factor}). When \code{doing\_decay} = 0 the model must also store the
-survival probability in \code{main.ntup.decdist}; the reaction multiplies the weight by it. The model reads the vertex
+The function \code{KaonProduction::completeMain} sets the spectral-function weight $S=1$ and calls
+\code{sigccMain(vertex, main)} of the physics model. The model must return the five-fold cross section
+$\mathrm{d}^5\sigma/\mathrm{d}E'\mathrm{d}\Omega_e\mathrm{d}\Omega_h$ in $\mu$b/(MeV\,sr$^2$) in the laboratory. It may
+write the centre-of-mass quantities and the diagnostic cross sections into the event, for the tree columns
+\code{sigcm}, \code{saghai} and \code{factor}. When \code{doing\_decay} = 0 the model must also store the survival
+probability in \code{main.ntup.decdist}, and the reaction multiplies the weight by it. The model reads the vertex values
 $E_\mathrm{in}$, $E'$, $\nu$, $Q^2$, $\vec q$, the kaon four-momentum, $\varepsilon$, $\theta_{pq}$, $\varphi_{pq}$,
-$-t$, the Fermi momentum, and the focal-plane path and slopes of the kaon.
+$-t$ and the Fermi momentum, and the focal-plane path and slopes of the kaon.
 
 \subsection{The model \code{kaon}: centre-of-mass frame}
 The photon--nucleon centre of mass moves with
@@ -259,15 +305,16 @@ The photon--nucleon centre of mass moves with
 \theta^* = \angle(\vec p^{\,*}_h,\vec q^{\,*}),
 \lbl{eq:cm}
 \end{feqa}
-$\Lambda$ being the Lorentz boost of \code{loren} written in the frame with $z\parallel\hat q$ and $x$ in the scattering
-plane (the frame of $\varphi_{pq}$). The azimuth $\varphi^*$ of $\vec p^{\,*}_h$ is measured around $\vec q^{\,*}$ from
-the plane of $\vec q^{\,*}$ and the boosted beam. The invariant mass with the Fermi momentum is
+Here $\Lambda$ is the Lorentz boost of the routine \code{loren}, written in the frame with $z\parallel\hat q$ and $x$ in
+the scattering plane, the frame of $\varphi_{pq}$. The azimuth $\varphi^*$ of $\vec p^{\,*}_h$ is measured around
+$\vec q^{\,*}$ from the plane of $\vec q^{\,*}$ and the boosted beam. The invariant mass with the Fermi momentum is
 \begin{feq}{physics/kaon/KaonCrossSections.cpp: peeK}{physics\_kaon.f:66-71}
 W^2_\mathrm{cm} = s = (\nu+E_F)^2-(|\vec q|+p_F\cos\theta_{Fq})^2-(p_F\sin\theta_{Fq})^2,\qquad \cos\theta_{Fq} = \hat p_F\cdot\hat q.
 \lbl{eq:wcm}
 \end{feq}
-The jacobian from $(t,\varphi^*)$ to the laboratory variables $(\cos\theta_{pq},\varphi_{pq})$ is computed in full
-for a non-collinear boost, and divided by $\mathrm{d}t/\mathrm{d}\cos\theta^* = 2P_h^*|\vec q^{\,*}|$ (Mandelstam $t$):
+The code computes the jacobian from $(t,\varphi^*)$ to the laboratory variables $(\cos\theta_{pq},\varphi_{pq})$ in full
+for a non-collinear boost. It divides it by $\mathrm{d}t/\mathrm{d}\cos\theta^* = 2P_h^*|\vec q^{\,*}|$, with $t$ the
+Mandelstam variable:
 \begin{feqa}{reactions/EventChain.cpp: transformToCm; physics/kaon/KaonCrossSections.cpp: peeK}{jacobians.f:208-271; physics\_kaon.f:52}
 J_\mathrm{cm} &= \frac{1}{2P_h^*|\vec q^{\,*}|}\left|\frac{\partial t}{\partial\cos\theta_{pq}}\frac{\partial\varphi^*}{\partial\varphi_{pq}}
  - \frac{\partial t}{\partial\varphi_{pq}}\frac{\partial\varphi^*}{\partial\cos\theta_{pq}}\right|
@@ -277,9 +324,10 @@ J_\mathrm{cm} &= \frac{1}{2P_h^*|\vec q^{\,*}|}\left|\frac{\partial t}{\partial\
 \lbl{eq:jcm}
 \end{feqa}
 with $\partial P_h/\partial\cos\theta_{pq}$ and $\partial P_h/\partial\varphi_{pq}$ from energy conservation at fixed
-$\vec p_F$, and the derivatives of $\varphi^*$ from the boost (\fsrc{jacobians.f:208-269}, transcribed term by term).
-Without Fermi motion the boost is along $\vec q$, $\partial\varphi^*/\partial\varphi_{pq}=1$ and the second term
-vanishes. The older approximation for a collinear boost is computed too (tree diagnostic only, not in the weight):
+$\vec p_F$. The derivatives of $\varphi^*$ come from the boost; the code transcribes them term by term
+\fsrc{jacobians.f:208-269}. Without Fermi motion the boost is along $\vec q$, $\partial\varphi^*/\partial\varphi_{pq}=1$,
+and the second term vanishes. The code also computes the older approximation for a collinear boost, as a diagnostic
+that does not enter the weight:
 \begin{feq}{reactions/EventChain.cpp: transformToCm}{jacobians.f:275-278}
 J_\mathrm{cm}^\mathrm{coll}\cdot 2P_h^*|\vec q^{\,*}| = \frac{2\,(E_F-2p_{F}\hat p_{F,z}\frac{E_h}{P_h}\cos\theta_{pq})(|\vec q|+p_F\hat p_{F,z})P_h}
 {E_F+\nu-(|\vec q|+p_F\hat p_{F,z})\frac{E_h}{P_h}\cos\theta_{pq}}-2P_hp_F.
@@ -294,16 +342,16 @@ k_\gamma = \frac{W_\mathrm{cm}^2-M_N^2}{2M_N},\qquad
 f = \frac{M_N}{E_F-p_F\hat p_{F,z}},
 \lbl{eq:peek}
 \end{feqa}
-where $\sigma_\mathrm{fact}$ is the centre-of-mass cross section $\mathrm{d}\sigma/\mathrm{d}\Omega^*$ in $\mu$b/sr
-(code comment \fsrc{physics\_kaon.f:111-116}), $\Gamma'$ the virtual-photon flux per MeV and sr with the equivalent
-photon energy $k_\gamma$ of Hand, and $f$ the correction of the flux for a moving target: the relative velocity
-$1-p_F\hat p_{F,z}/E_F$ along the beam and the target energy $E_F$ in place of $M_N$ (code comment
-\fsrc{physics\_kaon.f:118-129}; $f=1$ without Fermi motion). The code comments record that $k_\gamma$ with $M_N$
-(rather than $E_F-p_F\cos\theta_{Fq}$) was chosen to match the phase space of the generation.
+where $\sigma_\mathrm{fact}$ is the centre-of-mass cross section $\mathrm{d}\sigma/\mathrm{d}\Omega^*$ in $\mu$b/sr, as
+a code comment states \fsrc{physics\_kaon.f:111-116}. $\Gamma'$ is the virtual-photon flux per MeV and sr, with the
+equivalent photon energy $k_\gamma$ of Hand. $f$ corrects the flux for a moving target. It uses the relative velocity
+$1-p_F\hat p_{F,z}/E_F$ along the beam, and the target energy $E_F$ in place of $M_N$; $f=1$ without Fermi motion
+\fsrc{physics\_kaon.f:118-129}. The code comments record that $k_\gamma$ uses $M_N$, rather than
+$E_F-p_F\cos\theta_{Fq}$, to match the phase space of the generation.
 
-\paragraph{Factorized model (the one in the weight).} The fit of D.~Koltenuk's thesis \citer{koltenuk}: at fixed $Q^2$
-and $W$ the cross section falls as $\exp(-b|t-t_\mathrm{min}|)$. The routine receives $Q^2$, $W_\mathrm{cm}$, $-t$ and
-$P_h^*$ (all in MeV), recomputes the minimum $-t$ for a proton at rest, and evaluates (in GeV):
+\paragraph{Factorized model (the one in the weight).} This is the fit of the thesis of D.~Koltenuk \citer{koltenuk}.
+At fixed $Q^2$ and $W$ the cross section falls as $\exp(-b|t-t_\mathrm{min}|)$. The routine receives $Q^2$,
+$W_\mathrm{cm}$, $-t$ and $P_h^*$, all in MeV. It recomputes the minimum $-t$ for a proton at rest and evaluates, in GeV:
 \begin{feqa}{physics/kaon/KaonCrossSections.cpp: sigFactorized}{physics\_kaon.f:194-234}
 \nu_W &= \frac{W^2+Q^2-M_p^2}{2M_p},\qquad q^*_W = \sqrt{Q^2+\nu_W^2}\,\frac{M_p}{W},\qquad \nu^*_W = \sqrt{q^{*2}_W-Q^2},\nonumber\\
 -t_\mathrm{min} &= Q^2-M_K^2+2\nu^*_W\sqrt{P_h^{*2}+M_K^2}-2q^*_WP^*_h,\nonumber\\
@@ -313,14 +361,14 @@ F_W &= \frac{c_W\,P^*_h}{W\,(W^2-m_0^2)}\ \Bigl[+\ \frac{a_R\,M_R^2\Gamma_R^2}{(
 \lbl{eq:sigfact}
 \end{feqa}
 with the parameters of \tabr{tab:sigfact}. The $\Lambda$ branch is taken for $M_Y<1150$ MeV, the $\Sigma$ branch
-otherwise. The fit is a function of $W$, $Q^2$ and $t$ only: there is no $\varepsilon$ or $\varphi$ dependence, so the
-longitudinal--transverse separation and the interference terms are not modelled. The proton mass enters $\nu_W$ for
-every final state (also for $\Sigma^-$ on the neutron and for coherent production), $m_0$ is a hard-coded proton mass
-in GeV, and for coherent production $W$ is the photon--nucleus mass (4--13.5 GeV), far outside the range of a nucleon
-fit. As a check, $P^*_h$ is recomputed from $W$ and $M_Y$; a message is printed when the two differ by more than
-0.1\,\% (this happens for the central event of the $\Sigma$ and nuclear runs). If $W^2=0$ (``central event'' in the
-code comment) $F_W$ is not computed and keeps its previous value. The coefficients are transcribed from the code and
-were not compared with the thesis.
+otherwise. The fit is a function of $W$, $Q^2$ and $t$ only. It has no dependence on $\varepsilon$ or $\varphi$, so it
+models neither the separation of the longitudinal and transverse parts nor the interference terms. The proton mass enters
+$\nu_W$ for every final state, also for $\Sigma^-$ on the neutron and for coherent production. $m_0$ is a hard-coded
+proton mass in GeV. For coherent production $W$ is the photon--nucleus mass, 4 to 13.5 GeV, far outside the range of a
+nucleon fit. As a check, the routine recomputes $P^*_h$ from $W$ and $M_Y$ and prints a message when the two values
+differ by more than 0.1\,\%. This happens for the central event of the $\Sigma$ and nuclear runs. If $W^2=0$, the case
+that the code comment calls the ``central event'', $F_W$ is not computed and keeps its previous value. The coefficients
+are transcribed from the code and were not compared with the thesis.
 
 \begin{simctable}{footnotesize}{L{0.14\linewidth}L{0.2\linewidth}L{0.2\linewidth}L{0.46\linewidth}}
 \caption{Parameters of the factorized model \fsrc{physics\_kaon.f:215-232} (one parameter per row; GeV units).}\lbl{tab:sigfact}\\
@@ -337,19 +385,19 @@ $\Gamma_R$ & 0.10 GeV & -- & resonance width\\
 \end{simctable}
 
 \paragraph{Saghai amplitude model (diagnostic column \code{saghai}).} For each event the model also evaluates a
-cross section from tabulated CGLN-type amplitudes $F_1\ldots F_6$ (complex) attributed in the code to Saghai
-(``Saghai's form'', \fsrc{physics\_kaon.f:327}); the code cites no paper. The amplitudes are interpolated in
-$(s, Q^2, \theta^*)$ from \code{saghai\_proton.dat} ($\Lambda$) or \code{saghai\_sigma0.dat} ($\Sigma$), read at start-up
-(\tabr{tab:saghai}), with $s=W^2_\mathrm{cm}$ in GeV$^2$, $Q^2$ in GeV$^2$ and $\theta^*$ in degrees. The interpolation is
-the CERNLIB multilinear \code{fint}:
+cross section from tabulated complex amplitudes $F_1\ldots F_6$ of the CGLN type. The code attributes them to Saghai,
+as ``Saghai's form'' \fsrc{physics\_kaon.f:327}, and cites no paper. The amplitudes are interpolated in
+$(s, Q^2, \theta^*)$, with $s=W^2_\mathrm{cm}$ and $Q^2$ in GeV$^2$ and $\theta^*$ in degrees. They come from
+\code{saghai\_proton.dat} for $\Lambda$ or \code{saghai\_sigma0.dat} for $\Sigma$, read at start-up (\tabr{tab:saghai}).
+The interpolation is the multilinear routine \code{fint} of the CERN program library:
 \begin{feqa}{physics/kaon/KaonCrossSections.cpp: fint}{cern/fint.f:27-70}
 F(x_1,x_2,x_3) &= \sum_{\epsilon\in\{0,1\}^3}\ \prod_{n=1}^{3}\bigl[(1-\eta_n)\,\delta_{\epsilon_n0}+\eta_n\,\delta_{\epsilon_n1}\bigr]\,
 T(k_1+\epsilon_1,k_2+\epsilon_2,k_3+\epsilon_3),\nonumber\\
 \eta_n &= \frac{x_n-g_{n,k_n}}{g_{n,k_n+1}-g_{n,k_n}},
 \lbl{eq:fint}
 \end{feqa}
-$k_n$ being the grid interval of $x_n$ found by bisection and limited to the first and last interval (linear
-extrapolation outside the grid); on an exact node the dimension is not interpolated. With
+where $k_n$ is the grid interval of $x_n$, found by bisection and limited to the first and last interval, so that the
+routine extrapolates linearly outside the grid. On an exact node the dimension is not interpolated. With
 $x=\cos\theta^*$, the kinematic factors and the four response terms are
 \begin{feqa}{physics/kaon/KaonCrossSections.cpp: eekeek, eekeeks}{physics\_kaon.f:264-280, 320-348; 377-393, 452-474}
 P_K^* &= \frac{\sqrt{\max\bigl(0,(W^2-M_K^2-M_Y^2)^2-4M_K^2M_Y^2\bigr)}}{2W},\qquad
@@ -362,96 +410,107 @@ a &= \frac{P^*_K}{2W\,(W^2-M_p^2)}\,(\hbar c)^2\cdot10^4,\qquad a_L = a\,r^2,\no
 \sigma_\mathrm{Saghai} &= \sigma_T+\sigma_L+\sigma_{TT}+\sigma_{LT},
 \lbl{eq:saghai}
 \end{feqa}
-($\nu_W$ as in \eqr{eq:sigfact}; the factor $(\hbar c)^2\cdot10^4$ converts fm$^2$ to $\mu$b, so $\sigma_\mathrm{Saghai}$ is in $\mu$b/sr if the tabulated amplitudes are in fm, which the code does not state; the $\Sigma^0$ routine is identical except for the table and its grid). Three remarks on
-the code as written: the interference terms use the \emph{laboratory} angle $\theta_{pq}$ where $\sigma_T$ uses
-$\theta^*$; the azimuth $\varphi$ passed to the routine is never assigned and is 0 (the code comment says ``we are always
-calculating for $\varphi=0$''); and compared with the CGLN response functions in the convention of Drechsel and Tiator
-\citer{dt}, the expressions correspond to $F_2\to-F_2$ (and a sign convention of the LT term), which may be the convention
-of the tables; we did not check Saghai's convention. The routine is called with $\Lambda$ tables for $M_Y<1150$ MeV
-and with the $\Sigma$ tables otherwise, so coherent production (large $M_Y$) also uses the $\Sigma$ tables.
+with $\nu_W$ as in \eqr{eq:sigfact}. The factor $(\hbar c)^2\cdot10^4$ converts fm$^2$ to $\mu$b. So
+$\sigma_\mathrm{Saghai}$ is in $\mu$b/sr if the tabulated amplitudes are in fm, which the code does not state. The
+$\Sigma^0$ routine is identical except for the table and its grid. Three remarks apply to the code as written:
+\begin{itemize}
+\item the interference terms use the \emph{laboratory} angle $\theta_{pq}$, where $\sigma_T$ uses $\theta^*$;
+\item the azimuth $\varphi$ passed to the routine is never assigned and is 0; the code comment says ``we are always
+  calculating for $\varphi=0$'';
+\item compared with the CGLN response functions in the convention of Drechsel and Tiator \citer{dt}, the expressions
+  correspond to $F_2\to-F_2$ and to another sign convention of the LT term. This may be the convention of the tables;
+  the convention of Saghai was not checked.
+\end{itemize}
+The routine is called with the $\Lambda$ tables for $M_Y<1150$ MeV and with the $\Sigma$ tables otherwise. Coherent
+production, with its large $M_Y$, therefore also uses the $\Sigma$ tables.
 
 \begin{simctable}{footnotesize}{L{0.2\linewidth}L{0.17\linewidth}L{0.63\linewidth}}
-\caption{The Saghai tables and their grids \fsrc{physics\_kaon.f:281-302, 394-435; dbase.f:650-683} (one grid per row).}\lbl{tab:saghai}\\
+\caption{The Saghai tables and their grids (one grid per row) \fsrc{physics\_kaon.f:281-302, 394-435; dbase.f:650-683}.}\lbl{tab:saghai}\\
 \toprule\rowcolor{simchead}\simcth{table} & \simcth{variable} & \simcth{nodes}\\\midrule\endfirsthead
 \toprule\rowcolor{simchead}\simcth{table} & \simcth{variable} & \simcth{nodes}\\\midrule\endhead
 \bottomrule\endlastfoot
-\code{saghai\_proton.dat} & $s$ [GeV$^2$] & 10 nodes $2.6+0.3(i-1)$ in the compat mode; the file holds blocks at 5.1 and 5.4 for nodes 9 and 10, which the default mode uses\\
+\code{saghai\_proton.dat} & $s$ [GeV$^2$] & 10 nodes $2.6+0.3(i-1)$ in the compat mode. The file holds blocks at 5.1 and 5.4 for nodes 9 and 10, which the default mode uses\\
 \code{saghai\_proton.dat} & $Q^2$ [GeV$^2$] & 11 nodes, 0 to 2.0 in steps of 0.2\\
 \code{saghai\_proton.dat} & $\theta^*$ [deg] & 19 nodes, 0 to 180 in steps of 10\\
 \code{saghai\_sigma0.dat} & $s$ [GeV$^2$] & 20 nodes: 2.851, 2.898, 2.945, 2.991, 3.038, 3.085, 3.132, then 3.320 to 5.572 in steps of about 0.188\\
 \code{saghai\_sigma0.dat} & $Q^2$ [GeV$^2$] & 10 nodes: 0, 0.25, 0.376, 0.52, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0\\
 \code{saghai\_sigma0.dat} & $\theta^*$ [deg] & 19 nodes, 0 to 180 in steps of 10\\
-\code{weightc.dat} & -- & $20\times50$ phase-space weights for HMS/SOS (read, used only by an uncalled routine)\\
-\code{weightd.dat} & -- & $8\times40\times30$ phase-space weights for SOS/HMS (read, used only by an uncalled routine)\\
+\code{weightc.dat} & -- & $20\times50$ phase-space weights for the HMS and SOS pair, read but used only by a routine that is never called\\
+\code{weightd.dat} & -- & $8\times40\times30$ phase-space weights for the SOS and HMS pair, read but used only by a routine that is never called\\
 \end{simctable}
-Each proton record has a kinematics line and two lines of three complex amplitudes; the $\Sigma^0$ file starts with a
-truncated line, so a plain sequential read takes every record one line late. The compat mode reproduces that read and
-also the interpolation result as the Fortran build returns it, which is $+0$ for every value (the tree column
-\code{saghai} is then 0); the default mode skips the stray line, uses the grid of the file and returns the interpolated
-value. None of this enters the weight.
+Each record of the proton file has a kinematics line and two lines of three complex amplitudes. The $\Sigma^0$ file
+starts with a truncated line, so a plain sequential read takes every record one line late. The compat mode reproduces
+that read. It also reproduces the interpolation result as the Fortran build returns it, which is $+0$ for every value,
+so the tree column \code{saghai} is 0. The default mode skips the stray line, uses the grid of the file and returns the
+interpolated value. None of this enters the weight.
 
 \subsection{Weight and units}
 \begin{feq}{reactions/kaon/KaonProduction.cpp: KaonProduction::completeMain}{event.f:1505-1512, 1536-1538, 1561-1564}
 w = J\cdot w_\mathrm{gen}\cdot\sigma\cdot n_\mathrm{tgt}\cdot\bigl(1+V_C/E_b\bigr)^2_{[Z>1]}\ \bigl[\cdot P_\mathrm{surv}\ \text{if the decay is not simulated}\bigr],
 \lbl{eq:weight}
 \end{feq}
-with $n_\mathrm{tgt}$ of \tabr{tab:masses} ($Z$ or $N$ also for coherent production) and $P_\mathrm{surv}$ of
+with $n_\mathrm{tgt}$ of \tabr{tab:masses}, $Z$ or $N$ also for coherent production, and $P_\mathrm{surv}$ of
 \eqr{eq:surv}. $w$ is in $\mu$b/(MeV\,sr$^2$), which matches $V_\mathrm{gen}$ in sr$^2$ MeV.
 
 \paragraph{Central event.}\lbl{sec:central} The \texttt{.hist} line \code{CENTRAL.sigcc} evaluates the model once for the
 central momenta and angles of both arms. In the default mode \code{prepareCentral} first gives the central event its
-$W$, $\varepsilon$, $\theta_{pq}$, $-t$, $-t_\mathrm{min}$ and $\varphi_{pq}$ (\eqr{eq:mesonvars}); in the compat mode
-these stay 0, as in the Fortran, where the model then sees $\varepsilon=0$ and $t=0$. The focal-plane path of the
-central event is 0, so its survival probability is 1. The central kaon is placed at $P_h^0$ whatever the hyperon, which
-is why the $P^*_h$ check of \eqr{eq:sigfact} prints its message for $\Sigma$ and nuclear runs.
+$W$, $\varepsilon$, $\theta_{pq}$, $-t$, $-t_\mathrm{min}$ and $\varphi_{pq}$ (\eqr{eq:mesonvars}). In the compat mode
+these values stay 0, as in the Fortran, and the model sees $\varepsilon=0$ and $t=0$. The focal-plane path of the
+central event is 0, so its survival probability is 1. The central kaon is placed at $P_h^0$ whatever the hyperon. This is
+why the $P^*_h$ check of \eqr{eq:sigfact} prints its message for $\Sigma$ and nuclear runs.
 
 % =====================================================================================================================
 \section{Radiation, energy loss and decays}\lbl{sec:rad}
 \subsection{Radiation}
-All three tails radiate; the kaon is the radiating hadron, with $\lambda_3$ from its own $E_h$, $P_h$
-(\ceqr{eq:lambda}). The photon limits are those of the ``meson'' case of \code{generateRad}:
+All three tails radiate. The kaon is the radiating hadron, with $\lambda_3$ from its own $E_h$ and $P_h$
+(\ceqr{eq:lambda}). The photon limits are those of the meson case of \code{generateRad}:
 \begin{feqa}{radiation/Radc.cpp: generateRad}{radc.f:297-308, 372-389, 428-446}
 E_{\gamma1} &\in \bigl[-d_E,\ \min(\Sigma_\mathrm{max}-E',\ E^\mathrm{max}_{\gamma1})+d_E\bigr],\nonumber\\
 E_{\gamma2} &\in \bigl[E'-E'_\mathrm{max}-d_E,\ \min(E'-E'_\mathrm{min},\ E_\gamma^\mathrm{tot,max}-E_{\gamma1})+d_E\bigr],\nonumber\\
 E_{\gamma3} &\in \bigl[E_h-E_{h,\mathrm{max}}-d_E,\ \min(E_h-E_{h,\mathrm{min}},\ E_\gamma^\mathrm{tot,max}-E_{\gamma1}-E_{\gamma2})+d_E\bigr].
 \lbl{eq:radlimits}
 \end{feqa}
-After a tail-1 photon \code{completeEv} runs again at $E_\mathrm{in}-E_{\gamma1}$ with the same directions and the same
-Fermi momentum: a new kaon energy (\eqr{eq:quad}) and new meson variables; the cross section is evaluated there. The
-soft and hard factors use the elastic e--p kinematics of \ceqr{eq:bremkin}, which are not those of kaon production.
+After a tail-1 photon \code{completeEv} runs again at $E_\mathrm{in}-E_{\gamma1}$, with the same directions and the same
+Fermi momentum. It gives a new kaon energy (\eqr{eq:quad}) and new meson variables, and the cross section is evaluated
+there. The soft and hard factors use the elastic e--p kinematics of \ceqr{eq:bremkin}, which are not those of kaon
+production.
 
 \subsection{Energy loss and multiple scattering}
-The kaon loses energy and scatters with its own mass and $\beta=P_h/E_h$ like any hadron (\csecr{sec:eloss}); the
-reconstruction adds back the most probable loss with \code{correct\_Eloss}.
+The kaon loses energy and scatters like any hadron, with its own mass and $\beta=P_h/E_h$ (\csecr{sec:eloss}). With
+\code{correct\_Eloss} the reconstruction adds back the most probable loss.
 
-\subsection{Kaon decay in flight (\code{doing\_decay} = 1)}
-The spectrometer models check the kaon for decay in every drift and every transport element, with the input $c\tau$
-(371.2 cm for the K$^+$ in the reference inputs). For a step of nominal length $L$ (the transport element adds its
-path-length correction $\Delta L$) and the current momentum $P$:
+\subsection{Kaon decay in flight (\code{doing\_decay} = 1)}\lbl{sec:decay}
+The spectrometer models check the kaon for decay in every drift and every transport element, with the input $c\tau$.
+The reference inputs use 371.2 cm for the K$^+$. Let $L$ be the nominal length of a step and $P$ the current momentum; a
+transport element adds its path-length correction $\Delta L$. With uniform numbers $\xi_i$ in the order in which the
+code draws them:
 \begin{feqa}{optics/CosyEngine.cpp: project, decayProducts}{shared/transp.f:134-185, 231-276; shared/project.f:43-117}
 \beta\gamma &= P/M,\qquad z_\mathrm{dec} = -c\tau\,\beta\gamma\,\ln(1-\xi_1),\nonumber\\
 &\text{decay in the step if } z_\mathrm{dec}\le L\sqrt{1+x'^2+y'^2}\ \text{(drift)},\ \ z_\mathrm{dec}\le L+\Delta L\ \text{(element)},\nonumber\\
-\cos\theta^\star &= 2\xi_2-1,\quad \varphi^\star = 2\pi\xi_3,\qquad
+\varphi^\star &= 2\pi\xi_2,\quad \cos\theta^\star = 2\xi_3-1,\qquad
 (p^\star,\ m_f) = \begin{cases}(235.5\ \mathrm{MeV}/c,\ m_\mu) & \xi_4<0.7\ \ (K\to\mu\nu)\\
 \bigl(\sqrt{M_K^2/4-M_\pi^2},\ M_\pi\bigr) & \text{otherwise}\ \ (K\to\pi\pi)\end{cases}\nonumber\\
 (E,\vec p) &= \Lambda(-\beta\hat t)\,\bigl(\sqrt{m_f^2+p^{\star2}},\ p^\star\hat n^\star\bigr),\qquad
 x' = p_x/p_z,\quad y'=p_y/p_z,\quad \delta = 100\,(|\vec p|/P^0-1),
 \lbl{eq:decay}
 \end{feqa}
-$\hat t$ being the track direction and $\hat n^\star$ the isotropic direction in the kaon rest frame. A transport element
-applies a decay found in its first half before the transport of the element and one in its second half after it. The
-decay product continues with its own mass (used for multiple scattering and any later energy loss), reported in the tree
-column \code{Mhadron}; it does not decay again (a pion from $K\to\pi\pi$ is not re-tested for its own decay after a kaon
-decay). The tree column \code{decdist} is the distance travelled before the decay (the whole path if the kaon did not
-decay). The model is fixed: 70\,\% $\mu\nu$ and 30\,\% $\pi\pi$ (the measured K$^+$ branching ratios are 63.6\,\% and
-20.7\,\% for $\pi^+\pi^0$, with further three-body modes), and the $\pi\pi$ momentum uses the equal-mass formula with the
-charged pion, 203.6 MeV/$c$ (205.1 MeV/$c$ for $\pi^+\pi^0$). In a drift, the default mode ends a decayed track at the
-end of the drift; the compat mode reproduces the Fortran, which computes the remaining drift with the slopes after the
-decay and so ends the track slightly off.
+Here $\hat t$ is the track direction and $\hat n^\star$ the isotropic direction in the kaon rest frame. A transport
+element applies a decay found in its first half before the transport of the element, and a decay found in its second
+half after it. The decay product continues with its own mass, which is used for multiple scattering and any later energy
+loss and is reported in the tree column \code{Mhadron}. The product does not decay again: a pion from $K\to\pi\pi$ is
+not tested for its own decay. The tree column \code{decdist} is the distance travelled before the decay, or the whole
+path if the kaon did not decay.
 
-Up to SIMC 294f662 the $K\to\pi\pi$ product of a decay in the first half of a transport element kept the kaon mass;
-upstream fixed that line (the daughter mass is $M_\pi$ since 59ccdf6), and SIMC++ uses $M_\pi$ in both modes. The
-option \code{-{}-compat-target 294f662} restores the kaon mass for the old references.
+The decay model is fixed: 70\,\% $\mu\nu$ and 30\,\% $\pi\pi$. The measured K$^+$ branching ratios are 63.6\,\% for
+$\mu\nu$ and 20.7\,\% for $\pi^+\pi^0$, with further three-body modes. The $\pi\pi$ momentum uses the equal-mass formula
+with the charged pion, 203.6 MeV/$c$, instead of 205.1 MeV/$c$ for $\pi^+\pi^0$. In a drift, the default mode ends a
+decayed track at the end of the drift. The compat mode reproduces the Fortran, which computes the remaining drift with the
+slopes after the decay and so ends the track slightly off.
+
+In \simcFold{} the $K\to\pi\pi$ product of a decay in the first half of a transport element kept the kaon mass. The
+commit named in the Sources box corrected that line, so that \simcF{} gives it the pion mass. SIMC++ uses $M_\pi$ in
+the default mode and in the compat mode. Only when the compat mode follows \simcFold{} does it restore the kaon mass,
+for the old references.
 
 \subsection{Survival probability (\code{doing\_decay} = 0)}
 Without the decay simulation the weight is multiplied by the probability that the kaon reaches the detector that
@@ -462,12 +521,13 @@ L = L_\mathrm{FP} + z_\mathrm{aero}\sqrt{1+x'^2_\mathrm{fp}+y'^2_\mathrm{fp}}\ \
 \beta\gamma &= P/M_K,\qquad P = P_h^0\,(1+\delta^\mathrm{SP}_h/100)\ \ \bigl[\text{compat: } P=P_h^0\bigr],
 \lbl{eq:surv}
 \end{feqa}
-where $L_\mathrm{FP}$ is the path length of the hadron-arm model (to the back of its last detector), $x'_\mathrm{fp}$,
-$y'_\mathrm{fp}$ the focal-plane slopes, and $z_\mathrm{aero}$ the hard-coded distance of the aerogel detector from the
-end of the path: 0 for the HMS, $-82.8$ cm for the SOS, $-183$ cm for the HRS; for the SHMS the compat mode keeps the
-value of the previous call (0 in a run) and the default mode uses 0. $\delta^\mathrm{SP}_h$ is the kaon at the
-spectrometer entrance (after radiation and energy loss): the code comment asks for that momentum, but the Fortran uses
-the central momentum, which makes $P_\mathrm{surv}$ almost constant. The value is written to \code{decdist}.
+where $L_\mathrm{FP}$ is the path length of the hadron-arm model, to the back of its last detector, and $x'_\mathrm{fp}$,
+$y'_\mathrm{fp}$ are the focal-plane slopes. $z_\mathrm{aero}$ is the hard-coded distance of the aerogel detector from
+the end of the path: 0 for the HMS, $-82.8$ cm for the SOS and $-183$ cm for the HRS. For the SHMS the compat mode keeps
+the value of the previous call, which is 0 in a run, and the default mode uses 0. $\delta^\mathrm{SP}_h$ is the $\delta$
+of the kaon at the spectrometer entrance, after radiation and energy loss. The code comment asks for that momentum, but the
+Fortran uses the central momentum, which makes $P_\mathrm{surv}$ almost constant. The value is written to
+\code{decdist}.
 
 % =====================================================================================================================
 \section{Inputs and outputs}\lbl{sec:io}
@@ -480,24 +540,24 @@ user manual, chapter 4).}\lbl{tab:inputs}\\
 \bottomrule\endlastfoot
 \code{doing\_kaon} & flag & 0 & 1 selects this reaction\\
 \code{which\_kaon} & code & 0 & final state (\tabr{tab:masses})\\
-\code{targ\%A} & -- & 0 & 1: hydrogen; 2: deuterium; $\ge3$: nucleus (momentum distribution, spectral function)\\
+\code{targ\%A} & -- & 0 & 1 for hydrogen, 2 for deuterium; 3 or more for a nucleus, with momentum distribution and spectral function\\
 \code{targ\%Z} & -- & 0 & $n_\mathrm{tgt}$ for $\Lambda$, $\Sigma^0$; Coulomb correction for $Z>1$\\
-\code{targ\%mass\_amu} & u & 0 & $M_A$ (forced to $M_p$, $M_d$ for $A=1,2$)\\
+\code{targ\%mass\_amu} & u & 0 & $M_A$; forced to $M_p$ for $A=1$ and to $M_d$ for $A=2$\\
 \code{targ\%mrec\_amu} & u & 0 & $M_\mathrm{rec}$ of the spectator system ($A\ge3$); ignored for coherent production\\
-\code{doing\_decay} & flag & 0 & 1: decay in flight (\eqr{eq:decay}); 0: survival weight (\eqr{eq:surv})\\
+\code{doing\_decay} & flag & 0 & 1 for the decay in flight (\eqr{eq:decay}), 0 for the survival weight (\eqr{eq:surv})\\
 \code{ctau} & cm & 0 & $c\tau$ of the kaon (371.2 cm for K$^+$); used in both cases\\
 \code{hadron\_arm} & code & 0 & the kaon arm; also selects $z_\mathrm{aero}$\\
 \code{spec\%p\%P} & MeV/$c$ & 0 & $P_h^0$; the survival $\beta\gamma$ in the compat mode\\
-\code{doing\_semi} & flag & 0 & with \code{doing\_kaon} = 1 the run is kaon SIDIS instead (another note)\\
-\code{doing\_phsp} & flag & 0 & 1: phase-space run with the kaon mass\\
+\code{doing\_semi} & flag & 0 & with \code{doing\_kaon} = 1 the run is semi-inclusive kaon production instead (note 08)\\
+\code{doing\_phsp} & flag & 0 & 1 makes the run a phase-space run with the kaon mass (note 09)\\
 \end{simctable}
 
 \subsection{Outputs}
-The sink \code{root\_tree} writes one entry of \code{h10} per success with the 66 columns of \tabr{tab:columns} (layout
-of upstream SIMC 59ccdf6; \code{-{}-tree-layout legacy} gives the 55 columns of SIMC 294f662). The upstream Fortran
-writes 66 values but declares only 65 column names for kaon runs and stops at the first event; SIMC++ declares the
-column \code{sigcm} as well, in both modes. Columns 1--24 are arranged as in the (e,e\pr p) layout: \code{hs} is the
-arm on the beam right, \code{ss} the arm on the beam left.
+The sink \code{root\_tree} writes one entry of \code{h10} per success, with the 66 columns of \tabr{tab:columns}. This is
+the layout of \simcF; the run option \code{-{}-tree-layout legacy} gives the 55 columns of \simcFold. \simcF{} writes 66
+values for kaon runs but declares only 65 column names, and stops at the first event. SIMC++ declares the column
+\code{sigcm} as well, in both modes. Columns 1--24 are arranged as in the (e,e\pr p) layout: \code{hs} is the arm on
+the beam right, \code{ss} the arm on the beam left.
 
 \begin{simctable}{footnotesize}{L{0.06\linewidth}L{0.15\linewidth}L{0.13\linewidth}L{0.66\linewidth}}
 \caption{Tree columns of kaon production (one column per row).}\lbl{tab:columns}\\
@@ -607,13 +667,13 @@ arm on the beam right, \code{ss} the arm on the beam left.
 \code{l1\_simcrun\_replay\_kaon\_ksm\_d} & l1, replay & complete D run, bitwise\\
 \code{l1\_montecarlo\_replay\_kaon\_kl\_h} & l1, replay & the spectrometer stage of the H capture\\
 \code{l1\_montecarlo\_replay\_kaon\_ksm\_d} & l1, replay & the spectrometer stage of the D capture\\
-\code{l1\_simcrun\_ranlux\_kaon\_h\_k1\_norad\_dec0\_A} & l1, replay, slow & full run with RANLUX, compat mode, against the 294f662 Fortran run\\
-\code{l1\_simcrun\_ranlux\_up\_upf1\_kaon\_h\_k1\_rad\_dec1\_nontu} & l1, replay, upstream\_layout, slow & decay-on run against the 59ccdf6 Fortran (no tree: the Fortran stops when writing it)\\
+\code{l1\_simcrun\_ranlux\_kaon\_h\_k1\_norad\_dec0\_A} & l1, replay, slow & full run with RANLUX, compat mode, against the run of \simcFold\\
+\code{l1\_simcrun\_ranlux\_up\_upf1\_kaon\_h\_k1\_rad\_dec1\_nontu} & l1, replay, upstream\_layout, slow & run with decay against the run of \simcF, without the tree, since the Fortran stops when writing it\\
 \code{regression\_identity\_kaon\_h\_k1\_rad\_dec1} & regression & compat-mode outputs against the baseline\\
 \code{regression\_corrected\_kaon\_h\_k1\_rad\_dec1} & regression & default-mode outputs against the baseline\\
 \code{regression\_identity\_kaon\_d\_k1\_sigm\_rad\_dec1} & regression & compat-mode $\Sigma^-$ D outputs\\
 \code{regression\_corrected\_kaon\_d\_k1\_sigm\_rad\_dec1} & regression & default-mode $\Sigma^-$ D outputs\\
-\code{regression\_upstream\_u59\_kaon\_d\_k1\_sigm\_rad\_dec1\_A\_nontu} & regression\_upstream, slow & decay-on D run against 59ccdf6\\
+\code{regression\_upstream\_u59\_kaon\_d\_k1\_sigm\_rad\_dec1\_A\_nontu} & regression\_upstream, slow & D run with decay against the run of \simcF\\
 \code{regression\_upstream\_u59\_shipped\_test\_kaon\_d\_pct} & regression\_upstream, slow & a kaon run with the tree, against the Fortran run without it\\
 \code{fortran\_diff\_D043\_kaon\_model} & fortran\_diff, unit & the model corrections in both modes\\
 \code{fortran\_diff\_D043\_F13\_central\_sigcc\_kaon} & fortran\_diff, unit & the central event in both modes\\
@@ -621,18 +681,24 @@ arm on the beam right, \code{ss} the arm on the beam left.
 \code{fortran\_diff\_D037\_F7\_project\_decay\_drift} & fortran\_diff, unit & the drift after a decay in both modes\\
 \code{fortran\_diff\_U\_A2\_A4\_upstream\_layout\_kaon\_pi0\_field} & fortran\_diff, unit & the 66 kaon columns\\
 \end{simctable}
-The validation ledger (\code{project\_control/VALIDATION\_LEDGER.md}, entry of 2026-10-11) records all kaon L1 and replay
-tests bitwise and the statistical comparison of the compat mode with the nine Fortran reference runs passed
-(\code{validation/simc\_compare}, seed 4242, $2\times10^5$ events; one seed-4242 fluctuation, other seeds pass); a
-RANLUX compat run reproduces \code{kaon\_h\_k1\_norad\_dec0\_A} exactly (.hist, .geni, .gen and the tree of 200000
-entries $\times$ 55 columns). FORTRAN\_DIFFERENCES.md \S10 lists, per run, the effect of each default-mode correction.
+The L1 tests compare one routine with a table written by the Fortran routine for the same inputs; the replay tests
+drive a whole run with a random stream captured from the Fortran. On 11 October 2026 all kaon L1 and replay tests agreed
+bitwise. The statistical comparison of the compat mode
+with the nine Fortran reference runs passed. It used the tool \code{validation/simc\_compare}, seed 4242 and
+$2\times10^5$ events; one comparison failed by a fluctuation of seed 4242 and passed with other seeds. A compat-mode run
+with RANLUX reproduces the Fortran run \code{kaon\_h\_k1\_norad\_dec0\_A} exactly: the files \texttt{.hist},
+\texttt{.geni}, \texttt{.gen} and the tree of 200000 entries and 55 columns. These results date from 11 October
+2026.\footnote{They are recorded in the validation ledger of the project,
+\texttt{project\_control/VALIDATION\_LEDGER.md}, entry of 2026-10-11.} FORTRAN\_DIFFERENCES.md \S10 lists, per run, the
+effect of each correction of the default mode.
 
 % =====================================================================================================================
-\section{Fortran origin and Fortran findings}\lbl{sec:origin}
+\section{Fortran origin and differences from the Fortran}\lbl{sec:origin}
 \begin{simctable}{footnotesize}{L{0.42\linewidth}L{0.58\linewidth}}
-\caption{Fortran routine $\to$ C++ function (one routine per row; the common routines are in \ctabr{tab:map}).}\lbl{tab:map}\\
-\toprule\rowcolor{simchead}\simcth{Fortran (upstream 59ccdf6)} & \simcth{C++ (src/...)}\\\midrule\endfirsthead
-\toprule\rowcolor{simchead}\simcth{Fortran (upstream 59ccdf6)} & \simcth{C++ (src/...)}\\\midrule\endhead
+\caption{The Fortran routines of kaon production and the C++ functions that translate them (one routine per row; the
+common routines are in \ctabr{tab:map}).}\lbl{tab:map}\\
+\toprule\rowcolor{simchead}\simcth{Fortran routine (\simcF)} & \simcth{C++ function (src/...)}\\\midrule\endfirsthead
+\toprule\rowcolor{simchead}\simcth{Fortran routine (\simcF)} & \simcth{C++ function (src/...)}\\\midrule\endhead
 \bottomrule\endlastfoot
 \file{dbase.f:163}-180 (kaon flags) & \csrc{core/RunSetup.cpp: DeriveReactionFlags}\\
 \file{dbase.f:400}-442 (kaon masses) & \csrc{setup/SetupReaction.cpp: BuildReactionAndKinematics}\\
@@ -662,42 +728,45 @@ entries $\times$ 55 columns). FORTRAN\_DIFFERENCES.md \S10 lists, per run, the e
 \file{simc.f:383}-397 & \csrc{reactions/EepReactionBase.cpp: EepReactionBase::genVolume}\\
 \end{simctable}
 
-\begin{simcfindings}{footnotesize}{L{0.2\linewidth}L{0.48\linewidth}L{0.32\linewidth}}
-\caption{Fortran findings that touch kaon production (one finding per row; the common ones are in \ctabr{tab:findings}).}\lbl{tab:findings}\\
-\toprule\rowcolor{simchead}\simcth{id} & \simcth{Fortran behaviour} & \simcth{default / compat}\\\midrule\endfirsthead
-\toprule\rowcolor{simchead}\simcth{id} & \simcth{Fortran behaviour} & \simcth{default / compat}\\\midrule\endhead
+\begin{simcfindings}{footnotesize}{L{0.4\linewidth}L{0.17\linewidth}L{0.17\linewidth}L{0.2\linewidth}}
+\caption{Differences from the Fortran that concern kaon production (one point per row; the common ones are in
+\ctabr{tab:findings}). ``As the Fortran'' means that the mode does what \simcF{} does. The last column is the identifier
+of the point in FORTRAN\_DIFFERENCES.md.}\lbl{tab:findings}\\
+\toprule\rowcolor{simchead}\simcth{Fortran behaviour} & \simcth{default mode} & \simcth{compat mode} & \simcth{identifier}\\\midrule\endfirsthead
+\toprule\rowcolor{simchead}\simcth{Fortran behaviour} & \simcth{default mode} & \simcth{compat mode} & \simcth{identifier}\\\midrule\endhead
 \bottomrule\endlastfoot
-\finding{D-043 F1} & the single-precision callers of \code{fint} read 0 for every value: \code{saghai} = 0 & interpolated value / 0\\
-\finding{D-043 F2} & \code{saghai\_sigma0.dat} read one line off & records read in place / Fortran\\
-\finding{D-043 F3} & nodes 9, 10 of the $\Lambda$ $s$ grid are 5.0, 5.3 but the file blocks are 5.1, 5.4 & file grid / Fortran grid\\
-\finding{D-043 F5} & survival $\beta\gamma$ from the central momentum & kaon momentum / central\\
-\finding{D-043 F6} & SHMS $z_\mathrm{aero}$ stale; path factor without square root & 0 and square root / Fortran\\
-\finding{D-043 F13} & the central event sees $\varepsilon=t=\theta_{pq}=\varphi_{pq}=0$ & central kinematics / zeros\\
-\finding{D-006 kaon decay} & $K\to\pi\pi$ daughter with the kaon mass (294f662; fixed upstream 1fae2d7) & $M_\pi$ / $M_\pi$ ($M_K$ with \code{-{}-compat-target 294f662})\\
-\finding{U-A2} & upstream 59ccdf6 stops at the first event of a kaon run with the tree (66 values, 65 names) & 66 columns in both modes\\
-\finding{D-037 F7} & the drift after a decay uses the new slopes & track ends at the drift end / Fortran\\
-\finding{D-037 F4} & a particle that ranges out in the collimator continues (slow muons from kaon decays) & stopped / Fortran\\
-\finding{D-061 F1} & HRS transport lengths garbled: survival weight $+\infty$ for HRS kaons & intended lengths / Fortran\\
-\finding{D-061 F6} & HRS $z_\mathrm{aero}=-183$ cm does not match the HRS path end & kept in both\\
-\finding{D-043 F2 data} & the $\Sigma^0$ file has stray records near threshold & kept in both\\
-\finding{D-043 F7} & fixed decay model (70/30, equal-mass $p^\star$, no further decay) & kept in both\\
-\finding{D-043 F8} & Saghai $\varphi$ never set (0); $\theta_{pq}$ used in the interference terms & kept in both\\
-\finding{D-043 F9} & coherent production with the nucleon fit and the photon--nucleus $W$; coherent $\Lambda$ uses the $\Sigma$ branches & kept in both\\
-\finding{D-043 F10} & $M_p$ in the kinematics of the factorized model for every final state & kept in both\\
-\finding{D-043 F12} & $P^*_h$ message for the central event of $\Sigma$ and nuclear runs & kept in both\\
-\finding{D-043 F4} & quadruple precision in the Saghai sums & reproduced\\
-\finding{D-043 F14} & the relative momentum of the pair is never set for H and coherent production & not an output\\
-\finding{D-043 F16} & every stop exits with status 0 & exit status 3\\
-\finding{P10.1 kaon files} & tables read from the working directory & read from \file{data/kaon}, checked\\
+the single-precision callers of \code{fint} read 0 for every value, so \code{saghai} is 0 & interpolated value & 0, as the Fortran & \finding{D-043 F1}\\
+\code{saghai\_sigma0.dat} is read one line off & records read in place & as the Fortran & \finding{D-043 F2}\\
+nodes 9 and 10 of the $s$ grid of $\Lambda$ are 5.0 and 5.3, but the blocks of the file are at 5.1 and 5.4 & grid of the file & grid of the Fortran & \finding{D-043 F3}\\
+the survival $\beta\gamma$ uses the central momentum & kaon momentum & central momentum, as the Fortran & \finding{D-043 F5}\\
+the SHMS $z_\mathrm{aero}$ keeps the value of the previous call; the path factor has no square root & 0 and square root & as the Fortran & \finding{D-043 F6}\\
+the central event sees $\varepsilon=t=\theta_{pq}=\varphi_{pq}=0$ & central kinematics & zeros, as the Fortran & \finding{D-043 F13}\\
+in \simcFold{} the pion of $K\to\pi\pi$ keeps the kaon mass; \simcF{} corrects it & $M_\pi$ & $M_\pi$; $M_K$ when following \simcFold & \finding{D-006 kaon decay}\\
+\simcF{} stops at the first event of a kaon run with the tree: 66 values, 65 names & 66 columns & 66 columns & \finding{U-A2}\\
+the drift after a decay uses the new slopes & track ends at the end of the drift & as the Fortran & \finding{D-037 F7}\\
+a particle that ranges out in the collimator continues, for example a slow muon from a kaon decay & stopped & as the Fortran & \finding{D-037 F4}\\
+the HRS transport lengths are garbled, so the survival weight is $+\infty$ for HRS kaons & intended lengths & as the Fortran & \finding{D-061 F1}\\
+the HRS $z_\mathrm{aero}=-183$ cm does not match the end of the HRS path & as the Fortran & as the Fortran & \finding{D-061 F6}\\
+the $\Sigma^0$ file has stray records near threshold & as the Fortran & as the Fortran & \finding{D-043 F2 data}\\
+the decay model is fixed: 70\,\% and 30\,\%, the equal-mass $p^\star$, no further decay & as the Fortran & as the Fortran & \finding{D-043 F7}\\
+the Saghai $\varphi$ is never set and is 0; the interference terms use $\theta_{pq}$ & as the Fortran & as the Fortran & \finding{D-043 F8}\\
+coherent production uses the nucleon fit with the photon--nucleus $W$; coherent $\Lambda$ uses the $\Sigma$ branches & as the Fortran & as the Fortran & \finding{D-043 F9}\\
+the kinematics of the factorized model use $M_p$ for every final state & as the Fortran & as the Fortran & \finding{D-043 F10}\\
+the $P^*_h$ message is printed for the central event of $\Sigma$ and nuclear runs & as the Fortran & as the Fortran & \finding{D-043 F12}\\
+the Saghai sums are computed in quadruple precision & reproduced & reproduced & \finding{D-043 F4}\\
+the relative momentum of the pair is never set for H and coherent production & not an output & not an output & \finding{D-043 F14}\\
+every stop exits with status 0 & exit status 3 & exit status 3 & \finding{D-043 F16}\\
+the tables are read from the working directory & read from \file{data/kaon} and checked & read from \file{data/kaon} and checked & \finding{P10.1 kaon files}\\
 \end{simcfindings}
 
 \begin{simcfindingbox}
-\textbf{Final-nucleus mass of coherent production.} For \code{which\_kaon} $\ge10$ the input
-\code{targ\%mrec\_amu} (the hypernucleus) is first replaced by $M_A-M_p$, because it differs from that ``$A-1$'' guess
-by about $M_Y$ \fsrc{dbase.f:286-292}, and then by $M_A-M_N+M_Y$ \fsrc{dbase.f:432-439}: the input value is never used,
-so a hypernucleus binding energy cannot be given. The reference run \code{kaon\_he3coh\_k2c\_rad\_dec1\_A} prints both
-replacement messages. The Fortran report of the kaon references describes it as the analogue of the pion coherent-mass
-finding, but FORTRAN\_DIFFERENCES.md has no kaon entry. Kept in both modes.
+\textbf{Final-nucleus mass of coherent production.} For \code{which\_kaon} $\ge10$ the input \code{targ\%mrec\_amu},
+the mass of the hypernucleus, is replaced twice. It is first replaced by $M_A-M_p$, because it differs from that guess for
+the nucleus $A-1$ by about $M_Y$ \fsrc{dbase.f:286-292}. It is then replaced by $M_A-M_N+M_Y$ \fsrc{dbase.f:432-439}. The
+input value is never used, so a binding energy of the hypernucleus cannot be given. The Fortran reference run
+\code{kaon\_he3coh\_k2c\_rad\_dec1\_A} prints both replacement messages. The point is the analogue, for kaons, of the
+unused final-nucleus mass of coherent pion production (note 04), but FORTRAN\_DIFFERENCES.md has no kaon entry for it.
+Both modes keep the Fortran behaviour.
 \end{simcfindingbox}
 
 \begin{simcrefs}
