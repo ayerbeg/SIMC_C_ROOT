@@ -17,7 +17,8 @@ Steps (all intermediate files under --build-dir):
      Fortran one may be "none" for a SIMC++-only formula); no plain equation/align/gather/multline/\\[ \\]/$$, no
      \\label (use \\lbl), no thebibliography/\\bibitem (use simcrefs), \\simcnotemeta after \\begin{document}, and no
      internal finding id (D-0xx, U-Xn, Pn.Fn, "Pn Qn") outside the simcfindings table and comments;
-  2. simcnote_version.tex and simcpp_version.tex (git describe --always --tags, commit date);
+  2. simcnote_version.tex and simcpp_version.tex (git describe --always --tags, commit date, and the short label of
+     the page footers, e.g. "SIMC++ v2.1 (development), December 2026");
   3. xelatex until the references are stable (at most 5 passes) for every note, then for the book; fails on a LaTeX
      error, an undefined reference or citation, a missing file or glyph;
   4. the PDFs are copied to --pdf-dir (default: the build directory). With --publish they are also copied to
@@ -163,6 +164,25 @@ def git_meta(root):
     return (g('describe', '--always', '--tags') or 'unknown'), (g('log', '-1', '--format=%cs') or '')
 
 
+_MONTHS = ('January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October',
+           'November', 'December')
+
+
+def short_label(describe, date):
+    """Short version label of the page footers (DOCREV.1b), from the git describe string and the commit date.
+    On an exact release tag (v2.1-fortran59ccdf6): "SIMC++ v2.1". After the tag or with local changes
+    (v2.1-fortran59ccdf6-18-g05803cb, ...-dirty): "SIMC++ v2.1 (development), December 2026". Anything else
+    (no tag, "unknown"): "SIMC++ <describe>"."""
+    m = re.match(r'(v\d+(?:\.\d+)*)(?:-fortran[0-9a-f]+)?(-\d+-g[0-9a-f]+)?(-dirty)?$', describe)
+    if not m:
+        return 'SIMC++ ' + describe
+    if not m.group(2) and not m.group(3):
+        return 'SIMC++ ' + m.group(1)
+    d = re.match(r'(\d{4})-(\d{2})', date or '')
+    when = (', %s %s' % (_MONTHS[int(d.group(2)) - 1], d.group(1))) if d and 1 <= int(d.group(2)) <= 12 else ''
+    return 'SIMC++ %s (development)%s' % (m.group(1), when)
+
+
 def check_copies(root, manifest):
     notes, book = manifest['notes'], manifest.get('book', {})
     bad, ncopies = [], 0
@@ -279,12 +299,13 @@ def main(argv):
     os.makedirs(bdir, exist_ok=True)
     version, date = git_meta(root)
     v = version.replace('_', '\\_')
+    sv = short_label(version, date).replace('_', '\\_')
     with open(os.path.join(bdir, 'simcnote_version.tex'), 'w', encoding='utf-8') as f:
         f.write('%% written by docs/physics/build_physics_pdf.py\n\\renewcommand\\simcnoteversion{%s}'
-                '\\renewcommand\\simcnotedate{%s}\n' % (v, date))
+                '\\renewcommand\\simcnotedate{%s}\n\\renewcommand\\simcnoteshortversion{%s}\n' % (v, date, sv))
     with open(os.path.join(bdir, 'simcpp_version.tex'), 'w', encoding='utf-8') as f:
         f.write('%% written by docs/physics/build_physics_pdf.py\n\\renewcommand\\simcbuildversion{%s}'
-                '\\renewcommand\\simcbuilddate{%s}\n' % (v, date))
+                '\\renewcommand\\simcbuilddate{%s}\n\\renewcommand\\simcbuildshortversion{%s}\n' % (v, date, sv))
     env = dict(os.environ)
     env['TEXINPUTS'] = os.pathsep.join([ldir, os.path.join(root, 'docs', 'common', 'latex') + '//',
                                         os.path.join(root, 'docs', 'common', 'figures'), bdir, ''])

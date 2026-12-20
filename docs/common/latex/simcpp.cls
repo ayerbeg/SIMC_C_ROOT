@@ -47,7 +47,9 @@
   \renewcommand\simcversion{#3}\renewcommand\simcdate{#4}\renewcommand\simckicker{#5}%
   \hypersetup{pdftitle={#1},pdfsubject={#2},pdfauthor={SIMC++ project},pdfkeywords={SIMC++, SIMC, Monte Carlo, electron scattering, spectrometers}}}
 \newcommand\simclogo{simcpp_logo}   % docs/common/figures/simcpp_logo.png (TEXINPUTS)
-\newcommand\simcbuildversion{unversioned}\newcommand\simcbuilddate{\today}
+% \simcbuildshortversion: the short label of the page footers ("SIMC++ v2.1 (development), December 2026"); the full
+% label (\simcversion) stays on the title page and in the colophon
+\newcommand\simcbuildversion{unversioned}\newcommand\simcbuilddate{\today}\newcommand\simcbuildshortversion{SIMC++ unversioned}
 \InputIfFileExists{simcpp_version.tex}{}{}
 % the dashboard page of the translation report is data, written at build time; placeholder when it is missing
 \newcommand\simcnodashboard{\chapter*{The translation at a glance}\addcontentsline{toc}{chapter}{The translation at a glance}%
@@ -120,13 +122,13 @@
   \fancyhf{}%
   \fancyhead[L]{\simcheadfont\nouppercase{\leftmark}}%
   \fancyhead[R]{\raisebox{-1.2pt}{\includegraphics[height=9pt]{\simclogo}}\hspace{0.5em}\simcheadfont\simctitle}%
-  \fancyfoot[L]{\sffamily\scriptsize\color{simcgray}\simcversion}%
+  \fancyfoot[L]{\sffamily\scriptsize\color{simcgray}\simcbuildshortversion}%
   \fancyfoot[R]{\sffamily\small\bfseries\color{simcblue}\thepage}%
   \renewcommand\headrule{{\color{simcrule}\hrule height 0.5pt}}%
   \renewcommand\footrulewidth{0pt}}
 \fancypagestyle{plain}{%
   \fancyhf{}\fancyfoot[R]{\sffamily\small\bfseries\color{simcblue}\thepage}%
-  \fancyfoot[L]{\sffamily\scriptsize\color{simcgray}\simcversion}%
+  \fancyfoot[L]{\sffamily\scriptsize\color{simcgray}\simcbuildshortversion}%
   \renewcommand\headrulewidth{0pt}\renewcommand\footrulewidth{0pt}}
 \renewcommand\chaptermark[1]{\markboth{\ifnum\c@secnumdepth>\m@ne\if@mainmatter\thechapter\quad\fi\fi#1}{}}
 \renewcommand\sectionmark[1]{}

@@ -73,7 +73,9 @@
 \RequirePackage{environ,array}
 
 % ---- version and date: simcnote_version.tex is written at build time by build_physics_pdf.py --------------------
-\newcommand\simcnoteversion{unversioned}\newcommand\simcnotedate{\today}
+% \simcnoteshortversion: the short label of the page footers ("SIMC++ v2.1 (development), December 2026"); the full
+% label \simcnoteversion stays on the title band
+\newcommand\simcnoteversion{unversioned}\newcommand\simcnotedate{\today}\newcommand\simcnoteshortversion{SIMC++ unversioned}
 \InputIfFileExists{simcnote_version.tex}{}{}
 \providecommand\simclogo{simcpp_logo}   % docs/common/figures/simcpp_logo.png (TEXINPUTS)
 
@@ -285,13 +287,13 @@
     \fancyhf{}%
     \fancyhead[L]{\simcheadfont SIMC++ physics note \simcnotenumber\enspace\textbullet\enspace\simcnoteshort}%
     \fancyhead[R]{\raisebox{-1.2pt}{\includegraphics[height=9pt]{\simclogo}}}%
-    \fancyfoot[L]{\sffamily\scriptsize\color{simcgray}\simcnoteversion}%
+    \fancyfoot[L]{\sffamily\scriptsize\color{simcgray}\simcnoteshortversion}%
     \fancyfoot[R]{\sffamily\small\bfseries\color{simcblue}\thepage}%
     \renewcommand\headrule{{\color{simcrule}\hrule height 0.5pt}}%
     \renewcommand\footrulewidth{0pt}}
   \fancypagestyle{simcfirst}{%
     \fancyhf{}%
-    \fancyfoot[L]{\sffamily\scriptsize\color{simcgray}\simcnoteversion}%
+    \fancyfoot[L]{\sffamily\scriptsize\color{simcgray}\simcnoteshortversion}%
     \fancyfoot[R]{\sffamily\small\bfseries\color{simcblue}\thepage}%
     \renewcommand\headrulewidth{0pt}\renewcommand\footrulewidth{0pt}}
   \pagestyle{simcmain}

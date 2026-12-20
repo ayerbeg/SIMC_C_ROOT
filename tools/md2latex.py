@@ -1060,6 +1060,25 @@ def git_meta(root):
     return (run('describe', '--always', '--dirty', '--tags') or 'unknown'), (run('log', '-1', '--format=%cs') or '')
 
 
+_MONTHS = ('January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October',
+           'November', 'December')
+
+
+def short_label(describe, date):
+    """Short version label of the page footers (DOCREV.1b), from the git describe string and the commit date.
+    On an exact release tag (v2.1-fortran59ccdf6): "SIMC++ v2.1". After the tag or with local changes
+    (v2.1-fortran59ccdf6-18-g05803cb, ...-dirty): "SIMC++ v2.1 (development), December 2026". Anything else
+    (no tag, "unknown"): "SIMC++ <describe>"."""
+    m = re.match(r'(v\d+(?:\.\d+)*)(?:-fortran[0-9a-f]+)?(-\d+-g[0-9a-f]+)?(-dirty)?$', describe)
+    if not m:
+        return 'SIMC++ ' + describe
+    if not m.group(2) and not m.group(3):
+        return 'SIMC++ ' + m.group(1)
+    d = re.match(r'(\d{4})-(\d{2})', date or '')
+    when = (', %s %s' % (_MONTHS[int(d.group(2)) - 1], d.group(1))) if d and 1 <= int(d.group(2)) <= 12 else ''
+    return 'SIMC++ %s (development)%s' % (m.group(1), when)
+
+
 # ----------------------------------------------------------------------------------------------------------------------
 # translation report: the dashboard page, from the Markdown data
 
@@ -1148,7 +1167,7 @@ def main(argv):
                       help='(re)write the committed chapter .tex files of the book from the Markdown (OVERWRITES hand '
                            'edits); with --chapter only those chapters')
     mode.add_argument('--generated', metavar='OUTDIR',
-                      help='write the build-time files into OUTDIR: simcpp_version.tex (git describe, commit date) and '
+                      help='write the build-time files into OUTDIR: simcpp_version.tex (git describe, commit date, short footer label) and '
                            'the dashboard page of the translation report')
     mode.add_argument('--check', action='store_true', help='convert in memory and report the errors only')
     ap.add_argument('--chapter', action='append', default=[], help='Markdown file name (e.g. 04_inputs.md)')
@@ -1163,7 +1182,8 @@ def main(argv):
         version, date = git_meta(root)
         with open(os.path.join(a.generated, 'simcpp_version.tex'), 'w', encoding='utf-8') as f:
             f.write('%% written by tools/md2latex.py --generated\n\\renewcommand\\simcbuildversion{%s}'
-                    '\\renewcommand\\simcbuilddate{%s}\n' % (esc_text(version), esc_text(date)))
+                    '\\renewcommand\\simcbuilddate{%s}\n\\renewcommand\\simcbuildshortversion{%s}\n'
+                    % (esc_text(version), esc_text(date), esc_text(short_label(version, date))))
         for name in a.book:
             if books.get(name, {}).get('dashboard'):
                 with open(os.path.join(a.generated, name + '_dashboard.tex'), 'w', encoding='utf-8') as f:
