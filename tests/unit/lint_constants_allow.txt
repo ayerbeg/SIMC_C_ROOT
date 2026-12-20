@@ -1,0 +1,40 @@
+# tests/unit/lint_constants_allow.txt - exceptions of tests/unit/lint_constants.sh, one per line:
+#   <path relative to the source root>: <fixed substring of the code line (comments removed)>
+# Every entry needs a reason (comment line above it). STYLE.R0: the lines below are the duplicates of the STYLE.0 audit
+# (sections 2.1/2.2), to be moved to SimcConstants.h / FortranLiterals.h by STYLE.R1.
+src/output/SummaryJson.cpp: constexpr double kHbarc = 197.327053;
+src/output/NtupleLayout.cpp: constexpr double kMp = 938.27231;
+src/core/RunSetup.cpp: constexpr double kPi = 3.141592653589793;
+src/core/RunSetup.cpp: constexpr double kDegrad = 180.0 / kPi;
+src/input/EffectiveValues.cpp: constexpr double kPi = 3.141592653589793;
+src/input/EffectiveValues.cpp: constexpr double kDegrad = 180.0 / kPi;
+src/spectrometers/shms/McShms.cpp: constexpr double pi = 3.141592653589793;
+src/spectrometers/sos/SosHutConstants.h: constexpr double pi = 3.141592654;
+src/spectrometers/sos/McSos.cpp: constexpr double pi = 3.141592653589793;
+src/spectrometers/hms/McHmsColl.cpp: constexpr double mpi = 139.56995;
+src/spectrometers/hms/McHms.cpp: constexpr double pi = 3.141592653589793;
+src/spectrometers/hrs/McHrs.cpp: constexpr double pi = 3.141592653589793;
+src/radiation/Brem.cpp: constexpr double pi = 3.141592653589793;
+src/radiation/Brem.cpp: constexpr double twopi = 2. * pi;
+src/radiation/Brem.cpp: constexpr double am = .93827231;
+src/radiation/Brem.cpp: constexpr double mp = .93827231;
+src/radiation/Brem.cpp: constexpr double ame = .00051099906;
+src/radiation/Brem.cpp: constexpr double e2 = 1. / 137.0359895;
+src/radiation/Brem.cpp: constexpr double alpha = 1. / 137.0359895;
+src/radiation/Radc.cpp: const double eul = 0.577215665;
+src/physics/pion/SigMultipole.cpp: mpi_to_microbarn_ = 197.327 / mh;
+src/physics/pion/PionCrossSections.cpp: r.sig = r.sig / 2.0 / 3.1415928 / 1.0e+06;
+src/physics/kaon/KaonCrossSections.cpp: fact_w = 0.959 * 4.1959 * pkval / (std::sqrt(w2val) * (w2val - 0.93827 * 0.93827));
+src/physics/kaon/KaonCrossSections.cpp: if (w2val != 0) fact_w = 0.959 * 4.1959 * pkval / (std::sqrt(w2val) * (w2val - 0.93827 * 0.93827));
+src/physics/sidis/F1F2In21.cpp: const double mp = P ? 0.9382727 : 0.939565;
+src/physics/sidis/F1F2In21.cpp: const double mpi = 0.134977;
+src/physics/sidis/F1F2In21.cpp: const double mp = 0.938272;
+src/physics/sidis/F1F2In21.cpp: const double pi = 3.14159;
+src/physics/sidis/F1F2In21.cpp: const double alpha = 1 / 137.03599;
+src/physics/nuclear/SpectralFunctionTables.cpp: return SF / 4 / 3.1415926535 / (Pm * Pm) / 5.0 / 20.0;
+src/physics/rho/RhoPhysics.cpp: if (phicm < 0.) phicm = 2. * 3.141592654 + phicm;
+src/setup/KinematicsUtils.cpp: constexpr double kPi = 3.141592653589793;
+src/driver/SimcRun.cpp: item("thpq", v0.theta_pq * 180.0 / 3.1415926536);
+include/simc/material/MaterialConstants.h: constexpr double target_pi = 3.14159265358979;
+include/simc/material/MaterialConstants.h: constexpr double me_eloss = 0.51099906;
+include/simc/optics/TargetField.h: static constexpr double pi180 = 3.141592653 / 180.;

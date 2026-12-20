@@ -38,8 +38,9 @@ Without the validation data every test that needs it is skipped (exit 77, "Skipp
 \code{-{}DSIMC\_\allowbreak{}REFERENCE\_\allowbreak{}DIR=\allowbreak{}\$SIMC\_\allowbreak{}REFERENCE\ -{}DSIMC\_\allowbreak{}FORTRAN\_\allowbreak{}DIR=\allowbreak{}\$SIMC\_\allowbreak{}FORTRAN\ -{}DSIMC\_\allowbreak{}BASELINE\_\allowbreak{}DIR=\allowbreak{}\$SIMC\_\allowbreak{}BASELINES} (or export
 \code{SIMC\_\allowbreak{}REFERENCE}, \code{SIMC\_\allowbreak{}FORTRAN}, \code{SIMC\_\allowbreak{}BASELINES} before the first configure: they are the defaults).
 
-Flags: \code{-{}Wall\ -{}Wextra\ -{}pedantic} everywhere (the build has 0 warnings; keep it so), Release \code{-{}O3\ -{}DNDEBUG}. \textbf{Do not
-add \code{-{}march=\allowbreak{}native}, \code{-{}ffast-{}math} or \code{-{}ffp-{}contract=\allowbreak{}fast}}: FMA contraction and value-unsafe optimisations change the
+Flags: \code{-{}Wall\ -{}Wextra\ -{}pedantic} everywhere (the build has 0 warnings; keep it so), the explicit \code{-{}ffp-{}contract=\allowbreak{}off},
+Release \code{-{}O3\ -{}DNDEBUG}. \textbf{Do not add \code{-{}march=\allowbreak{}native}, \code{-{}ffast-{}math}, \code{-{}Ofast} or \code{-{}ffp-{}contract=\allowbreak{}fast}} (the unit test
+\code{lint\_\allowbreak{}build\_\allowbreak{}flags} rejects them): FMA contraction and value-unsafe optimisations change the
 floating-point results and break every bitwise reference test (the numerical rules are in the
 translation report\footnote{From SIMC to SIMC++, ``4. Numerical conventions'' (\code{docs/\allowbreak{}translation/\allowbreak{}markdown/\allowbreak{}04\_\allowbreak{}numerics.\allowbreak{}md})}).
 
@@ -103,6 +104,7 @@ A new module: add \code{src/\allowbreak{}<module>\allowbreak{}/\allowbreak{}CMak
 \code{SIMC\_\allowbreak{}REFERENCE\_\allowbreak{}DIR} & env \code{SIMC\_\allowbreak{}REFERENCE}, else empty & reference data of the reference tests; empty or absent: those tests are skipped (exit 77) \\
 \code{SIMC\_\allowbreak{}FORTRAN\_\allowbreak{}DIR} & env \code{SIMC\_\allowbreak{}FORTRAN}, else empty & directory whose \code{infiles/} provide the shipped test inputs (read-only); empty: skipped \\
 \code{SIMC\_\allowbreak{}BASELINE\_\allowbreak{}DIR} & env \code{SIMC\_\allowbreak{}BASELINES}, else empty & C++ regression baselines; empty: skipped \\
+\code{SIMC\_\allowbreak{}STRICT\_\allowbreak{}TEST\_\allowbreak{}DATA} & OFF & ON (set by \code{tools/\allowbreak{}check\_\allowbreak{}all.\allowbreak{}sh}): a missing data directory stops the configuration and exit 77 is a test failure, not a skip (\code{cmake/\allowbreak{}Simc\allowbreak{}Strict\allowbreak{}Test\allowbreak{}Data.\allowbreak{}cmake}) \\
 \code{SIMC\_\allowbreak{}*\_\allowbreak{}BASELINE\_\allowbreak{}COMMIT} & \code{55cf7a0\_\allowbreak{}glibc243} & the baseline folder prefix per family (tests/\allowbreak{}regression/\allowbreak{}CMakeLists.\allowbreak{}txt) \\
 \end{simctable}
 \code{src/\allowbreak{}core/\allowbreak{}Data\allowbreak{}Path.\allowbreak{}cpp} is compiled with \code{SIMC\_\allowbreak{}SOURCE\_\allowbreak{}DATA\_\allowbreak{}ROOT=\allowbreak{}<source>\allowbreak{}/\allowbreak{}data}, the last fallback of the data directory
@@ -150,7 +152,9 @@ TMPDIR=<large scratch dir> ROOTSYS=<ROOT install> tools/check_all.sh --commit <h
 \item Paths: ROOT from \code{\$ROOTSYS} (else \code{root-{}config\ -{}-{}prefix}); the validation data from the environment variables
 \code{SIMC\_\allowbreak{}REFERENCE}, \code{SIMC\_\allowbreak{}FORTRAN}, \code{SIMC\_\allowbreak{}BASELINES}, or, for those not set, from the untracked file \code{check\_\allowbreak{}all.\allowbreak{}env} in
 the project directory (the parent of the source tree; shell syntax, one \code{NAME=\allowbreak{}path} per line). Nothing machine-specific
-is committed. Without the data check\_all still runs, with those tests skipped; \code{git.\allowbreak{}txt} records which data were used.
+is committed. check\_all configures with \code{-{}DSIMC\_\allowbreak{}STRICT\_\allowbreak{}TEST\_\allowbreak{}DATA=\allowbreak{}ON}: missing data is an error, not a skip (a refactor
+must not ``pass'' with the identity tests not run), and the run is FAIL if ctest reports any skipped or not-run test
+(\code{summary.\allowbreak{}md} gives the count); \code{git.\allowbreak{}txt} records which data were used.
 \item \code{-{}-{}commit\ REV} builds a clean detached worktree of REV (use it whenever other agents have uncommitted work).
 \item It takes the same lock as \code{run\_\allowbreak{}simc.\allowbreak{}sh} (\code{simc\_\allowbreak{}runs/\allowbreak{}.\allowbreak{}lock}), so runs are serialised; check \code{ps} first.
 \item It writes \code{SIMC++\_\allowbreak{}Project/\allowbreak{}simc\_\allowbreak{}runs/\allowbreak{}<timestamp>\allowbreak{}\_\allowbreak{}check\_\allowbreak{}<label>\allowbreak{}/} (summary.\allowbreak{}md,\allowbreak{} git.txt with the toolchain

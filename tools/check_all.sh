@@ -17,8 +17,11 @@
 # Paths (D-073: nothing machine-specific in the repository): ROOT from $ROOTSYS (required); the optional validation data from
 # the environment variables SIMC_REFERENCE (Fortran reference data), SIMC_FORTRAN (Fortran SIMC tree, infiles/) and
 # SIMC_BASELINES (C++ regression baselines). Variables not set in the environment are read from the untracked file
-# <SIMC++_Project>/check_all.env (shell syntax, e.g. SIMC_REFERENCE=/data/simc_reference), if it exists. Missing data:
-# the tests that need it are skipped (exit 77), so the run passes with fewer tests.
+# <SIMC++_Project>/check_all.env (shell syntax, e.g. SIMC_REFERENCE=/data/simc_reference), if it exists.
+# STYLE.R0: missing data is an ERROR here, never a skip. Both projects are configured with -DSIMC_STRICT_TEST_DATA=ON
+# (cmake/SimcStrictTestData.cmake): a missing SIMC_REFERENCE / SIMC_FORTRAN / SIMC_BASELINES stops the configuration,
+# exit 77 of any test counts as a failure, and the run is FAIL if ctest still reports a skipped / not-run test (the
+# summary gives the count). Ordinary ctest runs outside this script keep skipping, with the reason in the test output.
 
 set -uo pipefail
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -41,7 +44,7 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --label) LABEL="$2"; shift ;;
     --commit) REV="$2"; shift ;;
-    -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,25p' "$0"; exit 0 ;;
   esac; shift
 done
 
@@ -70,6 +73,7 @@ REFTC="$(grep -m1 -E '^glibc/libm:' "${SIMC_REFERENCE:-/nonexistent}/TOOLCHAIN.t
 
 jobs=$(nproc)
 REFS=(-DSIMC_REFERENCE_DIR="${SIMC_REFERENCE-}" -DSIMC_FORTRAN_DIR="${SIMC_FORTRAN-}" -DSIMC_BASELINE_DIR="${SIMC_BASELINES-}")
+REFS+=(-DSIMC_STRICT_TEST_DATA=ON)
 ( cmake -S "$SRC_DIR" -B "$BUILD" -DCMAKE_PREFIX_PATH="$ROOT_DIR" -DCMAKE_BUILD_TYPE=Release "${REFS[@]}" &&
   cmake --build "$BUILD" -j"$jobs" ) > "$OUT/build.log" 2>&1; B=$?
 T=skipped; if [[ $B -eq 0 ]]; then (cd "$BUILD" && ctest --output-on-failure) > "$OUT/tests.log" 2>&1; T=$?; fi
@@ -80,7 +84,13 @@ SECS=$(( $(date +%s) - T0 ))
 BUILT_BY="$("$FPRINT" --binary "$BUILD/bin/simc++" --field built_by)"
 
 ok() { [[ "$1" == 0 ]]; }
-if ok $B && ok $T && ok $VB && ok $VT; then OVERALL=OK; else OVERALL=FAIL; fi
+# tests listed by ctest under "The following tests did not run:" (Skipped / Not Run / Disabled)
+nskip() {
+  [[ -f "$1" ]] || { echo 0; return; }
+  awk '/^The following tests did not run:/{f=1;next} f&&/^\t/{n++;next} {f=0} END{print n+0}' "$1"
+}
+SK=$(nskip "$OUT/tests.log"); VSK=$(nskip "$OUT/val_tests.log")
+if ok $B && ok $T && ok $VB && ok $VT && [[ $SK -eq 0 && $VSK -eq 0 ]]; then OVERALL=OK; else OVERALL=FAIL; fi
 tline() { [[ -f "$1" ]] && grep -E "tests passed" "$1" | tail -1 || echo "not run"; }
 WARN=$(grep -c "warning:" "$OUT/build.log" 2>/dev/null)
 cat > "$OUT/summary.md" <<EOF
@@ -88,9 +98,9 @@ cat > "$OUT/summary.md" <<EOF
 - commit: $COMMIT (uncommitted files: $DIRTY)
 - toolchain: $TOOLCHAIN; simc++ built by GCC ${BUILT_BY:-?} (Fortran references: ${REFTC:-no reference/TOOLCHAIN.txt})
 - main build: exit $B, compiler warnings: $WARN
-- main tests: $(tline "$OUT/tests.log")
+- main tests: $(tline "$OUT/tests.log"); skipped/not run: $SK
 - validation build: exit $VB
-- validation tests: $(tline "$OUT/val_tests.log")
+- validation tests: $(tline "$OUT/val_tests.log"); skipped/not run: $VSK
 - time: ${SECS}s
 EOF
 # keep the logs, drop the build trees (they are large)

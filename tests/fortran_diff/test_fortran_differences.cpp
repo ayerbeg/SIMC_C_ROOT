@@ -591,8 +591,10 @@ int testSfLookupStale() {
     nuclear::SfTable c, k;
     std::string err;
     if (!c.load(spectralDir() + "/benharsf_12.dat", true, nullptr, &err) ||
-        !k.load(spectralDir() + "/benharsf_12.dat", true, nullptr, &err))
+        !k.load(spectralDir() + "/benharsf_12.dat", true, nullptr, &err)) {
+        std::printf("SKIP: %s\n", err.c_str());
         return 77;
+    }
     c.setFortranCompat(true);
     k.setFortranCompat(false);
     const int n = c.numEm(), iPm = 4;
@@ -693,7 +695,10 @@ int testCompleteEvEep(bool f5) {
     const std::string dir = g_ref + "/functions/complete_ev_eepA";
     simcl1::Table in, out;
     std::string err;
-    if (!in.load(dir + "/input.txt", err) || !out.load(dir + "/output.txt", err)) return 77;
+    if (!in.load(dir + "/input.txt", err) || !out.load(dir + "/output.txt", err)) {
+        std::printf("SKIP: %s\n", err.c_str());
+        return 77;
+    }
     std::map<int, std::unique_ptr<EepProc>> pc, pk;
     int nCompat = 0, nCorr = 0, nRows = 0;
     for (std::size_t i = 0; i < in.rows.size(); ++i) {
@@ -710,7 +715,10 @@ int testCompleteEvEep(bool f5) {
         auto& K = pk[cfg];
         if (!C) C = eepProc(inp, true);
         if (!K) K = eepProc(inp, false);
-        if (!C || !K) return 77;
+        if (!C || !K) {
+            std::printf("SKIP: cannot set up %s\n", inp.c_str());
+            return 77;
+        }
         Event vc, vk;
         MainEvent mc, mk;
         const bool okc = completeEvRow(*C, r, vc, mc);

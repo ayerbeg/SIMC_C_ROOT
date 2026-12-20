@@ -129,7 +129,10 @@ RunSetup setupFor(const std::string& inpdir, int cfg, const std::string& data_di
 // ------------------------------------------------------------------------------------------------- files
 int runFiles(const std::string& dataDir, const std::string& fortranDir) {
     std::ifstream sums(dataDir + "/MD5SUMS");
-    if (!sums) return 77;
+    if (!sums) {
+        std::printf("files: SKIP (no %s/MD5SUMS)\n", dataDir.c_str());
+        return 77;
+    }
     int bad = 0, n = 0;
     std::string md5, name;
     while (sums >> md5 >> name) {

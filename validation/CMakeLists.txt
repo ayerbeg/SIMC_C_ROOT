@@ -125,6 +125,16 @@ endif()
 # P12.3: a C++ compat run compared with the wrong mode (--mode-b corrected) is detected: its pass_cuts subset no longer
 # reproduces its wtcontr (warning); with --mode-b compat it does. (The verdict is a deterministic FAIL: Ngen 20000 vs 100000.)
 set(_SB ${SIMC_BASELINE_DIR}/1aad1f0_glibc243_sidis_h_k1_pip_rad_n20k_s4242)
+# STYLE.R0: under tools/check_all.sh (-DSIMC_STRICT_TEST_DATA=ON) every input that decides whether a self-test is
+# registered must exist (otherwise the tests would silently be fewer, which is a skip in disguise)
+include(${CMAKE_CURRENT_SOURCE_DIR}/../cmake/SimcStrictTestData.cmake)
+simc_strict_require_files(
+    ${R}/eep_h_elastic_norad_A/eep_h_elastic_norad_A.hist
+    ${R}/sidis_h_k1_pip_rad_B/sidis_h_k1_pip_rad_B.hist ${R}/pion_h_k1_rad_dec1_B/pion_h_k1_rad_dec1_B.hist
+    ${R}/eep_h_elastic_rad_B/eep_h_elastic_rad_B.hist
+    ${R}/acc_phsp_K2_A/acc_phsp_K2_A.hist ${_K2C}/cpp_acc_phsp_K2_A.summary.json
+    ${R}/sidis_h_k1_pip_rad_A/sidis_h_k1_pip_rad_A.hist ${_SB}/dir_sidis_h_k1_pip_rad_s4242.summary.json
+    ${R}/eep_h_K2_norad_A/eep_h_K2_norad_A.hist)
 if(EXISTS ${R}/sidis_h_k1_pip_rad_A/sidis_h_k1_pip_rad_A.hist AND EXISTS ${_SB}/dir_sidis_h_k1_pip_rad_s4242.summary.json)
   foreach(m compat corrected)
     add_test(NAME compare_wtcontr_mode_${m}

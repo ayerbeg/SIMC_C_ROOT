@@ -28,8 +28,9 @@ Without the validation data every test that needs it is skipped (exit 77, "Skipp
 `-DSIMC_REFERENCE_DIR=$SIMC_REFERENCE -DSIMC_FORTRAN_DIR=$SIMC_FORTRAN -DSIMC_BASELINE_DIR=$SIMC_BASELINES` (or export
 `SIMC_REFERENCE`, `SIMC_FORTRAN`, `SIMC_BASELINES` before the first configure: they are the defaults).
 
-Flags: `-Wall -Wextra -pedantic` everywhere (the build has 0 warnings; keep it so), Release `-O3 -DNDEBUG`. **Do not
-add `-march=native`, `-ffast-math` or `-ffp-contract=fast`**: FMA contraction and value-unsafe optimisations change the
+Flags: `-Wall -Wextra -pedantic` everywhere (the build has 0 warnings; keep it so), the explicit `-ffp-contract=off`,
+Release `-O3 -DNDEBUG`. **Do not add `-march=native`, `-ffast-math`, `-Ofast` or `-ffp-contract=fast`** (the unit test
+`lint_build_flags` rejects them): FMA contraction and value-unsafe optimisations change the
 floating-point results and break every bitwise reference test (the numerical rules are in the
 [translation report](../../../translation/markdown/04_numerics.md)).
 
@@ -88,6 +89,7 @@ A new module: add `src/<module>/CMakeLists.txt` with an OBJECT library if it reg
 | `SIMC_REFERENCE_DIR` | env `SIMC_REFERENCE`, else empty | reference data of the reference tests; empty or absent: those tests are skipped (exit 77) |
 | `SIMC_FORTRAN_DIR` | env `SIMC_FORTRAN`, else empty | directory whose `infiles/` provide the shipped test inputs (read-only); empty: skipped |
 | `SIMC_BASELINE_DIR` | env `SIMC_BASELINES`, else empty | C++ regression baselines; empty: skipped |
+| `SIMC_STRICT_TEST_DATA` | OFF | ON (set by `tools/check_all.sh`): a missing data directory stops the configuration and exit 77 is a test failure, not a skip (`cmake/SimcStrictTestData.cmake`) |
 | `SIMC_*_BASELINE_COMMIT` | `55cf7a0_glibc243` | the baseline folder prefix per family (tests/regression/CMakeLists.txt) |
 
 `src/core/DataPath.cpp` is compiled with `SIMC_SOURCE_DATA_ROOT=<source>/data`, the last fallback of the data directory
@@ -134,7 +136,9 @@ TMPDIR=<large scratch dir> ROOTSYS=<ROOT install> tools/check_all.sh --commit <h
 * Paths: ROOT from `$ROOTSYS` (else `root-config --prefix`); the validation data from the environment variables
   `SIMC_REFERENCE`, `SIMC_FORTRAN`, `SIMC_BASELINES`, or, for those not set, from the untracked file `check_all.env` in
   the project directory (the parent of the source tree; shell syntax, one `NAME=path` per line). Nothing machine-specific
-  is committed. Without the data check_all still runs, with those tests skipped; `git.txt` records which data were used.
+  is committed. check_all configures with `-DSIMC_STRICT_TEST_DATA=ON`: missing data is an error, not a skip (a refactor
+  must not "pass" with the identity tests not run), and the run is FAIL if ctest reports any skipped or not-run test
+  (`summary.md` gives the count); `git.txt` records which data were used.
 
 * `--commit REV` builds a clean detached worktree of REV (use it whenever other agents have uncommitted work).
 * It takes the same lock as `run_simc.sh` (`simc_runs/.lock`), so runs are serialised; check `ps` first.

@@ -116,7 +116,10 @@ bool slurp(const std::string& p, std::string& out) {
 
 int runFiles(const std::string& dataDir, const std::string& fortranDir) {
     std::ifstream sums(dataDir + "/MD5SUMS");
-    if (!sums) return 77;
+    if (!sums) {
+        std::printf("files: SKIP (no %s/MD5SUMS)\n", dataDir.c_str());
+        return 77;
+    }
     int bad = 0, n = 0;
     std::string md5, name;
     while (sums >> md5 >> name) {
@@ -398,7 +401,10 @@ int runPlugin(const std::string& dir, const std::string& stateDir, const std::st
     if (!loadStates(stateDir, st)) return 77;
     simcl1::Table in, ref;
     std::string err;
-    if (!in.load(dir + "/input.txt", err) || !ref.load(dir + "/output.txt", err)) return 77;
+    if (!in.load(dir + "/input.txt", err) || !ref.load(dir + "/output.txt", err)) {
+        std::printf("plugin: SKIP (%s)\n", err.c_str());
+        return 77;
+    }
     int bad = 0;
     // a non-pion set-up is refused
     try {
@@ -453,7 +459,10 @@ int runFortranDiffF10(const std::string& dir, const std::string& stateDir, const
     if (!loadStates(stateDir, st)) return 77;
     simcl1::Table in, ref;
     std::string err;
-    if (!in.load(dir + "/input.txt", err) || !ref.load(dir + "/output.txt", err)) return 77;
+    if (!in.load(dir + "/input.txt", err) || !ref.load(dir + "/output.txt", err)) {
+        std::printf("plugin: SKIP (%s)\n", err.c_str());
+        return 77;
+    }
     pion::MaidTables maid;
     if (!maid.load(dataDir, &err)) {
         std::printf("%s\n", err.c_str());

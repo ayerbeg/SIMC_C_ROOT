@@ -81,7 +81,10 @@ std::string fmt(const char* f, double a, double b = 0, double c = 0) {
 // ------------------------------------------------------------------------------------------------- files
 int runFiles(const std::string& dataDir, const std::string& fortranDir) {
     std::ifstream sums(dataDir + "/MD5SUMS");
-    if (!sums) return 77;
+    if (!sums) {
+        std::printf("files: SKIP (no %s/MD5SUMS)\n", dataDir.c_str());
+        return 77;
+    }
     const std::vector<std::pair<std::string, std::string>> where = {{"cteq5m.tbl", "cteq5/cteq5m.tbl"},
                                                                     {"KANLO.GRID", "fdss/KANLO.GRID"}};
     int bad = 0, n = 0;
@@ -856,10 +859,16 @@ int runFortranDiff(const std::string& dir, const std::string& stateDir, const st
     const auto cfgs = readConfigs(stateDir);
     simcl1::Table in;
     std::string err;
-    if (cfgs.empty() || !in.load(dir + "/input.txt", err)) return 77;
+    if (cfgs.empty() || !in.load(dir + "/input.txt", err)) {
+        std::printf("SKIP: %s\n", cfgs.empty() ? ("no " + stateDir + "/configs.txt").c_str() : err.c_str());
+        return 77;
+    }
     sidis::Cteq5Pdf pdf0;
     sidis::FdssGrid fdss0;
-    if (!pdf0.load(dataDir, 1, &err) || !fdss0.load(dataDir, 2, 1, &err)) return 77;
+    if (!pdf0.load(dataDir, 1, &err) || !fdss0.load(dataDir, 2, 1, &err)) {
+        std::printf("SKIP: %s\n", err.c_str());
+        return 77;
+    }
     struct Mode {
         sidis::PeepiXConfig cfg;
         sidis::PeepiXState st;

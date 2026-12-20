@@ -18,6 +18,9 @@
   `optics::powi` for integer powers; quad precision where required), the origin comments and the markers for
   behaviour that differs between the two modes are described in the [translation report](../../../translation/markdown/index.md),
   chapters 3-5.
+* **Floating-point flags**: the build sets `-ffp-contract=off` explicitly; `-march`, `-ffast-math`, `-Ofast`,
+  `-ffp-contract=fast` and `-mfma` are forbidden in every CMake file (unit test `lint_build_flags`), because they
+  change results at the last bit and the identity tests of both modes are bitwise.
 * **Interfaces** carry physics: return values instead of output arguments, `std::optional` for "written or not",
   0-based arrays (with a comment where a kernel keeps another convention).
 * **Tests** for every change: a driver run for a new plug-in, a test on fixed inputs for a new kernel, a both-mode test
@@ -54,7 +57,8 @@
   radiative runs (PERFORMANCE.md §4).
 * `random_state_file` of the `.inp` is ignored (with a NOTE); the `ranlux` rng accepts a 25-integer state in JSON.
 * `SIMC_REFERENCE_DIR`, `SIMC_FORTRAN_DIR` and `SIMC_BASELINE_DIR` default to absolute paths of the development machine;
-  on another machine set them at configure time (the tests that need them are skipped otherwise). After moving an
+  on another machine set them at configure time (the tests that need them are skipped otherwise, printing the reason;
+  under `tools/check_all.sh` they fail instead). After moving an
   installation set `SIMC_DATA_DIR` or reinstall (chapter 3 §3.8).
 * 48 untracked old baseline folders (767 MB) in `SIMC++_Project/baselines` are not referenced by any test (to be
   decided by the user).

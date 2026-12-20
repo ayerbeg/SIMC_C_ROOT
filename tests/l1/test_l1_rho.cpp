@@ -722,7 +722,10 @@ int runRanluxStream(const std::string& capdir, int seed, long nmax) {
     const std::string path = capdir + "/cap_rng.txt";
     std::string cmd = std::ifstream(path) ? "cat '" + path + "'" : "xz -dc '" + path + ".xz'";
     FILE* f = popen(cmd.c_str(), "r");
-    if (!f) return 77;
+    if (!f) {
+        std::printf("ranlux stream: SKIP (cannot run %s)\n", cmd.c_str());
+        return 77;
+    }
     char line[512];
     if (!std::fgets(line, sizeof line, f)) {
         pclose(f);

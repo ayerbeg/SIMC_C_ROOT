@@ -25,6 +25,7 @@ set_target_properties(simc_root_identity PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${C
 
 set(SIMC_BASELINE_DIR "$ENV{SIMC_BASELINES}" CACHE PATH
     "Reference outputs of earlier commits for the output-identity tests")
+simc_strict_require_dirs(SIMC_BASELINE_DIR)   # STYLE.R0: tools/check_all.sh: missing baselines = configuration error
 if(NOT SIMC_BASELINE_DIR)   # empty: a non-existent placeholder, the identity tests skip (77)
     set(SIMC_BASELINE_DIR "${CMAKE_BINARY_DIR}/not_configured_SIMC_BASELINE_DIR")
 endif()

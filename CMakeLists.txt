@@ -9,6 +9,10 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wall -Wextra -pedantic")
+# STYLE.R0: no FMA contraction, ever (the bitwise identity tests of both modes assume every a*b+c is rounded twice, as
+# gfortran without -march does). Never add -march, -ffast-math, -Ofast or -ffp-contract=fast
+# (tests/unit/lint_build_flags.sh).
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -ffp-contract=off")
 set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -g -O0")
 set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} -O3 -DNDEBUG")
 
@@ -41,6 +45,10 @@ set(SIMC_REFERENCE_DIR "$ENV{SIMC_REFERENCE}" CACHE PATH
     "Fortran reference data (runs/, functions/); empty = absent, the tests that need it are skipped")
 set(SIMC_FORTRAN_DIR "$ENV{SIMC_FORTRAN}" CACHE PATH
     "Fortran SIMC source tree (read-only; its infiles/ are test inputs); empty = absent, those tests are skipped")
+# STYLE.R0: with -DSIMC_STRICT_TEST_DATA=ON (tools/check_all.sh) missing data is a configuration error and no test may
+# skip (cmake/SimcStrictTestData.cmake).
+include(${CMAKE_SOURCE_DIR}/cmake/SimcStrictTestData.cmake)
+simc_strict_require_dirs(SIMC_REFERENCE_DIR SIMC_FORTRAN_DIR)
 # Empty = a non-existent placeholder for the test arguments (an empty CMake argument would vanish from the command line
 # and shift the other arguments): the tests see a missing file and skip (77). Normal variables shadow the cache entries.
 foreach(_v SIMC_REFERENCE_DIR SIMC_FORTRAN_DIR)
@@ -217,3 +225,10 @@ install(FILES cmake/SimcInstalledDataRoot.cpp DESTINATION share/simc/cmake)
 install(DIRECTORY docs/ DESTINATION share/simc/docs)
 install(FILES README.md DESTINATION share/simc)
 install(DIRECTORY examples/ DESTINATION share/simc/examples)
+
+# STYLE.R0: in strict mode (tools/check_all.sh) exit 77 is a failure for every test registered above.
+set(SIMC_STRICT_CLEARED_SKIPS 0 CACHE INTERNAL "")
+simc_strict_no_skips(${CMAKE_SOURCE_DIR})
+if(SIMC_STRICT_TEST_DATA)
+    message(STATUS "SIMC_STRICT_TEST_DATA=ON: ${SIMC_STRICT_CLEARED_SKIPS} tests may no longer skip (exit 77 = failure)")
+endif()

@@ -66,6 +66,10 @@ endforeach()
 include(${CMAKE_CURRENT_SOURCE_DIR}/setup.cmake OPTIONAL)   # P2.1 setup vs .hist
 # P10.4 (D-044): squares are x*x as in gfortran, never std::pow(x, 2) (gcc 16 calls libm pow for it)
 add_test(NAME lint_no_pow_square COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/lint_no_pow_square.sh ${CMAKE_SOURCE_DIR})
+# STYLE.R0: one source per constant (SimcConstants.h / FortranLiterals.h; exceptions in lint_constants_allow.txt) and no
+# value-changing floating-point flags (-march, -ffast-math, -Ofast, -ffp-contract=fast) in the CMake files
+add_test(NAME lint_constants COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/lint_constants.sh ${CMAKE_SOURCE_DIR})
+add_test(NAME lint_build_flags COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/lint_build_flags.sh ${CMAKE_SOURCE_DIR})
 
 # U.2 (D-082): the tree-layout switch (--tree-layout, JSON "output": {"layout"}), label "cli"
 add_test(NAME cli_tree_layout
