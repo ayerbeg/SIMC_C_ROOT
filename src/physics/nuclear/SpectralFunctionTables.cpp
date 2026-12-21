@@ -173,7 +173,7 @@ double SfTable::interpolate(const std::vector<double>& t, double Em, double Pm, 
     }
     if (std::abs(w1 + w2 - 1) > 0.0001) throw FortranStop("sf_lookup: iPm,Pm,w1+w2 (sf_lookup.f:155-158)");
 
-    // l.160-182. SAVEd Em1, Em2, sf1, sf2 (fortran_compat) or fresh locals (corrected).
+    // l.160-182. SAVEd Em1, Em2, sf1, sf2 (sf_lookup_last_interval off) or fresh locals (corrected).
     double Em1 = stale ? Em1_ : 0., Em2 = stale ? Em2_ : 0., sf1 = stale ? sf1_ : 0., sf2 = stale ? sf2_ : 0.;
     bool assigned = false;
     if (Em <= Emval_[1]) {   // linear extrapolation
@@ -219,13 +219,13 @@ double SfTable::interpolate(const std::vector<double>& t, double Em, double Pm, 
 }
 
 double SfTable::lookup(double Em, double Pm) {
-    if (!compat_ && (std::isnan(Em) || std::isnan(Pm))) return 0.0;
-    return interpolate(sfval_, Em, Pm, compat_);
+    if (lastInterval_ && (std::isnan(Em) || std::isnan(Pm))) return 0.0;
+    return interpolate(sfval_, Em, Pm, !lastInterval_);
 }
 
 // Fortran: sf_lookup.f:sf_lookup_diff (l.85-95)
 double SfTable::lookupDiff(double Em, double Pm) {
-    if (compat_) {
+    if (!binDensity_) {
         // FORTRAN-BUG(D-033 F3): original Fortran sf_lookup.f:93: `SFd = SF/4/3.1415926535/(Pm*Pm)/5.0/20.0`; corrected
         // (default mode) because the bin probability must be divided by the volume of ITS bin (4 pi Pmval^2 dPm dEm
         // with the widths of the file), not by the event's own Pm^2 (+Inf/NaN at Pm = 0) and fixed 5 x 20 widths.

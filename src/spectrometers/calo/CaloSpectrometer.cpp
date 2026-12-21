@@ -23,7 +23,7 @@ void CaloSpectrometer::configure(const Json& config, const SimcParameters& param
     if (config.contains("ctau")) ctau_ = config.at("ctau").get<double>();
 }
 
-void CaloSpectrometer::init(const StageContext& ctx) { k_->setFortranCompat(ctx.setup.fortran_compat); }
+void CaloSpectrometer::init(const StageContext& ctx) { k_->setCorrections(ctx.setup.corrections); }
 
 const std::map<std::string, long>& CaloSpectrometer::stopCounters() const {
     cntMap_.clear();

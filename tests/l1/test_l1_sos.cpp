@@ -61,7 +61,7 @@ int runMc(const std::string& dir, double tol) {
     }
     SosSpectrometer plugin;
     McSos& sos = plugin.kernel();
-    sos.setFortranCompat(true);   // D-031: Fortran tables -> exact Fortran behaviour
+    sos.setCorrections(simc::CompatPolicy::Fortran());   // D-031: Fortran tables -> exact Fortran behaviour
     std::ostringstream log;
     sos.setLog(&log);
     ScriptedRandom rng(ScriptedRandom::GaussMode::Scripted);
@@ -206,7 +206,7 @@ std::vector<ColumnSpec> present(const std::string& dir, const std::vector<Column
 // reference/functions/sos/transp_sos: one COSY class alone (shared/transp.f, no decay)
 int runTransp(const std::string& dir, double tol) {
     optics::CosyEngine eng;
-    eng.setFortranCompat(true);
+    eng.setCorrections(simc::CompatPolicy::Fortran());
     std::ostringstream log;
     eng.setLog(&log);
     eng.initForward(2, McSos::defaultMatrixDir());
@@ -242,7 +242,7 @@ int runTransp(const std::string& dir, double tol) {
 // reference/functions/sos/transp_sos_chain: the aperture-free project/transp/rotate_haxis sequence of mc_sos.f
 int runChain(const std::string& dir, double tol) {
     optics::CosyEngine eng;
-    eng.setFortranCompat(true);
+    eng.setCorrections(simc::CompatPolicy::Fortran());
     std::ostringstream log;
     eng.setLog(&log);
     eng.initForward(2, McSos::defaultMatrixDir());
@@ -273,7 +273,7 @@ int runChain(const std::string& dir, double tol) {
         };
         auto rot = [&](const std::string& st, double ang) {
             double xt = t.xs, yt = t.ys;
-            optics::rotateHaxis(t, ang, xt, yt, true);
+            optics::rotateHaxis(t, ang, xt, yt, simc::CompatPolicy::Fortran());
             rec(st, xt, yt);
         };
         optics::project(t, z_entr, path);
@@ -344,7 +344,7 @@ int runRecon(const std::string& dir, double tol) {
 // reference/functions/sos/hut_sos: mc_sos_hut.f alone (scripted RNG)
 int runHut(const std::string& dir, double tol) {
     McSos sos;
-    sos.setFortranCompat(true);
+    sos.setCorrections(simc::CompatPolicy::Fortran());
     std::ostringstream log;
     sos.setLog(&log);
     ScriptedRandom rng(ScriptedRandom::GaussMode::Scripted);
@@ -385,7 +385,7 @@ int runHut(const std::string& dir, double tol) {
         d.decdist = r["decdist_in"];
         d.Mh2_final = r["Mh2_final_in"];
         d.rng = &rng;
-        d.fortran_compat = true;
+        d.decay_drift_parent_slopes = d.decay_pi_k_only = !(true);
         McSosDetail det;
         const sos::SosCounters before = sos.counters();
         const int code = sos.mcSosHutDirect(d, a, r["zinit"], rng, det);
@@ -480,7 +480,7 @@ int runSelftest() {
     McSos s;
     std::ostringstream log;
     s.setLog(&log);
-    s.setFortranCompat(true);
+    s.setCorrections(simc::CompatPolicy::Fortran());
     ScriptedRandom rng;
     {
         McSosArgs a = ray(1000., 1.0, 0.1, -0.05, 0.002, -0.003, kMe2);
@@ -528,7 +528,7 @@ int runSelftest() {
     {
         McSos k;
         k.setLog(&log);
-        k.setFortranCompat(true);
+        k.setCorrections(simc::CompatPolicy::Fortran());
         Mt64Random mt(20261030);
         std::map<int, long> tally;
         double s2d = 0, s2x = 0, s2y = 0;

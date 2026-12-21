@@ -78,7 +78,8 @@ McSosDetail McSos::mcSos(McSosArgs& a, IRandom& rng) {
     d.decdist = a.decdist;
     d.Mh2_final = a.Mh2_final;
     d.rng = &rng;
-    d.fortran_compat = fortranCompat();   // D-037 F7/F9 (project.f)
+    d.decay_drift_parent_slopes = corrections().decay_drift_parent_slopes;   // D-037 F7 (project.f)
+    d.decay_pi_k_only = corrections().decay_pi_k_only;                       // D-037 F9 (project.f)
     d.trace = transportTrace_;
     if (transportTrace_) transportTrace_->reset();
     cnt_[kTrials] = cnt_[kTrials] + 1;
@@ -163,7 +164,7 @@ int McSos::body(McSosArgs& a, optics::DecayState& d, IRandom& rng, McSosDetail& 
     eng.transp(spectr, 4, t, zd_bm01_in, pathlen, &d);
     xt = t.xs;
     yt = t.ys;
-    optics::rotateHaxis(t, bm01_in_ang, xt, yt, fortranCompat());
+    optics::rotateHaxis(t, bm01_in_ang, xt, yt, corrections());
     if ((yt > w_bm01) || (-yt > (w_bm01 - 0.05 * 2.54)) || (-xt > t_bm01_in) || (-xt < b_bm01_in))
         return stop(kBm01In);
 
@@ -171,21 +172,21 @@ int McSos::body(McSosArgs& a, optics::DecayState& d, IRandom& rng, McSosDetail& 
     eng.transp(spectr, 5, t, zd_bm01_out, pathlen, &d);
     xt = t.xs;
     yt = t.ys;
-    optics::rotateHaxis(t, bm01_out_ang, xt, yt, fortranCompat());
+    optics::rotateHaxis(t, bm01_out_ang, xt, yt, corrections());
     if ((std::fabs(yt) > w_bm01) || (-xt > t_bm01_out) || (-xt < b_bm01_out)) return stop(kBm01Out);
 
     // Go to BM02 IN magnetic boundary (mc_sos.f:256-264).
     eng.transp(spectr, 6, t, zd_bm02_in, pathlen, &d);
     xt = t.xs;
     yt = t.ys;
-    optics::rotateHaxis(t, bm02_in_ang, xt, yt, fortranCompat());
+    optics::rotateHaxis(t, bm02_in_ang, xt, yt, corrections());
     if ((std::fabs(yt) > w_bm02) || (-xt > t_bm02_in) || (-xt < b_bm02_in)) return stop(kBm02In);
 
     // Go to BM02 OUT magnetic boundary (mc_sos.f:269-277).
     eng.transp(spectr, 7, t, zd_bm02_out, pathlen, &d);
     xt = t.xs;
     yt = t.ys;
-    optics::rotateHaxis(t, bm02_out_ang, xt, yt, fortranCompat());
+    optics::rotateHaxis(t, bm02_out_ang, xt, yt, corrections());
     if ((std::fabs(yt) > w_bm02) || (-xt > t_bm02_out) || (-xt < b_bm02_out)) return stop(kBm02Out);
 
     // Current (may 99) SOS model: MEs to the old exit flange (mc_sos.f:307-316). The aperture plane is rotated by 45
@@ -193,7 +194,7 @@ int McSos::body(McSosArgs& a, optics::DecayState& d, IRandom& rng, McSosDetail& 
     eng.transp(spectr, 8, t, zd_exit, pathlen, &d);   // old flange
     xt = t.xs;
     yt = t.ys;
-    optics::rotateHaxis(t, exit_ang, xt, yt, fortranCompat());
+    optics::rotateHaxis(t, exit_ang, xt, yt, corrections());
     if ((std::fabs(yt) > w_exit) || (-xt > t_exit) || (-xt < b_exit)) return stop(kExit);
 
     // Go to aperture at -10.84 cm (from -55.18 to -10.84 is 44.34 cm), mc_sos.f:326-333.

@@ -128,8 +128,9 @@ bool McHms::mcHmsColl(optics::DecayState& d, double p_spec, double& pathlen, IRa
     // _oct) inside the 20-step loop, for EVERY step outside the opening; corrected because these are per-ray stop
     // counters (.geni "Slit hor/vert/corners"): a ray crossing the collimator material was counted up to 20 times per
     // counter, even when it finally passed. The corrected code counts each kind at most once per ray, using the
-    // slit_h_flag/slit_v_flag/slit_o_flag flags that the Fortran sets but never reads. fortran_compat counts per step.
-    const bool perStep = fortranCompat();
+    // slit_h_flag/slit_v_flag/slit_o_flag flags that the Fortran sets but never reads. coll_slit_count_once = false
+    // counts per step.
+    const bool perStep = !corrections().coll_slit_count_once;
     bool slit_h_flag = false, slit_v_flag = false, slit_o_flag = false;
     auto count = [&](int code, bool& flag) {
         if (perStep || !flag) cnt_[code] = cnt_[code] + 1;
@@ -184,8 +185,8 @@ bool McHms::mcHmsColl(optics::DecayState& d, double p_spec, double& pathlen, IRa
             // never true, because enerloss_new (enerloss_new.f:75-77) clamps the loss to (E-m)-1e-7: a particle that
             // ranges out in the collimator continues with p = sqrt((m+1e-7)**2-m**2) ~ 5e-3 MeV/c (up to a path of
             // 4.65e9 cm in the Fortran reference tables). Corrected: a clamped loss stops the particle (counted in hSTOP_coll), as
-            // the branch intends. fortran_compat keeps the Fortran.
-            if (!fortranCompat() && mat_->lastEnergyLossClamped()) {
+            // the branch intends. coll_ranged_out_stops = false keeps the Fortran.
+            if (corrections().coll_ranged_out_stops && mat_->lastEnergyLossClamped()) {
                 if (collTrace_) collTrace_->ranged_out = true;
                 return false;
             }

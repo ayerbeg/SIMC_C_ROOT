@@ -28,6 +28,7 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
+#include "simc/core/CompatPolicy.h"
 #include "simc/core/Errors.h"
 #include "simc/optics/TransportTrace.h"
 
@@ -59,9 +60,11 @@ struct DecayState {
     double decdist{0};        ///< Fortran COMMON decdist (cm), accumulated
     double Mh2_final{0};      ///< Fortran COMMON Mh2_final (MeV^2), set on decay
     IRandom* rng{nullptr};    ///< grnd() source (required if decay_flag)
-    /// D-031 run option for project() (transp() uses CosyEngine::fortranCompat()): true = the Fortran behaviour,
-    /// false = the D-037 corrections (F7: project.f:113 drift remainder with the pre-decay slopes; F9: only pi/K decay).
-    bool fortran_compat{false};
+    /// The decay corrections of project() (transp() reads CosyEngine::corrections()), copied from the CompatPolicy
+    /// fields of the same name: D-037 F7 (project.f:113 drift remainder with the pre-decay slopes) and D-037 F9 (only
+    /// pions and kaons are checked for decay). true = corrected (default), false = the Fortran.
+    bool decay_drift_parent_slopes{true};
+    bool decay_pi_k_only{true};   ///< @copydoc decay_drift_parent_slopes
     TransportTrace* trace{nullptr};   ///< optional diagnostics (TransportTrace.h); no effect on the numerics
 };
 
@@ -96,23 +99,24 @@ inline void project(Track& t, double z_drift, double& pathlen, DecayState* decay
 }
 
 /// Fortran: shared/rotate_haxis.f:rotate_haxis(rotang,xp0,yp0). rotang in degrees; uses t.dxdzs, t.dydzs.
-/// `fortran_compat`: true = the truncated raddeg of the Fortran (kRotateRaddeg), false = pi/180 (FORTRAN-BUG D-015).
+/// `corr.rotate_exact_raddeg`: true = pi/180, false = the truncated raddeg of the Fortran (kRotateRaddeg, FORTRAN-BUG
+/// D-015 F9).
 /// @param t the track.
 /// @param rotang rotation angle [deg].
 /// @param[out] xp0 rotated x [cm].
 /// @param[out] yp0 rotated y [cm].
-/// @param fortran_compat see above.
-void rotateHaxis(const Track& t, double rotang, double& xp0, double& yp0, bool fortran_compat);
+/// @param corr the corrections (CompatPolicy::rotate_exact_raddeg).
+void rotateHaxis(const Track& t, double rotang, double& xp0, double& yp0, const CompatPolicy& corr);
 /// Fortran: shared/rotate_vaxis.f:rotate_vaxis(rotang,xp0,yp0).
 /// @param t the track.
 /// @param rotang rotation angle [deg].
 /// @param[out] xp0 rotated x [cm].
 /// @param[out] yp0 rotated y [cm].
-/// @param fortran_compat true: the truncated raddeg of the Fortran.
-void rotateVaxis(const Track& t, double rotang, double& xp0, double& yp0, bool fortran_compat);
+/// @param corr the corrections (CompatPolicy::rotate_exact_raddeg; false: the truncated raddeg of the Fortran).
+void rotateVaxis(const Track& t, double rotang, double& xp0, double& yp0, const CompatPolicy& corr);
 
 /// Fortran rotate_*axis.f: parameter (raddeg=0.017453292) — truncated degree->radian factor (D-015 F9), used with
-/// fortran_compat only.
+/// CompatPolicy::rotate_exact_raddeg off only.
 constexpr double kRotateRaddeg = 0.017453292;
 
 /// @brief COSY forward maps (transp) and reconstruction maps (recon) of the spectrometers, keyed by spectrometer number.
@@ -237,12 +241,13 @@ public:
     /// Where the Fortran write(6,*) warnings go (default std::cout; nullptr = silent).
     /// @param os the stream (not owned), or nullptr.
     void setLog(std::ostream* os) { log_ = os; }
-    /// D-031 run option: true = keep the Fortran bugs of the transport code (truncated raddeg of rotate_*axis.f,
-    /// D-015 F9, used by the chains). Default false (corrected).
-    /// @param b true for the Fortran behaviour.
-    void setFortranCompat(bool b) { fortranCompat_ = b; }
-    /// @return the D-031 run option.
-    bool fortranCompat() const { return fortranCompat_; }
+    /// The corrections of the transport code and of the spectrometer kernels that share this engine (STYLE.R3,
+    /// RunSetup::corrections): rotate_exact_raddeg (D-015 F9), decay_pi_k_only (D-037 F9, transp), the collimator
+    /// and HRS fields read by McHms/McShms/McSos/McHrs. Default: every correction on.
+    /// @param c the corrections.
+    void setCorrections(const CompatPolicy& c) { corr_ = c; }
+    /// @return the corrections.
+    const CompatPolicy& corrections() const { return corr_; }
 
 private:
     std::map<int, std::vector<ForwardClass>> fwd_;
@@ -250,7 +255,7 @@ private:
     std::map<int, int> recMaxOrder_;
     std::map<int, std::array<int, 5>> recMaxExpon_;   ///< largest exponent of each hut variable (P15.4 power tables)
     std::ostream* log_;
-    bool fortranCompat_{false};
+    CompatPolicy corr_;
 };
 
 namespace detail {

@@ -39,7 +39,7 @@ PizeroCaloResult PizeroCalorimeter::detect(ISpectrometer& calo, const SpecInput&
     const PhotonSlopes s2 = rotateToCalorimeter(gamma2, base.th_spec, arm_);
 
     SpecInput in = base;
-    if (!compat_) {
+    if (photonsMassless_) {
         // FORTRAN-BUG(D-062 G1): original Fortran simc.f:1518-1522/1535-1539: `call mc_calo(..., m2, mc_smear,
         // mc_smear, doing_decay, ...)` with m2 = Mh2 = Mpi0**2: the "photon" can decay and project.f STOPs; corrected
         // because a photon is massless and stable (m2 = 0, decay_flag = .false.).
@@ -63,7 +63,7 @@ PizeroCaloResult PizeroCalorimeter::detect(ISpectrometer& calo, const SpecInput&
     in.dydz = s2.dydz;
     // FORTRAN-BUG(D-062 G3): original Fortran simc.f:1462 sets pathlen = 0 once; the second mc_calo call starts from the
     // first photon's path length (FP%p%path ~ twice the drift); corrected: every photon starts at 0.
-    in.pathlen_start = compat_ ? r1.pathlen : 0.0;
+    in.pathlen_start = pathlenPerPhoton_ ? 0.0 : r1.pathlen;
     const SpecResult r2 = calo.transport(in, rng);
     res.ok_gamma2 = r2.ok;
     if (r2.ok) {
@@ -86,7 +86,7 @@ PizeroCaloResult PizeroCalorimeter::detect(ISpectrometer& calo, const SpecInput&
     // FP%p (simc.f:1599-1603): the montecarlo locals xfp..dyfp hold the last photon that hit (D-062 G4)
     const SpecResult& last = r2.ok ? r2 : r1;
     res.fp = last;
-    res.pathlen = compat_ ? r2.pathlen : last.pathlen;   // simc.f:1604 FP%p%path = pathlen (both calls, G3)
+    res.pathlen = pathlenPerPhoton_ ? last.pathlen : r2.pathlen;   // simc.f:1604 FP%p%path = pathlen (both calls, G3)
     return res;
 }
 

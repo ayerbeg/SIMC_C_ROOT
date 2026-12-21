@@ -60,12 +60,12 @@ bool hmsChain(CosyEngine& eng, Track& t, double& pathlen, const ChainCallback& c
     project(t, eng.driftdist(spectr, 10), pathlen, decay);            // D1 IN
     xt = t.xs;
     yt = t.ys;
-    rotateHaxis(t, d1_in_ang, xt, yt, eng.fortranCompat());
+    rotateHaxis(t, d1_in_ang, xt, yt, eng.corrections());
     if (!s.rec("d1_in", xt, yt)) return false;
     eng.transp(spectr, 11, t, zd_d1, pathlen, decay);                 // D1 OUT
     xt = t.xs;
     yt = t.ys;
-    rotateHaxis(t, d1_out_ang, xt, yt, eng.fortranCompat());
+    rotateHaxis(t, d1_out_ang, xt, yt, eng.corrections());
     if (!s.rec("d1_out", xt, yt)) return false;
     project(t, z_dip1, pathlen, decay);
     if (!s.rec("pipe1")) return false;
@@ -87,13 +87,13 @@ bool shmsChain(CosyEngine& eng, Track& t, double& pathlen, const ChainCallback& 
     auto vrot = [&](const RotatedPlane& pl) {
         xt = t.xs;
         yt = t.ys;
-        rotateVaxis(t, pl.ang, xt, yt, eng.fortranCompat());
+        rotateVaxis(t, pl.ang, xt, yt, eng.corrections());
         yt = yt + pl.off;
     };
     auto hrot = [&](const RotatedPlane& pl) {
         xt = t.xs;
         yt = t.ys;
-        rotateHaxis(t, pl.ang, xt, yt, eng.fortranCompat());
+        rotateHaxis(t, pl.ang, xt, yt, eng.corrections());
         xt = xt + pl.off;
     };
     // HB

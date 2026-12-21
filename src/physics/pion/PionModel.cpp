@@ -31,7 +31,7 @@ void PionModel::init(const StageContext& ctx) {
     cfg_.which_pion = s.params.which_pion;
     cfg_.doing_pizero = s.flags.doing_pizero;
     cfg_.Mtar_struck = s.targ.Mtar_struck;
-    cfg_.fortran_compat = s.fortran_compat;
+    cfg_.sigcm2_reset = s.corrections.pion_sigcm2_reset;   // D-038 F10
     if (!(cfg_.Mtar_struck > 0))
         throw std::invalid_argument("pion: targ%Mtar_struck is not set (the \"pion\" cross section needs a pion set-up, "
                                     "doing_pion)");

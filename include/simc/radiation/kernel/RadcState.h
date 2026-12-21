@@ -76,7 +76,7 @@ struct RadcRun {
     bool doing_delta{false};  ///< doing_delta flag.
     bool doing_nuc_elast{false};  ///< doing_nuc_elast flag (upstream radc.f:278-286, CASE 2b).
     /// D-048 F2 (FORTRAN-BUG): tail-1 Egamma limits of doing_delta set by CASE 4 (pion production); false = the Fortran
-    /// (no branch for doing_delta, radc.f:288-293). = doing_delta && !fortran_compat.
+    /// (no branch for doing_delta, radc.f:288-293). = doing_delta && corrections.delta_tail1_limits.
     bool delta_tail1_case4{false};
     double targ_A{0};                    ///< targ%A (schwinger)
     double targ_M{0};                    ///< targ%M [MeV] (upstream radc.f:280-282, doing_nuc_elast)

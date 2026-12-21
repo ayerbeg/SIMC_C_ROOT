@@ -51,10 +51,14 @@ the single source; the catalogue (chapter 6 of the translation report), its dash
   (L1 tables, capture replays, regression baselines) can still prove the translation.
   * CLI: `simc++ <input> --fortran-compat`
   * JSON: `"run": {"fortran_compat": true}`
-  * Code: `driver::RunOptions::fortran_compat` → `SetupOptions::fortran_compat` → `RunSetup::fortran_compat`. Every stage
-    reads it from `StageContext::setup`; kernels get it explicitly (`SpectrometerAngles(..., fortran_compat)`,
-    `ExtremeTripArgs::fortran_compat`, `proton::DeForestState::fortran_compat`, `optics::CosyEngine::setFortranCompat`,
-    `McHms/McShms::setFortranCompat`, `optics::rotateHaxis/rotateVaxis(..., fortran_compat)`). There is no global.
+  * Code: `driver::RunOptions::fortran_compat` → `SetupOptions::fortran_compat` → `BuildRunSetup`, which sets the mode
+    `RunSetup::fortran_compat` and the policy `RunSetup::corrections` (`simc::CompatPolicy`, core/CompatPolicy.h, task
+    STYLE.R3): one named bool per Category A correction, all false in compat mode. Every branch reads one field of it
+    (stages from `StageContext::setup`; kernels through `setCorrections`, a `const CompatPolicy&` argument or a named
+    bool of their config struct). Each field lists the ids of the rows below that it corrects (`CompatPolicy::Fields()`;
+    the unit test `compat_policy_docs` checks that every id is a row of this file). There is no global.
+  * In the default mode, the JSON section `"corrections": {"<field>": false}` switches single corrections off (user
+    manual, chapter 4 §4.2.4); `--fortran-compat` ignores it.
   * The run log says which mode is used: ` SIMC++: fortran_compat = false (clear Fortran bugs corrected, ...)`.
 * **Ambiguous cases** (it is not certain that the Fortran is wrong) keep the Fortran behaviour in both modes. They are
   marked `// FORTRAN-DIFF-CANDIDATE(D-xxx): ... Question: ...` and listed in §4 for the user and an expert.

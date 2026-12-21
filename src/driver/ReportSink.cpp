@@ -26,7 +26,7 @@ void FortranHistSink::configure(const Json& config, const SimcParameters&) {
 }
 
 void FortranHistSink::beginRun(const RunSetup& setup) {
-    rhoGenFromOrig_ = setup.flags.doing_rho && !setup.fortran_compat;   // D-057 F18
+    rhoGenFromOrig_ = setup.flags.doing_rho && setup.corrections.rho_p_arm_report_from_orig;   // D-057 F18
     if (hist_.empty()) hist_ = setup.output_dir + "/" + setup.run_name + ".hist";
     if (geniFile_.empty()) geniFile_ = setup.output_dir + "/" + setup.run_name + ".geni";
     if (genFile_.empty()) genFile_ = setup.output_dir + "/" + setup.run_name + ".gen";

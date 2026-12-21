@@ -151,18 +151,18 @@ int testPassCuts() {
     s.SPedge.p.delta = {-10.0, 10.0};   // HMS-like hadron arm
     Event r;                            // every other recon value is 0: inside the +-1e10 defaults
     r.p.delta = 15.0;                   // above the hadron limit, below the electron limit
-    s.fortran_compat = true;
+    s.setFortranCompat(true);
     expect(driver::PassCuts(s, r), "compat: p delta 15% passes (tested against SPedge%e%delta%max = 22%)");
-    s.fortran_compat = false;
+    s.setFortranCompat(false);
     expect(!driver::PassCuts(s, r), "corrected: p delta 15% fails (SPedge%p%delta%max = 10%)");
     r.p.delta = 5.0;
     for (bool c : {true, false}) {
-        s.fortran_compat = c;
+        s.setFortranCompat(c);
         expect(driver::PassCuts(s, r), std::string("p delta 5% passes in both modes, compat=") + (c ? "1" : "0"));
     }
     r.p.delta = 25.0;
     for (bool c : {true, false}) {
-        s.fortran_compat = c;
+        s.setFortranCompat(c);
         expect(!driver::PassCuts(s, r), std::string("p delta 25% fails in both modes, compat=") + (c ? "1" : "0"));
     }
     return 0;
@@ -200,7 +200,7 @@ int testExtremeTrip() {
         const material::Limits the{r["the_min"], r["the_max"]}, thp{thpMin, thpMax};
         const material::Limits pe{r["pe_min"], r["pe_max"]}, pp{r["pp_min"], r["pp_max"]};
         const material::Limits z{-0.5 * targ.length, 0.5 * targ.length};
-        T.extremeTripThruTarget(r["Ebeam"], the, thp, pe, pp, z, Mh, compat);
+        T.extremeTripThruTarget(r["Ebeam"], the, thp, pe, pp, z, Mh, simc::CompatPolicy::ForMode(compat));
         const auto result = T.targ();
         // independent recomputation of the hadron maximum (target.f:497-505) from z = max(-L/2/tan(angle), -L/2), with
         // the angle the%min (Fortran, compat) or thp%min (corrected)
@@ -277,7 +277,7 @@ int testDeForestWarning() {
         st.deForest_flag = 0;
         st.Mh2 = constants::Mp * constants::Mp;
         st.nevent = 42;
-        st.fortran_compat = compat == 1;
+        st.cos_phi_warning_unclamped = !(compat == 1);
         std::ostringstream log;
         st.log = &log;
         out[compat] = proton::deForest(ev, st);
@@ -306,8 +306,8 @@ int testSpectrometerAngles() {
     for (std::size_t i = 0; i < in.rows.size(); ++i) {
         const simcl1::Row r(in, i), o(out, i);
         double dxa, dya, dxb, dyb;
-        SpectrometerAngles(r["theta0"], r["phi0"], dxa, dya, r["theta"], r["phi"], true);
-        SpectrometerAngles(r["theta0"], r["phi0"], dxb, dyb, r["theta"], r["phi"], false);
+        SpectrometerAngles(r["theta0"], r["phi0"], dxa, dya, r["theta"], r["phi"], simc::CompatPolicy::Fortran());
+        SpectrometerAngles(r["theta0"], r["phi0"], dxb, dyb, r["theta"], r["phi"], simc::CompatPolicy::Corrected());
         if (std::isnan(o["dy"])) {
             ++nanF;
             if (std::isnan(dya) && sameBits(dxa, o["dx"])) ++compatNanOk;
@@ -344,13 +344,13 @@ int testRotateRaddeg() {
         const double beta_p = t.dydzs / (cos_th - t.dxdzs * sin_th);
         const double x0 = 30.0, y0 = 5.0;
         double x = x0, y = y0;
-        optics::rotateHaxis(t, ang, x, y, compat == 1);
+        optics::rotateHaxis(t, ang, x, y, simc::CompatPolicy::ForMode(compat == 1));
         expect(sameBits(x, x0 * (cos_th + alpha_p * sin_th)) && sameBits(y, y0 + x0 * beta_p * sin_th),
                std::string("rotate_haxis with raddeg = ") + (compat ? "0.017453292 (compat)" : "pi/180 (corrected)"));
     }
     double xa = 30, ya = 5, xb = 30, yb = 5;
-    optics::rotateVaxis(t, 1.5, xa, ya, true);
-    optics::rotateVaxis(t, 1.5, xb, yb, false);
+    optics::rotateVaxis(t, 1.5, xa, ya, simc::CompatPolicy::Fortran());
+    optics::rotateVaxis(t, 1.5, xb, yb, simc::CompatPolicy::Corrected());
     expect(!sameBits(ya, yb) && std::fabs(ya - yb) < 1e-6, "rotate_vaxis: the modes differ at the 1e-8 level (" +
                                                                std::to_string(ya - yb) + " cm)");
     return 0;
@@ -367,7 +367,7 @@ int testHmsCollSlitCounters() {
     std::vector<int> stops[2];
     for (int compat = 0; compat < 2; ++compat) {
         hms::McHms h;
-        h.setFortranCompat(compat == 1);
+        h.setCorrections(simc::CompatPolicy::ForMode(compat == 1));
         std::ostringstream log;
         h.setLog(&log);
         Mt64Random rng(2025);
@@ -410,7 +410,7 @@ int testKaonDecayMass() {
     double m2[2], ph[2];
     for (int compat = 0; compat < 2; ++compat) {
         optics::CosyEngine eng;
-        eng.setFortranCompat(compat != 0);
+        eng.setCorrections(simc::CompatPolicy::ForMode(compat != 0));
         std::ostringstream log;
         eng.setLog(&log);
         eng.initForward(1, hms::McHms::defaultMatrixDir());
@@ -545,8 +545,8 @@ int testBenharSfDiff() {
             std::printf("skip: %s\n", err.c_str());
             return 77;
         }
-        c.setFortranCompat(true);
-        k.setFortranCompat(false);
+        c.setCorrections(simc::CompatPolicy::Fortran());
+        k.setCorrections(simc::CompatPolicy::Corrected());
         const std::string f = file;
         // a node with strength
         int iPm = 5, iEm = 3;
@@ -591,8 +591,8 @@ int testSfLookupStale() {
         std::printf("SKIP: %s\n", err.c_str());
         return 77;
     }
-    c.setFortranCompat(true);
-    k.setFortranCompat(false);
+    c.setCorrections(simc::CompatPolicy::Fortran());
+    k.setCorrections(simc::CompatPolicy::Corrected());
     const int n = c.numEm(), iPm = 4;
     const double Pm = c.Pmval(iPm), Elast = c.Emval(n);
     expect(std::isnan(c.lookup(Elast, Pm)), "compat: first call at Em = Emval(numEm) is NaN (unset SAVEd locals)");
@@ -755,7 +755,7 @@ int testShmsCollSlitCounters() {
     std::vector<int> stops[2];
     for (int compat = 0; compat < 2; ++compat) {
         shms::McShms sh;
-        sh.setFortranCompat(compat == 1);
+        sh.setCorrections(simc::CompatPolicy::ForMode(compat == 1));
         std::ostringstream log;
         sh.setLog(&log);
         Mt64Random rng(2026);
@@ -895,8 +895,8 @@ int testCollRangedOut() {
     }
     long nRanged = 0, compatOk = 0, corrOk = 0, otherSame = 0, other = 0;
     hms::McHms hc, hd;   // one Fortran-mode and one corrected kernel, as one process each
-    hc.setFortranCompat(true);
-    hd.setFortranCompat(false);
+    hc.setCorrections(simc::CompatPolicy::Fortran());
+    hd.setCorrections(simc::CompatPolicy::Corrected());
     std::ostringstream log;
     hc.setLog(&log);
     hd.setLog(&log);
@@ -964,7 +964,7 @@ int testProjectDecayDrift() {
             d.decdist = r["decdist_in"];
             d.Mh2_final = r["Mh2_final_in"];
             d.rng = &rng;
-            d.fortran_compat = compat == 1;
+            d.decay_drift_parent_slopes = d.decay_pi_k_only = !(compat == 1);
             optics::TransportTrace tt;
             d.trace = &tt;
             double path = r["pathlen_in"];
@@ -1012,7 +1012,7 @@ int testDecayNonPiK() {
         d.ph = 2000.;
         d.ctau = 0.;
         d.rng = &rng;
-        d.fortran_compat = compat == 1;
+        d.decay_drift_parent_slopes = d.decay_pi_k_only = !(compat == 1);
         double path = 0;
         bool stopped = false;
         std::string what;
@@ -1723,7 +1723,7 @@ int testHrsTranspLengths() {
         for (int compat = 0; compat < 2; ++compat) {
             hrs::McHrs k(side);
             k.setLog(nullptr);
-            k.setFortranCompat(compat == 1);
+            k.setCorrections(simc::CompatPolicy::ForMode(compat == 1));
             hrs::McHrsArgs a;
             a.p_spec = 2500.;
             a.dpp = 0.3;
@@ -1783,7 +1783,7 @@ int testHrsVdcRotation() {
     for (int compat = 0; compat < 2; ++compat) {
         hrs::McHrs k(hrs::Side::Left);
         k.setLog(nullptr);
-        k.setFortranCompat(compat == 1);
+        k.setCorrections(simc::CompatPolicy::ForMode(compat == 1));
         optics::Track t;
         t.xs = 100.;
         t.ys = 12.8;
@@ -1924,7 +1924,7 @@ int testFieldArmAngles(bool t1) {
     const double e_ph = 3 * pi / 2., p_ph = pi / 2.;
     auto run = [&](double Bangle, double Bphi, bool compat) {
         return driver::TargetFieldArmAngles(Bangle / units::kDegPerRad, Bphi / units::kDegPerRad, e_th, e_ph, p_th, p_ph,
-                                            compat);
+                                            simc::CompatPolicy::ForMode(compat));
     };
     auto near = [](double a, double b) { return std::fabs(a - b) <= 1e-12 * std::max(1.0, std::fabs(b)); };
     char m[240];
@@ -1979,7 +1979,7 @@ int testUpstreamLayoutKaonPi0Field() {
                std::string(kc[62].name) == "factor" && std::string(kc[63].name) == "Weight",
            "U-A2 kaon (upstream layout): 66 tags, sigcm 61, saghai 62, factor 63, Weight 64");
     for (bool compat : {true, false}) {
-        s.fortran_compat = compat;
+        s.setFortranCompat(compat);
         std::vector<double> ntu(kc.size(), 0.0);
         FillNtuple(s, main, vertex, orig, recon, ntu);
         expect(ntu[60] == 1.5 && ntu[61] == 2.5 && ntu[62] == 3.5 && ntu[63] == 4.5,
@@ -1999,7 +1999,7 @@ int testUpstreamLayoutKaonPi0Field() {
                std::string(pc[76].name) == "th_tarq" && std::string(pc[83].name) == "phici",
            "U-A4 pi0 + field (upstream layout): 84 tags, photons 65-76, angles 77-84");
     for (bool compat : {true, false}) {
-        p.fortran_compat = compat;
+        p.setFortranCompat(compat);
         std::vector<double> ntu(pc.size(), 0.0);
         FillNtuple(p, main, vertex, orig, recon, ntu);
         expect(ntu[64] == 1.1 && ntu[75] == 23. && ntu[76] == 0.11 && ntu[83] == 0.18,
@@ -2084,8 +2084,8 @@ int testYtarTruthSign() {
             double v[3][2];
             int k = 0;
             for (int mode : {0, 1, 2}) {   // compat, corrected, corrected with the key off
-                s.fortran_compat = mode == 0;
-                s.detectors.ytar_truth_sign_from_arm = mode != 2;
+                s.setFortranCompat(mode == 0);
+                if (mode == 2) s.corrections.ytar_truth_sign_from_arm = false;
                 std::vector<double> ntu(NtupleColumnsFor(s).size(), 0.0);
                 FillNtuple(s, main, vertex, orig, recon, ntu);
                 v[k][0] = ntu[11];

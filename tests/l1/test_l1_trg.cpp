@@ -195,7 +195,7 @@ int runTrackFrom(const std::string& dir) {
 
 int runTrackTo(const std::string& dir, const std::string& mdir) {
     CosyEngine eng;
-    eng.setFortranCompat(true);
+    eng.setCorrections(simc::CompatPolicy::Fortran());
     eng.setLog(nullptr);
     try {
         eng.initRecon(1, mdir);
@@ -279,7 +279,7 @@ int runReplay(const std::string& cap, const std::string& mdir) {
     TargetField f;
     f.init(g_fieldDir + "/trg_field_map.dat", 6.4749999999999986E+001, 0, 9.2699999809265137E+001, 0);   // config A
     CosyEngine eng;
-    eng.setFortranCompat(true);
+    eng.setCorrections(simc::CompatPolicy::Fortran());
     eng.setLog(nullptr);
     eng.initRecon(1, mdir);
     eng.initRecon(5, mdir);

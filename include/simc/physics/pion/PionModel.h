@@ -15,7 +15,7 @@
  * JSON config (all optional):
  *     { "data_dir": "<dir with maid*.dat>" (default data/pion of the source tree, SIMC_PION_DATA_DIR),
  *       "verbose": true }
- * Fortran-compat (D-031): setup.fortran_compat; only D-038 F10 (stale ntup%sigcm2 for W >= 2 GeV) depends on it.
+ * Corrections (D-031): setup.corrections.pion_sigcm2_reset (D-038 F10, stale ntup%sigcm2 for W >= 2 GeV).
  */
 #ifndef SIMC_PHYSICS_PION_PIONMODEL_H
 #define SIMC_PHYSICS_PION_PIONMODEL_H

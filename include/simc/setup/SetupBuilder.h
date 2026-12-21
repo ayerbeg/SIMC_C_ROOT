@@ -39,7 +39,8 @@ struct SetupOptions {
     /// he3.dat, ...). The Fortran opens them in its working directory. Empty = current directory.
     std::string data_dir;
     /// D-031: false = correct the clear Fortran bugs (default), true = exact Fortran behaviour (bitwise tests).
-    /// Copied into RunSetup::fortran_compat and ExtremeTripArgs::fortran_compat.
+    /// Copied into RunSetup::fortran_compat; BuildRunSetup sets RunSetup::corrections = CompatPolicy::Fortran() when
+    /// true, else detectors.correction_keys (STYLE.R3).
     bool fortran_compat{false};
     /// Task OUT.1: hcana-style names in the tree (alias = default). Copied into RunSetup::tree_names.
     TreeNames tree_names{TreeNames::Alias};

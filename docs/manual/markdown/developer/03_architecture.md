@@ -247,15 +247,125 @@ Per interface: header, call points, contract. Built-in plug-ins are listed in AR
    the summary JSON the same numbers at full precision (`MakeRunSummary`, output/SummaryJson.h); the tree stores
    `Weight` per event (output/NtupleLayout.h). With `ngen < 0` `nevent` counts tries.
 
-## 3.7 The `fortran_compat` mode, errors
+## 3.7 How compat mode works, errors
 
-**`fortran_compat`.** SIMC++ corrects a number of known defects of the original Fortran program by default. The run
-option `fortran_compat` (`simc++ --fortran-compat`, JSON `"run": {"fortran_compat": true}`) restores the original
-behaviour exactly; it is used by the reference tests. It is set once (`RunOptions` → `SetupOptions` →
-`RunSetup::fortran_compat`), every stage reads it from `StageContext::setup`, kernels receive it explicitly (argument,
-config struct or setter); there is no global. It forbids `--threads N > 1`. The list of what it changes, and how to add
-a correction, is in the translation report ([chapter 5](../../../translation/markdown/05_compat.md) and the
+SIMC++ corrects a number of known bugs of the original Fortran program by default (the **default mode**). The run
+option `fortran_compat` (`simc++ --fortran-compat`, JSON `"run": {"fortran_compat": true}`) gives the **compat mode**:
+the exact Fortran behaviour, bugs included, used by the reference tests. The translation report lists what each
+correction changes ([chapter 5](../../../translation/markdown/05_compat.md) and the
 [catalogue](../../../translation/markdown/06_catalogue.md)).
+
+**The mode and the corrections.** The mode is set once: `RunOptions::fortran_compat` → `SetupOptions::fortran_compat`
+→ `BuildRunSetup`, which writes two members of `RunSetup`:
+
+* `RunSetup::fortran_compat`, the mode itself. Only the run log line, the output metadata (summary JSON `run.fortran_compat`,
+  the `simc_info` object of the `.root` file), the refusal of `--threads N > 1` and the command-line checks read it.
+* `RunSetup::corrections`, a `simc::CompatPolicy` (core/CompatPolicy.h): one `bool` per corrected bug, `true` =
+  corrected. In compat mode every field is `false`. In the default mode every field is `true`, except the ones the input
+  switches off with the JSON section `"corrections": {"<field>": false}` (user manual, chapter 4 §4.2.4); compat mode
+  ignores that section.
+
+Every branch of the code that depends on the mode reads exactly one field, so a reader sees which correction it is:
+
+<!-- from: src/driver/SimcRun.cpp -->
+```cpp
+bool PassCuts(const RunSetup& S, const Event& r) {
+    const auto& E = S.SPedge;
+    const auto& M = S.slop.MC;
+    const double p_delta_max = S.corrections.pass_cuts_hadron_delta ? E.p.delta.max : E.e.delta.max;
+```
+
+The policy reaches the code in four ways; there is no global.
+
+* **Stages** read `StageContext::setup.corrections` in `init()`.
+* **Kernel setters** keep a copy: `optics::CosyEngine::setCorrections` (also through `McHms`, `McShms`, `McSos`,
+  `McHrs::setCorrections`, which share the engine), `calo::McCalo::setCorrections`, `nuclear::SfTable::setCorrections`.
+* **Function arguments** take `const CompatPolicy&`: `optics::rotateHaxis` / `rotateVaxis`, `SpectrometerAngles`,
+  `HallCCryoTarget::extremeTripThruTarget` (through `ExtremeTripArgs::corrections`), `driver::TargetFieldArmAngles`,
+  the `driver::PizeroCalorimeter` constructor.
+* **Config structs** of physics kernels get named bools copied from the policy, e.g. `rho::RhoDecayConfig::yptar_sign_fixed
+  = corrections.rho_yptar_sign`, `optics::DecayState::decay_pi_k_only`, `proton::DeForestState::cos_phi_warning_unclamped`.
+
+Code that builds a `RunSetup` by hand (tests) calls `RunSetup::setFortranCompat(bool)`, which sets the mode and the
+matching policy together. A default-constructed `CompatPolicy` is the default mode; `CompatPolicy::Fortran()` is the
+compat mode.
+
+**Adding a correction.** (1) Add a field to `CompatPolicy` (default `true`) and its row to `CompatPolicy::Fields()`:
+the key (the field name), the field, the id of its row in FORTRAN_DIFFERENCES.md. (2) Branch on the field where the
+behaviour differs; keep the Fortran side bitwise, including its random draws. (3) Add a row to the table below and to
+the user manual list (chapter 4 §4.2.4). (4) Follow the rest of the translation report, chapter 5 §5.3 (both-mode test,
+FORTRAN_DIFFERENCES.md row, baselines, history row). The unit tests `compat_policy_*` check the table: every bool of
+the struct has a row, `Fortran()` turns every field off, each key toggles exactly its field, every id is a row of
+FORTRAN_DIFFERENCES.md and every key appears in this table and in the user manual.
+
+**Deleting compat mode later.** Delete core/CompatPolicy.h and the `fortran_compat` options. The compiler then lists
+every branch: keep the corrected side of each. The config-struct bools and the `setCorrections` setters go with them.
+The tests that need the Fortran side go too: the compat regression baselines, the Fortran half of each `fortran_diff`
+test, and the L1 and replay tests that compare with Fortran tables. The modules whose compat numerics differ from a
+modern default (real*4 fits, binary128 emulation) are a separate step.
+
+| key (`CompatPolicy` field) | default mode (corrected) | id |
+|---|---|---|
+| `ytar_truth_sign_from_arm` | the true y_tar column takes its sign from the side of the arm that fills it | D-092 |
+| `hms_cherenkov_gas` | HMS Cherenkov: the gas between mirror and exit is scattered, the exit foil once | D-015 F7, D-093 |
+| `pass_cuts_hadron_delta` | pass_cuts tests the hadron delta against the hadron-arm limit | D-006 |
+| `rotate_exact_raddeg` | rotate_haxis/rotate_vaxis use π/180 instead of 0.017453292 | D-015 F9 |
+| `coll_slit_count_once` | HMS/SHMS collimator slit stops counted once per ray, not per step | D-021, D-037 F1 |
+| `coll_ranged_out_stops` | a particle that ranges out in a collimator stops | D-037 F4 |
+| `decay_drift_parent_slopes` | project.f: the drift after a decay uses the parent slopes for the part already covered | D-037 F7 |
+| `decay_pi_k_only` | only pions and kaons decay; other decaying hadrons are refused at start-up | D-037 F9 |
+| `hrs_transp_lengths` | HRS transport gets the written element lengths | D-061 F1 |
+| `hrs_vdc_rotation` | HRS VDC acceptance rotated by 45 degrees | D-061 F1e |
+| `pizero_photons_massless` | the π0 photons go through the calorimeter massless and stable | D-062 G1 |
+| `calo_electron_no_decay` | the calorimeter electron arm never decays | D-062 G2 |
+| `pizero_pathlen_per_photon` | each π0 photon starts at path length 0 | D-062 G3 |
+| `field_opposite_side_abs` | target field: the "opposite side" test has the outer abs | D-067 T1 |
+| `field_p_arm_sign` | target field: the hadron-arm angle uses the electron-arm formula | D-067 T2 |
+| `extreme_trip_hadron_angle` | extreme_trip_thru_target: hadron section uses the hadron angle | D-017 |
+| `spectrometer_angles_clamp` | spectrometer_angles: the dy argument is clamped to ≥ 0 (no NaN) | D-028 F2 |
+| `pmper_current_pm` | PmPer uses the missing momentum of this event | D-033 F5, D-051 F9 |
+| `heavy_mrec_guard` | A(e,e'p): a try with Emiss² < Pmiss² fails | D-033 F7 |
+| `benhar_sf_bin_density` | sf_lookup_diff divides by the bin volume of the table | D-033 F3 |
+| `sf_lookup_last_interval` | sf_lookup keeps no state between calls; the last node is in the last interval | D-033 F6 |
+| `deforest_cos_phi_warning` | the deForest cos_phi warning tests the value before the clamp | D-014 |
+| `pion_sigcm2_reset` | ntup%sigcm2 = 0 for W ≥ 2 GeV | D-038 F10 |
+| `central_sigcc_kinematics` | CENTRAL.sigcc at the central kinematics (pion, kaon, Delta) | D-038 F5, D-043 F13, D-048 F9 |
+| `pizero_neutron_on_hydrogen_refused` | π0 production from the neutron on hydrogen is refused | D-038 F2 |
+| `kaon_fint_value` | Saghai tables interpolated with the fint value | D-043 F1 |
+| `kaon_sigma0_records` | saghai_sigma0.dat records read in step with the file | D-043 F2 |
+| `kaon_proton_s_grid` | Saghai proton s nodes 9 and 10 at 5.1 and 5.4 GeV² | D-043 F3 |
+| `kaon_survival_p` | kaon survival probability with the kaon momentum | D-043 F5 |
+| `kaon_survival_zaero` | kaon survival path: zaero = 0 for the SHMS, with the square root | D-043 F6 |
+| `delta_da_flags` | D/A Delta runs test the Delta flags (no STOP, data files read) | D-048 F1 |
+| `delta_tail1_limits` | Delta: incident-electron tail limits as for the pion | D-048 F2 |
+| `delta_sigblok_double_args` | sig_blok gets the double arguments | D-048 F3 |
+| `delta_warning_text` | the Delta warning without the quote debris | D-048 F6 |
+| `sidis_sum_sq_guard` | SIDIS: dsigdz = 0 when every PDF is 0 | D-051 F1 |
+| `sidis_negative_xbj_zero` | SIDIS: weight 0 for x_Bj ≤ 0 (no STOP) | D-051 F2 |
+| `sidis_pizero_ff` | SIDIS π0 fragmentation functions as the π+/π− average | D-051 F4 |
+| `sidis_survival_p` | SIDIS survival probability with the hadron momentum | D-051 F6 |
+| `sidis_survival_zaero` | SIDIS survival path: zaero = 0 for the SHMS, with the square root | D-051 F6 |
+| `rho_stale_angle` | rho: no hadron angle of the previous try | D-057 F1 |
+| `rho_decay_on_success` | rho_decay only after a successful generate_rad | D-057 F2 |
+| `rho_mh2_final` | generate_rho: Mh2_final = Mh2 | D-057 F3 |
+| `rho_efer_from_common` | peerho keeps the COMMON efer | D-057 F6 |
+| `rho_yptar_sign` | rho_decay: yptar sign for a beam-left arm | D-057 F9 |
+| `rho_p_arm_report_from_orig` | rho: P-arm histograms, resolutions and limits from the decay pion | D-057 F18 |
+| `rho_nan_guard` | peerho: a NaN cross section becomes 0 | D-057 F20 |
+| `rho_acos_clamp` | rho_decay: acos argument clamped | D-057 F21 |
+| `spect_mode_warning` | a warning for a spect_mode other than 0, 1, −1, −2 | D-065 S2 |
+| `geni_coll_stops_line` | `.geni`: the line "Collimator stops (pi/mu)" | D-037 F2 |
+| `geni_sos_slit_order` | `.geni`: SOS slit_hor before slit_vert | D-011, D-061 F8 |
+| `geni_hrs_blocks` | `.geni`: HRS slit order, "Successes" line, blank line | D-061 F8 |
+| `geni_shms_q3_mid` | `.geni`: SHMS Q3 mid prints q3_mid | D-011 |
+| `geni_shms_dc_label` | `.geni`: SHMS label "DC1, DC2" | D-011 |
+| `hist_offsets_mrad` | `.hist`: xptar/yptar offsets in mrad | D-018 |
+| `hist_integer_flags` | `.hist`: deForest_flag, use_first_cer, use_expon as integers | D-018 |
+| `hist_delta_title` | `.hist`: the Delta reaction title | D-018 |
+| `hist_which_pion_11` | `.hist`: final-state line for which_pion = 11 | D-038 F15 |
+| `hist_sidis_pizero_title` | `.hist`: title (e,e'pi0)X for π0 SIDIS | D-051 F12 |
+| `hist_sidis_kaon_a3` | `.hist`: title of kaon SIDIS on A ≥ 3 (no STOP) | D-051 F14 |
+| `hist_rho_title` | `.hist`: title of D and A rho runs | D-057 F15 |
 
 **Errors** (core/Errors.h): `simc::Error` (base, `std::runtime_error`), `simc::FortranStop` (a fatal condition of the
 original program, reported with its message), `simc::NotPorted` (an unsupported feature). Misuse is `std::logic_error`, a
@@ -278,6 +388,7 @@ private header of a module, not installed.
 
 | header | content |
 |---|---|
+| `simc/core/CompatPolicy.h` | `CompatPolicy`: the named corrections of the Fortran bugs, all off in compat mode (§3.7) |
 | `simc/core/DataPath.h` | default data directory (`DataRoot`, `DataDir`) |
 | `simc/core/DetectorOptions.h` | `DetectorOptions`: material model, detector configuration and MSC.1 corrections of a run (JSON `materials`, `detectors`, `corrections`) |
 | `simc/core/Errors.h` | `Error`, `FortranStop`, `NotPorted` |

@@ -95,7 +95,8 @@ McHmsDetail McHms::mcHms(McHmsArgs& a, IRandom& rng) {
     d.decdist = a.decdist;
     d.Mh2_final = a.Mh2_final;
     d.rng = &rng;
-    d.fortran_compat = fortranCompat();   // D-037 F7/F9 (project.f)
+    d.decay_drift_parent_slopes = corrections().decay_drift_parent_slopes;   // D-037 F7 (project.f)
+    d.decay_pi_k_only = corrections().decay_pi_k_only;                       // D-037 F9 (project.f)
     d.trace = transportTrace_;
     if (transportTrace_) transportTrace_->reset();
     if (collTrace_) collTrace_->reset();
@@ -219,14 +220,14 @@ int McHms::body(McHmsArgs& a, optics::DecayState& d, IRandom& rng, McHmsDetail& 
     optics::project(t, zdrift, pathlen, &d);
     xt = t.xs;
     yt = t.ys;
-    optics::rotateHaxis(t, d1_in_ang, xt, yt, fortranCompat());
+    optics::rotateHaxis(t, d1_in_ang, xt, yt, corrections());
     if (hitDipole(xt, yt)) return stop(kD1In);
 
     // Go to D1 OUT magnetic boundary.
     eng.transp(spectr, 11, t, zd_d1, pathlen, &d);
     xt = t.xs;
     yt = t.ys;
-    optics::rotateHaxis(t, d1_out_ang, xt, yt, fortranCompat());
+    optics::rotateHaxis(t, d1_out_ang, xt, yt, corrections());
     if (hitDipole(xt, yt)) return stop(kD1Out);
 
     // Vacuum pipes following the dipole. First the odd piece interfacing with the dipole itself (mc_hms.f:363)

@@ -102,7 +102,7 @@ MonteCarlo::MonteCarlo(const RunSetup& setup, ITarget& target, const ArmChoice& 
 void MonteCarlo::initTargetField() {
     const RunSetup& S = setup_;
     const ArmFieldAngles a = TargetFieldArmAngles(S.targ_Bangle, S.targ_Bphi, S.spec.e.theta, S.spec.e.phi,
-                                                  S.spec.p.theta, S.spec.p.phi, S.fortran_compat);
+                                                  S.spec.p.theta, S.spec.p.phi, S.corrections);
     fieldLog_ = a.log;
     // tgt_field_file: '0' = zero field, ' ' = uniform test field, else a file in the Fortran working directory
     std::string file = S.params.tgt_field_file;
@@ -234,7 +234,7 @@ bool MonteCarlo::run(const Event& orig, MainEvent& main, Event& recon, IRandom& 
         const bool caloArm = Is(harm, SpectrometerId::CALO_HMS_SIDE) || Is(harm, SpectrometerId::CALO_SHMS_SIDE);
         if (caloArm && S.flags.doing_pizero) {
             // simc.f:1489-1556: the two pi0 photons through the calorimeter (PizeroCalorimeter, D-062 G1/G3/G4)
-            const PizeroCalorimeter pc(harm, S.params.pizero_ngamma, S.fortran_compat);
+            const PizeroCalorimeter pc(harm, S.params.pizero_ngamma, S.corrections);
             const PizeroCaloResult g = pc.detect(*pArm_, in, main.ntup.gamma1, main.ntup.gamma2, rng);
             if (field_) fieldStheta(harm, 0.0);   // simc.f:1583-1585: STOP for a calorimeter arm (T17)
             main.ntup.xcal_gamma1 = g.xcal_gamma1;
@@ -383,11 +383,12 @@ bool MonteCarlo::run(const Event& orig, MainEvent& main, Event& recon, IRandom& 
         in.ms_flag = mc_smear;
         in.wcs_flag = mc_smear;
         in.decay_flag = false;
-        if (S.fortran_compat &&
+        if (!S.corrections.calo_electron_no_decay &&
             (Is(S.params.electron_arm, SpectrometerId::CALO_HMS_SIDE) || Is(S.params.electron_arm, SpectrometerId::CALO_SHMS_SIDE)))
             // FORTRAN-BUG(D-062 G2): original Fortran simc.f:1761-1765: the calorimeter electron arm passes `doing_decay`
             // (every other electron arm .false.), so with doing_decay = 1 the electron can "decay" and project.f STOPs;
-            // corrected: .false. as for the other electron arms. fortran_compat keeps doing_decay.
+            // corrected: .false. as for the other electron arms. corrections.calo_electron_no_decay = false keeps
+            // doing_decay.
             in.decay_flag = S.params.doing_decay;
         in.fry = xtar_init_E;
         in.raster_fry = fry;   // mc_sos/mc_hrs* (simc.f:1738, 1743, 1748)

@@ -86,7 +86,7 @@ bool BuildLimits(RunSetup& s, const SimcParameters& p, ITargetLossProvider* loss
     ExtremeTripArgs xa;
     xa.electron_arm = p.electron_arm;
     xa.hadron_arm = p.hadron_arm;
-    xa.fortran_compat = s.fortran_compat;
+    xa.corrections = s.corrections;
     xa.Ebeam = s.Ebeam;
     {
         const ArmCuts& a = s.SPedge.e;

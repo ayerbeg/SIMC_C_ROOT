@@ -346,8 +346,8 @@ bool generateRad(const RadcRun& run, RadcState& st, MainEvent& main, Event& vert
             // doing_delta Egamma_min(1)/Egamma_max(1) are never assigned (0), basicrad returns weight 0 (radc.f:61) and
             // EVERY try with ntail = 1 fails (about 44 % of the tries at the Delta validation kinematics); corrected because
             // doing_delta generates the electron energy in the pion sumEgen window (init.f:455-463, the "generated
-            // ELECTRON energy limits" branch, the same as pion production), so the pion limit applies. fortran_compat
-            // keeps the Fortran.
+            // ELECTRON energy limits" branch, the same as pion production), so the pion limit applies.
+            // corrections.delta_tail1_limits = false keeps the Fortran.
             st.Egamma_min[1] = 0.;
             st.Egamma_max[1] = run.gen_sumEgen.max - vertex.e.E;
         }

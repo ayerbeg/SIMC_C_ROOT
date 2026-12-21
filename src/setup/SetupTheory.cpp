@@ -259,7 +259,8 @@ bool BuildTargetAndTheory(RunSetup& s, const SimcParameters& p, const SetupOptio
     // draws the D/A(e,e'p)pi Fermi momentum from pval/mprob and the A > 2 missing energy with generate_em (sf_lookup),
     // and limits_init uses pval(nump) / Emval(numEm) (init.f:349-358). The Fortran never reaches them (the D/A Delta runs
     // STOP, dbase.f:779-788); corrected together with that STOP: the delta flags load the same files as the pion.
-    const bool deutdelta = f.doing_deutdelta && !s.fortran_compat, hedelta = f.doing_hedelta && !s.fortran_compat;
+    const bool deutdelta = f.doing_deutdelta && s.corrections.delta_da_flags,
+               hedelta = f.doing_hedelta && s.corrections.delta_da_flags;
     if (f.doing_deutpi || f.doing_hepi || f.doing_deutkaon || f.doing_hekaon || f.doing_deutsemi || deutdelta || hedelta) {
         std::string file;
         if (f.doing_deutpi || f.doing_deutkaon || f.doing_deutsemi || deutdelta) file = "deut.dat";

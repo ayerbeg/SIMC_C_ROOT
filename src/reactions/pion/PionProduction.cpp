@@ -132,7 +132,7 @@ void PionProduction::init(const StageContext& ctx) {
     // the table for the Delta; the A(e,e'p)pi runs only exist in corrected mode).
     if (f.doing_hepi || f.doing_hekaon || f.doing_hedelta) {
         sf_ = std::make_unique<nuclear::SfTable>();
-        sf_->setFortranCompat(s.fortran_compat);
+        sf_->setCorrections(s.corrections);
         std::vector<std::string> msgs;
         std::string err;
         if (!sf_->load(joinPath(s.data_dir, s.sf.file), s.sf.proton, &msgs, &err))
@@ -556,7 +556,7 @@ bool PionProduction::completeMain(bool force_sigcc, MainEvent& main, const Event
 // Fortran: simc.f:calculate_central l.1236-1290
 void PionProduction::prepareCentral(MainEvent& main0, const Event& vertex0) {
     const RunSetup& s = setup();
-    if (s.fortran_compat) return;
+    if (!s.corrections.central_sigcc_kinematics) return;
     // FORTRAN-BUG(D-038 F5): original Fortran simc.f:1236-1290 calls only complete_recon_ev(vertex0) before
     // complete_main(.true., main0, ...), so the central peepi call sees main0%epsilon = main0%t = main0%phi_pq = 0
     // (main0 is a SAVEd local): sigma_L ~ |t| = 0 and epsilon = 0, and the .hist CENTRAL.sigcc is not the cross section

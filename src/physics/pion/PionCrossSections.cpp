@@ -369,7 +369,7 @@ double peepi(const Event& vertex, MainEvent& main, const PeepiConfig& cfg, const
         main.ntup.sigcm2 = sig0 / cm.phadcm / cm.qstar / 2.;
         const double fac1 = std::min(1., std::max(0., (Wgev - 1.5) / 0.4));
         sigma_eepi = main.ntup.sigcm1 * fac1 + main.ntup.sigcm2 * (1 - fac1);
-    } else if (!cfg.fortran_compat) {
+    } else if (cfg.sigcm2_reset) {
         // FORTRAN-BUG(D-038 F10): original Fortran physics_pion.f:133-154: ntup%sigcm2 is assigned only inside
         // `if(main%wcm.lt.2000)`; corrected because for W >= 2 GeV it kept the value of an earlier event (or of the
         // central event): the MAID model is not evaluated there, so sigcm2 = 0.

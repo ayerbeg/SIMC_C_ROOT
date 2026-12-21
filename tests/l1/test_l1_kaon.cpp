@@ -396,7 +396,7 @@ std::unique_ptr<IPhysicsModel> makeModel(const CfgState& c, const std::string& d
     s.targ.Mrec_struck = c.Mrec_struck;
     s.spec.p.P = c.spec_p_P;
     s.Mh2 = c.Mh2;
-    s.fortran_compat = compat;
+    s.setFortranCompat(compat);
     auto m = Registry<IPhysicsModel>::create("kaon");
     m->configure(Json{{"data_dir", dataDir}, {"verbose", false}}, p);
     m->init(s);

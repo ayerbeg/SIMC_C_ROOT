@@ -108,7 +108,8 @@ McShmsDetail McShms::mcShms(McShmsArgs& a, IRandom& rng) {
     d.decdist = a.decdist;
     d.Mh2_final = a.Mh2_final;
     d.rng = &rng;
-    d.fortran_compat = fortranCompat();   // D-037 F7/F9 (project.f)
+    d.decay_drift_parent_slopes = corrections().decay_drift_parent_slopes;   // D-037 F7 (project.f)
+    d.decay_pi_k_only = corrections().decay_pi_k_only;                       // D-037 F9 (project.f)
     d.trace = transportTrace_;
     if (transportTrace_) transportTrace_->reset();
     if (collTrace_) collTrace_->reset();
@@ -185,7 +186,7 @@ int McShms::body(McShmsArgs& a, optics::DecayState& d, IRandom& rng, McShmsDetai
         project(zdrift);
         xt = t.xs;
         yt = t.ys;
-        optics::rotateVaxis(t, hb_in.ang, xt, yt, fortranCompat());
+        optics::rotateVaxis(t, hb_in.ang, xt, yt, corrections());
         yt = yt + hb_in.off;
         tr.x[tHbIn] = xt;
         tr.y[tHbIn] = yt;
@@ -196,7 +197,7 @@ int McShms::body(McShmsArgs& a, optics::DecayState& d, IRandom& rng, McShmsDetai
         project(zdrift);
         xt = t.xs;
         yt = t.ys;
-        optics::rotateVaxis(t, hb_men.ang, xt, yt, fortranCompat());
+        optics::rotateVaxis(t, hb_men.ang, xt, yt, corrections());
         yt = yt + hb_men.off;
         tr.x[tHbMen] = xt;
         tr.y[tHbMen] = yt;
@@ -206,7 +207,7 @@ int McShms::body(McShmsArgs& a, optics::DecayState& d, IRandom& rng, McShmsDetai
         transp(3, zd_hbmex);
         xt = t.xs;
         yt = t.ys;
-        optics::rotateVaxis(t, hb_mex.ang, xt, yt, fortranCompat());
+        optics::rotateVaxis(t, hb_mex.ang, xt, yt, corrections());
         yt = yt + hb_mex.off;
         tr.x[tHbMex] = xt;
         tr.y[tHbMex] = yt;
@@ -217,7 +218,7 @@ int McShms::body(McShmsArgs& a, optics::DecayState& d, IRandom& rng, McShmsDetai
         project(zdrift);
         xt = t.xs;
         yt = t.ys;
-        optics::rotateVaxis(t, hb_out.ang, xt, yt, fortranCompat());
+        optics::rotateVaxis(t, hb_out.ang, xt, yt, corrections());
         yt = yt + hb_out.off;
         tr.x[tHbOut] = xt;
         tr.y[tHbOut] = yt;
@@ -335,7 +336,7 @@ int McShms::body(McShmsArgs& a, optics::DecayState& d, IRandom& rng, McShmsDetai
     auto dip = [&](const RotatedPlane& pl, int i) {
         xt = t.xs;
         yt = t.ys;
-        optics::rotateHaxis(t, pl.ang, xt, yt, fortranCompat());
+        optics::rotateHaxis(t, pl.ang, xt, yt, corrections());
         xt = xt + pl.off;
         tr.x[i] = xt;
         tr.y[i] = yt;

@@ -106,7 +106,7 @@ DecayOut decayProducts(DecayState& d, double m_final_kk, double beta, double gam
         // FORTRAN-BUG(D-037 F9): original Fortran shared/project.f:87-91, transp.f:161-165, 254-258: a bare `stop` (exit
         // status 0, no output) for the decay of a particle that is neither a pion nor a kaon. Corrected (default mode)
         // by never checking such a particle for decay (decaysInFlight) and by rejecting doing_decay with a hadron that
-        // does not decay at start-up (BuildRunSetup); with fortran_compat the run ends here (simc::FortranStop).
+        // does not decay at start-up (BuildRunSetup); with decay_pi_k_only off the run ends here (simc::FortranStop).
         char b[96];
         std::snprintf(b, sizeof b, "error, cannot decay particle with mass=%8.2f", std::sqrt(d.m2));
         throw FortranStop(b);
@@ -335,7 +335,7 @@ bool decaysInFlight(double m2) {
 void project(Track& t, double& x_new, double& y_new, double z_drift, double& pathlen, DecayState* decay) {
     // FORTRAN-BUG(D-037 F9) (see decayProducts): corrected mode checks only pions and kaons for decay.
     const bool check = decay != nullptr && decay->decay_flag && !decay->dflag &&
-                       (decay->fortran_compat || decaysInFlight(decay->m2));
+                       (!decay->decay_pi_k_only || decaysInFlight(decay->m2));
     StepTracer tracer(1, 0, z_drift, t, decay, pathlen, check);
     if (!check) {   // particle has already decayed (or no decay), just drift
         pathlen = pathlen + z_drift * std::sqrt(1 + t.dxdzs * t.dxdzs + t.dydzs * t.dydzs);
@@ -378,10 +378,11 @@ void project(Track& t, double& x_new, double& y_new, double z_drift, double& pat
         // `tmpdrift = z_drift - z_decay/sqrt(1+dxdzs**2+dydzs**2)` evaluated with the slopes AFTER the decay; corrected
         // because the z already covered is z_decay/sqrt(1+s**2) with the PARENT slopes s (project.f:68-69): with the
         // daughter slopes the track ends at z_drift + z_decay*(1/sqrt(1+s_old**2) - 1/sqrt(1+s_new**2)) instead of
-        // z_drift (up to 0.28 cm in the Fortran reference captures, 18.9 cm in extreme rows). fortran_compat keeps the Fortran.
-        const double tmpdrift = d.fortran_compat
-                                    ? z_drift - z_decay / std::sqrt(1 + t.dxdzs * t.dxdzs + t.dydzs * t.dydzs)
-                                    : z_drift - z_decay / norm_parent;
+        // z_drift (up to 0.28 cm in the Fortran reference captures, 18.9 cm in extreme rows).
+        // decay_drift_parent_slopes = false keeps the Fortran.
+        const double tmpdrift = d.decay_drift_parent_slopes
+                                    ? z_drift - z_decay / norm_parent
+                                    : z_drift - z_decay / std::sqrt(1 + t.dxdzs * t.dxdzs + t.dydzs * t.dydzs);
         pathlen = pathlen + tmpdrift * std::sqrt(1 + t.dxdzs * t.dxdzs + t.dydzs * t.dydzs);
         x_new = x_new + t.dxdzs * tmpdrift;
         y_new = y_new + t.dydzs * tmpdrift;
@@ -391,12 +392,14 @@ void project(Track& t, double& x_new, double& y_new, double z_drift, double& pat
 // FORTRAN-BUG(D-015 F9): original Fortran shared/rotate_haxis.f:41 and rotate_vaxis.f:40:
 // `parameter (raddeg=0.017453292)`; corrected because the constant is pi/180 truncated to 8 significant digits
 // (relative error 1.1e-8 against pi/180 = 0.017453292519943295); it rotates the HMS dipole and SHMS aperture tests.
-// fortran_compat keeps the truncated value.
-static double rotateRaddeg(bool fortran_compat) { return fortran_compat ? kRotateRaddeg : constants::pi / 180.; }
+// corr.rotate_exact_raddeg = false keeps the truncated value.
+static double rotateRaddeg(const CompatPolicy& corr) {
+    return corr.rotate_exact_raddeg ? constants::pi / 180. : kRotateRaddeg;
+}
 
 // Fortran: shared/rotate_haxis.f:rotate_haxis
-void rotateHaxis(const Track& t, double rotang, double& xp0, double& yp0, bool fortran_compat) {
-    const double rotang_rad = rotang * rotateRaddeg(fortran_compat);   // FORTRAN-BUG(D-015 F9) above
+void rotateHaxis(const Track& t, double rotang, double& xp0, double& yp0, const CompatPolicy& corr) {
+    const double rotang_rad = rotang * rotateRaddeg(corr);   // FORTRAN-BUG(D-015 F9) above
     const double tan_th = std::tan(rotang_rad);
     const double sin_th = std::sin(rotang_rad);
     const double cos_th = std::cos(rotang_rad);
@@ -410,8 +413,8 @@ void rotateHaxis(const Track& t, double rotang, double& xp0, double& yp0, bool f
 }
 
 // Fortran: shared/rotate_vaxis.f:rotate_vaxis
-void rotateVaxis(const Track& t, double rotang, double& xp0, double& yp0, bool fortran_compat) {
-    const double rotang_rad = rotang * rotateRaddeg(fortran_compat);   // FORTRAN-BUG(D-015 F9) above
+void rotateVaxis(const Track& t, double rotang, double& xp0, double& yp0, const CompatPolicy& corr) {
+    const double rotang_rad = rotang * rotateRaddeg(corr);   // FORTRAN-BUG(D-015 F9) above
     const double tan_th = std::tan(rotang_rad);
     const double sin_th = std::sin(rotang_rad);
     const double cos_th = std::cos(rotang_rad);
@@ -630,7 +633,7 @@ double CosyEngine::transp(int spectr, int cls, Track& t, double zd, double& path
     // Check for decay (first half of the element).
     // FORTRAN-BUG(D-037 F9) (see decayProducts): corrected mode checks only pions and kaons for decay.
     const bool check = decay != nullptr && decay->decay_flag && !decay->dflag &&
-                       (fortranCompat_ || decaysInFlight(decay->m2));
+                       (!corr_.decay_pi_k_only || decaysInFlight(decay->m2));
     StepTracer tracer(2, cls, zd, t, decay, pathlen, check);
     DecayRecord* rec = nullptr;
     double p_spec = 0, beta = 0, gamma = 0, z_decay = 0;

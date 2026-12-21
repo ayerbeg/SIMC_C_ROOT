@@ -15,6 +15,8 @@
 #include <string>
 #include <vector>
 
+#include "simc/core/CompatPolicy.h"
+
 namespace simc {
 
 /// @addtogroup core
@@ -46,16 +48,11 @@ struct DetectorOptions {
     std::vector<LayerOverride> layers;
     /// "detectors": {"shms": {"ngc": {"mode": ...}}}.
     ShmsNgcMode shms_ngc_mode{ShmsNgcMode::Ngc};
-    /// "corrections": {"ytar_truth_sign_from_arm": bool} (MSC.1c i; default mode only, D-092): the sign of the true
-    /// y_tar columns (hsytari/ssytari) from the side of the arm that fills them, not from the column.
-    bool ytar_truth_sign_from_arm{true};
-    /// "corrections": {"hms_cherenkov_gas": bool} (MSC.1c ii; default mode only, D-092): HMS Cherenkov mirror -> exit
-    /// scattered as gas (musc_ext, hcer_radlen) and the exit foil once (mc_hms_hut.f:523-529).
-    bool hms_cherenkov_gas{true};
-    /// "corrections": {"pass_cuts_hadron_delta": bool} (task RT2.C1; default mode only, D-006): pass_cuts (simc.f:237)
-    /// tests the hadron-arm delta maximum against SPedge%p%delta%max; false keeps the Fortran SPedge%e%delta%max.
-    /// Changes only the .hist wtcontr (and the resolutions of the pass_cuts events), never the events.
-    bool pass_cuts_hadron_delta{true};
+    /// "corrections": {"<key>": bool, ...} (MSC.1c, RT2.C1, STYLE.R3; default mode only): the corrections as read from
+    /// the input, one key per CompatPolicy field (CompatPolicy.h). Every key absent = true (corrected). BuildRunSetup
+    /// turns it into RunSetup::corrections (all false with --fortran-compat, which ignores this section); the code reads
+    /// RunSetup::corrections, never this copy.
+    CompatPolicy correction_keys;
     /// Lines for the run log (what was set), empty when nothing was set.
     std::vector<std::string> notes;
     /// @return true if any detector key changes a Fortran value (layers or the SHMS NGC slot).

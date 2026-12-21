@@ -32,22 +32,32 @@ classifies them in a decision (\code{D-{}0xx}: e.g. D-057 for rho, D-061 SOS/HRS
 an agent that suspects a bug keeps the Fortran behaviour and reports it; it does not correct on its own.
 \end{simcnote}
 \section{\texorpdfstring{How the switch reaches the code}{How the switch reaches the code}}\label{translation_report-05u5fcompat:52-how-the-switch-reaches-the-code}
-There is no global. The flag is set once and passed down explicitly:
+There is no global. The flag is set once and becomes one object of named corrections (task STYLE.R3, D-097):
 
 \begin{simcplain}[basicstyle=\ttfamily\tiny]
 simc++ --fortran-compat  |  JSON "run": {"fortran_compat": true}
   → driver::RunOptions::fortran_compat                         (CommandLine.cpp)
-  → SetupOptions::fortran_compat → RunSetup::fortran_compat    (BuildRunSetup; set-up corrections use it directly)
-  → every stage reads StageContext::setup.fortran_compat in init()
+  → SetupOptions::fortran_compat → BuildRunSetup:
+        RunSetup::fortran_compat   the mode: run log, output metadata, --threads refusal only
+        RunSetup::corrections      simc::CompatPolicy (core/CompatPolicy.h): one bool per Category A correction,
+                                   all false in compat mode; in the default mode all true unless the input's
+                                   "corrections": {"<field>": false} switches single ones off
+  → every stage reads StageContext::setup.corrections in init(); each branch reads ONE field
   → kernels get it explicitly from their stage:
-        function arguments            SpectrometerAngles(..., fortran_compat), rotateHaxis/rotateVaxis(..., fortran_compat)
-        argument structs              ExtremeTripArgs::fortran_compat, proton::DeForestState::fortran_compat,
-                                      pion::PeepiConfig::fortran_compat, the Saghai/peeK/peepiX/peerho/peedelta configs
-        kernel setters                optics::CosyEngine::setFortranCompat (via McHms/McShms/McSos/McHrs::setFortranCompat),
-                                      calo::McCalo::setFortranCompat
+        function arguments            SpectrometerAngles(..., corr), rotateHaxis/rotateVaxis(..., corr),
+                                      TargetFieldArmAngles(..., corr), HallCCryoTarget::extremeTripThruTarget(..., corr)
+        argument structs              ExtremeTripArgs::corrections; named bools copied from the policy:
+                                      optics::DecayState, proton::DeForestState, pion::PeepiConfig, the
+                                      Saghai/peeK/peepiX/peerho/peedelta configs
+        kernel setters                optics::CosyEngine::setCorrections (via McHms/McShms/McSos/McHrs::setCorrections),
+                                      calo::McCalo::setCorrections, nuclear::SfTable::setCorrections
         driver                        PassCuts(setup, recon), MonteCarlo, PizeroCalorimeter, RunReport, the sinks
                                       (NtupleLayout, FortranHistSink, GenHistSink: report-level corrections)
 \end{simcplain}
+The field names, their keys and the FORTRAN\_\allowbreak{}DIFFERENCES.md rows they correct are listed in core/\allowbreak{}CompatPolicy.\allowbreak{}h
+(\code{Compat\allowbreak{}Policy::\allowbreak{}Fields(\allowbreak{})}\simcidx{Classes and interfaces!CompatPolicy@\code{CompatPolicy}}) and in the developer manual, chapter 3 §3.7, which also explains how compat mode would be
+deleted (delete the struct: the compiler lists every branch).
+
 \textbf{Which Fortran} (task U.R, D-080): \code{-{}-{}fortran-{}compat}\simcidx{Command-line options!fortran-compat@\code{-{}-{}fortran-{}compat}} reproduces the upstream commit recorded in \code{UPSTREAM\_\allowbreak{}SIMC}
 (59ccdf6). Where upstream fixed a finding itself (D-006 kaon decay mass, D-038 F1 Δ++ STOP; chapter 7) the compat
 mode follows the fix. The former compat target 294f662 (\code{-{}-{}compat-{}target\ 294f662}\simcidx{Command-line options!compat-target@\code{-{}-{}compat-{}target}}, task U.R) was retired (D-097): the
@@ -60,10 +70,10 @@ The run log prints the mode (\code{\ SIMC++:\ fortran\_\allowbreak{}compat\ =\ t
 (\code{run.\allowbreak{}fortran\_\allowbreak{}compat}, D-054), which \code{simc\_\allowbreak{}compare} uses to choose the pass\_cuts window (chapter 2).
 \code{-{}-{}fortran-{}compat}\simcidx{Command-line options!fortran-compat@\code{-{}-{}fortran-{}compat}} also refuses \code{-{}-{}threads\ N\ >\ 1}\simcidx{Command-line options!threads@\code{-{}-{}threads}} (the exact reproduction needs one stream in the Fortran order).
 
-Where the switches live (files that read the flag): src/setup (5 files), src/driver (10), src/output (3),
-src/\allowbreak{}material,\allowbreak{} src/optics (2), src/\allowbreak{}radiation (2), src/\allowbreak{}reactions (+ pion, rho, sidis), src/\allowbreak{}physics/\allowbreak{}\{proton,\allowbreak{} nuclear,
-pion, kaon, delta, sidis, rho\}, src/\allowbreak{}spectrometers/\allowbreak{}\{hms,\allowbreak{} shms, sos, hrs, calo\}. \code{grep\ -{}rn\ fortran\_\allowbreak{}compat\ src\ include}
-lists them.
+Where the switches live: \code{grep\ -{}rn\ "corrections\textbackslash{}.\allowbreak{}\textbackslash{}|\allowbreak{}corrections(\allowbreak{})\textbackslash{}.\allowbreak{}\textbackslash{}|\allowbreak{}corr\textbackslash{}.\allowbreak{}\textbackslash{}|\allowbreak{}corr\_\allowbreak{}\textbackslash{}.\allowbreak{}"\ src\ include} lists the
+branches (src/setup, src/driver, src/output, src/\allowbreak{}material,\allowbreak{} src/optics, src/\allowbreak{}radiation,\allowbreak{} src/\allowbreak{}reactions,\allowbreak{} src/\allowbreak{}physics,\allowbreak{}
+src/\allowbreak{}spectrometers). \code{grep\ -{}rn\ fortran\_\allowbreak{}compat\ src\ include} lists only the mode itself: the input, the set-up, the run
+log, the output metadata and the \code{-{}-{}threads}\simcidx{Command-line options!threads@\code{-{}-{}threads}} refusal.
 
 \begin{figure}[htbp]
 \simcfigure{compat_switch}
@@ -73,20 +83,21 @@ lists them.
 \begin{enumerate}
 \item \textbf{Decision.} The finding must have a D-number and Category A (DECISIONS.md). Note the Fortran file:line, what the
 Fortran does, what the correction does, and whether the correction changes the number of random draws (D-058).
-\item \textbf{Code.} Keep the Fortran path and add the corrected one behind the flag the kernel already receives (or pass the
-flag through its config struct / setter; never read a global):
+\item \textbf{Code.} Add a field to \code{simc::\allowbreak{}Compat\allowbreak{}Policy}\simcidx{Classes and interfaces!CompatPolicy@\code{CompatPolicy}} (core/\allowbreak{}CompatPolicy.\allowbreak{}h,\allowbreak{} default \code{true}) and its row to
+\code{Compat\allowbreak{}Policy::\allowbreak{}Fields(\allowbreak{})}\simcidx{Classes and interfaces!CompatPolicy@\code{CompatPolicy}} (key = field name, the FORTRAN\_\allowbreak{}DIFFERENCES.md id). Keep the Fortran path and add the
+corrected one behind that field, read from \code{Run\allowbreak{}Setup::\allowbreak{}corrections}\simcidx{Classes and interfaces!RunSetup@\code{RunSetup}} or from the policy the kernel already receives
+(never read the mode \code{fortran\_\allowbreak{}compat} or a global):
 
 \simcsource{src/\allowbreak{}driver/\allowbreak{}Simc\allowbreak{}Run.\allowbreak{}cpp}
 \begin{simccode}[basicstyle=\ttfamily\tiny,style=simccpp]
 // FORTRAN-BUG(D-006): original Fortran simc.f:237: `recon%p%delta .ge. (SPedge%e%delta%max-slop%MC%p%delta%used)`;
 // corrected because the hadron-arm delta must be tested against the hadron-arm limit SPedge%p%delta%max, like the
-// other five hadron-arm tests (copy-paste of l.231). fortran_compat (or, in the default mode, the key
-// corrections.pass_cuts_hadron_delta = false, task RT2.C1) keeps the electron-arm limit.
+// other five hadron-arm tests (copy-paste of l.231). corrections.pass_cuts_hadron_delta = false (compat mode, or the
+// key of that name in the default mode, task RT2.C1) keeps the electron-arm limit.
 bool PassCuts(const RunSetup& S, const Event& r) {
     const auto& E = S.SPedge;
     const auto& M = S.slop.MC;
-    const bool fortranWindow = S.fortran_compat || !S.detectors.pass_cuts_hadron_delta;
-    const double p_delta_max = fortranWindow ? E.e.delta.max : E.p.delta.max;
+    const double p_delta_max = S.corrections.pass_cuts_hadron_delta ? E.p.delta.max : E.e.delta.max;
 \end{simccode}
 (\code{driver::\allowbreak{}PassCuts}, the first correction of the project.) The compat path must stay bitwise the
 Fortran, including its random draws.
@@ -96,14 +107,16 @@ gives the Fortran result (ideally against a reference table or run), the default
 to \code{SIMC\_\allowbreak{}FORTRAN\_\allowbreak{}DIFF\_\allowbreak{}ITEMS} in tests/\allowbreak{}fortran\_\allowbreak{}diff/\allowbreak{}CMakeLists.\allowbreak{}txt (CTest \code{fortran\_\allowbreak{}diff\_\allowbreak{}<id>}, labels
 \code{fortran\_\allowbreak{}diff;unit}). Corrections visible only in a full run can instead be tested by a RANLUX full run in both modes
 (tests/l1, \code{ranlux\_\allowbreak{}fullrun.\allowbreak{}sh}).
-\item \textbf{The L1 / replay tests keep running in compat} (they pass \code{fortran\_\allowbreak{}compat\ =\ true} or \code{-{}-{}fortran-{}compat}\simcidx{Command-line options!fortran-compat@\code{-{}-{}fortran-{}compat}}); check
+\item \textbf{The L1 / replay tests keep running in compat} (they pass \code{Compat\allowbreak{}Policy::\allowbreak{}Fortran(\allowbreak{})}\simcidx{Classes and interfaces!CompatPolicy@\code{CompatPolicy}}, \code{Run\allowbreak{}Setup::\allowbreak{}set\allowbreak{}Fortran\allowbreak{}Compat(\allowbreak{}true)} or \code{-{}-{}fortran-{}compat}\simcidx{Command-line options!fortran-compat@\code{-{}-{}fortran-{}compat}}); check
 that they still pass bitwise.
 \item \textbf{FORTRAN\_\allowbreak{}DIFFERENCES.md row} in §2 (Category A): \code{|\ id\ |\ Fortran\ file:\allowbreak{}line\ |\ original\ behaviour\ |\ C++\ default\ |\ effect\ (\allowbreak{}outputs,\ size,\ configurations)\ |\ test\ |}, plus the measured effect in the per-reaction L2 section when the
 correction changes distributions (an L2 run in both modes, \code{simc\_\allowbreak{}compare} corrected vs Fortran).
 \item \textbf{Baselines.} A correction changes the corrected-mode regression baselines (\code{regression\_\allowbreak{}corrected\_\allowbreak{}*} and the
 \code{*\_\allowbreak{}corrected\_\allowbreak{}*} families): regenerate them (chapter 2 §2.6) and state in the commit which families changed and why.
 The compat baselines must not change.
-\item \textbf{User manual}: one line in the user-facing summary of corrections.
+\item \textbf{User manual}: one line in the user-facing summary of corrections,\allowbreak{} and the key in the list of the \code{corrections}
+section (chapter 4 §4.2.4); the developer-manual table (chapter 3 §3.7). The unit tests \code{compat\_\allowbreak{}policy\_\allowbreak{}*} check
+that every field has a FORTRAN\_\allowbreak{}DIFFERENCES.md row and appears in both manuals.
 \end{enumerate}
 \section{\texorpdfstring{Ambiguous cases, quirks and the acceptance mode}{Ambiguous cases, quirks and the acceptance mode}}\label{translation_report-05u5fcompat:54-ambiguous-cases-quirks-and-the-acceptance-mode}
 \begin{itemize}

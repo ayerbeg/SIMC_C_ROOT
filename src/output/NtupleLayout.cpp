@@ -124,7 +124,7 @@ namespace {
 /// @param s the run set-up. @param arm the arm code that fills the column. @param columnSign the Fortran sign.
 /// @return +1 or -1.
 double TrueYtarSign(const RunSetup& s, int arm, double columnSign) {
-    if (s.fortran_compat || !s.detectors.ytar_truth_sign_from_arm) return columnSign;
+    if (!s.corrections.ytar_truth_sign_from_arm) return columnSign;
     const std::optional<SpectrometerId> id = SpectrometerFromCode(arm);
     if (!id) return columnSign;
     return IsBeamRight(*id) ? 1. : -1.;

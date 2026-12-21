@@ -236,7 +236,7 @@ struct PeepiConfig {
     int which_pion{0};           ///< dbase.f which_pion
     bool doing_pizero{false};    ///< dbase.f doing_pizero
     double Mtar_struck{0};       ///< targ%Mtar_struck [MeV]
-    bool fortran_compat{false};  ///< D-031 (only D-038 F10 depends on it)
+    bool sigcm2_reset{true};  ///< D-038 F10 corrected (CompatPolicy::pion_sigcm2_reset); false = the Fortran
 };
 
 /// Fortran: physics_pion.f:peepi (l.1-194). d5sigma/dEe'dOmega_e'dOmega_pi [ub/MeV/sr^2].
@@ -246,7 +246,7 @@ struct PeepiConfig {
 ///
 /// FORTRAN-BUG(D-038 F10): physics_pion.f:133-154 assigns ntup%sigcm2 only for W < 2000 MeV, so for W >= 2 GeV it
 /// keeps the value of an earlier event. Corrected (default): sigcm2 = 0 for W >= 2 GeV (not evaluated);
-/// cfg.fortran_compat keeps the stale value (main.ntup.sigcm2 is left unchanged).
+/// cfg.sigcm2_reset = false keeps the stale value (main.ntup.sigcm2 is left unchanged).
 /// @param vertex the vertex.
 /// @param main the main event record (written).
 /// @param cfg the run constants.

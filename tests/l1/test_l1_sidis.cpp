@@ -524,7 +524,7 @@ int runSanity(const std::string& dataDir) {
         check(model->sigccRecon(v, m2) == 1.0, "plug-in sigcc_recon = 1");
         check(c.sum_sq_guard && c.nonpositive_xbj_zero && c.pizero_fixed && c.survival_p_hadron && c.survival_path_fixed,
               "default mode = corrected");
-        s.fortran_compat = true;
+        s.setFortranCompat(true);
         const auto cc = sidis::makeConfig(s);
         check(!cc.sum_sq_guard && !cc.nonpositive_xbj_zero && !cc.pizero_fixed && !cc.survival_p_hadron &&
                   !cc.survival_path_fixed,

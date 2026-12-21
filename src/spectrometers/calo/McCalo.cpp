@@ -46,7 +46,8 @@ McCaloDetail McCalo::mcCalo(McCaloArgs& a, IRandom& rng) {
     d.decdist = a.decdist;
     d.Mh2_final = a.Mh2_final;
     d.rng = &rng;
-    d.fortran_compat = compat_;
+    d.decay_drift_parent_slopes = corr_.decay_drift_parent_slopes;   // D-037 F7 (project.f)
+    d.decay_pi_k_only = corr_.decay_pi_k_only;                       // D-037 F9 (project.f)
     cnt_[kTrials] = cnt_[kTrials] + 1;
 
     t.xs = a.x;

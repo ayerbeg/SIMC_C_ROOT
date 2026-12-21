@@ -63,7 +63,8 @@ that read tables take a \code{data\_\allowbreak{}dir} key and default to \code{s
 file is a start-up error). Templates: src/\allowbreak{}physics/\allowbreak{}proton/\allowbreak{}ProtonModels.\allowbreak{}cpp,\allowbreak{} src/\allowbreak{}physics/\allowbreak{}pion/\allowbreak{}PionModel.\allowbreak{}cpp.
 
 Put the numerical part in a kernel function (\code{double\ pee\allowbreak{}X(\allowbreak{}const\ Event\&,\ Main\allowbreak{}Event\&,\ const\ XConfig\&)}) with a config
-struct for the run constants (and \code{fortran\_\allowbreak{}compat} if the model has a compat behaviour), and test it on fixed inputs. A
+struct for the run constants (and one named bool per correction if the model corrects a Fortran bug, copied in \code{init(\allowbreak{})}
+from \code{Run\allowbreak{}Setup::\allowbreak{}corrections}\simcidx{Classes and interfaces!RunSetup@\code{RunSetup}}, chapter 3 §3.7), and test it on fixed inputs. A
 model ported from the Fortran also needs a reference table (see the
 translation report\footnote{From SIMC to SIMC++, ``2.7 Adding a new Fortran reference, end to end'' (\code{docs/\allowbreak{}translation/\allowbreak{}markdown/\allowbreak{}02\_\allowbreak{}validation.\allowbreak{}md})}).
 

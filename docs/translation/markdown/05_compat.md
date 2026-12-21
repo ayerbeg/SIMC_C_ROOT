@@ -22,22 +22,32 @@ classifies them in a decision (`D-0xx`: e.g. D-057 for rho, D-061 SOS/HRS, D-067
 
 ## 5.2 How the switch reaches the code
 
-There is no global. The flag is set once and passed down explicitly:
+There is no global. The flag is set once and becomes one object of named corrections (task STYLE.R3, D-097):
 
 ```
 simc++ --fortran-compat  |  JSON "run": {"fortran_compat": true}
   → driver::RunOptions::fortran_compat                         (CommandLine.cpp)
-  → SetupOptions::fortran_compat → RunSetup::fortran_compat    (BuildRunSetup; set-up corrections use it directly)
-  → every stage reads StageContext::setup.fortran_compat in init()
+  → SetupOptions::fortran_compat → BuildRunSetup:
+        RunSetup::fortran_compat   the mode: run log, output metadata, --threads refusal only
+        RunSetup::corrections      simc::CompatPolicy (core/CompatPolicy.h): one bool per Category A correction,
+                                   all false in compat mode; in the default mode all true unless the input's
+                                   "corrections": {"<field>": false} switches single ones off
+  → every stage reads StageContext::setup.corrections in init(); each branch reads ONE field
   → kernels get it explicitly from their stage:
-        function arguments            SpectrometerAngles(..., fortran_compat), rotateHaxis/rotateVaxis(..., fortran_compat)
-        argument structs              ExtremeTripArgs::fortran_compat, proton::DeForestState::fortran_compat,
-                                      pion::PeepiConfig::fortran_compat, the Saghai/peeK/peepiX/peerho/peedelta configs
-        kernel setters                optics::CosyEngine::setFortranCompat (via McHms/McShms/McSos/McHrs::setFortranCompat),
-                                      calo::McCalo::setFortranCompat
+        function arguments            SpectrometerAngles(..., corr), rotateHaxis/rotateVaxis(..., corr),
+                                      TargetFieldArmAngles(..., corr), HallCCryoTarget::extremeTripThruTarget(..., corr)
+        argument structs              ExtremeTripArgs::corrections; named bools copied from the policy:
+                                      optics::DecayState, proton::DeForestState, pion::PeepiConfig, the
+                                      Saghai/peeK/peepiX/peerho/peedelta configs
+        kernel setters                optics::CosyEngine::setCorrections (via McHms/McShms/McSos/McHrs::setCorrections),
+                                      calo::McCalo::setCorrections, nuclear::SfTable::setCorrections
         driver                        PassCuts(setup, recon), MonteCarlo, PizeroCalorimeter, RunReport, the sinks
                                       (NtupleLayout, FortranHistSink, GenHistSink: report-level corrections)
 ```
+
+The field names, their keys and the FORTRAN_DIFFERENCES.md rows they correct are listed in core/CompatPolicy.h
+(`CompatPolicy::Fields()`) and in the developer manual, chapter 3 §3.7, which also explains how compat mode would be
+deleted (delete the struct: the compiler lists every branch).
 
 **Which Fortran** (task U.R, D-080): `--fortran-compat` reproduces the upstream commit recorded in `UPSTREAM_SIMC`
 (59ccdf6). Where upstream fixed a finding itself (D-006 kaon decay mass, D-038 F1 Δ++ STOP; chapter 7) the compat
@@ -51,10 +61,10 @@ The run log prints the mode (` SIMC++: fortran_compat = true/false ...`), and th
 (`run.fortran_compat`, D-054), which `simc_compare` uses to choose the pass_cuts window (chapter 2).
 `--fortran-compat` also refuses `--threads N > 1` (the exact reproduction needs one stream in the Fortran order).
 
-Where the switches live (files that read the flag): src/setup (5 files), src/driver (10), src/output (3),
-src/material, src/optics (2), src/radiation (2), src/reactions (+ pion, rho, sidis), src/physics/{proton, nuclear,
-pion, kaon, delta, sidis, rho}, src/spectrometers/{hms, shms, sos, hrs, calo}. `grep -rn fortran_compat src include`
-lists them.
+Where the switches live: `grep -rn "corrections\.\|corrections()\.\|corr\.\|corr_\." src include` lists the
+branches (src/setup, src/driver, src/output, src/material, src/optics, src/radiation, src/reactions, src/physics,
+src/spectrometers). `grep -rn fortran_compat src include` lists only the mode itself: the input, the set-up, the run
+log, the output metadata and the `--threads` refusal.
 
 ![The two behaviour modes: what each Category of finding does by default and with --fortran-compat, and how the switch reaches the code](../figures/compat_switch.png)
 
@@ -62,20 +72,21 @@ lists them.
 
 1. **Decision.** The finding must have a D-number and Category A (DECISIONS.md). Note the Fortran file:line, what the
    Fortran does, what the correction does, and whether the correction changes the number of random draws (D-058).
-2. **Code.** Keep the Fortran path and add the corrected one behind the flag the kernel already receives (or pass the
-   flag through its config struct / setter; never read a global):
+2. **Code.** Add a field to `simc::CompatPolicy` (core/CompatPolicy.h, default `true`) and its row to
+   `CompatPolicy::Fields()` (key = field name, the FORTRAN_DIFFERENCES.md id). Keep the Fortran path and add the
+   corrected one behind that field, read from `RunSetup::corrections` or from the policy the kernel already receives
+   (never read the mode `fortran_compat` or a global):
 
    <!-- from: src/driver/SimcRun.cpp -->
    ```cpp
    // FORTRAN-BUG(D-006): original Fortran simc.f:237: `recon%p%delta .ge. (SPedge%e%delta%max-slop%MC%p%delta%used)`;
    // corrected because the hadron-arm delta must be tested against the hadron-arm limit SPedge%p%delta%max, like the
-   // other five hadron-arm tests (copy-paste of l.231). fortran_compat (or, in the default mode, the key
-   // corrections.pass_cuts_hadron_delta = false, task RT2.C1) keeps the electron-arm limit.
+   // other five hadron-arm tests (copy-paste of l.231). corrections.pass_cuts_hadron_delta = false (compat mode, or the
+   // key of that name in the default mode, task RT2.C1) keeps the electron-arm limit.
    bool PassCuts(const RunSetup& S, const Event& r) {
        const auto& E = S.SPedge;
        const auto& M = S.slop.MC;
-       const bool fortranWindow = S.fortran_compat || !S.detectors.pass_cuts_hadron_delta;
-       const double p_delta_max = fortranWindow ? E.e.delta.max : E.p.delta.max;
+       const double p_delta_max = S.corrections.pass_cuts_hadron_delta ? E.p.delta.max : E.e.delta.max;
    ```
 
    (`driver::PassCuts`, the first correction of the project.) The compat path must stay bitwise the
@@ -86,7 +97,7 @@ lists them.
    to `SIMC_FORTRAN_DIFF_ITEMS` in tests/fortran_diff/CMakeLists.txt (CTest `fortran_diff_<id>`, labels
    `fortran_diff;unit`). Corrections visible only in a full run can instead be tested by a RANLUX full run in both modes
    (tests/l1, `ranlux_fullrun.sh`).
-4. **The L1 / replay tests keep running in compat** (they pass `fortran_compat = true` or `--fortran-compat`); check
+4. **The L1 / replay tests keep running in compat** (they pass `CompatPolicy::Fortran()`, `RunSetup::setFortranCompat(true)` or `--fortran-compat`); check
    that they still pass bitwise.
 5. **FORTRAN_DIFFERENCES.md row** in §2 (Category A): `| id | Fortran file:line | original behaviour | C++ default |
    effect (outputs, size, configurations) | test |`, plus the measured effect in the per-reaction L2 section when the
@@ -94,7 +105,9 @@ lists them.
 6. **Baselines.** A correction changes the corrected-mode regression baselines (`regression_corrected_*` and the
    `*_corrected_*` families): regenerate them (chapter 2 §2.6) and state in the commit which families changed and why.
    The compat baselines must not change.
-7. **User manual**: one line in the user-facing summary of corrections.
+7. **User manual**: one line in the user-facing summary of corrections, and the key in the list of the `corrections`
+   section (chapter 4 §4.2.4); the developer-manual table (chapter 3 §3.7). The unit tests `compat_policy_*` check
+   that every field has a FORTRAN_DIFFERENCES.md row and appears in both manuals.
 
 ## 5.4 Ambiguous cases, quirks and the acceptance mode
 

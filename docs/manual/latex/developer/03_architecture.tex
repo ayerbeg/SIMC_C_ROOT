@@ -251,15 +251,129 @@ luminosity, genvol, normfac, the central values and limits (\code{FormatHist}); 
 the summary JSON the same numbers at full precision (\code{MakeRunSummary}, output/\allowbreak{}SummaryJson.\allowbreak{}h); the tree stores
 \code{Weight} per event (output/\allowbreak{}NtupleLayout.\allowbreak{}h). With \code{ngen\ <\ 0} \code{nevent} counts tries.
 \end{enumerate}
-\section{\texorpdfstring{The \code{fortran\_\allowbreak{}compat} mode, errors}{The fortran\_\allowbreak{}compat mode, errors}}\label{developer_manual-03u5farchitecture:37-the-fortranu5fcompat-mode-errors}
-\textbf{\code{fortran\_\allowbreak{}compat}.} SIMC++ corrects a number of known defects of the original Fortran program by default. The run
-option \code{fortran\_\allowbreak{}compat} (\code{simc++\ -{}-{}fortran-{}compat}, JSON \code{"run":\ \{"fortran\_\allowbreak{}compat":\ true\}}) restores the original
-behaviour exactly; it is used by the reference tests. It is set once (\code{RunOptions}\simcidx{Classes and interfaces!RunOptions@\code{RunOptions}} → \code{SetupOptions}\simcidx{Classes and interfaces!SetupOptions@\code{SetupOptions}} →
-\code{Run\allowbreak{}Setup::\allowbreak{}fortran\_\allowbreak{}compat}\simcidx{Classes and interfaces!RunSetup@\code{RunSetup}}), every stage reads it from \code{Stage\allowbreak{}Context::\allowbreak{}setup}\simcidx{Classes and interfaces!StageContext@\code{StageContext}}, kernels receive it explicitly (argument,
-config struct or setter); there is no global. It forbids \code{-{}-{}threads\ N\ >\ 1}\simcidx{Command-line options!threads@\code{-{}-{}threads}}. The list of what it changes, and how to add
-a correction, is in the translation report (chapter 5\footnote{From SIMC to SIMC++, ``5. Fortran compatibility layer'' (\code{docs/\allowbreak{}translation/\allowbreak{}markdown/\allowbreak{}05\_\allowbreak{}compat.\allowbreak{}md})} and the
+\section{\texorpdfstring{How compat mode works, errors}{How compat mode works, errors}}\label{developer_manual-03u5farchitecture:37-how-compat-mode-works-errors}
+SIMC++ corrects a number of known bugs of the original Fortran program by default (the \textbf{default mode}). The run
+option \code{fortran\_\allowbreak{}compat} (\code{simc++\ -{}-{}fortran-{}compat}, JSON \code{"run":\ \{"fortran\_\allowbreak{}compat":\ true\}}) gives the \textbf{compat mode}:
+the exact Fortran behaviour, bugs included, used by the reference tests. The translation report lists what each
+correction changes (chapter 5\footnote{From SIMC to SIMC++, ``5. Fortran compatibility layer'' (\code{docs/\allowbreak{}translation/\allowbreak{}markdown/\allowbreak{}05\_\allowbreak{}compat.\allowbreak{}md})} and the
 catalogue\footnote{From SIMC to SIMC++, ``6. Catalogue of Fortran bugs, quirks and deviations (generated)'' (\code{docs/\allowbreak{}translation/\allowbreak{}markdown/\allowbreak{}06\_\allowbreak{}catalogue.\allowbreak{}md})}).
 
+\textbf{The mode and the corrections.} The mode is set once: \code{Run\allowbreak{}Options::\allowbreak{}fortran\_\allowbreak{}compat}\simcidx{Classes and interfaces!RunOptions@\code{RunOptions}} → \code{Setup\allowbreak{}Options::\allowbreak{}fortran\_\allowbreak{}compat}\simcidx{Classes and interfaces!SetupOptions@\code{SetupOptions}}
+→ \code{BuildRunSetup}, which writes two members of \code{RunSetup}\simcidx{Classes and interfaces!RunSetup@\code{RunSetup}}:
+
+\begin{itemize}
+\item \code{Run\allowbreak{}Setup::\allowbreak{}fortran\_\allowbreak{}compat}\simcidx{Classes and interfaces!RunSetup@\code{RunSetup}}, the mode itself. Only the run log line, the output metadata (summary JSON \code{run.\allowbreak{}fortran\_\allowbreak{}compat},
+the \code{simc\_\allowbreak{}info} object of the \code{.\allowbreak{}root} file), the refusal of \code{-{}-{}threads\ N\ >\ 1}\simcidx{Command-line options!threads@\code{-{}-{}threads}} and the command-line checks read it.
+\item \code{Run\allowbreak{}Setup::\allowbreak{}corrections}\simcidx{Classes and interfaces!RunSetup@\code{RunSetup}}, a \code{simc::\allowbreak{}Compat\allowbreak{}Policy}\simcidx{Classes and interfaces!CompatPolicy@\code{CompatPolicy}} (core/\allowbreak{}CompatPolicy.\allowbreak{}h): one \code{bool} per corrected bug, \code{true} =
+corrected. In compat mode every field is \code{false}. In the default mode every field is \code{true}, except the ones the input
+switches off with the JSON section \code{"corrections":\ \{"<field>\allowbreak{}":\ false\}} (user manual, chapter 4 §4.2.4); compat mode
+ignores that section.
+\end{itemize}
+Every branch of the code that depends on the mode reads exactly one field, so a reader sees which correction it is:
+
+\simcsource{src/\allowbreak{}driver/\allowbreak{}Simc\allowbreak{}Run.\allowbreak{}cpp}
+\begin{simccode}[basicstyle=\ttfamily\scriptsize,style=simccpp]
+bool PassCuts(const RunSetup& S, const Event& r) {
+    const auto& E = S.SPedge;
+    const auto& M = S.slop.MC;
+    const double p_delta_max = S.corrections.pass_cuts_hadron_delta ? E.p.delta.max : E.e.delta.max;
+\end{simccode}
+The policy reaches the code in four ways; there is no global.
+
+\begin{itemize}
+\item \textbf{Stages} read \code{Stage\allowbreak{}Context::\allowbreak{}setup.\allowbreak{}corrections} in \code{init(\allowbreak{})}.
+\item \textbf{Kernel setters} keep a copy: \code{optics::\allowbreak{}Cosy\allowbreak{}Engine::\allowbreak{}set\allowbreak{}Corrections}\simcidx{Classes and interfaces!CosyEngine@\code{CosyEngine}} (also through \code{McHms}\simcidx{Classes and interfaces!McHms@\code{McHms}}, \code{McShms}\simcidx{Classes and interfaces!McShms@\code{McShms}}, \code{McSos}\simcidx{Classes and interfaces!McSos@\code{McSos}},
+\code{Mc\allowbreak{}Hrs::\allowbreak{}set\allowbreak{}Corrections}\simcidx{Classes and interfaces!McHrs@\code{McHrs}}, which share the engine), \code{calo::\allowbreak{}Mc\allowbreak{}Calo::\allowbreak{}set\allowbreak{}Corrections}\simcidx{Classes and interfaces!McCalo@\code{McCalo}}, \code{nuclear::\allowbreak{}Sf\allowbreak{}Table::\allowbreak{}set\allowbreak{}Corrections}\simcidx{Classes and interfaces!SfTable@\code{SfTable}}.
+\item \textbf{Function arguments} take \code{const\ Compat\allowbreak{}Policy\&}: \code{optics::\allowbreak{}rotate\allowbreak{}Haxis} / \code{rotateVaxis}, \code{Spectrometer\allowbreak{}Angles},
+\code{Hall\allowbreak{}CCryo\allowbreak{}Target::\allowbreak{}extreme\allowbreak{}Trip\allowbreak{}Thru\allowbreak{}Target}\simcidx{Classes and interfaces!HallCCryoTarget@\code{HallCCryoTarget}} (through \code{Extreme\allowbreak{}Trip\allowbreak{}Args::\allowbreak{}corrections}\simcidx{Classes and interfaces!ExtremeTripArgs@\code{ExtremeTripArgs}}), \code{driver::\allowbreak{}Target\allowbreak{}Field\allowbreak{}Arm\allowbreak{}Angles},
+the \code{driver::\allowbreak{}Pizero\allowbreak{}Calorimeter}\simcidx{Classes and interfaces!PizeroCalorimeter@\code{PizeroCalorimeter}} constructor.
+\item \textbf{Config structs} of physics kernels get named bools copied from the policy, e.g. \code{rho::\allowbreak{}Rho\allowbreak{}Decay\allowbreak{}Config::\allowbreak{}yptar\_\allowbreak{}sign\_\allowbreak{}fixed\ =\ corrections.\allowbreak{}rho\_\allowbreak{}yptar\_\allowbreak{}sign}, \code{optics::\allowbreak{}Decay\allowbreak{}State::\allowbreak{}decay\_\allowbreak{}pi\_\allowbreak{}k\_\allowbreak{}only}\simcidx{Classes and interfaces!DecayState@\code{DecayState}}, \code{proton::\allowbreak{}De\allowbreak{}Forest\allowbreak{}State::\allowbreak{}cos\_\allowbreak{}phi\_\allowbreak{}warning\_\allowbreak{}unclamped}\simcidx{Classes and interfaces!DeForestState@\code{DeForestState}}.
+\end{itemize}
+Code that builds a \code{RunSetup}\simcidx{Classes and interfaces!RunSetup@\code{RunSetup}} by hand (tests) calls \code{Run\allowbreak{}Setup::\allowbreak{}set\allowbreak{}Fortran\allowbreak{}Compat(\allowbreak{}bool)}, which sets the mode and the
+matching policy together. A default-constructed \code{CompatPolicy}\simcidx{Classes and interfaces!CompatPolicy@\code{CompatPolicy}} is the default mode; \code{Compat\allowbreak{}Policy::\allowbreak{}Fortran(\allowbreak{})}\simcidx{Classes and interfaces!CompatPolicy@\code{CompatPolicy}} is the
+compat mode.
+
+\textbf{Adding a correction.} (1) Add a field to \code{CompatPolicy}\simcidx{Classes and interfaces!CompatPolicy@\code{CompatPolicy}} (default \code{true}) and its row to \code{Compat\allowbreak{}Policy::\allowbreak{}Fields(\allowbreak{})}\simcidx{Classes and interfaces!CompatPolicy@\code{CompatPolicy}}:
+the key (the field name), the field, the id of its row in FORTRAN\_\allowbreak{}DIFFERENCES.md. (2) Branch on the field where the
+behaviour differs; keep the Fortran side bitwise, including its random draws. (3) Add a row to the table below and to
+the user manual list (chapter 4 §4.2.4). (4) Follow the rest of the translation report, chapter 5 §5.3 (both-mode test,
+FORTRAN\_\allowbreak{}DIFFERENCES.md row, baselines, history row). The unit tests \code{compat\_\allowbreak{}policy\_\allowbreak{}*} check the table: every bool of
+the struct has a row, \code{Fortran(\allowbreak{})} turns every field off, each key toggles exactly its field, every id is a row of
+FORTRAN\_\allowbreak{}DIFFERENCES.md and every key appears in this table and in the user manual.
+
+\textbf{Deleting compat mode later.} Delete core/\allowbreak{}CompatPolicy.\allowbreak{}h and the \code{fortran\_\allowbreak{}compat} options. The compiler then lists
+every branch: keep the corrected side of each. The config-struct bools and the \code{setCorrections} setters go with them.
+The tests that need the Fortran side go too: the compat regression baselines, the Fortran half of each \code{fortran\_\allowbreak{}diff}
+test, and the L1 and replay tests that compare with Fortran tables. The modules whose compat numerics differ from a
+modern default (real*4 fits, binary128 emulation) are a separate step.
+
+\begin{simctable}{small}{3}{>{\raggedright\arraybackslash}p{\dimexpr 0.312\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.470\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.150\linewidth-2\tabcolsep\relax}}
+\caption{How compat mode works, errors}\\%
+\toprule\rowcolor{simchead}\simcth{key (\code{CompatPolicy} field)} & \simcth{default mode (corrected)} & \simcth{id} \\\midrule\endfirsthead
+\multicolumn{3}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{key (\code{CompatPolicy} field)} & \simcth{default mode (corrected)} & \simcth{id} \\\midrule\endhead
+\midrule\multicolumn{3}{r@{}}{\simccontinues}\\\endfoot
+\bottomrule\endlastfoot
+\code{ytar\_\allowbreak{}truth\_\allowbreak{}sign\_\allowbreak{}from\_\allowbreak{}arm} & the true y\_tar column takes its sign from the side of the arm that fills it & D-092 \\
+\code{hms\_\allowbreak{}cherenkov\_\allowbreak{}gas} & HMS Cherenkov: the gas between mirror and exit is scattered, the exit foil once & D-015 F7, D-093 \\
+\code{pass\_\allowbreak{}cuts\_\allowbreak{}hadron\_\allowbreak{}delta} & pass\_cuts tests the hadron delta against the hadron-arm limit & D-006 \\
+\code{rotate\_\allowbreak{}exact\_\allowbreak{}raddeg} & rotate\_\allowbreak{}haxis/\allowbreak{}rotate\_\allowbreak{}vaxis use π/180 instead of 0.017453292 & D-015 F9 \\
+\code{coll\_\allowbreak{}slit\_\allowbreak{}count\_\allowbreak{}once} & HMS/SHMS collimator slit stops counted once per ray, not per step & D-021, D-037 F1 \\
+\code{coll\_\allowbreak{}ranged\_\allowbreak{}out\_\allowbreak{}stops} & a particle that ranges out in a collimator stops & D-037 F4 \\
+\code{decay\_\allowbreak{}drift\_\allowbreak{}parent\_\allowbreak{}slopes} & project.f: the drift after a decay uses the parent slopes for the part already covered & D-037 F7 \\
+\code{decay\_\allowbreak{}pi\_\allowbreak{}k\_\allowbreak{}only} & only pions and kaons decay; other decaying hadrons are refused at start-up & D-037 F9 \\
+\code{hrs\_\allowbreak{}transp\_\allowbreak{}lengths} & HRS transport gets the written element lengths & D-061 F1 \\
+\code{hrs\_\allowbreak{}vdc\_\allowbreak{}rotation} & HRS VDC acceptance rotated by 45 degrees & D-061 F1e \\
+\code{pizero\_\allowbreak{}photons\_\allowbreak{}massless} & the π0 photons go through the calorimeter massless and stable & D-062 G1 \\
+\code{calo\_\allowbreak{}electron\_\allowbreak{}no\_\allowbreak{}decay} & the calorimeter electron arm never decays & D-062 G2 \\
+\code{pizero\_\allowbreak{}pathlen\_\allowbreak{}per\_\allowbreak{}photon} & each π0 photon starts at path length 0 & D-062 G3 \\
+\code{field\_\allowbreak{}opposite\_\allowbreak{}side\_\allowbreak{}abs} & target field: the "opposite side" test has the outer abs & D-067 T1 \\
+\code{field\_\allowbreak{}p\_\allowbreak{}arm\_\allowbreak{}sign} & target field: the hadron-arm angle uses the electron-arm formula & D-067 T2 \\
+\code{extreme\_\allowbreak{}trip\_\allowbreak{}hadron\_\allowbreak{}angle} & extreme\_\allowbreak{}trip\_\allowbreak{}thru\_\allowbreak{}target: hadron section uses the hadron angle & D-017 \\
+\code{spectrometer\_\allowbreak{}angles\_\allowbreak{}clamp} & spectrometer\_\allowbreak{}angles: the dy argument is clamped to ≥ 0 (no NaN) & D-028 F2 \\
+\code{pmper\_\allowbreak{}current\_\allowbreak{}pm} & PmPer uses the missing momentum of this event & D-033 F5, D-051 F9 \\
+\code{heavy\_\allowbreak{}mrec\_\allowbreak{}guard} & A(e,e'p): a try with Emiss² < Pmiss² fails & D-033 F7 \\
+\code{benhar\_\allowbreak{}sf\_\allowbreak{}bin\_\allowbreak{}density} & sf\_\allowbreak{}lookup\_\allowbreak{}diff divides by the bin volume of the table & D-033 F3 \\
+\code{sf\_\allowbreak{}lookup\_\allowbreak{}last\_\allowbreak{}interval} & sf\_lookup keeps no state between calls; the last node is in the last interval & D-033 F6 \\
+\code{deforest\_\allowbreak{}cos\_\allowbreak{}phi\_\allowbreak{}warning} & the deForest cos\_phi warning tests the value before the clamp & D-014 \\
+\code{pion\_\allowbreak{}sigcm2\_\allowbreak{}reset} & ntup\%\allowbreak{}sigcm2 = 0 for W ≥ 2 GeV & D-038 F10 \\
+\code{central\_\allowbreak{}sigcc\_\allowbreak{}kinematics} & CENTRAL.sigcc at the central kinematics (pion, kaon, Delta) & D-038 F5, D-043 F13, D-048 F9 \\
+\code{pizero\_\allowbreak{}neutron\_\allowbreak{}on\_\allowbreak{}hydrogen\_\allowbreak{}refused} & π0 production from the neutron on hydrogen is refused & D-038 F2 \\
+\code{kaon\_\allowbreak{}fint\_\allowbreak{}value} & Saghai tables interpolated with the fint value & D-043 F1 \\
+\code{kaon\_\allowbreak{}sigma0\_\allowbreak{}records} & saghai\_\allowbreak{}sigma0.dat records read in step with the file & D-043 F2 \\
+\code{kaon\_\allowbreak{}proton\_\allowbreak{}s\_\allowbreak{}grid} & Saghai proton s nodes 9 and 10 at 5.1 and 5.4 GeV² & D-043 F3 \\
+\code{kaon\_\allowbreak{}survival\_\allowbreak{}p} & kaon survival probability with the kaon momentum & D-043 F5 \\
+\code{kaon\_\allowbreak{}survival\_\allowbreak{}zaero} & kaon survival path: zaero = 0 for the SHMS, with the square root & D-043 F6 \\
+\code{delta\_\allowbreak{}da\_\allowbreak{}flags} & D/A Delta runs test the Delta flags (no STOP, data files read) & D-048 F1 \\
+\code{delta\_\allowbreak{}tail1\_\allowbreak{}limits} & Delta: incident-electron tail limits as for the pion & D-048 F2 \\
+\code{delta\_\allowbreak{}sigblok\_\allowbreak{}double\_\allowbreak{}args} & sig\_blok gets the double arguments & D-048 F3 \\
+\code{delta\_\allowbreak{}warning\_\allowbreak{}text} & the Delta warning without the quote debris & D-048 F6 \\
+\code{sidis\_\allowbreak{}sum\_\allowbreak{}sq\_\allowbreak{}guard} & SIDIS: dsigdz = 0 when every PDF is 0 & D-051 F1 \\
+\code{sidis\_\allowbreak{}negative\_\allowbreak{}xbj\_\allowbreak{}zero} & SIDIS: weight 0 for x\_Bj ≤ 0 (no STOP) & D-051 F2 \\
+\code{sidis\_\allowbreak{}pizero\_\allowbreak{}ff} & SIDIS π0 fragmentation functions as the π+/π− average & D-051 F4 \\
+\code{sidis\_\allowbreak{}survival\_\allowbreak{}p} & SIDIS survival probability with the hadron momentum & D-051 F6 \\
+\code{sidis\_\allowbreak{}survival\_\allowbreak{}zaero} & SIDIS survival path: zaero = 0 for the SHMS, with the square root & D-051 F6 \\
+\code{rho\_\allowbreak{}stale\_\allowbreak{}angle} & rho: no hadron angle of the previous try & D-057 F1 \\
+\code{rho\_\allowbreak{}decay\_\allowbreak{}on\_\allowbreak{}success} & rho\_decay only after a successful generate\_\allowbreak{}rad & D-057 F2 \\
+\code{rho\_\allowbreak{}mh2\_\allowbreak{}final} & generate\_\allowbreak{}rho: Mh2\_final = Mh2 & D-057 F3 \\
+\code{rho\_\allowbreak{}efer\_\allowbreak{}from\_\allowbreak{}common} & peerho keeps the COMMON efer & D-057 F6 \\
+\code{rho\_\allowbreak{}yptar\_\allowbreak{}sign} & rho\_decay: yptar sign for a beam-left arm & D-057 F9 \\
+\code{rho\_\allowbreak{}p\_\allowbreak{}arm\_\allowbreak{}report\_\allowbreak{}from\_\allowbreak{}orig} & rho: P-arm histograms, resolutions and limits from the decay pion & D-057 F18 \\
+\code{rho\_\allowbreak{}nan\_\allowbreak{}guard} & peerho: a NaN cross section becomes 0 & D-057 F20 \\
+\code{rho\_\allowbreak{}acos\_\allowbreak{}clamp} & rho\_decay: acos argument clamped & D-057 F21 \\
+\code{spect\_\allowbreak{}mode\_\allowbreak{}warning} & a warning for a spect\_mode other than 0, 1, −1, −2 & D-065 S2 \\
+\code{geni\_\allowbreak{}coll\_\allowbreak{}stops\_\allowbreak{}line} & \code{.\allowbreak{}geni}: the line "Collimator stops (pi/mu)" & D-037 F2 \\
+\code{geni\_\allowbreak{}sos\_\allowbreak{}slit\_\allowbreak{}order} & \code{.\allowbreak{}geni}: SOS slit\_hor before slit\_vert & D-011, D-061 F8 \\
+\code{geni\_\allowbreak{}hrs\_\allowbreak{}blocks} & \code{.\allowbreak{}geni}: HRS slit order, "Successes" line, blank line & D-061 F8 \\
+\code{geni\_\allowbreak{}shms\_\allowbreak{}q3\_\allowbreak{}mid} & \code{.\allowbreak{}geni}: SHMS Q3 mid prints q3\_mid & D-011 \\
+\code{geni\_\allowbreak{}shms\_\allowbreak{}dc\_\allowbreak{}label} & \code{.\allowbreak{}geni}: SHMS label "DC1, DC2" & D-011 \\
+\code{hist\_\allowbreak{}offsets\_\allowbreak{}mrad} & \code{.\allowbreak{}hist}: xptar/yptar offsets in mrad & D-018 \\
+\code{hist\_\allowbreak{}integer\_\allowbreak{}flags} & \code{.\allowbreak{}hist}: deForest\_\allowbreak{}flag,\allowbreak{} use\_\allowbreak{}first\_\allowbreak{}cer,\allowbreak{} use\_expon as integers & D-018 \\
+\code{hist\_\allowbreak{}delta\_\allowbreak{}title} & \code{.\allowbreak{}hist}: the Delta reaction title & D-018 \\
+\code{hist\_\allowbreak{}which\_\allowbreak{}pion\_\allowbreak{}11} & \code{.\allowbreak{}hist}: final-state line for which\_pion = 11 & D-038 F15 \\
+\code{hist\_\allowbreak{}sidis\_\allowbreak{}pizero\_\allowbreak{}title} & \code{.\allowbreak{}hist}: title (e,e'pi0)X for π0 SIDIS & D-051 F12 \\
+\code{hist\_\allowbreak{}sidis\_\allowbreak{}kaon\_\allowbreak{}a3} & \code{.\allowbreak{}hist}: title of kaon SIDIS on A ≥ 3 (no STOP) & D-051 F14 \\
+\code{hist\_\allowbreak{}rho\_\allowbreak{}title} & \code{.\allowbreak{}hist}: title of D and A rho runs & D-057 F15 \\
+\end{simctable}
 \textbf{Errors} (core/\allowbreak{}Errors.\allowbreak{}h): \code{simc::\allowbreak{}Error}\simcidx{Classes and interfaces!Error@\code{Error}} (base, \code{std::\allowbreak{}runtime\_\allowbreak{}error}), \code{simc::\allowbreak{}FortranStop}\simcidx{Classes and interfaces!FortranStop@\code{FortranStop}} (a fatal condition of the
 original program, reported with its message), \code{simc::\allowbreak{}NotPorted}\simcidx{Classes and interfaces!NotPorted@\code{NotPorted}} (an unsupported feature). Misuse is \code{std::\allowbreak{}logic\_\allowbreak{}error}, a
 bad configuration \code{std::\allowbreak{}invalid\_\allowbreak{}argument}. \code{simc++} reports them and exits with status 3 (rejected inputs and refusals:
@@ -282,6 +396,7 @@ private header of a module, not installed.
 \multicolumn{2}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{header} & \simcth{content} \\\midrule\endhead
 \midrule\multicolumn{2}{r@{}}{\simccontinues}\\\endfoot
 \bottomrule\endlastfoot
+\code{simc/\allowbreak{}core/\allowbreak{}Compat\allowbreak{}Policy.\allowbreak{}h} & \code{CompatPolicy}\simcidx{Classes and interfaces!CompatPolicy@\code{CompatPolicy}}: the named corrections of the Fortran bugs, all off in compat mode (§3.7) \\
 \code{simc/\allowbreak{}core/\allowbreak{}Data\allowbreak{}Path.\allowbreak{}h} & default data directory (\code{DataRoot}, \code{DataDir}) \\
 \code{simc/\allowbreak{}core/\allowbreak{}Detector\allowbreak{}Options.\allowbreak{}h} & \code{DetectorOptions}\simcidx{Classes and interfaces!DetectorOptions@\code{DetectorOptions}}: material model, detector configuration and MSC.1 corrections of a run (JSON \code{materials}, \code{detectors}, \code{corrections}) \\
 \code{simc/\allowbreak{}core/\allowbreak{}Errors.\allowbreak{}h} & \code{Error}\simcidx{Classes and interfaces!Error@\code{Error}}, \code{FortranStop}\simcidx{Classes and interfaces!FortranStop@\code{FortranStop}}, \code{NotPorted}\simcidx{Classes and interfaces!NotPorted@\code{NotPorted}} \\

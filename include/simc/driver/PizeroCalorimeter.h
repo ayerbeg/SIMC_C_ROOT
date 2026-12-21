@@ -29,6 +29,7 @@
 #include <array>
 #include <string>
 
+#include "simc/core/CompatPolicy.h"
 #include "simc/stages/ISpectrometer.h"
 
 namespace simc {
@@ -67,11 +68,14 @@ struct PizeroCaloResult {
 /// Stateless apart from its configuration; detect() is const but drives the (stateful) arm spectrometer.
 class PizeroCalorimeter {
 public:
-    /// `arm` = the hadron arm code (7 or 8), `ngamma` = pizero_ngamma, `fortran_compat` = keep D-062 G1/G3.
+    /// `arm` = the hadron arm code (7 or 8), `ngamma` = pizero_ngamma, `corr` = the corrections D-062 G1
+    /// (pizero_photons_massless) and G3 (pizero_pathlen_per_photon).
     /// @param arm the hadron arm code (7 or 8).
     /// @param ngamma pizero_ngamma (1 or 2 photons required).
-    /// @param fortran_compat true: keep the Fortran behaviour D-062 G1/G3.
-    PizeroCalorimeter(int arm, int ngamma, bool fortran_compat) : arm_(arm), ngamma_(ngamma), compat_(fortran_compat) {}
+    /// @param corr the corrections (RunSetup::corrections).
+    PizeroCalorimeter(int arm, int ngamma, const CompatPolicy& corr)
+        : arm_(arm), ngamma_(ngamma), photonsMassless_(corr.pizero_photons_massless),
+          pathlenPerPhoton_(corr.pizero_pathlen_per_photon) {}
 
     /// `base` = the hadron-arm input of simc.f (p_spec, th_spec, delta, x, y, z at z = 0, m2 = Mh2, flags, raster);
     /// gamma1/gamma2 = ntup%gamma1/2 (E, px, py, pz, MeV). Throws FortranStop for pizero_ngamma not 1 or 2 (simc.f:1555).
@@ -87,7 +91,8 @@ public:
 
 private:
     int arm_, ngamma_;
-    bool compat_;
+    bool photonsMassless_;    ///< D-062 G1 corrected
+    bool pathlenPerPhoton_;   ///< D-062 G3 corrected
 };
 
 /// @}

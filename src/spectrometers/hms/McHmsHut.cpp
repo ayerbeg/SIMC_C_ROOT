@@ -200,7 +200,7 @@ int McHms::mcHmsHut(optics::DecayState& d, McHmsArgs& a, double zinit, IRandom& 
     // again: the 35 cm of Cherenkov gas between the mirror and the exit are not scattered (3.6e-3 X0) and the exit foil
     // (1.14e-2 X0) is scattered twice. Corrected (task MSC.1c ii, key corrections.hms_cherenkov_gas): the gap is
     // scattered as gas like entrance -> mirror (musc_ext, hcer_radlen), the exit foil once. After the drift chambers:
-    // acceptance only (S2 hodoscope / calorimeter edges). fortran_compat keeps the Fortran.
+    // acceptance only (S2 hodoscope / calorimeter edges). corrections.hms_cherenkov_gas = false keeps the Fortran.
     drift = hcer_zexit - hcer_zmirror;
     if (cerGasCorr_) {
         project(drift);

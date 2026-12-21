@@ -317,3 +317,36 @@ foreach(_t heep_5750_q19_hms_sos_rad heep_5750_q19_hms_sos_norad heep_10600_q4_h
     set_tests_properties(regression_identity_rt2_${_t} regression_corrected_rt2_${_t}
                          regression_rt2_alloff_equals_compat_${_t} PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600 LABELS regression)
 endforeach()
+
+# STYLE.R3: the default mode with EVERY correction of simc::CompatPolicy switched off (--settings file written by
+# test_compat_policy alloff-json, fixture compat_policy_alloff_json) reproduces the --fortran-compat run with the same
+# generator (mt64) and seed: the h10 tree and every histogram of the .root, the .gen, and the .hist / .geni apart from
+# the time stamps. This proves, for every reaction family of the regression baselines and the RT2 HEEP inputs, that every
+# compat-mode branch reads the policy (no branch reads the mode itself).
+set(_alloff_json ${CMAKE_CURRENT_BINARY_DIR}/compat_policy_alloff.json)
+add_test(NAME compat_policy_alloff_json COMMAND $<TARGET_FILE:test_compat_policy> alloff-json ${_alloff_json})
+set_tests_properties(compat_policy_alloff_json PROPERTIES FIXTURES_SETUP compat_alloff LABELS "unit;regression")
+set(_alloff_inputs
+    "eep_h_elastic_rad;${SIMC_FORTRAN_DIR}/infiles/eep_h_elastic_rad_A.inp"
+    "acc_phsp_hms_shms;${SIMC_FORTRAN_DIR}/infiles/acc_phsp_hms_shms_A.inp")
+foreach(_r eep_d_rad_A eep_fe56_rad_A pion_h_k1_rad_dec1_A pion_d_k1_pim_rad_dec1_A kaon_h_k1_rad_dec1_A
+           kaon_d_k1_sigm_rad_dec1_A delta_h_d1_rad_A sidis_h_k1_pip_rad_A rho_h_k1_rad_A p14f2_excl_h_ng2_A)
+    list(APPEND _alloff_inputs "${_r};${SIMC_REFERENCE_DIR}/runs/${_r}/${_r}.inp")
+endforeach()
+foreach(_t heep_5750_q19_hms_sos_rad heep_10600_q4_hms_shms_rad)
+    list(APPEND _alloff_inputs "rt2_${_t};${SIMC_REFERENCE_DIR}/runs/rt2_${_t}_s1001_n200000/rt2_${_t}_s1001_n200000.inp")
+endforeach()
+set(_n 0)   # _alloff_inputs = tag, input, tag, input, ...
+list(LENGTH _alloff_inputs _len)
+while(_n LESS _len)
+    list(GET _alloff_inputs ${_n} _tag)
+    math(EXPR _m "${_n} + 1")
+    list(GET _alloff_inputs ${_m} _inp)
+    simc_strict_require_files(${_inp})
+    add_test(NAME regression_alloff_all_equals_compat_${_tag}
+             COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/alloff_vs_compat.sh $<TARGET_FILE:simcpp> $<TARGET_FILE:simc_root_identity>
+                     ${_inp} 4242 2000 ${CMAKE_CURRENT_BINARY_DIR}/alloff_all_${_tag} ${_alloff_json})
+    set_tests_properties(regression_alloff_all_equals_compat_${_tag} PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600
+                         FIXTURES_REQUIRED compat_alloff LABELS regression)
+    math(EXPR _n "${_n} + 2")
+endwhile()

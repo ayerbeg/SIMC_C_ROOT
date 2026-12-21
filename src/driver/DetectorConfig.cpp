@@ -258,26 +258,28 @@ bool ParseDetectorOptions(const Json& root, DetectorOptions& out, std::string& e
             }
         }
     }
-    // "corrections": {"ytar_truth_sign_from_arm": bool, "hms_cherenkov_gas": bool, "pass_cuts_hadron_delta": bool}
+    // "corrections": {"<key>": bool, ...}, one key per field of CompatPolicy (STYLE.R3; MSC.1c, RT2.C1 had the first
+    // three: ytar_truth_sign_from_arm, hms_cherenkov_gas, pass_cuts_hadron_delta)
     if (root.contains("corrections")) {
         const Json& c = root.at("corrections");
-        if (!checkKeys(c, "corrections", {"ytar_truth_sign_from_arm", "hms_cherenkov_gas", "pass_cuts_hadron_delta"},
-                       err))
+        if (!c.is_object()) {
+            err = "corrections: expected an object";
             return false;
-        if (c.contains("ytar_truth_sign_from_arm") &&
-            !boolean(c.at("ytar_truth_sign_from_arm"), "corrections.ytar_truth_sign_from_arm",
-                     out.ytar_truth_sign_from_arm, err))
-            return false;
-        if (c.contains("hms_cherenkov_gas") &&
-            !boolean(c.at("hms_cherenkov_gas"), "corrections.hms_cherenkov_gas", out.hms_cherenkov_gas, err))
-            return false;
-        if (c.contains("pass_cuts_hadron_delta") &&
-            !boolean(c.at("pass_cuts_hadron_delta"), "corrections.pass_cuts_hadron_delta", out.pass_cuts_hadron_delta,
-                     err))
-            return false;
-        if (!out.ytar_truth_sign_from_arm) out.notes.push_back("corrections.ytar_truth_sign_from_arm = false");
-        if (!out.hms_cherenkov_gas) out.notes.push_back("corrections.hms_cherenkov_gas = false");
-        if (!out.pass_cuts_hadron_delta) out.notes.push_back("corrections.pass_cuts_hadron_delta = false");
+        }
+        for (auto it = c.begin(); it != c.end(); ++it) {
+            if (!it.key().empty() && it.key()[0] == '_') continue;   // comments
+            if (!CompatPolicy::Find(it.key())) {
+                std::string list;
+                for (const CompatPolicy::Field& f : CompatPolicy::Fields())
+                    list += std::string(list.empty() ? "" : ", ") + f.key;
+                err = "corrections: unknown key '" + it.key() + "' (allowed: " + list + ")";
+                return false;
+            }
+            bool v = true;
+            if (!boolean(it.value(), "corrections." + it.key(), v, err)) return false;
+            out.correction_keys.set(it.key(), v);
+        }
+        for (const std::string& k : out.correction_keys.offKeys()) out.notes.push_back("corrections." + k + " = false");
     }
     return true;
 }

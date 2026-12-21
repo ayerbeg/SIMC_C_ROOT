@@ -130,3 +130,17 @@ add_executable(test_layer_tables test_layer_tables.cpp)
 target_link_libraries(test_layer_tables PRIVATE simcfw_hms simcfw_shms simcfw_sos simcfw_hrs simcfw_optics simcfw_material simcfw)
 add_test(NAME layer_tables COMMAND test_layer_tables)
 set_tests_properties(layer_tables PROPERTIES LABELS "unit")
+
+# ---- STYLE.R3: the compat policy object (include/simc/core/CompatPolicy.h): compat = every correction off, default =
+# every correction on, each "corrections" key toggles exactly its field, and every field is documented (a row of
+# FORTRAN_DIFFERENCES.md, the developer-manual table of section 3.7, the user-manual list in 04_inputs.md)
+add_executable(test_compat_policy test_compat_policy.cpp)
+target_link_libraries(test_compat_policy PRIVATE simcfw_driver simcfw_hms simcfw_shms simcfw_sos simcfw_hrs simcfw_optics
+                      simcfw_material simcfw)
+add_test(NAME compat_policy_struct COMMAND test_compat_policy struct)
+add_test(NAME compat_policy_setup COMMAND test_compat_policy setup)
+add_test(NAME compat_policy_docs COMMAND test_compat_policy docs
+         ${CMAKE_SOURCE_DIR}/docs/translation/markdown/FORTRAN_DIFFERENCES.md
+         ${CMAKE_SOURCE_DIR}/docs/manual/markdown/developer/03_architecture.md
+         ${CMAKE_SOURCE_DIR}/docs/manual/markdown/user/04_inputs.md)
+set_tests_properties(compat_policy_struct compat_policy_setup compat_policy_docs PROPERTIES LABELS "unit" SKIP_RETURN_CODE 77)

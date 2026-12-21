@@ -126,7 +126,7 @@ public:
               int typeflag, IRandom& rng);
     /// Fortran: target.f:extreme_trip_thru_target(ebeam,the,thp,pe,pp,z,m). No RNG (typeflags 2/3).
     /// Writes targ().Eloss[i].min/max, teff[i].min/max, musc_max[i], musc_nsig_max.
-    /// `fortran_compat` (D-031): true keeps the Fortran bug of target.f:501 (FORTRAN-BUG D-017, see the .cpp).
+    /// `corr.extreme_trip_hadron_angle` false keeps the Fortran bug of target.f:501 (FORTRAN-BUG D-017, see the .cpp).
     /// @param ebeam beam energy [MeV].
     /// @param the electron angle range [rad].
     /// @param thp hadron angle range [rad].
@@ -134,9 +134,9 @@ public:
     /// @param pp hadron momentum range [MeV/c].
     /// @param z vertex z range [cm].
     /// @param m hadron mass [MeV].
-    /// @param fortran_compat true: keep the Fortran bug D-017.
+    /// @param corr the corrections (CompatPolicy::extreme_trip_hadron_angle, D-017).
     void extremeTripThruTarget(double ebeam, const Limits& the, const Limits& thp, const Limits& pe,
-                               const Limits& pp, const Limits& z, double m, bool fortran_compat);
+                               const Limits& pp, const Limits& z, double m, const CompatPolicy& corr);
     /// Fortran: target.f:target_musc(p,beta,teff,dangles)
     /// @param p momentum [MeV/c].
     /// @param beta velocity (v/c).

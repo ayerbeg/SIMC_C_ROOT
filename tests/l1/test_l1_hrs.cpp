@@ -67,7 +67,7 @@ struct Kernels {
         auto& p = k[s];
         if (!p) {
             p = std::make_unique<McHrs>(s);
-            p->setFortranCompat(true);
+            p->setCorrections(simc::CompatPolicy::Fortran());
             p->setLog(&log);
         }
         return *p;
@@ -199,7 +199,7 @@ int runMc(const std::string& dir, double tol) {
 // ---------------------------------------------------------------------------------------------- transp
 int runTransp(const std::string& dir, double tol) {
     optics::CosyEngine eng;
-    eng.setFortranCompat(true);
+    eng.setCorrections(simc::CompatPolicy::Fortran());
     std::ostringstream log;
     eng.setLog(&log);
     for (int sp : {3, 4}) eng.loadForward(sp, McHrs::defaultMatrixDir() + "/hrs/hrs_forward_cosy.dat");
@@ -274,7 +274,7 @@ int runChain(const std::string& dir, double tol) {
         };
         auto rot = [&](const std::string& st, double ang) {
             double xt = t.xs, yt = t.ys;
-            optics::rotateHaxis(t, ang, xt, yt, true);
+            optics::rotateHaxis(t, ang, xt, yt, simc::CompatPolicy::Fortran());
             rec(st, xt, yt);
         };
         pr("circ1", 65.686);
@@ -404,7 +404,7 @@ int runHut(const std::string& dir, double tol) {
         d.decdist = r["decdist_in"];
         d.Mh2_final = r["Mh2_final_in"];
         d.rng = &rng;
-        d.fortran_compat = true;
+        d.decay_drift_parent_slopes = d.decay_pi_k_only = !(true);
         McHrsDetail det;
         const hrs::HrsCounters before = k.counters();
         const int code = k.mcHrsHutDirect(d, a, r["zinit"], rng, det);
@@ -473,7 +473,7 @@ int runSelftest() {
                                   -1.2355194031115920E+107};
         bool same = true;
         for (int i = 0; i < 7; ++i) {
-            const double c = hrs::transpLengths()[i].compat;
+            const double c = hrs::transpLengths()[i].fortran_read;
             if (std::fabs(c - readme[i]) > 1e-15 * std::fabs(readme[i])) same = false;
             std::printf("    class %2d: intended %.10g, REAL(16) read as real*8 %.16e\n", hrs::transpLengths()[i].cls,
                         hrs::transpLengths()[i].intended, c);
@@ -493,7 +493,7 @@ int runSelftest() {
         McHrs k(side);
         std::ostringstream log;
         k.setLog(&log);
-        k.setFortranCompat(false);
+        k.setCorrections(simc::CompatPolicy::Corrected());
         k.loadMaps();
         check(k.engine().nClasses(k.params().spectr) == 12, nm + ": 12 forward classes");
         ScriptedRandom rng;
@@ -519,7 +519,7 @@ int runSelftest() {
         McHrs kc(side);
         std::ostringstream logc;
         kc.setLog(&logc);
-        kc.setFortranCompat(true);
+        kc.setCorrections(simc::CompatPolicy::Fortran());
         McHrsArgs c = ray(1500., 0.5, 0.05, -0.02, 0.003, -0.004, kMe2);
         rng.load({}, {});
         kc.mcHrs(c, rng);

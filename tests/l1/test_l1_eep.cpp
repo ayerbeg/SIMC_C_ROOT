@@ -249,7 +249,7 @@ int runSfLookupInit(const std::string& dir, const std::string& inpdir, const std
         auto& T = tabs[key];
         if (!T) {
             T = std::make_unique<nuclear::SfTable>();
-            T->setFortranCompat(true);
+            T->setCorrections(simc::CompatPolicy::Fortran());
             // driver.log holds the messages of the proton-column processes only
             if (!T->load(dataDir + "/" + kSfFile[key.first], key.second == 1, key.second == 1 ? &msgs : nullptr, &err)) {
                 std::printf("  %s\n", err.c_str());
@@ -328,7 +328,7 @@ int runSfLookup(const std::string& dir, const std::string& dataDir, double tol) 
                            auto& T = tabs[key];
                            if (!T) {
                                T = std::make_unique<nuclear::SfTable>();
-                               T->setFortranCompat(true);
+                               T->setCorrections(simc::CompatPolicy::Fortran());
                                if (!T->load(dataDir + "/" + kSfFile[key.first], key.second == 1, nullptr, &err))
                                    throw std::runtime_error(err);
                            }
@@ -347,7 +347,7 @@ int runGenerateEm(const std::string& dir, const std::string& dataDir, double tol
                            auto& T = tabs[key];
                            if (!T) {
                                T = std::make_unique<nuclear::SfTable>();
-                               T->setFortranCompat(true);
+                               T->setCorrections(simc::CompatPolicy::Fortran());
                                if (!T->load(dataDir + "/" + kSfFile[key.first], key.second == 1, nullptr, &err))
                                    throw std::runtime_error(err);
                            }

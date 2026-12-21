@@ -103,7 +103,7 @@ void McHrs::setLog(std::ostream* os) {
 
 double McHrs::transpLength(int cls) const {
     for (const auto& t : transpLengths())
-        if (t.cls == cls) return fortranCompat() ? t.compat : t.intended;
+        if (t.cls == cls) return corrections().hrs_transp_lengths ? t.intended : t.fortran_read;
     throw std::out_of_range("McHrs::transpLength: class without a transp call");
 }
 
@@ -136,7 +136,8 @@ McHrsDetail McHrs::mcHrs(McHrsArgs& a, IRandom& rng) {
     d.decdist = a.decdist;
     d.Mh2_final = a.Mh2_final;
     d.rng = &rng;
-    d.fortran_compat = fortranCompat();
+    d.decay_drift_parent_slopes = corrections().decay_drift_parent_slopes;   // D-037 F7 (project.f)
+    d.decay_pi_k_only = corrections().decay_pi_k_only;                       // D-037 F9 (project.f)
     d.trace = transportTrace_;
     if (transportTrace_) transportTrace_->reset();
     cnt_[kTrials] = cnt_[kTrials] + 1;
@@ -267,7 +268,7 @@ int McHrs::body(McHrsArgs& a, optics::DecayState& d, IRandom& rng, McHrsDetail& 
     project(zdrift);
     xt = t.xs;
     yt = t.ys;
-    optics::rotateHaxis(t, d1_in_ang, xt, yt, fortranCompat());
+    optics::rotateHaxis(t, d1_in_ang, xt, yt, corrections());
     if (std::fabs(xt - 2.500) > 52.5) return stop(kD1In, 11., xt, yt);   // -50 < x < +55
     if ((std::fabs(yt) + 0.01861 * xt) > 12.5) return stop(kD1In, 12., xt, yt);   // tan(1.066) ~ 0.01861
 
@@ -275,7 +276,7 @@ int McHrs::body(McHrsArgs& a, optics::DecayState& d, IRandom& rng, McHrsDetail& 
     eng.transp(spectr, 8, t, transpLength(8), pathlen, &d);
     xt = t.xs;
     yt = t.ys;
-    optics::rotateHaxis(t, d1_out_ang, xt, yt, fortranCompat());
+    optics::rotateHaxis(t, d1_out_ang, xt, yt, corrections());
     if (std::fabs(xt - 2.500) > 52.5) return stop(kD1Out, 13., xt, yt);
     if ((std::fabs(yt) + 0.01861 * xt) > 12.5) return stop(kD1Out, 14., xt, yt);
 

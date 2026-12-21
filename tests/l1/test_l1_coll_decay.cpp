@@ -72,14 +72,14 @@ public:
         if (hms_) {
             h_ = std::make_unique<hms::McHms>();
             h_->setEngine(eng);
-            h_->setFortranCompat(compat);
+            h_->setCorrections(simc::CompatPolicy::ForMode(compat));
             h_->setLog(&log_);
             h_->setTransportTrace(&tt_);
             h_->setCollTrace(&ct_);
         } else {
             s_ = std::make_unique<shms::McShms>();
             s_->setEngine(eng);
-            s_->setFortranCompat(compat);
+            s_->setCorrections(simc::CompatPolicy::ForMode(compat));
             s_->setLog(&log_);
             s_->setTransportTrace(&tt_);
             s_->setCollTrace(&ct_);
@@ -542,7 +542,7 @@ int runTp(const std::string& dir) {
     auto eng = std::make_shared<optics::CosyEngine>();
     std::ostringstream log;
     eng->setLog(&log);
-    eng->setFortranCompat(true);
+    eng->setCorrections(simc::CompatPolicy::Fortran());
     const std::string mdir = hms::McHms::defaultMatrixDir();
     eng->initForward(1, mdir);
     eng->initForward(5, mdir);
@@ -574,7 +574,7 @@ int runTp(const std::string& dir) {
         d.decdist = r["decdist_in"];
         d.Mh2_final = r["Mh2_final_in"];
         d.rng = &rng;
-        d.fortran_compat = true;
+        d.decay_drift_parent_slopes = d.decay_pi_k_only = !(true);
         d.trace = &tt;
         tt.reset();
         double pathlen = r["pathlen_in"];
@@ -622,7 +622,7 @@ int runPionDecayStep(const std::string& dir) {
     auto eng = std::make_shared<optics::CosyEngine>();
     std::ostringstream log;
     eng->setLog(&log);
-    eng->setFortranCompat(true);
+    eng->setCorrections(simc::CompatPolicy::Fortran());
     const std::string mdir = hms::McHms::defaultMatrixDir();
     eng->initForward(1, mdir);
     eng->initForward(5, mdir);
@@ -649,7 +649,7 @@ int runPionDecayStep(const std::string& dir) {
         d.decdist = r["decdist_in"];
         d.Mh2_final = r["Mh2_final_in"];
         d.rng = &rng;
-        d.fortran_compat = true;
+        d.decay_drift_parent_slopes = d.decay_pi_k_only = !(true);
         double pathlen = r["pathlen_in"];
         try {
             if (std::lround(r["mode"]) == 1)

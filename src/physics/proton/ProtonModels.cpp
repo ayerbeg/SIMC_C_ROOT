@@ -53,7 +53,9 @@ public:
         if (cfg.is_object() && cfg.contains("Mh")) Mh = cfg.at("Mh").get<double>();
         st_.Mh2 = Mh * Mh;
     }
-    void init(const StageContext& ctx) override { st_.fortran_compat = ctx.setup.fortran_compat; }
+    void init(const StageContext& ctx) override {
+        st_.cos_phi_warning_unclamped = ctx.setup.corrections.deforest_cos_phi_warning;   // D-014
+    }
     void beginEvent(long nevent) override { st_.nevent = nevent; }
     double sigcc(const Event& vertex, const MainEvent&) override { return deForest(vertex, st_); }
     double sigccRecon(const Event& recon, const MainEvent&) override { return deForest(recon, st_); }

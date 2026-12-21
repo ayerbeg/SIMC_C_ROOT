@@ -152,9 +152,11 @@ replays (§7) possible.
   values instead of output arguments, `std::optional` for "written or not" (`SpecResult::resolution_factor`),
   0-based tails (`RadiationValues`, `photonEnergies`).
 * `FORTRAN-QUIRK` marks reproduced odd behaviour (FORTRAN_DIFFERENCES.md Category D); `FORTRAN-BUG`, `FORTRAN-DIFF-CANDIDATE`
-  and `FORTRAN-OPEN` Categories A, B, C. The `fortran_compat` flag is read once into `RunSetup` and reaches every stage
-  through `StageContext::setup`; kernels get it explicitly (function argument, `ExtremeTripArgs`, `DeForestState`,
-  `CosyEngine::setFortranCompat`). Persistent quirks (stale values) live in an object, never in a
+  and `FORTRAN-OPEN` Categories A, B, C. The `fortran_compat` flag is read once into `RunSetup`, which turns it into
+  `RunSetup::corrections` (`simc::CompatPolicy`, one named bool per Category A correction, STYLE.R3); every branch reads
+  one field, through `StageContext::setup` in the stages; kernels get it explicitly (a `const CompatPolicy&` argument,
+  `ExtremeTripArgs::corrections`, named bools of `DeForestState` and the other config structs,
+  `CosyEngine::setCorrections`). Persistent quirks (stale values) live in an object, never in a
   global: `EventState` (stale event fields), `MonteCarlo::tmpfact_`, `EepReactionBase::krel_`, `nuclear::SfTable` (the SAVEd sf_lookup locals),
   `HallCCryoTarget::thCan_`, the kernels' SAVEd members. Optional diagnostics of the transport kernels (`optics/TransportTrace.h`:
   every project/transp step, the decay record, the collimator calls) are attached by the L1 tests and never change the numerics.

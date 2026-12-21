@@ -43,13 +43,12 @@ Json withVerbose(Json cfg, bool quiet) {
 // Fortran: simc.f l.226-238 (pass_cuts).
 // FORTRAN-BUG(D-006): original Fortran simc.f:237: `recon%p%delta .ge. (SPedge%e%delta%max-slop%MC%p%delta%used)`;
 // corrected because the hadron-arm delta must be tested against the hadron-arm limit SPedge%p%delta%max, like the
-// other five hadron-arm tests (copy-paste of l.231). fortran_compat (or, in the default mode, the key
-// corrections.pass_cuts_hadron_delta = false, task RT2.C1) keeps the electron-arm limit.
+// other five hadron-arm tests (copy-paste of l.231). corrections.pass_cuts_hadron_delta = false (compat mode, or the
+// key of that name in the default mode, task RT2.C1) keeps the electron-arm limit.
 bool PassCuts(const RunSetup& S, const Event& r) {
     const auto& E = S.SPedge;
     const auto& M = S.slop.MC;
-    const bool fortranWindow = S.fortran_compat || !S.detectors.pass_cuts_hadron_delta;
-    const double p_delta_max = fortranWindow ? E.e.delta.max : E.p.delta.max;
+    const double p_delta_max = S.corrections.pass_cuts_hadron_delta ? E.p.delta.max : E.e.delta.max;
     return !(r.e.delta <= (E.e.delta.min + M.e.delta.used) || r.e.delta >= (E.e.delta.max - M.e.delta.used) ||
              r.e.yptar <= (E.e.yptar.min + M.e.yptar.used) || r.e.yptar >= (E.e.yptar.max - M.e.yptar.used) ||
              r.e.xptar <= (E.e.xptar.min + M.e.xptar.used) || r.e.xptar >= (E.e.xptar.max - M.e.xptar.used) ||
@@ -325,7 +324,8 @@ void SimcRun::step() {
                          ze = r.e.z - main.SP.e.z;
             // FORTRAN-BUG(D-057 F18): original Fortran simc.f:316-317, 324-325 use vertex%p%xptar/yptar, the RHO's lab
             // theta/phi for doing_rho (the .hist 'Hadron arm' resolution lines); corrected: the decay pion (orig%p).
-            const ArmFull& hp = GeneratedHadronArm(S.flags.doing_rho && !S.fortran_compat, v, ev.orig);
+            const ArmFull& hp =
+                GeneratedHadronArm(S.flags.doing_rho && S.corrections.rho_p_arm_report_from_orig, v, ev.orig);
             const double dp = r.p.delta - main.SP.p.delta, xp = r.p.xptar - hp.xptar, yp = r.p.yptar - hp.yptar,
                          zp = r.p.z - main.SP.p.z;
             T.sumerr.e.delta = T.sumerr.e.delta + de;
@@ -348,7 +348,7 @@ void SimcRun::step() {
         }
         // l.332-333 limits_update (Egamma_used from the radiator)
         reactions::limitsUpdate(main, ev.vertex, ev.orig, ev.recon, S.flags, radiator_->photonEnergies(), T.contrib,
-                                T.slop, S.flags.doing_rho && !S.fortran_compat);   // D-057 F18
+                                T.slop, S.flags.doing_rho && S.corrections.rho_p_arm_report_from_orig);   // D-057 F18
     }
 
     // l.341-347: ngen > 0 counts successes, ngen < 0 counts tries (|ngen| tries)

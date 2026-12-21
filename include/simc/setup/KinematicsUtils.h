@@ -22,6 +22,8 @@
 
 #include <ostream>
 
+#include "simc/core/CompatPolicy.h"
+
 namespace simc {
 
 /// @addtogroup input
@@ -42,17 +44,17 @@ void PhysicsAngles(double theta0, double phi0, double dx, double dy, double& the
 
 /// Fortran: event.f:spectrometer_angles (l.1618-1647). NOTE: dx, dy are OUTPUTS.
 /// In: theta0, phi0, theta, phi. Out: dx = xptar, dy = yptar.
-/// `fortran_compat` (D-031): true = sqrt of the (possibly rounding-negative) argument as in the Fortran (NaN dy);
-/// false = the argument is clamped to >= 0 (FORTRAN-BUG D-028 F2 / D-012 F1, see the .cpp).
+/// `corr.spectrometer_angles_clamp` false = sqrt of the (possibly rounding-negative) argument as in the Fortran (NaN
+/// dy); true = the argument is clamped to >= 0 (FORTRAN-BUG D-028 F2 / D-012 F1, see the .cpp).
 /// @param theta0 central polar angle of the spectrometer [rad].
 /// @param phi0 central azimuthal angle of the spectrometer [rad].
 /// @param[out] dx xptar [rad].
 /// @param[out] dy yptar [rad].
 /// @param theta lab polar angle of the event [rad].
 /// @param phi lab azimuthal angle of the event [rad].
-/// @param fortran_compat true: exact Fortran (NaN possible); false: argument clamped.
+/// @param corr the corrections (CompatPolicy::spectrometer_angles_clamp).
 void SpectrometerAngles(double theta0, double phi0, double& dx, double& dy, double theta, double phi,
-                        bool fortran_compat);
+                        const CompatPolicy& corr);
 
 /// Result of loren (energy, momentum components and |p| in the boosted frame).
 struct LorenResult {

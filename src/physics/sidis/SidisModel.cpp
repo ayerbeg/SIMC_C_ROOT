@@ -66,12 +66,12 @@ PeepiXConfig makeConfig(const RunSetup& s) {
     c.sigc_kin_min = s.params.sigc_kin_min;
     c.sigc_kin_max = s.params.sigc_kin_max;
     c.sigc_kin_ind = s.params.sigc_kin_ind;
-    const bool corr = !s.fortran_compat;
-    c.sum_sq_guard = corr;            // D-051 F1
-    c.nonpositive_xbj_zero = corr;    // D-051 F2
-    c.pizero_fixed = corr;            // D-051 F4
-    c.survival_p_hadron = corr;       // D-051 F6
-    c.survival_path_fixed = corr;     // D-051 F6
+    const CompatPolicy& corr = s.corrections;
+    c.sum_sq_guard = corr.sidis_sum_sq_guard;               // D-051 F1
+    c.nonpositive_xbj_zero = corr.sidis_negative_xbj_zero;  // D-051 F2
+    c.pizero_fixed = corr.sidis_pizero_ff;                  // D-051 F4
+    c.survival_p_hadron = corr.sidis_survival_p;            // D-051 F6
+    c.survival_path_fixed = corr.sidis_survival_zaero;      // D-051 F6
     return c;
 }
 

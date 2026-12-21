@@ -66,7 +66,7 @@ public:
     /// @param Pm missing momentum [MeV/c].
     /// @return the spectral function value.
     double lookup(double Em, double Pm);
-    /// Fortran: sf_lookup_diff(Em, Pm, SFd) (sf_lookup.f:85-95). Corrected unless fortran_compat (F3, see above).
+    /// Fortran: sf_lookup_diff(Em, Pm, SFd) (sf_lookup.f:85-95). Corrected unless binDensity_ is off (F3, see above).
     /// @param Em missing energy [MeV].
     /// @param Pm missing momentum [MeV/c].
     /// @return the differential spectral function value.
@@ -77,10 +77,13 @@ public:
     /// @return the generated Em [MeV].
     double generateEm(double Pm, IRandom& rng);
 
-    /// @param c true for the Fortran behaviour (D-031).
-    void setFortranCompat(bool c) { compat_ = c; }
-    /// @return the D-031 option.
-    bool fortranCompat() const { return compat_; }
+    /// The corrections of this table (STYLE.R3): CompatPolicy::sf_lookup_last_interval (D-033 F6) and
+    /// benhar_sf_bin_density (D-033 F3). Default: both corrected.
+    /// @param c the corrections (RunSetup::corrections).
+    void setCorrections(const CompatPolicy& c) {
+        lastInterval_ = c.sf_lookup_last_interval;
+        binDensity_ = c.benhar_sf_bin_density;
+    }
     /// @return true after a successful load().
     bool loaded() const { return numPm_ > 0; }
 
@@ -117,7 +120,8 @@ private:
     /// The interpolation of sf_lookup on table `t` (sfval_ or dens_). `stale` = use/keep the SAVEd Em1..sf2.
     double interpolate(const std::vector<double>& t, double Em, double Pm, bool stale);
 
-    bool compat_{false};
+    bool lastInterval_{true};   ///< D-033 F6 corrected (false: the SAVEd Em1..sf2 of sf_lookup)
+    bool binDensity_{true};     ///< D-033 F3 corrected (false: the Fortran sf_lookup_diff)
     std::string file_;
     int numPm_{0}, numEm_{0};
     std::vector<double> Pmval_, dPm_, Emval_, dEm_, sfnorm_;

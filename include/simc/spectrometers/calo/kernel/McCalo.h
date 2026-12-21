@@ -108,16 +108,17 @@ public:
     const CaloCounters& counters() const { return cnt_; }
     /// @return COMMON /track/ after the last call.
     const optics::Track& track() const { return track_; }
-    /// D-031 run option (project.f decay corrections D-037 F7/F9).
-    /// @param b true for the Fortran behaviour.
-    void setFortranCompat(bool b) { compat_ = b; }
-    /// @return the D-031 run option.
-    bool fortranCompat() const { return compat_; }
+    /// The corrections (STYLE.R3, RunSetup::corrections) of the project.f decay: decay_drift_parent_slopes (D-037 F7)
+    /// and decay_pi_k_only (D-037 F9). Default: corrected.
+    /// @param c the corrections.
+    void setCorrections(const CompatPolicy& c) { corr_ = c; }
+    /// @return the corrections.
+    const CompatPolicy& corrections() const { return corr_; }
 
 private:
     CaloCounters cnt_;
     optics::Track track_;
-    bool compat_{false};
+    CompatPolicy corr_;
 };
 
 /// @}

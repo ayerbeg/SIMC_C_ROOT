@@ -15,10 +15,13 @@ simc++ <file.inp | file.json> [-o OUTDIR] [--seed N] [--ngen N] [--pipeline over
 
 * `--settings FILE` (task MSC.1): a JSON file with the sections `materials` (`{"model": "simc"}`: the material model of
   the target and the spectrometers), `detectors` (Cherenkov gases and pressures, the SHMS NGC slot, per-layer
-  thickness/X0 overrides) and `corrections` (the default-mode switches `ytar_truth_sign_from_arm`,
-  `hms_cherenkov_gas` (MSC.1) and `pass_cuts_hadron_delta` (RT2.C1, D-006; with `false` the summary JSON records
-  `run.pass_cuts_window = "fortran"`)). A JSON input may carry the same sections at the top level; the file's sections are read after
-  them. Parsed by `driver::ParseDetectorOptions` into `RunOptions::detectors` → `RunSetup::detectors`. Bad keys, gases,
+  thickness/X0 overrides) and `corrections` (one default-mode switch per field of `simc::CompatPolicy`, STYLE.R3:
+  `ytar_truth_sign_from_arm`, `hms_cherenkov_gas` (MSC.1), `pass_cuts_hadron_delta` (RT2.C1, D-006; with `false` the
+  summary JSON records `run.pass_cuts_window = "fortran"`) and the 57 others of the developer manual §3.7). A JSON input
+  may carry the same sections at the top level; the file's sections are read after them. Parsed by
+  `driver::ParseDetectorOptions` into `RunOptions::detectors` → `RunSetup::detectors` (the `corrections` keys in
+  `DetectorOptions::correction_keys`); `BuildRunSetup` turns them into `RunSetup::corrections` (all off with
+  `--fortran-compat`, which ignores the section). Bad keys, gases,
   layer ids or an unknown model: exit 2; a model other than `simc` with `--fortran-compat`: exit 2. User manual §4.2.4.
 
 * `--fortran-compat` reproduces upstream SIMC 59ccdf6 (the commit in `UPSTREAM_SIMC`), including its fixes of D-006

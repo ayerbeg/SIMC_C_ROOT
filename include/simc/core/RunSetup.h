@@ -23,6 +23,7 @@
 #include <string>
 #include <vector>
 
+#include "simc/core/CompatPolicy.h"
 #include "simc/core/DetectorOptions.h"
 #include "simc/core/SimcParameters.h"
 
@@ -323,9 +324,21 @@ struct RunSetup {
     /// Run option `fortran_compat` (D-031, task P7.5). false (default) = the clear Fortran bugs listed in
     /// docs/translation/markdown/FORTRAN_DIFFERENCES.md are CORRECTED (code marked `FORTRAN-BUG(D-xxx)`); true = the exact Fortran
     /// behaviour of upstream SIMC 59ccdf6 (the one compat target since STYLE.RET, D-097), used by the bitwise
-    /// L1/replay/regression tests. Set once from SetupOptions::fortran_compat by BuildRunSetup and read by every stage
-    /// through StageContext::setup (no global). The tree h10 has one layout, upstream 59ccdf6 (NtupleLayout.h).
+    /// L1/replay/regression tests. Set once from SetupOptions::fortran_compat by BuildRunSetup (no global). Since STYLE.R3
+    /// the code branches read `corrections` below, never this flag; it is read only for the run log, the output
+    /// metadata and the --threads refusal. The tree h10 has one layout, upstream 59ccdf6 (NtupleLayout.h).
     bool fortran_compat{false};
+    /// Task STYLE.R3: the corrections in force (CompatPolicy.h), one named field per corrected Fortran bug. Every
+    /// mode-dependent branch reads one field of it. Built by BuildRunSetup: CompatPolicy::Fortran() (all off) with
+    /// fortran_compat, else the "corrections" keys of the input (DetectorOptions::correction_keys, all on by default).
+    CompatPolicy corrections;
+    /// Set the mode and the matching corrections (all on, or all off for compat), for code that builds a RunSetup
+    /// without BuildRunSetup (tests).
+    /// @param compat true for the compat mode.
+    void setFortranCompat(bool compat) {
+        fortran_compat = compat;
+        corrections = CompatPolicy::ForMode(compat);
+    }
     /// Task OUT.1: hcana-style names in the tree (alias by default). Set from SetupOptions::tree_names.
     TreeNames tree_names{TreeNames::Alias};
     /// Task MSC.1: material model (JSON "materials"), detector configuration ("detectors") and the MSC.1 default-mode

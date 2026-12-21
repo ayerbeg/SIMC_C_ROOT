@@ -62,7 +62,7 @@ std::string FormatHist(const RunSetup& s, const RunReport& r) {
     // FORTRAN-BUG(D-018): original Fortran simc.f:815-818: `write(iun,...) 'xptar offset', spec%e%offset%xptar,
     // spec%p%offset%xptar, 'mr'` (and yptar) -- the values are in rad (dbase.f:472-475 divides the mrad input by 1000);
     // corrected because the label says mr: the corrected .hist prints mrad (= the input values).
-    const double offFac = s.fortran_compat ? 1.0 : units::kMradPerRad;
+    const double offFac = s.corrections.hist_offsets_mrad ? units::kMradPerRad : 1.0;
     o.line(kin2("xptar offset", s.spec.e.offset.xptar * offFac, s.spec.p.offset.xptar * offFac, "mr"));
     o.line(kin2("yptar offset", s.spec.e.offset.yptar * offFac, s.spec.p.offset.yptar * offFac, "mr"));
 
@@ -132,12 +132,12 @@ std::string FormatHist(const RunSetup& s, const RunReport& r) {
     // FORTRAN-BUG(D-018): original Fortran simc.f:897-898: `write(iun,'(5x,3(2x,a19,''='',l2)))' ... 'deForest_flag',
     // deForest_flag` -- an integer (-1, 0, 1) written with the L edit descriptor (T if non-zero, so -1 and +1 look the
     // same); corrected because the value is not a logical: printed with i2.
-    if (s.fortran_compat) {
-        o.line(flags({{"using_Eloss", s.sw.using_Eloss}, {"using_Coulomb", s.sw.using_Coulomb}, {"deForest_flag", p.deForest_flag != 0}}));
-    } else {
+    if (s.corrections.hist_integer_flags) {
         Record x = flags({{"using_Eloss", s.sw.using_Eloss}, {"using_Coulomb", s.sw.using_Coulomb}});
         x.x(2).a("deForest_flag", 19).lit("=").i(p.deForest_flag, 2);
         o.line(x);
+    } else {
+        o.line(flags({{"using_Eloss", s.sw.using_Eloss}, {"using_Coulomb", s.sw.using_Coulomb}, {"deForest_flag", p.deForest_flag != 0}}));
     }
     o.line(flags({{"correct_Eloss", s.sw.correct_Eloss}, {"correct_raster", p.correct_raster}, {"doing_decay", p.doing_decay}}));
     o.line(flags({{"using_E_arm_montecarlo", s.sw.using_E_arm_montecarlo},
@@ -147,9 +147,9 @@ std::string FormatHist(const RunSetup& s, const RunReport& r) {
     if (Is(p.electron_arm, SpectrometerId::SHMS) || Is(p.hadron_arm, SpectrometerId::SHMS)) {
         Record x;
         // FORTRAN-BUG(D-018): original Fortran simc.f:907: `write(iun,'(7x,a19,''='',l2)') 'use_first_cer',use_first_cer`
-        // -- an integer written with L; corrected: i2 (fortran_compat keeps L).
-        if (s.fortran_compat) x.x(7).a("use_first_cer", 19).lit("=").l(p.use_first_cer != 0, 2);
-        else x.x(7).a("use_first_cer", 19).lit("=").i(p.use_first_cer, 2);
+        // -- an integer written with L; corrected: i2 (corrections.hist_integer_flags = false keeps L).
+        if (s.corrections.hist_integer_flags) x.x(7).a("use_first_cer", 19).lit("=").i(p.use_first_cer, 2);
+        else x.x(7).a("use_first_cer", 19).lit("=").l(p.use_first_cer != 0, 2);
         o.line(x);
     }
     { Record x; x.x(7).a("ctau", 11).lit("=").f(p.ctau, 10, 3).a("cm", 4); o.line(x); }
@@ -186,9 +186,9 @@ std::string FormatHist(const RunSetup& s, const RunReport& r) {
         {
             Record x;
             // FORTRAN-BUG(D-018): original Fortran simc.f:927: `write(iun,'(4(x,a14,''='',l3))') 'use_expon',use_expon,...`
-            // -- an integer written with L; corrected: i3 (fortran_compat keeps L).
-            if (s.fortran_compat) x.x(1).a("use_expon", 14).lit("=").l(p.use_expon != 0, 3);
-            else x.x(1).a("use_expon", 14).lit("=").i(p.use_expon, 3);
+            // -- an integer written with L; corrected: i3 (corrections.hist_integer_flags = false keeps L).
+            if (s.corrections.hist_integer_flags) x.x(1).a("use_expon", 14).lit("=").i(p.use_expon, 3);
+            else x.x(1).a("use_expon", 14).lit("=").l(p.use_expon != 0, 3);
             x.x(1).a("include_hard", 14).lit("=").l(s.sw.include_hard, 3);
             x.x(1).a("calc_spence", 14).lit("=").l(s.sw.calculate_spence, 3);
             o.line(x);

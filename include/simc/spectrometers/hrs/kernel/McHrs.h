@@ -135,7 +135,7 @@ const HrsSideParams& sideParams(Side s);
 struct TranspLength {
     int cls;  ///< COSY class.
     double intended;  ///< the decimal literal [cm].
-    double compat;  ///< what the Fortran transp reads (D-061 F1) [cm].
+    double fortran_read;  ///< what the Fortran transp reads (D-061 F1) [cm].
 };
 /// @return the seven transp lengths (static table).
 const std::array<TranspLength, 7>& transpLengths();
@@ -217,11 +217,13 @@ public:
     /// mc_hrs*.f:47 'logical use_sieve /.false./'.
     /// @param b true to use the mock sieve.
     void setUseSieve(bool b) { useSieve_ = b; }
-    /// D-031 run option, kept in the (possibly shared) COSY engine.
-    /// @param b true for the Fortran behaviour.
-    void setFortranCompat(bool b) { eng_->setFortranCompat(b); }
-    /// @return the D-031 run option.
-    bool fortranCompat() const { return eng_->fortranCompat(); }
+    /// The corrections (STYLE.R3, RunSetup::corrections), kept in the (possibly shared) COSY engine: rotate_exact_raddeg,
+    /// decay_pi_k_only, decay_drift_parent_slopes, and the kernel fields (collimator, HRS). Default: every correction
+    /// on. Call it after setEngine().
+    /// @param c the corrections.
+    void setCorrections(const CompatPolicy& c) { eng_->setCorrections(c); }
+    /// @return the corrections (kept in the COSY engine).
+    const CompatPolicy& corrections() const { return eng_->corrections(); }
     /// @param os stream for the Fortran messages (not owned), or nullptr.
     void setLog(std::ostream* os);
     /// @param t optional diagnostics (not owned), or nullptr.
@@ -237,7 +239,7 @@ public:
     int mcHrsHutDirect(optics::DecayState& d, McHrsArgs& a, double zinit, IRandom& rng, McHrsDetail& det) {
         return mcHrsHut(d, a, zinit, rng, det);
     }
-    /// The zd passed to transp for class `cls` (D-061 F1: garbage with fortran_compat).
+    /// The zd passed to transp for class `cls` (D-061 F1: garbage with corrections().hrs_transp_lengths off).
     /// @param cls COSY class.
     /// @return zd [cm].
     double transpLength(int cls) const;

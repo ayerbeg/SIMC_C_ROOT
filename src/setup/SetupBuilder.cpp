@@ -36,6 +36,9 @@ RunSetup BuildRunSetup(const SimcParameters& p, const SetupOptions& opt, ITarget
     RunSetup s = RunSetup::FromParameters(p, opt.run_name);
     s.built = true;
     s.fortran_compat = opt.fortran_compat;
+    // STYLE.R3: the corrections in force. Compat mode = every Fortran bug kept (the "corrections" keys are ignored);
+    // default mode = every correction on, unless the input switches single ones off.
+    s.corrections = opt.fortran_compat ? CompatPolicy::Fortran() : opt.detectors.correction_keys;
     s.tree_names = opt.tree_names;     // task OUT.1
     s.detectors = opt.detectors;       // task MSC.1
     auto stop = [&](const std::string& why) { s.stops.push_back("STOP " + why); };
@@ -85,9 +88,9 @@ RunSetup BuildRunSetup(const SimcParameters& p, const SetupOptions& opt, ITarget
         // what (e,e''p)pi we''re doing!!!'` tests the PION flags doing_deutpi / doing_hepi, never set for doing_delta, so
         // every D or A (e,e'p)pi run STOPs; corrected because the flags meant are doing_deutdelta / doing_hedelta (as in
         // dbase.f:187-189 and the D/A delta branches of event.f/init.f). The D/A branches then run; they were never run
-        // in the Fortran (no reference). fortran_compat keeps the STOP.
-        const bool known = s.fortran_compat ? (ff.doing_hyddelta || ff.doing_deutpi || ff.doing_hepi)
-                                            : (ff.doing_hyddelta || ff.doing_deutdelta || ff.doing_hedelta);
+        // in the Fortran (no reference). corrections.delta_da_flags = false keeps the STOP.
+        const bool known = s.corrections.delta_da_flags ? (ff.doing_hyddelta || ff.doing_deutdelta || ff.doing_hedelta)
+                                                        : (ff.doing_hyddelta || ff.doing_deutpi || ff.doing_hepi);
         if (!known) {
             stop("I don't have ANY idea what (e,e'p)pi we're doing!!!");
             return s;
@@ -105,8 +108,8 @@ RunSetup BuildRunSetup(const SimcParameters& p, const SetupOptions& opt, ITarget
         // (`nint(targ%A).eq.1 .and. which_pion.eq.1 .and. .not. doing_pizero`) but accepts pi0 "from the neutron"
         // (which_pion = 1 with doing_pizero) on hydrogen, which then runs with Mtar_struck = Mn on a proton target;
         // corrected because hydrogen has no neutron: the configuration is rejected at start-up (std::invalid_argument,
-        // exit status 2). fortran_compat keeps the Fortran (the run proceeds).
-        if (!s.fortran_compat && ff.doing_pizero && A == 1 && p.which_pion == 1)
+        // exit status 2). corrections.pizero_neutron_on_hydrogen_refused = false keeps the Fortran (the run proceeds).
+        if (s.corrections.pizero_neutron_on_hydrogen_refused && ff.doing_pizero && A == 1 && p.which_pion == 1)
             throw std::invalid_argument("doing_pizero = 1 with which_pion = 1 (pi0 production from a NEUTRON) on a hydrogen "
                                         "target (A = 1): hydrogen has no neutron (the Fortran accepts it and uses "
                                         "Mtar_struck = Mn, dbase.f:141-142, D-038 F2). Use which_pion = 0 (pi0 from the "

@@ -207,6 +207,12 @@ log lists every value that was set (\code{\ SIMC++:\ detectors.\allowbreak{}.\al
 
 \textbf{\code{corrections}} (default mode only; \code{-{}-{}fortran-{}compat}\simcidx{Command-line options!fortran-compat@\code{-{}-{}fortran-{}compat}} always keeps the Fortran)
 
+Every bug of the Fortran SIMC that the default mode corrects has a key in this section. Each key is \code{true} by default.
+\code{false} restores the Fortran behaviour of that one point and leaves the other corrections on, for studies of the
+effect of one correction. \code{-{}-{}fortran-{}compat}\simcidx{Command-line options!fortran-compat@\code{-{}-{}fortran-{}compat}} turns every correction off and ignores the section. An unknown key, or a
+value that is not \code{true} or \code{false}, is an input error (exit 2). The run log lists every key set to \code{false}
+(\code{\ SIMC++:\ corrections.\allowbreak{}<key>\ =\ false}). The three keys that change the most common runs come first:
+
 \begin{landscape}
 \begin{simctable}{scriptsize}{4}{>{\raggedright\arraybackslash}p{\dimexpr 0.099\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.048\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.075\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.729\linewidth-2\tabcolsep\relax}}
 %
@@ -219,6 +225,75 @@ log lists every value that was set (\code{\ SIMC++:\ detectors.\allowbreak{}.\al
 \code{pass\_\allowbreak{}cuts\_\allowbreak{}hadron\_\allowbreak{}delta} & \code{true} & the Fortran & the \code{.hist} wtcontr window (pass\_cuts): the upper cut of the hadron-arm delta uses the hadron-arm limit \code{SPedge\%p\%delta\%max}; the Fortran (simc.\allowbreak{}f:\allowbreak{}237) uses the electron-arm limit \code{SPedge\%e\%delta\%max}. Only the \code{.hist} wtcontr and the resolutions of the \code{.hist} change; the events, the tree and the other outputs do not. \\
 \end{simctable}
 \end{landscape}
+The other keys. Each one is \code{true} by default, and \code{false} gives the Fortran behaviour of that point. The appendix
+\hyperref[user_manual-CHANGESu5fFROMu5fFORTRAN]{Changes relative to Fortran SIMC} and the guide
+Differences between SIMC++ and the Fortran SIMC\footnote{From SIMC to SIMC++, ``Differences between SIMC++ and the Fortran SIMC (user guide)'' (\code{docs/\allowbreak{}translation/\allowbreak{}markdown/\allowbreak{}user\_\allowbreak{}differences.\allowbreak{}md})} describe the effect
+of each correction on the outputs.
+
+\begin{simctable}{small}{2}{>{\raggedright\arraybackslash}p{\dimexpr 0.270\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.683\linewidth-2\tabcolsep\relax}}
+\caption{\code{materials}, \code{detectors}, \code{corrections}}\\%
+\toprule\rowcolor{simchead}\simcth{key} & \simcth{what the default mode does} \\\midrule\endfirsthead
+\multicolumn{2}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{key} & \simcth{what the default mode does} \\\midrule\endhead
+\midrule\multicolumn{2}{r@{}}{\simccontinues}\\\endfoot
+\bottomrule\endlastfoot
+\code{rotate\_\allowbreak{}exact\_\allowbreak{}raddeg} & the aperture rotations of the HMS dipole and the SHMS use the exact π/180; the Fortran uses 0.017453292 \\
+\code{coll\_\allowbreak{}slit\_\allowbreak{}count\_\allowbreak{}once} & the HMS and SHMS collimator slit stops are counted once per particle, not once per step \\
+\code{coll\_\allowbreak{}ranged\_\allowbreak{}out\_\allowbreak{}stops} & a particle that loses all its energy in a collimator stops there \\
+\code{decay\_\allowbreak{}drift\_\allowbreak{}parent\_\allowbreak{}slopes} & after a decay in flight, the rest of the drift ends at the right plane \\
+\code{decay\_\allowbreak{}pi\_\allowbreak{}k\_\allowbreak{}only} & only pions and kaons decay in flight; \hyperref[param:doingu5fdecay]{\code{doing\_\allowbreak{}decay}}\simcidx{Parameters!doing_decay@\code{doing\_decay}} with another hadron is refused at start-up (the Fortran stops without output at the first decay) \\
+\code{hrs\_\allowbreak{}transp\_\allowbreak{}lengths} & the HRS transport uses the element lengths written in the Fortran source; the Fortran passes unreadable values \\
+\code{hrs\_\allowbreak{}vdc\_\allowbreak{}rotation} & the HRS drift-chamber acceptance is tested in the 45° rotated frame; the Fortran does not rotate \\
+\code{pizero\_\allowbreak{}photons\_\allowbreak{}massless} & the two π0 photons go through the calorimeter as massless, stable particles \\
+\code{calo\_\allowbreak{}electron\_\allowbreak{}no\_\allowbreak{}decay} & a calorimeter electron arm never decays \\
+\code{pizero\_\allowbreak{}pathlen\_\allowbreak{}per\_\allowbreak{}photon} & each π0 photon starts its path length at 0 \\
+\code{field\_\allowbreak{}opposite\_\allowbreak{}side\_\allowbreak{}abs} & target field: the "arm on the opposite side" test compares the azimuth difference with 180° correctly \\
+\code{field\_\allowbreak{}p\_\allowbreak{}arm\_\allowbreak{}sign} & target field: the hadron-arm angle has the same sign convention as the electron arm \\
+\code{extreme\_\allowbreak{}trip\_\allowbreak{}hadron\_\allowbreak{}angle} & the largest target energy loss of the hadron (pudding can, cryo17 target) uses the hadron angle \\
+\code{spectrometer\_\allowbreak{}angles\_\allowbreak{}clamp} & a rounding-negative square-root argument gives yptar = 0, not NaN \\
+\code{pmper\_\allowbreak{}current\_\allowbreak{}pm} & the perpendicular missing momentum \code{PmPer} uses this event's missing momentum, not the previous try's \\
+\code{heavy\_\allowbreak{}mrec\_\allowbreak{}guard} & A(e,e'p): a try without a physical recoil system fails, instead of giving NaN \\
+\code{benhar\_\allowbreak{}sf\_\allowbreak{}bin\_\allowbreak{}density} & the Benhar spectral function is divided by the volume of its own table bin \\
+\code{sf\_\allowbreak{}lookup\_\allowbreak{}last\_\allowbreak{}interval} & the spectral-function lookup keeps no value between calls; the last table node belongs to the last interval \\
+\code{deforest\_\allowbreak{}cos\_\allowbreak{}phi\_\allowbreak{}warning} & the deForest \code{cos\_\allowbreak{}phi} warning can print \\
+\code{pion\_\allowbreak{}sigcm2\_\allowbreak{}reset} & the tree column \code{sigcm2} is 0 for W ≥ 2 GeV, not the value of an earlier event \\
+\code{central\_\allowbreak{}sigcc\_\allowbreak{}kinematics} & the \code{.\allowbreak{}hist} CENTRAL.sigcc of pion, kaon and Delta runs is the cross section at the central kinematics \\
+\code{pizero\_\allowbreak{}neutron\_\allowbreak{}on\_\allowbreak{}hydrogen\_\allowbreak{}refused} & π0 production from a neutron on a hydrogen target is refused at start-up \\
+\code{kaon\_\allowbreak{}fint\_\allowbreak{}value} & the Saghai kaon tables are interpolated with the interpolation value; the Fortran reads 0 \\
+\code{kaon\_\allowbreak{}sigma0\_\allowbreak{}records} & the Saghai Σ0 table is read record by record as the file is written \\
+\code{kaon\_\allowbreak{}proton\_\allowbreak{}s\_\allowbreak{}grid} & the 9th and 10th s nodes of the Saghai proton table are 5.1 and 5.4 GeV² \\
+\code{kaon\_\allowbreak{}survival\_\allowbreak{}p} & the kaon survival probability uses the kaon momentum, not the central momentum \\
+\code{kaon\_\allowbreak{}survival\_\allowbreak{}zaero} & the kaon survival path is 0 for the SHMS and uses the square root of the slopes \\
+\code{delta\_\allowbreak{}da\_\allowbreak{}flags} & D and A Delta runs run (the Fortran stops at start-up) and read their momentum distribution \\
+\code{delta\_\allowbreak{}tail1\_\allowbreak{}limits} & Delta runs radiate the incident electron with the pion limits \\
+\code{delta\_\allowbreak{}sigblok\_\allowbreak{}double\_\allowbreak{}args} & the Delta cross section gets its arguments in double precision \\
+\code{delta\_\allowbreak{}warning\_\allowbreak{}text} & the Delta warning prints as one sentence \\
+\code{sidis\_\allowbreak{}sum\_\allowbreak{}sq\_\allowbreak{}guard} & SIDIS: the cross section is 0 when every parton distribution is 0, not NaN \\
+\code{sidis\_\allowbreak{}negative\_\allowbreak{}xbj\_\allowbreak{}zero} & SIDIS: an event with x\_Bj ≤ 0 gets weight 0; the Fortran stops the run \\
+\code{sidis\_\allowbreak{}pizero\_\allowbreak{}ff} & SIDIS π0: the fragmentation functions are the average of π+ and π− \\
+\code{sidis\_\allowbreak{}survival\_\allowbreak{}p} & SIDIS: the survival probability uses the hadron momentum, not the central momentum \\
+\code{sidis\_\allowbreak{}survival\_\allowbreak{}zaero} & SIDIS: the survival path is 0 for the SHMS and uses the square root of the slopes \\
+\code{rho\_\allowbreak{}stale\_\allowbreak{}angle} & rho: a try does not reuse the hadron angle of the previous try \\
+\code{rho\_\allowbreak{}decay\_\allowbreak{}on\_\allowbreak{}success} & rho: the ρ decays only after a successful try \\
+\code{rho\_\allowbreak{}mh2\_\allowbreak{}final} & rho: the final hadron mass squared is a mass squared \\
+\code{rho\_\allowbreak{}efer\_\allowbreak{}from\_\allowbreak{}common} & rho: the cross section does not overwrite the Fermi energy of the event \\
+\code{rho\_\allowbreak{}yptar\_\allowbreak{}sign} & rho: the decay pion's yptar has the right sign for a beam-left arm \\
+\code{rho\_\allowbreak{}p\_\allowbreak{}arm\_\allowbreak{}report\_\allowbreak{}from\_\allowbreak{}orig} & rho: the hadron-arm histograms, resolutions and limits use the decay pion, not the ρ \\
+\code{rho\_\allowbreak{}nan\_\allowbreak{}guard} & rho: a NaN cross section becomes 0 \\
+\code{rho\_\allowbreak{}acos\_\allowbreak{}clamp} & rho: a rounding error in the decay angle gives no NaN pion \\
+\code{spect\_\allowbreak{}mode\_\allowbreak{}warning} & a warning for a \hyperref[param:spectu5fmode]{\code{spect\_\allowbreak{}mode}}\simcidx{Parameters!spect_mode@\code{spect\_mode}} other than 0, 1, −1 and −2 \\
+\code{geni\_\allowbreak{}coll\_\allowbreak{}stops\_\allowbreak{}line} & the \code{.\allowbreak{}geni} file has the line "Collimator stops (pi/mu)" \\
+\code{geni\_\allowbreak{}sos\_\allowbreak{}slit\_\allowbreak{}order} & the \code{.\allowbreak{}geni} SOS slit line prints the horizontal stops first, as its label says \\
+\code{geni\_\allowbreak{}hrs\_\allowbreak{}blocks} & the \code{.\allowbreak{}geni} HRS blocks print the slit stops in label order, a "Successes" line and a blank line \\
+\code{geni\_\allowbreak{}shms\_\allowbreak{}q3\_\allowbreak{}mid} & the \code{.\allowbreak{}geni} SHMS Q3 line prints the Q3 mid counter \\
+\code{geni\_\allowbreak{}shms\_\allowbreak{}dc\_\allowbreak{}label} & the \code{.\allowbreak{}geni} SHMS drift-chamber line has the label "DC1, DC2" \\
+\code{hist\_\allowbreak{}offsets\_\allowbreak{}mrad} & the \code{.\allowbreak{}hist} file prints the xptar and yptar offsets in mrad, as labelled \\
+\code{hist\_\allowbreak{}integer\_\allowbreak{}flags} & the \code{.\allowbreak{}hist} file prints \hyperref[param:deForestu5fflag]{\code{deForest\_\allowbreak{}flag}}\simcidx{Parameters!deForest_flag@\code{deForest\_flag}}, \hyperref[param:useu5ffirstu5fcer]{\code{use\_\allowbreak{}first\_\allowbreak{}cer}}\simcidx{Parameters!use_first_cer@\code{use\_first\_cer}} and \hyperref[param:useu5fexpon]{\code{use\_\allowbreak{}expon}}\simcidx{Parameters!use_expon@\code{use\_expon}} as integers \\
+\code{hist\_\allowbreak{}delta\_\allowbreak{}title} & the Delta reaction title is written to the \code{.\allowbreak{}hist} file \\
+\code{hist\_\allowbreak{}which\_\allowbreak{}pion\_\allowbreak{}11} & the \code{.\allowbreak{}hist} final-state line is also written for \hyperref[param:whichu5fpion]{\code{which\_\allowbreak{}pion}}\simcidx{Parameters!which_pion@\code{which\_pion}} = 11 \\
+\code{hist\_\allowbreak{}sidis\_\allowbreak{}pizero\_\allowbreak{}title} & the \code{.\allowbreak{}hist} title of a π0 SIDIS run is (e,e'pi0)X \\
+\code{hist\_\allowbreak{}sidis\_\allowbreak{}kaon\_\allowbreak{}a3} & kaon SIDIS on A ≥ 3 writes its \code{.\allowbreak{}hist} title; the Fortran stops when it writes the report \\
+\code{hist\_\allowbreak{}rho\_\allowbreak{}title} & D and A rho runs have their reaction title in the \code{.\allowbreak{}hist} file \\
+\end{simctable}
 \section{\texorpdfstring{The \code{pipeline} section: choosing plug-ins}{The pipeline section: choosing plug-ins}}\label{user_manual-04u5finputs:43-the-pipeline-section-choosing-plug-ins}
 Without a \code{pipeline} section, SIMC++ chooses the components from the input flags. \code{-{}-{}print-{}pipeline}\simcidx{Command-line options!print-pipeline@\code{-{}-{}print-{}pipeline}} prints the resolved
 choice when the run starts (the run then continues). Each entry is a plug-in name, or an object
@@ -473,7 +548,7 @@ output name and directory & \code{run.\allowbreak{}name}, \code{run.\allowbreak{
 plug-ins, random-number generator & \code{pipeline} & \code{-{}-{}pipeline\ FILE}\simcidx{Command-line options!pipeline@\code{-{}-{}pipeline}} & from the flags (\hyperref[user_manual-04u5finputs:43-the-pipeline-section-choosing-plug-ins]{4.3}) \\
 material model (multiple scattering, energy loss) & \code{materials.\allowbreak{}model} & \code{-{}-{}settings\ FILE}\simcidx{Command-line options!settings@\code{-{}-{}settings}} (a JSON file with the sections) & \code{"simc"} (\hyperref[user_manual-04u5finputs:424-materials-detectors-corrections]{4.2.4}) \\
 Cherenkov gases, SHMS NGC slot, per-layer thickness/\allowbreak{}X0 & \code{detectors} & \code{-{}-{}settings\ FILE}\simcidx{Command-line options!settings@\code{-{}-{}settings}} & the Fortran values (\hyperref[user_manual-04u5finputs:424-materials-detectors-corrections]{4.2.4}) \\
-MSC.1 default-mode corrections (y\_tar truth sign, HMS Cherenkov gas) & \code{corrections} & \code{-{}-{}settings\ FILE}\simcidx{Command-line options!settings@\code{-{}-{}settings}} & on (default mode); off with \code{-{}-{}fortran-{}compat}\simcidx{Command-line options!fortran-compat@\code{-{}-{}fortran-{}compat}} \\
+the default-mode corrections of the Fortran bugs (one key each) & \code{corrections} & \code{-{}-{}settings\ FILE}\simcidx{Command-line options!settings@\code{-{}-{}settings}} & on (default mode); off with \code{-{}-{}fortran-{}compat}\simcidx{Command-line options!fortran-compat@\code{-{}-{}fortran-{}compat}} \\
 event-loop threads & \code{pipeline.\allowbreak{}threads} & \code{-{}-{}threads\ N}\simcidx{Command-line options!threads@\code{-{}-{}threads}} & 1 \\
 data directory & — & \code{-{}-{}data-{}dir\ DIR}\simcidx{Command-line options!data-dir@\code{-{}-{}data-{}dir}}, env \code{SIMC\_\allowbreak{}DATA\_\allowbreak{}DIR} & \hyperref[user_manual-02u5finstallation:25-where-the-data-files-are-found]{2.5} \\
 directory of \hyperref[param:extrau5fdbaseu5ffile]{\code{extra\_\allowbreak{}dbase\_\allowbreak{}file}}\simcidx{Parameters!extra_dbase_file@\code{extra\_dbase\_file}} & — & \code{-{}-{}infiles-{}dir\ DIR}\simcidx{Command-line options!infiles-dir@\code{-{}-{}infiles-{}dir}} & the main file's directory \\

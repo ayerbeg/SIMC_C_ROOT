@@ -109,7 +109,7 @@ bool EepReactionBase::completeEv(MainEvent& main, Event& vertex, IRandom& rng) {
         vertex.p.phi = std::atan2(vertex.up.y, vertex.up.x);
         if (vertex.p.phi < 0.) vertex.p.phi = vertex.p.phi + 2. * pi;
         SpectrometerAngles(s.spec.p.theta, s.spec.p.phi, vertex.p.xptar, vertex.p.yptar, vertex.p.theta,
-                           vertex.p.phi, s.fortran_compat);   // FORTRAN-BUG(D-028 F2) corrected inside unless compat
+                           vertex.p.phi, s.corrections);   // FORTRAN-BUG(D-028 F2) corrected inside (spectrometer_angles_clamp)
         vertex.p.E = std::sqrt(sq(vertex.p.P) + Mh2);
         vertex.p.delta = (vertex.p.P - s.spec.p.P) * 100. / s.spec.p.P;
     } else if (f.doing_deuterium) {   // need Ep, and a jacobian (l.565-609)
@@ -173,12 +173,12 @@ bool EepReactionBase::completeEv(MainEvent& main, Event& vertex, IRandom& rng) {
         // the VERTEXedge tests of generate_rad, NaN comparisons being false); corrected because such a kinematics has
         // no physical recoil system: the try fails.
         const double mm2 = sq(vertex.Emiss) - sq(vertex.Pmiss);
-        if (!s.fortran_compat && !(mm2 >= 0)) return false;
+        if (s.corrections.heavy_mrec_guard && !(mm2 >= 0)) return false;
         vertex.Mrec = std::sqrt(mm2);
         vertex.Em = s.targ.Mtar_struck + vertex.Mrec - s.targ.M;
         vertex.Trec = std::sqrt(sq(vertex.Mrec) + sq(vertex.Pm)) - vertex.Mrec;
     }
-    if ((f.doing_deuterium || f.doing_heavy) && !s.fortran_compat) {
+    if ((f.doing_deuterium || f.doing_heavy) && s.corrections.pmper_current_pm) {
         // FORTRAN-BUG(D-033 F5): original Fortran event.f:926: `vertex%PmPer = sqrt( max(0.e0, vertex%Pm**2 - ...) )` is
         // computed BEFORE vertex%Pm is assigned (l.940/943), i.e. from the previous try's Pm; corrected because PmPer
         // is the component of this event's missing momentum: recomputed with the current Pm.

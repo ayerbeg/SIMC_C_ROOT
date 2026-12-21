@@ -184,7 +184,7 @@ bool SidisProduction::completeEv(MainEvent& main, Event& vertex, IRandom& rng) {
     // l.952-954 (Trec and Mrec are not assigned on the semi branch)
     vertex.Pm = vertex.Pmiss;
     vertex.Em = vertex.Emiss;
-    if (!s.fortran_compat) {
+    if (s.corrections.pmper_current_pm) {
         // FORTRAN-BUG(D-051 F9, as D-033 F5): original Fortran event.f:922: `vertex%PmPer = sqrt( max(0.e0, vertex%Pm**2 -
         // ...) )` is computed BEFORE vertex%Pm = vertex%Pmiss (l.952), i.e. from the previous try's Pm; corrected because
         // PmPer is the component of this event's missing momentum.

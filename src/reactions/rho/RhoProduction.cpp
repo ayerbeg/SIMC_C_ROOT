@@ -40,8 +40,8 @@ void RhoProduction::init(const StageContext& ctx) {
     gcfg_ = rho::makeGenerateRhoConfig(s);
     dcfg_ = rho::makeRhoDecayConfig(s);
     reconMh2_ = s.Mh2;   // calculate_central's complete_recon_ev: Mh2 = Mrho2 (dbase.f:221)
-    fixStaleAngle_ = !s.fortran_compat;
-    decayOnlyOnSuccess_ = !s.fortran_compat;
+    fixStaleAngle_ = s.corrections.rho_stale_angle;            // D-057 F1
+    decayOnlyOnSuccess_ = s.corrections.rho_decay_on_success;  // D-057 F2
 }
 
 void RhoProduction::initGnrl(MainEvent& main) const {

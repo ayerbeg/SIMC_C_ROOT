@@ -42,8 +42,8 @@ bool McShms::mcShmsColl(optics::DecayState& d, double p_spec, double& pathlen, I
     // FORTRAN-BUG(D-021, D-037 F1): original Fortran shms/mc_shms_coll.f:79/86/93: `shmsSTOP_slit_hor =
     // shmsSTOP_slit_hor + 1` (and _vert, _oct) for EVERY 1/20 step outside the opening, also for rays that pass;
     // corrected as in mc_hms_coll (McHmsColl.cpp): each counter at most once per ray (the unused slit_*_flag flags).
-    // fortran_compat counts per step.
-    const bool perStep = fortranCompat();
+    // coll_slit_count_once = false counts per step.
+    const bool perStep = !corrections().coll_slit_count_once;
     bool slit_h_flag = false, slit_v_flag = false, slit_o_flag = false;
     auto count = [&](int code, bool& flag) {
         if (perStep || !flag) cnt_[code] = cnt_[code] + 1;
@@ -90,8 +90,8 @@ bool McShms::mcShmsColl(optics::DecayState& d, double p_spec, double& pathlen, I
             if (epart < std::sqrt(m2)) return false;
             // FORTRAN-BUG(D-037 F4): original Fortran shms/mc_shms_coll.f:123-126 `if(epart.lt.sqrt(m2)) goto 500` is
             // unreachable (enerloss_new clamps the loss); corrected: a clamped loss stops the particle (sSTOP_coll),
-            // see McHmsColl.cpp. fortran_compat keeps the Fortran.
-            if (!fortranCompat() && mat_->lastEnergyLossClamped()) {
+            // see McHmsColl.cpp. coll_ranged_out_stops = false keeps the Fortran.
+            if (corrections().coll_ranged_out_stops && mat_->lastEnergyLossClamped()) {
                 if (collTrace_) collTrace_->ranged_out = true;
                 return false;
             }

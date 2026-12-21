@@ -86,7 +86,7 @@ void loadQueues(const Row& r, ScriptedRandom& rng) {
 
 int runMc(const std::string& dir, double tol) {
     McCalo k;
-    k.setFortranCompat(true);
+    k.setCorrections(simc::CompatPolicy::Fortran());
     ScriptedRandom rng(ScriptedRandom::GaussMode::Scripted);
     std::vector<ColumnSpec> known;
     for (const char* n : {"ok", "stop_code", "x_fp", "dx_fp", "y_fp", "dy_fp", "resmult"}) known.push_back({n, 0.0, 0.0});
@@ -153,7 +153,7 @@ int runStops(const std::string& dir) {
     for (std::size_t i = 0; i < in.rows.size(); ++i) {
         Row r(in, i);
         McCalo k;
-        k.setFortranCompat(true);
+        k.setCorrections(simc::CompatPolicy::Fortran());
         ScriptedRandom rng(ScriptedRandom::GaussMode::Scripted);
         loadQueues(r, rng);
         McCaloArgs a = argsOf(r);
@@ -240,7 +240,7 @@ int runSelftest() {
             auto sp = Registry<ISpectrometer>::create("calo");
             sp->configure(Json::object(), p);
             RunSetup s;
-            s.fortran_compat = compat == 1;
+            s.setFortranCompat(compat == 1);
             sp->init(StageContext(s));
             SpecInput in;
             in.p_spec = 4000.;
@@ -249,7 +249,7 @@ int runSelftest() {
             in.decay_flag = false;
             ScriptedRandom rng;
             rng.load({}, {});
-            const driver::PizeroCalorimeter pc(8, ng, compat == 1);
+            const driver::PizeroCalorimeter pc(8, ng, simc::CompatPolicy::ForMode(compat == 1));
             const driver::PizeroCaloResult r = pc.detect(*sp, in, g1, g2, rng);
             const std::string m = std::string(compat ? " (compat" : " (corrected") + ", ngamma " + std::to_string(ng) + ")";
             check(r.ok_gamma1 && !r.ok_gamma2 && r.ok == (ng == 1), "photon 1 hits, photon 2 misses, ok_P_arm" + m);
@@ -274,7 +274,7 @@ int runSelftest() {
             auto sp = Registry<ISpectrometer>::create("calo");
             sp->configure(Json::object(), q);
             RunSetup s;
-            s.fortran_compat = compat == 1;
+            s.setFortranCompat(compat == 1);
             sp->init(StageContext(s));
             SpecInput in;
             in.p_spec = 4000.;
@@ -285,7 +285,7 @@ int runSelftest() {
             rng.load({}, std::vector<double>(20, 1e-9));   // decay right away
             bool stopped = false;
             try {
-                driver::PizeroCalorimeter(8, 2, compat == 1).detect(*sp, in, g1, g1, rng);
+                driver::PizeroCalorimeter(8, 2, simc::CompatPolicy::ForMode(compat == 1)).detect(*sp, in, g1, g1, rng);
             } catch (const FortranStop& e) {
                 stopped = std::string(e.what()).find("cannot decay particle with mass=  134.98") != std::string::npos;
             }

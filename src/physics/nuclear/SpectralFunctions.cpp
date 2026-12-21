@@ -68,7 +68,7 @@ void BenharSpectralFunction::init(const StageContext& ctx) {
         throw std::invalid_argument("spectral function 'benhar': no file (set use_benhar_sf or name the file)");
     std::vector<std::string> msgs;
     std::string err;
-    table_.setFortranCompat(s.fortran_compat);
+    table_.setCorrections(s.corrections);
     if (!table_.load(joinPath(s.data_dir, file_), s.sf.proton, &msgs, &err)) throw std::invalid_argument(err);
     if (log_)
         for (const auto& m : msgs) *log_ << m << "\n";

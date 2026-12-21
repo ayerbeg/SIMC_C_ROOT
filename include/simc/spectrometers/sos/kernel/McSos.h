@@ -182,12 +182,13 @@ public:
     /// mc_sos.f:50 'logical use_sieve /.false./' (mock sieve slit; a compile-time option in the Fortran).
     /// @param b true to use the mock sieve.
     void setUseSieve(bool b) { useSieve_ = b; }
-    /// D-031 run option, kept in the (possibly shared) COSY engine: true = keep the Fortran bugs of the transport
-    /// (truncated raddeg of rotate_haxis, transp.f:158 kaon decay mass, project.f decay remainder). Default false.
-    /// @param b true for the Fortran behaviour.
-    void setFortranCompat(bool b) { eng_->setFortranCompat(b); }
-    /// @return the D-031 run option.
-    bool fortranCompat() const { return eng_->fortranCompat(); }
+    /// The corrections (STYLE.R3, RunSetup::corrections), kept in the (possibly shared) COSY engine: rotate_exact_raddeg,
+    /// decay_pi_k_only, decay_drift_parent_slopes, and the kernel fields (collimator, HRS). Default: every correction
+    /// on. Call it after setEngine().
+    /// @param c the corrections.
+    void setCorrections(const CompatPolicy& c) { eng_->setCorrections(c); }
+    /// @return the corrections (kept in the COSY engine).
+    const CompatPolicy& corrections() const { return eng_->corrections(); }
     /// Where the Fortran write(6,*) messages go (default std::cout; nullptr = silent). Also used by the
     /// owned material model and the engine.
     /// @param os the stream (not owned), or nullptr.

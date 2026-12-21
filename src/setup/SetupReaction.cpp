@@ -60,11 +60,11 @@ bool BuildReactionAndKinematics(RunSetup& s, const SimcParameters& p) {
         // FORTRAN-BUG(D-048 F6): original Fortran dbase.f:184-186: `write(6,*) 'WARNING: Delta cross section model",`
         // + continuation `" only set up for proton target!'`: a quote typo makes it ONE string, printed with `",`, the
         // 72 blanks padding the 132-column line, the 7 blanks of the continuation and `"`; corrected because the
-        // message is meant as one sentence. fortran_compat prints the Fortran text.
+        // message is meant as one sentence. corrections.delta_warning_text = false prints the Fortran text.
         if (A >= 2)
-            msg(s.fortran_compat ? "WARNING: Delta cross section model\"," + std::string(79, ' ') +
-                                       "\" only set up for proton target!"
-                                 : "WARNING: Delta cross section model only set up for proton target!");
+            msg(s.corrections.delta_warning_text
+                    ? "WARNING: Delta cross section model only set up for proton target!"
+                    : "WARNING: Delta cross section model\"," + std::string(79, ' ') + "\" only set up for proton target!");
     } else if (f0.doing_semi) {                  // dbase.f:191-205
         if (f0.doing_semipi) {
             s.Mh = K::Mpi;
@@ -86,7 +86,7 @@ bool BuildReactionAndKinematics(RunSetup& s, const SimcParameters& p) {
     // decay of a hadron that is neither a pion nor a kaon executes a bare `stop` in project.f:87-91 / transp.f:160-165,
     // 253-258 (exit status 0, no output; with the default ctau = 0 at the first project call). Corrected: such a
     // configuration is rejected here with a clear message (and project/transp never check a non-pi/K particle for
-    // decay). fortran_compat keeps the Fortran (simc::FortranStop at the first decay).
+    // decay). corrections.decay_pi_k_only = false keeps the Fortran (simc::FortranStop at the first decay).
     // (the same pi/K test as optics::decaysInFlight and project.f:78-79)
     // doing_rho: the detected hadron is the pi+/pi- of rho_decay.f (Mh2 = Mpi2 after the decay, rho_decay.f:148-151),
     // which is what project.f/transp.f see at the decay test.
@@ -94,7 +94,7 @@ bool BuildReactionAndKinematics(RunSetup& s, const SimcParameters& p) {
                               (f0.doing_rho && !p.doing_phsp);
     // D-062 G1: with doing_pizero the detected particles are the decay photons, which the corrected mode tracks as
     // massless and stable: doing_decay = 1 is accepted and has no effect (the Fortran STOPs at the first photon "decay").
-    if (p.doing_decay && !s.fortran_compat && !hadronDecays && !f0.doing_pizero) {
+    if (p.doing_decay && s.corrections.decay_pi_k_only && !hadronDecays && !f0.doing_pizero) {
         char b[320];
         std::snprintf(b, sizeof b,
                       "doing_decay = 1, but the hadron (mass %.5f MeV) is neither a pion nor a kaon: only pi and K "
@@ -340,8 +340,10 @@ bool BuildReactionAndKinematics(RunSetup& s, const SimcParameters& p) {
     sw.using_E_arm_montecarlo = p.spect_mode != 1 && p.spect_mode != -1;
     sw.using_P_arm_montecarlo = p.spect_mode != 1 && p.spect_mode != -2;
     // D-065 S2: the Fortran accepts any spect_mode; every value other than 1/-1/-2 silently means "both arms on".
-    // Corrected mode says so (log only, the run continues as in the Fortran); fortran_compat prints nothing.
-    if (!s.fortran_compat && p.spect_mode != 0 && p.spect_mode != 1 && p.spect_mode != -1 && p.spect_mode != -2)
+    // Corrected mode says so (log only, the run continues as in the Fortran); corrections.spect_mode_warning = false
+    // prints nothing.
+    if (s.corrections.spect_mode_warning && p.spect_mode != 0 && p.spect_mode != 1 && p.spect_mode != -1 &&
+        p.spect_mode != -2)
         msg("WARNING (simc++): spect_mode = " + std::to_string(p.spect_mode) +
             " is not one of 0, 1, -1, -2: running with BOTH arm Monte Carlos ON, as the Fortran does (dbase.f:531-532)");
     s.cuts.Em.min = p.cuts.Em.min;

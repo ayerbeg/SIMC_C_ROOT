@@ -45,8 +45,8 @@ PeerhoConfig makePeerhoConfig(const RunSetup& s) {
     c.targ_M = s.targ.M;
     c.doing_deutpi = s.flags.doing_deutpi;   // rho_physics.f:89 (false in a rho run)
     c.doing_hepi = s.flags.doing_hepi;
-    c.efer_from_common = !s.fortran_compat;   // D-057 F6
-    c.nan_guard = !s.fortran_compat;          // D-057 F20
+    c.efer_from_common = s.corrections.rho_efer_from_common;   // D-057 F6
+    c.nan_guard = s.corrections.rho_nan_guard;                 // D-057 F20
     return c;
 }
 
@@ -54,7 +54,7 @@ GenerateRhoConfig makeGenerateRhoConfig(const RunSetup& s) {
     GenerateRhoConfig c;
     c.Mrec_struck = s.targ.Mrec_struck;
     c.spec_p_P = s.spec.p.P;
-    c.mh2_final_fixed = !s.fortran_compat;   // D-057 F3
+    c.mh2_final_fixed = s.corrections.rho_mh2_final;   // D-057 F3
     return c;
 }
 
@@ -63,8 +63,8 @@ RhoDecayConfig makeRhoDecayConfig(const RunSetup& s) {
     c.hadron_arm = s.params.hadron_arm;
     c.spec_p_theta = s.spec.p.theta;
     c.spec_p_phi = s.spec.p.phi;
-    c.yptar_sign_fixed = !s.fortran_compat;   // D-057 F9
-    c.acos_clamp = !s.fortran_compat;         // D-057 F21
+    c.yptar_sign_fixed = s.corrections.rho_yptar_sign;   // D-057 F9
+    c.acos_clamp = s.corrections.rho_acos_clamp;         // D-057 F21
     return c;
 }
 

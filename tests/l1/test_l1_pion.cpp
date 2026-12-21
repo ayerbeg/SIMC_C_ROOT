@@ -337,7 +337,7 @@ int runPeepi(const std::string& dir, const std::string& stateDir, const std::str
                                [&](const Row& r, Outputs& o) {
                                    const CfgState& c = st.at(iv(r, "cfg"));
                                    ++perCfg[iv(r, "cfg")];
-                                   pion::PeepiConfig pc{c.which_pion, c.doing_pizero, c.Mtar_struck, true};
+                                   pion::PeepiConfig pc{c.which_pion, c.doing_pizero, c.Mtar_struck, /*sigcm2_reset=*/false};
                                    Event v;
                                    MainEvent m;
                                    readEvent(r, "v_", v);
@@ -389,7 +389,7 @@ std::unique_ptr<IPhysicsModel> makeModel(const CfgState& c, const std::string& d
     RunSetup s = RunSetup::FromParameters(p);
     s.flags.doing_pizero = c.doing_pizero;
     s.targ.Mtar_struck = c.Mtar_struck;
-    s.fortran_compat = compat;
+    s.setFortranCompat(compat);
     auto m = Registry<IPhysicsModel>::create("pion");
     m->configure(Json{{"data_dir", dataDir}, {"verbose", false}}, p);
     m->init(s);
@@ -477,8 +477,8 @@ int runFortranDiffF10(const std::string& dir, const std::string& stateDir, const
         MainEvent mc, md;
         readMain(r, mc);
         readMain(r, md);
-        const double sc = pion::peepi(v, mc, pion::PeepiConfig{c.which_pion, c.doing_pizero, c.Mtar_struck, true}, maid);
-        const double sd = pion::peepi(v, md, pion::PeepiConfig{c.which_pion, c.doing_pizero, c.Mtar_struck, false}, maid);
+        const double sc = pion::peepi(v, mc, pion::PeepiConfig{c.which_pion, c.doing_pizero, c.Mtar_struck, /*sigcm2_reset=*/false}, maid);
+        const double sd = pion::peepi(v, md, pion::PeepiConfig{c.which_pion, c.doing_pizero, c.Mtar_struck, /*sigcm2_reset=*/true}, maid);
         // the cross section and every other output are the same in both modes
         bool ok = same(sc, sd) && same(mc.ntup.sigcm, md.ntup.sigcm) && same(mc.ntup.sigcm1, md.ntup.sigcm1) &&
                   same(mc.wcm, md.wcm) && same(sc, f["peepi"]);

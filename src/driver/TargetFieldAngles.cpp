@@ -13,15 +13,16 @@ namespace driver {
 
 // Fortran: simc.f:120-151
 ArmFieldAngles TargetFieldArmAngles(double targ_Bangle, double targ_Bphi, double e_theta, double e_phi, double p_theta,
-                         double p_phi, bool compat) {
+                         double p_phi, const CompatPolicy& corr) {
     using constants::degrad;
     using fortran::listReal;
     ArmFieldAngles r;
     auto opposite = [&](double dphi) {
         // FORTRAN-BUG(D-067 T1): original Fortran simc.f:127/141 `degrad*abs(targ_Bphi-phi)-180.0 .lt. .01` has no
         // outer abs, so every |dphi| < 180.01 deg that is not "same side" counts as "opposite side"; corrected: the
-        // outer abs. fortran_compat keeps the Fortran test.
-        return compat ? (degrad * std::fabs(dphi) - 180.0 < .01) : (std::fabs(degrad * std::fabs(dphi) - 180.0) < .01);
+        // outer abs. corr.field_opposite_side_abs = false keeps the Fortran test.
+        return corr.field_opposite_side_abs ? (std::fabs(degrad * std::fabs(dphi) - 180.0) < .01)
+                                            : (degrad * std::fabs(dphi) - 180.0 < .01);
     };
     if (degrad * std::fabs(targ_Bphi - e_phi) < .01) {
         if (targ_Bangle >= e_theta)
@@ -38,7 +39,7 @@ ArmFieldAngles TargetFieldArmAngles(double targ_Bangle, double targ_Bphi, double
     if (degrad * std::fabs(targ_Bphi - p_phi) < .01) {
         if (targ_Bangle >= p_theta)
             r.parm = -1 * std::sin(p_phi) * (targ_Bangle - p_theta);
-        else if (compat)
+        else if (!corr.field_p_arm_sign)
             // FORTRAN-BUG(D-067 T2): original Fortran simc.f:139 `+1*sin(phi)*(targ_Bangle-theta)` = -sin(phi)*|B-theta|,
             // the sign of the B >= theta branch, unlike the e arm (simc.f:125); corrected: the e-arm formula.
             r.parm = +1 * std::sin(p_phi) * (targ_Bangle - p_theta);

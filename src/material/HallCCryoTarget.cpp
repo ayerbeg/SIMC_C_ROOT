@@ -301,7 +301,7 @@ void HallCCryoTarget::trip(int narm, double zpos, double energy, double theta, d
 
 // Fortran: target.f:extreme_trip_thru_target (l.310-544)
 void HallCCryoTarget::extremeTripThruTarget(double ebeam, const Limits& the, const Limits& thp, const Limits& pe,
-                                            const Limits& pp, const Limits& z, double m, bool fortran_compat) {
+                                            const Limits& pp, const Limits& z, double m, const CompatPolicy& corr) {
     NoRandom none;
     TargetInfo& targ = targ_;
     constexpr double zero = 0.0e0;
@@ -431,8 +431,9 @@ void HallCCryoTarget::extremeTripThruTarget(double ebeam, const Limits& the, con
     } else if (targ.can == 2 || targ.can == 3) {   // pudding can or cryo17
         // FORTRAN-BUG(D-017): original Fortran target.f:501: `zz = -(targ%length/2.)/tan(the%min)` in the HADRON
         // section; corrected because the hadron leaves the can at the hadron angle: the trip_thru_target calls below
-        // use thp%min (copy-paste of the electron section, target.f:408). fortran_compat keeps the%min.
-        zz = -(targ.length / 2.) / std::tan(fortran_compat ? the.min : thp.min);
+        // use thp%min (copy-paste of the electron section, target.f:408). corr.extreme_trip_hadron_angle = false keeps
+        // the%min.
+        zz = -(targ.length / 2.) / std::tan(corr.extreme_trip_hadron_angle ? thp.min : the.min);
         zz = std::max(zz, (-targ.length / 2.));
 
         trip(3, zz, energymin, thp.min, E1, t1, m, 3, none);
@@ -576,7 +577,7 @@ void HallCCryoTarget::extremeLosses(const ExtremeTripArgs& x, simc::TargetInfo& 
     targ_ = t;   // the set-up target description
     extremeTripThruTarget(x.Ebeam, Limits{x.the.min, x.the.max}, Limits{x.thp.min, x.thp.max},
                           Limits{x.pe.min, x.pe.max}, Limits{x.pp.min, x.pp.max}, Limits{x.z.min, x.z.max}, x.m,
-                          x.fortran_compat);
+                          x.corrections);
     for (int i = 0; i < 3; ++i) {
         t.Eloss[i].min = targ_.Eloss[i].min;
         t.Eloss[i].max = targ_.Eloss[i].max;

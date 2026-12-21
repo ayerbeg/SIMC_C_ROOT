@@ -113,7 +113,7 @@ double deForest(const Event& ev, const DeForestState& st) {
         // print. The correction tests (and prints) the value BEFORE the clamp; the cross section is unchanged.
         const double cos_phi_in = cos_phi;
         cos_phi = std::copysign(1.0, cos_phi);   // sign(1.0,cos_phi)
-        const double tested = st.fortran_compat ? cos_phi : cos_phi_in;
+        const double tested = st.cos_phi_warning_unclamped ? cos_phi_in : cos_phi;
         if ((std::abs(tested) - 1.) > 1.e-10) {
             char buf[160];   // list-directed: ' WARNING: deForest give cos_phi = ', G25.17, ' at event', I11
             std::snprintf(buf, sizeof buf, " WARNING: deForest give cos_phi = %25.17G at event%12ld", tested, st.nevent);

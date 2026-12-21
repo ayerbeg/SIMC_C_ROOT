@@ -36,8 +36,8 @@ int McHrs::mcHrsHut(optics::DecayState& d, McHrsArgs& a, double zinit, IRandom& 
     auto stopHere = [&](int code, double where) { return stop(code, where, t.xs, t.ys); };
     // rotate_haxis(45.0d0,xt,yt) (l.291-293, 354-356). FORTRAN-BUG(D-061 F1e): 45.0d0 is REAL(16); the real*8 dummy rotang
     // reads its low 8 bytes, +0.0, so the Fortran applies NO rotation (rotate_haxis with 0 degrees returns xt, yt
-    // unchanged). Corrected: 45 degrees as written. fortran_compat: 0 degrees.
-    const double vdcRot = fortranCompat() ? low8(static_cast<Quad>(45)) : 45.0;
+    // unchanged). Corrected: 45 degrees as written. corrections().hrs_vdc_rotation = false: 0 degrees.
+    const double vdcRot = corrections().hrs_vdc_rotation ? 45.0 : low8(static_cast<Quad>(45));
 
     // Initialize the xdc and ydc arrays to zero (real*4 for lfit)
     float xdc[12], ydc[12], zdc[12];
@@ -96,7 +96,7 @@ int McHrs::mcHrsHut(optics::DecayState& d, McHrsArgs& a, double zinit, IRandom& 
     chamber(1);
     xt = t.xs;
     yt = t.ys;
-    optics::rotateHaxis(t, vdcRot, xt, yt, fortranCompat());
+    optics::rotateHaxis(t, vdcRot, xt, yt, corrections());
     if (xt > (hdc_1_bot - hdc_1x_offset) || xt < (hdc_1_top - hdc_1x_offset) || yt > (hdc_1_left - hdc_1y_offset) ||
         yt < (hdc_1_right - hdc_1y_offset))
         return stopHere(kDc1, 17.);
@@ -110,7 +110,7 @@ int McHrs::mcHrsHut(optics::DecayState& d, McHrsArgs& a, double zinit, IRandom& 
     chamber(2);
     xt = t.xs;
     yt = t.ys;
-    optics::rotateHaxis(t, vdcRot, xt, yt, fortranCompat());
+    optics::rotateHaxis(t, vdcRot, xt, yt, corrections());
     if (xt > (hdc_2_bot - hdc_2x_offset) || xt < (hdc_2_top - hdc_2x_offset) || yt > (hdc_2_left - hdc_2y_offset) ||
         yt < (hdc_2_right - hdc_2y_offset))
         return stopHere(kDc2, 19.);

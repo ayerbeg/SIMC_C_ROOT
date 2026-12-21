@@ -1,7 +1,8 @@
 // src/physics/kaon/KaonModel.cpp — IPhysicsModel "kaon". See include/simc/physics/kaon/KaonModel.h.
 // The kaon-electroproduction cross section of SIMC as a physics-model plug-in: physics_kaon.f:peeK
 // (KaonCrossSections.cpp: the factorized model and the Saghai tables, read from the data tree), including the kaon
-// survival probability. The corrected mode switches on the D-043 fixes; --fortran-compat keeps the Fortran.
+// survival probability. The corrected mode switches on the D-043 fixes (RunSetup::corrections.kaon_*);
+// --fortran-compat keeps the Fortran.
 #include "simc/physics/kaon/KaonModel.h"
 
 #include "simc/core/DataPath.h"
@@ -34,17 +35,17 @@ void KaonModel::init(const StageContext& ctx) {
     cfg_.ctau = s.params.ctau;
     cfg_.spec_p_P = s.spec.p.P;
     cfg_.Mh2 = s.Mh2;
-    const bool corr = !s.fortran_compat;
-    cfg_.survival_p_kaon = corr;        // D-043 F5
-    cfg_.survival_path_fixed = corr;    // D-043 F6
-    cfg_.saghai.fint_value = corr;      // D-043 F1
-    cfg_.saghai.proton_grid_fixed = corr;   // D-043 F3
+    const CompatPolicy& corr = s.corrections;
+    cfg_.survival_p_kaon = corr.kaon_survival_p;             // D-043 F5
+    cfg_.survival_path_fixed = corr.kaon_survival_zaero;     // D-043 F6
+    cfg_.saghai.fint_value = corr.kaon_fint_value;           // D-043 F1
+    cfg_.saghai.proton_grid_fixed = corr.kaon_proton_s_grid; // D-043 F3
     if (!(cfg_.Mtar_struck > 0))
         throw std::invalid_argument("kaon: targ%Mtar_struck is not set (the \"kaon\" cross section needs a kaon set-up, "
                                     "doing_kaon)");
     std::string err;
     std::vector<std::string> msgs;
-    if (!tab_.load(data_dir_, corr, &msgs, &err))   // D-043 F2 (saghai_sigma0.dat records) in corrected mode
+    if (!tab_.load(data_dir_, corr.kaon_sigma0_records, &msgs, &err))   // D-043 F2 (saghai_sigma0.dat records)
         throw std::invalid_argument("kaon: cannot read the kaon model tables (dbase.f:624-679): " + err +
                                     " (JSON key \"data_dir\" of the physics model)");
     if (verbose_)

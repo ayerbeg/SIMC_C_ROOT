@@ -57,7 +57,8 @@ that read tables take a `data_dir` key and default to `simc::DataDir("<sub>")`, 
 file is a start-up error). Templates: src/physics/proton/ProtonModels.cpp, src/physics/pion/PionModel.cpp.
 
 Put the numerical part in a kernel function (`double peeX(const Event&, MainEvent&, const XConfig&)`) with a config
-struct for the run constants (and `fortran_compat` if the model has a compat behaviour), and test it on fixed inputs. A
+struct for the run constants (and one named bool per correction if the model corrects a Fortran bug, copied in `init()`
+from `RunSetup::corrections`, chapter 3 §3.7), and test it on fixed inputs. A
 model ported from the Fortran also needs a reference table (see the
 [translation report](../../../translation/markdown/02_validation.md#27-adding-a-new-fortran-reference-end-to-end)).
 

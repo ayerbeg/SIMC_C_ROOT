@@ -29,7 +29,7 @@ void SosSpectrometer::configure(const Json& config, const SimcParameters& params
 }
 
 void SosSpectrometer::init(const StageContext& ctx) {
-    k_->setFortranCompat(ctx.setup.fortran_compat);   // D-031 run option
+    k_->setCorrections(ctx.setup.corrections);   // D-031 run option
     // task MSC.1: the material model of the hut/collimator scattering ("materials": {"model"}; default: the kernel's
     // own SimcMaterial)
     if (auto m = material::MakeSpectrometerMaterialModel(ctx.setup)) k_->setMaterialModel(std::move(m));

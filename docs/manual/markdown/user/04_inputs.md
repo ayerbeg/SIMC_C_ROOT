@@ -195,11 +195,82 @@ log lists every value that was set (` SIMC++: detectors...`).
 
 **`corrections`** (default mode only; `--fortran-compat` always keeps the Fortran)
 
+Every bug of the Fortran SIMC that the default mode corrects has a key in this section. Each key is `true` by default.
+`false` restores the Fortran behaviour of that one point and leaves the other corrections on, for studies of the
+effect of one correction. `--fortran-compat` turns every correction off and ignores the section. An unknown key, or a
+value that is not `true` or `false`, is an input error (exit 2). The run log lists every key set to `false`
+(` SIMC++: corrections.<key> = false`). The three keys that change the most common runs come first:
+
 | key | default | `false` gives | meaning |
 |---|---|---|---|
 | `ytar_truth_sign_from_arm` | `true` | the Fortran | the true y_tar columns (`hsytari`, `ssytari`) take their sign (+z sinθ beam right, −z sinθ beam left) from the side of the arm that fills them; the Fortran ties the sign to the column (results_write.f). The values are the same for every pair with one arm on each side of the beam (all real configurations); they differ only when both arms are on the same side. |
 | `hms_cherenkov_gas` | `true` | the Fortran | HMS Cherenkov: the 35 cm of gas between the mirror and the exit window are scattered (musc_ext with the Cherenkov gas radiation length) and the exit foil once. The Fortran (mc_hms_hut.f:523-529) skips the gas and scatters the exit foil twice. After the drift chambers: only the S2 hodoscope / calorimeter acceptance edges change. |
 | `pass_cuts_hadron_delta` | `true` | the Fortran | the `.hist` wtcontr window (pass_cuts): the upper cut of the hadron-arm delta uses the hadron-arm limit `SPedge%p%delta%max`; the Fortran (simc.f:237) uses the electron-arm limit `SPedge%e%delta%max`. Only the `.hist` wtcontr and the resolutions of the `.hist` change; the events, the tree and the other outputs do not. |
+
+The other keys. Each one is `true` by default, and `false` gives the Fortran behaviour of that point. The appendix
+[Changes relative to Fortran SIMC](CHANGES_FROM_FORTRAN.md) and the guide
+[Differences between SIMC++ and the Fortran SIMC](../../../translation/markdown/user_differences.md) describe the effect
+of each correction on the outputs.
+
+| key | what the default mode does |
+|---|---|
+| `rotate_exact_raddeg` | the aperture rotations of the HMS dipole and the SHMS use the exact π/180; the Fortran uses 0.017453292 |
+| `coll_slit_count_once` | the HMS and SHMS collimator slit stops are counted once per particle, not once per step |
+| `coll_ranged_out_stops` | a particle that loses all its energy in a collimator stops there |
+| `decay_drift_parent_slopes` | after a decay in flight, the rest of the drift ends at the right plane |
+| `decay_pi_k_only` | only pions and kaons decay in flight; `doing_decay` with another hadron is refused at start-up (the Fortran stops without output at the first decay) |
+| `hrs_transp_lengths` | the HRS transport uses the element lengths written in the Fortran source; the Fortran passes unreadable values |
+| `hrs_vdc_rotation` | the HRS drift-chamber acceptance is tested in the 45° rotated frame; the Fortran does not rotate |
+| `pizero_photons_massless` | the two π0 photons go through the calorimeter as massless, stable particles |
+| `calo_electron_no_decay` | a calorimeter electron arm never decays |
+| `pizero_pathlen_per_photon` | each π0 photon starts its path length at 0 |
+| `field_opposite_side_abs` | target field: the "arm on the opposite side" test compares the azimuth difference with 180° correctly |
+| `field_p_arm_sign` | target field: the hadron-arm angle has the same sign convention as the electron arm |
+| `extreme_trip_hadron_angle` | the largest target energy loss of the hadron (pudding can, cryo17 target) uses the hadron angle |
+| `spectrometer_angles_clamp` | a rounding-negative square-root argument gives yptar = 0, not NaN |
+| `pmper_current_pm` | the perpendicular missing momentum `PmPer` uses this event's missing momentum, not the previous try's |
+| `heavy_mrec_guard` | A(e,e'p): a try without a physical recoil system fails, instead of giving NaN |
+| `benhar_sf_bin_density` | the Benhar spectral function is divided by the volume of its own table bin |
+| `sf_lookup_last_interval` | the spectral-function lookup keeps no value between calls; the last table node belongs to the last interval |
+| `deforest_cos_phi_warning` | the deForest `cos_phi` warning can print |
+| `pion_sigcm2_reset` | the tree column `sigcm2` is 0 for W ≥ 2 GeV, not the value of an earlier event |
+| `central_sigcc_kinematics` | the `.hist` CENTRAL.sigcc of pion, kaon and Delta runs is the cross section at the central kinematics |
+| `pizero_neutron_on_hydrogen_refused` | π0 production from a neutron on a hydrogen target is refused at start-up |
+| `kaon_fint_value` | the Saghai kaon tables are interpolated with the interpolation value; the Fortran reads 0 |
+| `kaon_sigma0_records` | the Saghai Σ0 table is read record by record as the file is written |
+| `kaon_proton_s_grid` | the 9th and 10th s nodes of the Saghai proton table are 5.1 and 5.4 GeV² |
+| `kaon_survival_p` | the kaon survival probability uses the kaon momentum, not the central momentum |
+| `kaon_survival_zaero` | the kaon survival path is 0 for the SHMS and uses the square root of the slopes |
+| `delta_da_flags` | D and A Delta runs run (the Fortran stops at start-up) and read their momentum distribution |
+| `delta_tail1_limits` | Delta runs radiate the incident electron with the pion limits |
+| `delta_sigblok_double_args` | the Delta cross section gets its arguments in double precision |
+| `delta_warning_text` | the Delta warning prints as one sentence |
+| `sidis_sum_sq_guard` | SIDIS: the cross section is 0 when every parton distribution is 0, not NaN |
+| `sidis_negative_xbj_zero` | SIDIS: an event with x_Bj ≤ 0 gets weight 0; the Fortran stops the run |
+| `sidis_pizero_ff` | SIDIS π0: the fragmentation functions are the average of π+ and π− |
+| `sidis_survival_p` | SIDIS: the survival probability uses the hadron momentum, not the central momentum |
+| `sidis_survival_zaero` | SIDIS: the survival path is 0 for the SHMS and uses the square root of the slopes |
+| `rho_stale_angle` | rho: a try does not reuse the hadron angle of the previous try |
+| `rho_decay_on_success` | rho: the ρ decays only after a successful try |
+| `rho_mh2_final` | rho: the final hadron mass squared is a mass squared |
+| `rho_efer_from_common` | rho: the cross section does not overwrite the Fermi energy of the event |
+| `rho_yptar_sign` | rho: the decay pion's yptar has the right sign for a beam-left arm |
+| `rho_p_arm_report_from_orig` | rho: the hadron-arm histograms, resolutions and limits use the decay pion, not the ρ |
+| `rho_nan_guard` | rho: a NaN cross section becomes 0 |
+| `rho_acos_clamp` | rho: a rounding error in the decay angle gives no NaN pion |
+| `spect_mode_warning` | a warning for a `spect_mode` other than 0, 1, −1 and −2 |
+| `geni_coll_stops_line` | the `.geni` file has the line "Collimator stops (pi/mu)" |
+| `geni_sos_slit_order` | the `.geni` SOS slit line prints the horizontal stops first, as its label says |
+| `geni_hrs_blocks` | the `.geni` HRS blocks print the slit stops in label order, a "Successes" line and a blank line |
+| `geni_shms_q3_mid` | the `.geni` SHMS Q3 line prints the Q3 mid counter |
+| `geni_shms_dc_label` | the `.geni` SHMS drift-chamber line has the label "DC1, DC2" |
+| `hist_offsets_mrad` | the `.hist` file prints the xptar and yptar offsets in mrad, as labelled |
+| `hist_integer_flags` | the `.hist` file prints `deForest_flag`, `use_first_cer` and `use_expon` as integers |
+| `hist_delta_title` | the Delta reaction title is written to the `.hist` file |
+| `hist_which_pion_11` | the `.hist` final-state line is also written for `which_pion` = 11 |
+| `hist_sidis_pizero_title` | the `.hist` title of a π0 SIDIS run is (e,e'pi0)X |
+| `hist_sidis_kaon_a3` | kaon SIDIS on A ≥ 3 writes its `.hist` title; the Fortran stops when it writes the report |
+| `hist_rho_title` | D and A rho runs have their reaction title in the `.hist` file |
 
 ## 4.3 The `pipeline` section: choosing plug-ins
 
@@ -463,7 +534,7 @@ These have no `.inp` counterpart:
 | plug-ins, random-number generator | `pipeline` | `--pipeline FILE` | from the flags ([4.3](#43-the-pipeline-section-choosing-plug-ins)) |
 | material model (multiple scattering, energy loss) | `materials.model` | `--settings FILE` (a JSON file with the sections) | `"simc"` ([4.2.4](#424-materials-detectors-corrections)) |
 | Cherenkov gases, SHMS NGC slot, per-layer thickness/X0 | `detectors` | `--settings FILE` | the Fortran values ([4.2.4](#424-materials-detectors-corrections)) |
-| MSC.1 default-mode corrections (y_tar truth sign, HMS Cherenkov gas) | `corrections` | `--settings FILE` | on (default mode); off with `--fortran-compat` |
+| the default-mode corrections of the Fortran bugs (one key each) | `corrections` | `--settings FILE` | on (default mode); off with `--fortran-compat` |
 | event-loop threads | `pipeline.threads` | `--threads N` | 1 |
 | data directory | — | `--data-dir DIR`, env `SIMC_DATA_DIR` | [2.5](02_installation.md#25-where-the-data-files-are-found) |
 | directory of `extra_dbase_file` | — | `--infiles-dir DIR` | the main file's directory |

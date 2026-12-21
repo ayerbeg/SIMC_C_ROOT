@@ -20,10 +20,11 @@
   \node[ch, anchor=north west, fill=simcpale] (c0) at (0,0) {\texttt{simc++ -{}-fortran-compat}\\or JSON
     \texttt{"run": \{"fortran\_compat": true\}}};
   \node[ch, below=of c0] (c1) {\texttt{driver::RunOptions::fortran\_compat}};
-  \node[ch, below=of c1] (c2) {\texttt{SetupOptions} $\to$ \texttt{RunSetup::fortran\_compat}\\(set-up corrections)};
-  \node[ch, below=of c2] (c3) {every stage reads \texttt{StageContext::setup} in \texttt{init()}};
+  \node[ch, below=of c1] (c2) {\texttt{SetupOptions} $\to$ \texttt{RunSetup::corrections}\\(\texttt{CompatPolicy}: one
+    bool per correction, all off in compat)};
+  \node[ch, below=of c2] (c3) {every stage reads \texttt{StageContext::setup.corrections} in \texttt{init()}};
   \node[ch, below=of c3] (c4) {kernels get it explicitly: arguments, argument structs, setters
-    (\texttt{CosyEngine::setFortranCompat}, \ldots)};
+    (\texttt{CosyEngine::setCorrections}, \ldots)};
   \foreach \a/\b in {c0/c1, c1/c2, c2/c3, c3/c4} \draw[simc/flow] (\a) -- (\b);
   \node[simc/note, below=2mm of c4, text width=46mm] {recorded in the summary JSON (\texttt{run.fortran\_compat});
     refuses \texttt{-{}-threads N > 1}};
