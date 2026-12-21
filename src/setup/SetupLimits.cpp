@@ -19,31 +19,38 @@ namespace setup_detail {
 
 namespace K = constants;
 
-bool BuildLimits(RunSetup& s, const SimcParameters& p, ITargetLossProvider* losses, double benharEmMax) {
-    auto msg = [&](const std::string& m) { s.messages.push_back(m); };
-    const ReactionFlags& f = s.flags;
-    RunSwitches& sw = s.sw;
-    TargetInfo& t = s.targ;
-    GenLimits& gen = s.gen;
-    // =========================================================================================
-    // init.f:limits_init (l.91-575), called at dbase.f:685
-    // =========================================================================================
+namespace {
+struct SlopParam { double d, t, p; };
+
+// Fortran: init.f:limits_init (l.151-199): MC slop of one arm (simulate.inc:17-36). The Fortran also lists the retired
+// code 6 with the SHMS, init.f:176/199; rejected at input.
+bool slopFor(int arm_code, SlopParam& sp) {
+    const std::optional<SpectrometerId> id = SpectrometerFromCode(arm_code);
+    if (!id) return false;
+    switch (*id) {
+        case SpectrometerId::HMS: sp = {0.5, 0.005, 0.005}; return true;
+        case SpectrometerId::SOS: sp = {1.0, 0.008, 0.008}; return true;
+        case SpectrometerId::HRSR: sp = {0.5, 0.005, 0.005}; return true;
+        case SpectrometerId::HRSL: sp = {0.5, 0.005, 0.005}; return true;
+        case SpectrometerId::SHMS: sp = {0.5, 0.005, 0.005}; return true;
+        default: return false;   // calorimeters: slop stays 0
+    }
+}
+
+// Fortran: init.f:limits_init (l.201-212): add the slop of one arm to its SPedges
+void widenEdges(ArmCuts& c, const Slops::Arm& a) {
+    c.delta.min = c.delta.min - a.delta.used;
+    c.delta.max = c.delta.max + a.delta.used;
+    c.yptar.min = c.yptar.min - a.yptar.used;
+    c.yptar.max = c.yptar.max + a.yptar.used;
+    c.xptar.min = c.xptar.min - a.xptar.used;
+    c.xptar.max = c.xptar.max + a.xptar.used;
+}
+
+// Fortran: init.f:limits_init (l.151-212): the MC slops of both arms and the widened SPedges
+void mcSlops(RunSetup& s, const SimcParameters& p) {
     Slops& slop = s.slop;
-    struct SlopParam { double d, t, p; };
-    // simulate.inc:17-36
-    // init.f:151-196 (the Fortran also lists the retired code 6 with the SHMS, init.f:176/199; rejected at input).
-    auto slopFor = [](int arm_code, SlopParam& sp) {
-        const std::optional<SpectrometerId> id = SpectrometerFromCode(arm_code);
-        if (!id) return false;
-        switch (*id) {
-            case SpectrometerId::HMS: sp = {0.5, 0.005, 0.005}; return true;
-            case SpectrometerId::SOS: sp = {1.0, 0.008, 0.008}; return true;
-            case SpectrometerId::HRSR: sp = {0.5, 0.005, 0.005}; return true;
-            case SpectrometerId::HRSL: sp = {0.5, 0.005, 0.005}; return true;
-            case SpectrometerId::SHMS: sp = {0.5, 0.005, 0.005}; return true;
-            default: return false;   // calorimeters: slop stays 0
-        }
-    };
+    const RunSwitches& sw = s.sw;
     SlopParam sp;
     if (sw.using_E_arm_montecarlo && slopFor(p.electron_arm, sp)) {   // init.f:151-173
         slop.MC.e.delta.used = sp.d;
@@ -55,21 +62,14 @@ bool BuildLimits(RunSetup& s, const SimcParameters& p, ITargetLossProvider* loss
         slop.MC.p.yptar.used = sp.t;
         slop.MC.p.xptar.used = sp.p;
     }
+    widenEdges(s.SPedge.e, slop.MC.e);
+    widenEdges(s.SPedge.p, slop.MC.p);
+}
 
-    // init.f:201-212 add slop to SPedges
-    auto widen = [](ArmCuts& c, const Slops::Arm& a) {
-        c.delta.min = c.delta.min - a.delta.used;
-        c.delta.max = c.delta.max + a.delta.used;
-        c.yptar.min = c.yptar.min - a.yptar.used;
-        c.yptar.max = c.yptar.max + a.yptar.used;
-        c.xptar.min = c.xptar.min - a.xptar.used;
-        c.xptar.max = c.xptar.max + a.xptar.used;
-    };
-    widen(s.SPedge.e, slop.MC.e);
-    widen(s.SPedge.p, slop.MC.p);
-
-    // init.f:216-225 TRUE edges
+// Fortran: init.f:limits_init (l.216-225): TRUE energy edges; returns the hadron momentum edges pp
+Cut trueEdges(RunSetup& s, const SimcParameters& p) {
     EdgeTrue& edge = s.edge;
+    const TargetInfo& t = s.targ;
     const double dE = p.dE_edge_test;
     const SpecArm& se = s.spec.e;
     const SpecArm& spp = s.spec.p;
@@ -81,8 +81,15 @@ bool BuildLimits(RunSetup& s, const SimcParameters& p, ITargetLossProvider* loss
     pp.min = std::max(0.001e0, pp.min);
     edge.p.E.min = std::sqrt(pp.min * pp.min + s.Mh2);
     edge.p.E.max = std::sqrt(pp.max * pp.max + s.Mh2);
+    return pp;
+}
 
-    // init.f:228-246 extreme theta/z for extreme_trip_thru_target
+// Fortran: init.f:limits_init (l.228-258): extreme theta/z, extreme_trip_thru_target (through the target model), then
+// Eloss off without using_Eloss and musc_max off without mc_smear
+void targetExtremes(RunSetup& s, const SimcParameters& p, ITargetLossProvider* losses, const Cut& pp) {
+    const SpecArm& se = s.spec.e;
+    const SpecArm& spp = s.spec.p;
+    TargetInfo& t = s.targ;
     ExtremeTripArgs xa;
     xa.electron_arm = p.electron_arm;
     xa.hadron_arm = p.hadron_arm;
@@ -102,21 +109,26 @@ bool BuildLimits(RunSetup& s, const SimcParameters& p, ITargetLossProvider* loss
     }
     xa.z.min = -0.5 * t.length;
     xa.z.max = 0.5 * t.length;
-    xa.pe = edge.e.E;
+    xa.pe = s.edge.e.E;
     xa.pp = pp;
     xa.m = s.Mh;
     losses->extremeLosses(xa, t);   // init.f:245
     s.target_losses_from_provider = true;
-    if (!sw.using_Eloss) {   // init.f:247-252
+    if (!s.sw.using_Eloss) {   // init.f:247-252
         for (auto& e : t.Eloss) {
             e.min = 0.0;
             e.max = 0.0;
         }
     }
-    if (!sw.mc_smear) t.musc_max = {0., 0., 0.};   // init.f:254-258
+    if (!s.sw.mc_smear) t.musc_max = {0., 0., 0.};   // init.f:254-258
+}
 
-    // init.f:260-271: the vertex-side edges = the spectrometer edges widened by the energy loss and the multiple
-    // scattering in the target (index 0 = beam, 1 = electron arm, 2 = hadron arm: Fortran targ%Eloss(1..3))
+// Fortran: init.f:limits_init (l.260-283): the vertex-side edges = the spectrometer edges widened by the energy loss and
+// the multiple scattering in the target (index 0 = beam, 1 = electron arm, 2 = hadron arm: Fortran targ%Eloss(1..3)),
+// and the measured beam energy used in recon
+void vertexSideEdges(RunSetup& s) {
+    EdgeTrue& edge = s.edge;
+    const TargetInfo& t = s.targ;
     edge.e.E.min = edge.e.E.min + t.Eloss[1].min;
     edge.e.E.max = edge.e.E.max + t.Eloss[1].max;
     edge.p.E.min = edge.p.E.min + t.Eloss[2].min;
@@ -129,11 +141,24 @@ bool BuildLimits(RunSetup& s, const SimcParameters& p, ITargetLossProvider* loss
     edge.p.yptar.max = s.SPedge.p.yptar.max + t.musc_max[2];
     edge.p.xptar.min = s.SPedge.p.xptar.min - t.musc_max[2];
     edge.p.xptar.max = s.SPedge.p.xptar.max + t.musc_max[2];
-
     // init.f:283 measured beam energy used in recon
     s.Ebeam_vertex_ave = s.Ebeam + t.Coulomb.ave - t.Eloss[0].ave;
+}
 
-    // init.f:287-298 slops in energies and momenta
+// Extreme beam energies at the vertex (init.f:287-288).
+struct BeamRange {
+    double Ebeam_max, Ebeam_min;
+};
+
+// Fortran: init.f:limits_init (l.287-305): slops in energies and momenta and, for doing_heavy, the 'reconstructed' Em
+// cuts
+BeamRange energySlops(RunSetup& s, const SimcParameters& p) {
+    EdgeTrue& edge = s.edge;
+    Slops& slop = s.slop;
+    const TargetInfo& t = s.targ;
+    const SpecArm& se = s.spec.e;
+    const SpecArm& spp = s.spec.p;
+    const double dE = p.dE_edge_test;
     const double Ebeam_max = s.Ebeam + s.dEbeam / 2. - t.Eloss[0].min + t.Coulomb.max;
     const double Ebeam_min = s.Ebeam - s.dEbeam / 2. - t.Eloss[0].max + t.Coulomb.min;
     const double slop_Coulomb = t.Coulomb.max - t.Coulomb.ave;
@@ -147,14 +172,19 @@ bool BuildLimits(RunSetup& s, const SimcParameters& p, ITargetLossProvider* loss
     slop_Ee = slop_Ee + (t.Eloss[1].max - t.Eloss[1].min);
     slop_Ep = slop_Ep + (t.Eloss[2].max - t.Eloss[2].min);
 
-    if (f.doing_heavy) {   // init.f:300-305 'reconstructed' Em cuts
+    if (s.flags.doing_heavy) {   // init.f:300-305 'reconstructed' Em cuts
         slop.total.Em.used = slop_Ebeam + slop_Ee + slop_Ep + dE;
         edge.Em.min = s.cuts.Em.min - slop.total.Em.used;
         edge.Em.max = s.cuts.Em.max + slop.total.Em.used;
         edge.Em.min = std::max(0.e0, edge.Em.min);
     }
+    return {Ebeam_max, Ebeam_min};
+}
 
-    // init.f:325-371 VERTEXedge Em/Pm
+// Fortran: init.f:limits_init (l.325-371): VERTEXedge Em/Pm
+void vertexEmPm(RunSetup& s, const SimcParameters& p, double benharEmMax) {
+    const ReactionFlags& f = s.flags;
+    const TargetInfo& t = s.targ;
     EdgeTrue& V = s.VERTEXedge;
     const TheoryData& th = s.theory;
     auto pdistMax = [&]() { return s.pdist.pval.empty() ? 0.0 : s.pdist.pval.back(); };   // pval(nump)
@@ -203,9 +233,16 @@ bool BuildLimits(RunSetup& s, const SimcParameters& p, ITargetLossProvider* loss
         V.Pm.min = 0.0;
         V.Pm.max = 0.0;
     }
-    msg("E_bind = " + std::to_string(V.Em.min) + " MeV in limits_init (QF only)");
+    s.messages.push_back("E_bind = " + std::to_string(V.Em.min) + " MeV in limits_init (QF only)");
+}
 
-    // init.f:379-392 recoiling (A-1) system
+// Fortran: init.f:limits_init (l.379-406): recoiling (A-1) system and the kinetic energy of the recoiling struck system
+// (none for (e,e'p) and SIDIS)
+void recoilLimits(RunSetup& s, double Ebeam_max) {
+    const ReactionFlags& f = s.flags;
+    const TargetInfo& t = s.targ;
+    const EdgeTrue& edge = s.edge;
+    EdgeTrue& V = s.VERTEXedge;
     // upstream init.f:374 (4df7351) adds doing_nuc_elast
     if (f.doing_hyd_elast || f.doing_nuc_elast || f.doing_hydpi || f.doing_hydkaon || f.doing_hyddelta ||
         f.doing_hydrho || f.doing_semi) {
@@ -229,8 +266,15 @@ bool BuildLimits(RunSetup& s, const SimcParameters& p, ITargetLossProvider* loss
         V.Trec_struck.max = Ebeam_max + t.Mtar_struck - t.Mrec_struck - edge.e.E.min - edge.p.E.min - V.Em.min -
                             V.Trec.min;
     }
+}
 
-    // init.f:415-432 radiation limits
+// Fortran: init.f:limits_init (l.415-432): radiation limits
+void radiationLimits(RunSetup& s, const SimcParameters& p, double Ebeam_max) {
+    const ReactionFlags& f = s.flags;
+    const RunSwitches& sw = s.sw;
+    const TargetInfo& t = s.targ;
+    const EdgeTrue& edge = s.edge;
+    EdgeTrue& V = s.VERTEXedge;
     RadSetup& rad = s.rad;
     rad.Egamma_tot_max = Ebeam_max + t.Mtar_struck - t.Mrec_struck - edge.e.E.min - edge.p.E.min - V.Em.min -
                          V.Trec.min - V.Trec_struck.min;
@@ -247,8 +291,19 @@ bool BuildLimits(RunSetup& s, const SimcParameters& p, ITargetLossProvider* loss
         V.Em.min = std::max(V.Em.min, edge.Em.min - rad.Egamma_tot_max);
         V.Em.max = std::min(V.Em.max, edge.Em.max);
     }
+}
 
-    // init.f:441-475 generated summed energies
+// Fortran: init.f:limits_init (l.441-475): generated summed energies
+void sumEgenLimits(RunSetup& s, const SimcParameters& p, const BeamRange& beam) {
+    const ReactionFlags& f = s.flags;
+    const TargetInfo& t = s.targ;
+    const EdgeTrue& edge = s.edge;
+    const EdgeTrue& V = s.VERTEXedge;
+    const RadSetup& rad = s.rad;
+    GenLimits& gen = s.gen;
+    const double Ebeam_max = beam.Ebeam_max;
+    const double Ebeam_min = beam.Ebeam_min;
+    const double dE = p.dE_edge_test;
     if (f.doing_hyd_elast || f.doing_nuc_elast) {   // upstream init.f:438
         gen.sumEgen.min = 0.0;
         gen.sumEgen.max = 0.0;
@@ -271,8 +326,15 @@ bool BuildLimits(RunSetup& s, const SimcParameters& p, ITargetLossProvider* loss
     gen.sumEgen.min = gen.sumEgen.min - dE;
     gen.sumEgen.max = gen.sumEgen.max + dE;
     gen.sumEgen.min = std::max(0.e0, gen.sumEgen.min);
+}
 
-    // init.f:480-498 E arm generation limits
+// Fortran: init.f:limits_init (l.480-498): E arm generation limits
+void electronArmGenLimits(RunSetup& s) {
+    const ReactionFlags& f = s.flags;
+    const EdgeTrue& edge = s.edge;
+    const RadSetup& rad = s.rad;
+    const SpecArm& se = s.spec.e;
+    GenLimits& gen = s.gen;
     if (f.doing_hyd_elast || f.doing_nuc_elast) {   // upstream init.f:474
         gen.e.E.min = edge.e.E.min;
         gen.e.E.max = edge.e.E.max + rad.Egamma2_max;
@@ -291,8 +353,15 @@ bool BuildLimits(RunSetup& s, const SimcParameters& p, ITargetLossProvider* loss
     gen.e.yptar.max = edge.e.yptar.max;
     gen.e.xptar.min = edge.e.xptar.min;
     gen.e.xptar.max = edge.e.xptar.max;
+}
 
-    // init.f:503-517 P arm generation limits
+// Fortran: init.f:limits_init (l.503-517): P arm generation limits
+void hadronArmGenLimits(RunSetup& s) {
+    const ReactionFlags& f = s.flags;
+    const EdgeTrue& edge = s.edge;
+    const RadSetup& rad = s.rad;
+    const SpecArm& spp = s.spec.p;
+    GenLimits& gen = s.gen;
     // upstream init.f:500 adds doing_nuc_elast
     if (f.doing_hyd_elast || f.doing_nuc_elast || s.flags.doing_deuterium || f.doing_pion || f.doing_kaon ||
         f.doing_rho || f.doing_delta) {
@@ -310,8 +379,12 @@ bool BuildLimits(RunSetup& s, const SimcParameters& p, ITargetLossProvider* loss
     gen.p.yptar.max = edge.p.yptar.max;
     gen.p.xptar.min = edge.p.xptar.min;
     gen.p.xptar.max = edge.p.xptar.max;
+}
 
-    // init.f:520-535 axis specs for the diagnostic histograms (H%gen = H%geni = H%RECON)
+// Fortran: init.f:limits_init (l.520-535): axis specs for the diagnostic histograms (H%gen = H%geni = H%RECON)
+void diagnosticHistAxes(RunSetup& s) {
+    const GenLimits& gen = s.gen;
+    const EdgeTrue& V = s.VERTEXedge;
     constexpr double nHbins = 50;   // histograms.inc
     DiagHistAxes& H = s.hist;
     H.e.delta.min = gen.e.delta.min;
@@ -330,6 +403,23 @@ bool BuildLimits(RunSetup& s, const SimcParameters& p, ITargetLossProvider* loss
     H.Em.bin = (std::max(100.e0, V.Em.max) - V.Em.min) / nHbins;
     H.Pm.min = V.Pm.min;
     H.Pm.bin = (std::max(100.e0, V.Pm.max) - V.Pm.min) / nHbins;
+}
+}  // namespace
+
+// Fortran: init.f:limits_init (l.91-575), called at dbase.f:685
+bool BuildLimits(RunSetup& s, const SimcParameters& p, ITargetLossProvider* losses, double benharEmMax) {
+    mcSlops(s, p);
+    const Cut pp = trueEdges(s, p);
+    targetExtremes(s, p, losses, pp);
+    vertexSideEdges(s);
+    const BeamRange beam = energySlops(s, p);
+    vertexEmPm(s, p, benharEmMax);
+    recoilLimits(s, beam.Ebeam_max);
+    radiationLimits(s, p, beam.Ebeam_max);
+    sumEgenLimits(s, p, beam);
+    electronArmGenLimits(s);
+    hadronArmGenLimits(s);
+    diagnosticHistAxes(s);
     return true;
 }
 
