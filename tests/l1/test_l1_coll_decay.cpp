@@ -95,7 +95,7 @@ public:
     CallOut call(const CallIn& in, IRandom& rng) {
         CallOut o;
         if (hms_) {
-            hms::McHmsArgs a;
+            hms::McHmsInput a;
             a.p_spec = in.p_spec;
             a.th_spec = in.th_spec;
             a.dpp = in.dpp;
@@ -113,35 +113,35 @@ public:
             a.ctau = in.ctau;
             a.decdist = in.decdist;
             a.Mh2_final = in.Mh2_final;
-            a.resmult = in.resmult;
             a.pathlen = in.pathlen;
-            a.x_fp = a.dx_fp = a.y_fp = a.dy_fp = kUnset;
             const hms::HmsCounters before = h_->counters();
-            const hms::McHmsDetail det = h_->mcHms(a, rng);
+            const hms::McHmsResult det = h_->mcHms(a, rng);
             const hms::HmsCounters& after = h_->counters();
             o.dcnt.assign(hms::kNumCounters + 1, 0);
             for (int k = 1; k <= hms::kNumCounters; ++k) o.dcnt[k] = after[k] - before[k];
-            o.ok = a.ok_spec;
-            o.stop_code = det.stop_code;
+            o.ok = det.ok_spec;
+            o.stop_code = spectrometers::slot(det.stop);
             o.stop_id = -1;
             o.reached_hut = det.reached_hut;
-            o.x_fp = a.x_fp;
-            o.dx_fp = a.dx_fp;
-            o.y_fp = a.y_fp;
-            o.dy_fp = a.dy_fp;
-            o.dpp = a.dpp;
-            o.dxdz = a.dxdz;
-            o.dydz = a.dydz;
-            o.y = a.y;
-            o.pathlen = a.pathlen;
-            o.m2 = a.m2;
-            o.resmult = a.resmult;
+            // the harness presets x_fp..dy_fp to kUnset and resmult to resmult_in; mc_hms writes them only after both
+            // chambers (fit_done) and in the hut (reached_hut)
+            o.x_fp = det.fit_done ? det.x_fp : kUnset;
+            o.dx_fp = det.fit_done ? det.dx_fp : kUnset;
+            o.y_fp = det.fit_done ? det.y_fp : kUnset;
+            o.dy_fp = det.fit_done ? det.dy_fp : kUnset;
+            o.dpp = det.dpp;
+            o.dxdz = det.dxdz;
+            o.dydz = det.dydz;
+            o.y = det.y;
+            o.pathlen = det.pathlen;
+            o.m2 = det.m2;
+            o.resmult = det.reached_hut ? det.resmult : in.resmult;
             o.t = h_->track();
-            o.decdist = a.decdist;
-            o.Mh2_final = a.Mh2_final;
+            o.decdist = det.decdist;
+            o.Mh2_final = det.Mh2_final;
             o.save_coll = h_->saveCollSuccess();
         } else {
-            shms::McShmsArgs a;
+            shms::McShmsInput a;
             a.spectr = in.spectr;
             a.p_spec = in.p_spec;
             a.th_spec = in.th_spec;
@@ -160,33 +160,33 @@ public:
             a.ctau = in.ctau;
             a.decdist = in.decdist;
             a.Mh2_final = in.Mh2_final;
-            a.resmult = in.resmult;
             a.pathlen = in.pathlen;
-            a.x_fp = a.dx_fp = a.y_fp = a.dy_fp = kUnset;
             const shms::ShmsCounters before = s_->counters();
-            const shms::McShmsDetail det = s_->mcShms(a, rng);
+            const shms::McShmsResult det = s_->mcShms(a, rng);
             const shms::ShmsCounters& after = s_->counters();
             o.dcnt.assign(shms::kNumSlots + 1, 0);
             for (int k = 1; k <= shms::kNumSlots; ++k)
-                o.dcnt[k] = (k == shms::kStopIdSlot) ? after[k] : after[k] - before[k];
-            o.ok = a.ok_spec;
-            o.stop_code = det.stop_code;
+                o.dcnt[k] = (k == spectrometers::slot(shms::StopCode::StopIdSlot)) ? after[k] : after[k] - before[k];
+            o.ok = det.ok_spec;
+            o.stop_code = spectrometers::slot(det.stop);
             o.stop_id = det.stop_id;
             o.reached_hut = det.reached_hut;
-            o.x_fp = a.x_fp;
-            o.dx_fp = a.dx_fp;
-            o.y_fp = a.y_fp;
-            o.dy_fp = a.dy_fp;
-            o.dpp = a.dpp;
-            o.dxdz = a.dxdz;
-            o.dydz = a.dydz;
-            o.y = a.y;
-            o.pathlen = a.pathlen;
-            o.m2 = a.m2;
-            o.resmult = a.resmult;
+            // the harness presets x_fp..dy_fp to kUnset and resmult to resmult_in; mc_shms writes them only after both
+            // chambers (fit_done) and in the hut (reached_hut)
+            o.x_fp = det.fit_done ? det.x_fp : kUnset;
+            o.dx_fp = det.fit_done ? det.dx_fp : kUnset;
+            o.y_fp = det.fit_done ? det.y_fp : kUnset;
+            o.dy_fp = det.fit_done ? det.dy_fp : kUnset;
+            o.dpp = det.dpp;
+            o.dxdz = det.dxdz;
+            o.dydz = det.dydz;
+            o.y = det.y;
+            o.pathlen = det.pathlen;
+            o.m2 = det.m2;
+            o.resmult = det.reached_hut ? det.resmult : in.resmult;
             o.t = s_->track();
-            o.decdist = a.decdist;
-            o.Mh2_final = a.Mh2_final;
+            o.decdist = det.decdist;
+            o.Mh2_final = det.Mh2_final;
             o.save_coll = s_->saveCollSuccess();
         }
         return o;
@@ -419,7 +419,7 @@ int runMc(const std::string& dir, bool isHms) {
     const int ncnt = isHms ? 22 : 52;
     std::vector<std::string> dnames;
     for (int k = 1; k <= ncnt; ++k) {
-        if (!isHms && k == shms::kStopIdSlot) continue;
+        if (!isHms && k == int(shms::StopCode::StopIdSlot)) continue;
         dnames.push_back(std::string("d_") + (isHms ? kHmsNames[k] : kShmsNames[k]));
         add(dnames.back().c_str());
     }
@@ -501,7 +501,7 @@ int runMc(const std::string& dir, bool isHms) {
         fillDecay(o, tt, true);
         std::size_t j = 0;
         for (int k = 1; k <= ncnt; ++k) {
-            if (!isHms && k == shms::kStopIdSlot) continue;
+            if (!isHms && k == int(shms::StopCode::StopIdSlot)) continue;
             o[dnames[j++]] = static_cast<double>(x.dcnt[k]);
         }
         o["row"] = static_cast<double>(r.number());
@@ -896,11 +896,14 @@ int runReplay(const std::string& path, bool corrected) {
             const int n = static_cast<int>(k.size());
             for (int i = n; i >= 1; --i) {
                 const int slot = i;
-                if (isHms && (slot == hms::kTrials || slot == hms::kHut || slot == hms::kSlitHor ||
-                              slot == hms::kSlitVert || slot == hms::kSlitOct))
+                if (isHms && (slot == int(hms::StopCode::Trials) || slot == int(hms::StopCode::Hut)
+                    || slot == int(hms::StopCode::SlitHor) ||
+                              slot == int(hms::StopCode::SlitVert) || slot == int(hms::StopCode::SlitOct)))
                     continue;
-                if (!isHms && (slot == shms::kTrials || slot == shms::kHut || slot == shms::kStopIdSlot ||
-                               slot == shms::kSlitHor || slot == shms::kSlitVert || slot == shms::kSlitOct))
+                if (!isHms && (slot == int(shms::StopCode::Trials) || slot == int(shms::StopCode::Hut)
+                    || slot == int(shms::StopCode::StopIdSlot) ||
+                               slot == int(shms::StopCode::SlitHor) || slot == int(shms::StopCode::SlitVert)
+                                   || slot == int(shms::StopCode::SlitOct)))
                     continue;
                 if (k[static_cast<std::size_t>(i - 1)] > 0) return slot;
             }
@@ -921,9 +924,9 @@ int runReplay(const std::string& path, bool corrected) {
         }
         if (arm.ct().ranged_out) ++s.rangedOut;
         {
-            const int sl[3] = {isHms ? int(hms::kSlitHor) : int(shms::kSlitHor),
-                               isHms ? int(hms::kSlitVert) : int(shms::kSlitVert),
-                               isHms ? int(hms::kSlitOct) : int(shms::kSlitOct)};
+            const int sl[3] = {isHms ? int(hms::StopCode::SlitHor) : int(shms::StopCode::SlitHor),
+                               isHms ? int(hms::StopCode::SlitVert) : int(shms::StopCode::SlitVert),
+                               isHms ? int(hms::StopCode::SlitOct) : int(shms::StopCode::SlitOct)};
             for (int k = 0; k < 3; ++k) {
                 s.slitRef[k] += c.K[static_cast<std::size_t>(sl[k] - 1)];
                 s.slitCpp[k] += x.dcnt[static_cast<std::size_t>(sl[k])];

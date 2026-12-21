@@ -181,7 +181,9 @@ Per interface: header, call points, contract. Built-in plug-ins are listed in AR
   called by `BuildRunSetup`; they get everything through their arguments (the provider instance is never configured).
   Plug-in: `hallc_cryo` (material/HallCCryoTarget.h), which uses an `IMaterialModel`.
 * **`IMaterialModel`** (stages/IMaterialModel.h): `energyLoss(len, density, zeff, aeff, E, m, typeflag, rng)`,
-  `musc(...)`, `muscExt(...)`, the layer-aware `muscLayer(layer, ...)`/`muscExtLayer(layer, ...)` (they also pass the
+  `musc(m2, p, rad_len, MuscAngles, rng) → MuscAngles` (thin slab: the two angles before and after),
+  `muscExt(m2, p, rad_len, x_len, MuscExtRay, rng) → MuscExtRay` (thick slab: angles and positions before and after),
+  the layer-aware `muscLayer(layer, ...)`/`muscExtLayer(layer, ...)` (they also pass the
   `material::LayerSpec` of the layer: its material identity and Fortran origin), `targetMusc(p, beta, teff, ...)` and
   `extremeTargetMusc(...)` (target.f), `lastEnergyLossClamped()`, `setLog()`. **All multiple scattering goes through
   it** (task MSC.1): the target (`hallc_cryo` → `targetMusc`) and the spectrometer huts and collimators (each kernel
@@ -222,8 +224,34 @@ Per interface: header, call points, contract. Built-in plug-ins are listed in AR
   input track in the TRANSPORT frame at z = 0, central momentum and angle, mass², smearing and decay flags, recon
   arguments; output `ok`/`stop_reason`, focal plane, reconstructed target quantities, path length, optional
   `resolution_factor`, mass² after decay, decay distance), `stopCounters()` (name → count incl. `trials` and
-  `successes`; they go to the `.geni` and the summary), `reconstructLastTrack(fry, ...)` (re-reconstruction of the last
-  focal-plane track for the target field; default throws `NotPorted`). Called by `MonteCarlo::run`.
+  `successes`; they go to the `.geni` and the summary), `reconstructLastTrack(fry) → ReconTarget` (re-reconstruction of
+  the last focal-plane track for the target field: delta, dy/dz, dx/dz, y target; default throws `NotPorted`). Called
+  by `MonteCarlo::run`.
+* **Spectrometer kernels** (`<arm>/kernel/Mc<Arm>.h`): the Fortran-faithful single-arm routines behind the plug-ins
+  `hms`, `shms`, `sos`, `hrsr`/`hrsl` and `calo`. Their contract:
+  * `Mc<Arm>Result mc<Arm>(const Mc<Arm>Input& in, IRandom& rng)`. The input holds the in-arguments of the Fortran
+    routine and the start values of its in/out arguments (`pathlen`, `m2`, and the decay variables `decdist`,
+    `Mh2_final` of COMMON /simulate/). The kernel never writes it.
+  * The result holds everything the routine writes: `ok_spec`, the stop code `stop`, the flags `reached_hut` and
+    `fit_done`, the in/out arguments after the call (`dpp`, `y`, `dxdz`, `dydz`: the reconstructed values on success,
+    otherwise the input values, or the slopes forced through a sieve hole), the focal plane (`x_fp` ... `dy_fp`, valid
+    if `fit_done`), `resmult` (valid if `reached_hut`), `pathlen`, `m2`, `decdist`, `Mh2_final`. A field that the
+    Fortran would leave untouched keeps its default (0); the flags say which fields were written.
+  * The stop code is an `enum class StopCode` per arm whose values are the 1-based positions ("slots") of the
+    counters in the Fortran COMMON block (`StopCode::Success` = 0 for a ray that passed). The slot numbers are the
+    column order of the reference tables and of the `.geni` stop lines; they are never renumbered.
+  * The counters are one `spectrometers::StopCounterBlock<StopCode, N>` per kernel
+    (spectrometers/kernel/StopCounterBlock.h): `count(code)` for trials, hut and successes, `stop(code)` at an
+    aperture (count and return the code), `set(code, value)` for a slot that holds a value (the SHMS `stop_id`), read by
+    code or by slot number. The plug-ins build the `stopCounters()` map with `spectrometers::FillCounterMap` and the
+    kernel's `counterName(slot)`, so the `.geni` attribution is the one of the Fortran COMMON block.
+  * The COSY reconstruction (`optics::CosyEngine::recon(spectr, track, fry)`) and `calo::mcCaloRecon` return a
+    `ReconTarget` (core/ReconTarget.h). The target-field tracking takes and returns structs as well:
+    `TargetField::trackFromTgt(TgtTrack, mom, mass, spect) → TgtTrackResult` and `trackToTgt(ReconTarget start, frx,
+    fry, mom, mass, ctheta, stheta, spect, ok, arm, recon) → TgtReconResult` (the target quantities, the final momentum,
+    ok and the number of iterations).
+  * The order and number of random draws, and the point at which each counter is incremented, are those of the Fortran
+    routine; the interface carries no numerics.
 * **`IOutputSink`** (stages/IOutputSink.h): `beginRun(setup)` (after `initialise`), `fill(main, vertex, orig, recon,
   success)` (every try), `endRun(summary)` (in `finish`). Optional capability interfaces:
   **`driver::IReportSink`** (driver/ReportSink.h: `writeReport(setup, RunReport)`, called after `endRun`; used by
@@ -396,6 +424,7 @@ private header of a module, not installed.
 | `simc/core/FortranLiterals.h` | the named Fortran literals that differ from constants.inc (truncated pi, GeV masses, ...), each with its Fortran file:line |
 | `simc/core/Fwd.h` | forward declarations of the data model |
 | `simc/core/Json.h` | the JSON library choice (`simc::Json` = nlohmann::json) |
+| `simc/core/ReconTarget.h` | `ReconTarget`: the four reconstructed target quantities (delta, dy/dz, dx/dz, y) |
 | `simc/core/Registry.h` | `Registry<I>`, `SIMC_REGISTER` |
 | `simc/core/RunSetup.h` | `RunSetup` and its parts (flags, target, cuts, limits, slops, axes) |
 | `simc/core/RunSummary.h` | end-of-run numbers handed to the sinks (`RunSummary`, `StopCounters`) |
@@ -534,6 +563,7 @@ private header of a module, not installed.
 | `simc/spectrometers/hrs/kernel/McHrs.h` | kernel: `McHrs` (both sides; transport, hut) |
 | `simc/spectrometers/calo/CaloSpectrometer.h` | ISpectrometer `calo` (arms 7/8) |
 | `simc/spectrometers/calo/kernel/McCalo.h` | kernel: `McCalo` |
+| `simc/spectrometers/kernel/StopCounterBlock.h` | kernel: `StopCounterBlock` (the stop counters of every arm kernel, indexed by its `enum class StopCode`), `FillCounterMap`, `slot` |
 | `simc/spectrometers/hms/kernel/HmsLayers.h` | kernel: the HMS scattering-layer table (collimator + hut; MSC.1) |
 | `simc/spectrometers/shms/kernel/ShmsLayers.h` | kernel: the SHMS scattering-layer table |
 | `simc/spectrometers/sos/kernel/SosLayers.h` | kernel: the SOS scattering-layer table |

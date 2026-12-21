@@ -184,11 +184,11 @@ int runTrackFrom(const std::string& dir) {
                        [&](const Row& r, Outputs& o) {
                            F.set(r);
                            F.f.setFactor(0.0);
-                           double x = r["x"], y = r["y"], z = r["z"], dx = r["dx"], dy = r["dy"];
-                           bool ok = false;
-                           F.f.trackFromTgt(x, y, z, dx, dy, r["mom"], r["mass"], spectOf(r), ok);
-                           o["x_out"] = x, o["y_out"] = y, o["z_out"] = z, o["dx_out"] = dx, o["dy_out"] = dy;
-                           o["ok_out"] = ok ? 1.0 : 0.0;
+                           const simc::optics::TgtTrackResult tf = F.f.trackFromTgt(
+                               {r["x"], r["y"], r["z"], r["dx"], r["dy"]}, r["mom"], r["mass"], spectOf(r));
+                           o["x_out"] = tf.track.x, o["y_out"] = tf.track.y, o["z_out"] = tf.track.z;
+                           o["dx_out"] = tf.track.dx, o["dy_out"] = tf.track.dy;
+                           o["ok_out"] = tf.ok ? 1.0 : 0.0;
                            o["factor_out"] = F.f.factor();
                        });
 }
@@ -219,19 +219,15 @@ int runTrackTo(const std::string& dir, const std::string& mdir) {
                            t.dxdzs = r["track_dxdzs"];
                            t.dydzs = r["track_dydzs"];
                            const int arm = static_cast<int>(std::lround(r["arm"]));
-                           double delta = r["delta"], y = r["y"], dx = r["dx"], dy = r["dy"], mom = r["mom"];
-                           bool ok = r["ok_in"] != 0.0;
-                           int n = 0;
-                           F.f.trackToTgt(delta, y, dx, dy, r["frx"], r["fry"], mom, r["mass"], r["ctheta"],
-                                          r["stheta"], spectOf(r), ok, arm,
-                                          [&](double fry, double& d, double& yp, double& xp, double& yt) {
-                                              eng.recon(arm, t, fry, d, yp, xp, yt);
-                                          },
-                                          &n);
-                           o["delta_out"] = delta, o["y_out"] = y, o["dx_out"] = dx, o["dy_out"] = dy;
-                           o["mom_out"] = mom;
-                           o["ok_out"] = ok ? 1.0 : 0.0;
-                           o["n_recon"] = n;
+                           const simc::optics::TgtReconResult tt = F.f.trackToTgt(
+                               {r["delta"], r["dy"], r["dx"], r["y"]}, r["frx"], r["fry"], r["mom"], r["mass"],
+                               r["ctheta"], r["stheta"], spectOf(r), r["ok_in"] != 0.0, arm,
+                               [&](double fry) { return eng.recon(arm, t, fry); });
+                           o["delta_out"] = tt.recon.delta, o["y_out"] = tt.recon.y;
+                           o["dx_out"] = tt.recon.dxdz, o["dy_out"] = tt.recon.dydz;
+                           o["mom_out"] = tt.mom;
+                           o["ok_out"] = tt.ok ? 1.0 : 0.0;
+                           o["n_recon"] = tt.n_recon;
                            o["factor_out"] = F.f.factor();
                        });
 }
@@ -310,9 +306,11 @@ int runReplay(const std::string& cap, const std::string& mdir) {
         if (!t.open(cap + "/cap_from.txt.xz")) return 1;
         long n = 0, bad = 0;
         while (t.next()) {
-            double x = t["x_in"], y = t["y_in"], z = t["z_in"], dx = t["dx_in"], dy = t["dy_in"];
-            bool ok = false;
-            f.trackFromTgt(x, y, z, dx, dy, t["mom_in"], t["mass_in"], static_cast<int>(t["spect_in"]), ok);
+            const simc::optics::TgtTrackResult tf =
+                f.trackFromTgt({t["x_in"], t["y_in"], t["z_in"], t["dx_in"], t["dy_in"]}, t["mom_in"], t["mass_in"],
+                               static_cast<int>(t["spect_in"]));
+            const double x = tf.track.x, y = tf.track.y, z = tf.track.z, dx = tf.track.dx, dy = tf.track.dy;
+            const bool ok = tf.ok;
             const bool d = !same(x, t["x_out"]) || !same(y, t["y_out"]) || !same(z, t["z_out"]) || !same(dx, t["dx_out"]) ||
                            !same(dy, t["dy_out"]) || (ok ? 1.0 : 0.0) != t["ok_out"];
             if (d && bad++ < 5) std::printf("  track_from_tgt call %ld differs\n", n + 1);
@@ -336,15 +334,13 @@ int runReplay(const std::string& cap, const std::string& mdir) {
             tr.dxdzs = t["track_dxdzs"];
             tr.dydzs = t["track_dydzs"];
             const int arm = static_cast<int>(t["arm_in"]);
-            double delta = t["delta_in"], y = t["y_in"], dx = t["dx_in"], dy = t["dy_in"], mom = t["mom_in"];
-            bool ok = true;
-            int nr = 0;
-            f.trackToTgt(delta, y, dx, dy, t["frx_in"], t["fry_in"], mom, t["mass_in"], t["ctheta_in"], t["stheta_in"],
-                         static_cast<int>(t["spect_in"]), ok, arm,
-                         [&](double fry, double& d, double& yp, double& xp, double& yt) {
-                             eng.recon(arm, tr, fry, d, yp, xp, yt);
-                         },
-                         &nr);
+            const simc::optics::TgtReconResult tt =
+                f.trackToTgt({t["delta_in"], t["dy_in"], t["dx_in"], t["y_in"]}, t["frx_in"], t["fry_in"], t["mom_in"],
+                             t["mass_in"], t["ctheta_in"], t["stheta_in"], static_cast<int>(t["spect_in"]), true, arm,
+                             [&](double fry) { return eng.recon(arm, tr, fry); });
+            const double delta = tt.recon.delta, y = tt.recon.y, dx = tt.recon.dxdz, dy = tt.recon.dydz, mom = tt.mom;
+            const bool ok = tt.ok;
+            const int nr = tt.n_recon;
             const bool d = !same(delta, t["delta_out"]) || !same(y, t["y_out"]) || !same(dx, t["dx_out"]) ||
                            !same(dy, t["dy_out"]) || !same(mom, t["mom_out"]) || (ok ? 1.0 : 0.0) != t["ok_out"] ||
                            nr != static_cast<int>(t["n_recon"]);

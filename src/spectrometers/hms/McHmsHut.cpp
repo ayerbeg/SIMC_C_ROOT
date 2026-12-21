@@ -26,19 +26,28 @@ bool inHodo1(const optics::Track& t) {
 
 }  // namespace
 
-int McHms::mcHmsHut(optics::DecayState& d, McHmsArgs& a, double zinit, IRandom& rng, McHmsDetail& det) {
+// Fortran: hms/mc_hms_hut.f:mc_hms_hut (l.1-608)
+StopCode McHms::mcHmsHut(optics::DecayState& d, const McHmsInput& in, McHmsResult& r, double zinit, IRandom& rng) {
     optics::Track& t = track_;
-    double& pathlen = a.pathlen;
+    double& pathlen = r.pathlen;
     // m2 = d.m2, p = d.ph (updated by project() on decay)
     // Task MSC.1: every call names its layer (HmsLayers.h); radw = the layer's thickness/radlen (thin) or
     // drift/radlen (drift), the Fortran expressions unless the layer is overridden (JSON "detectors").
     const material::LayerStack& L = layers_;
-    auto musc = [&](int layer) {
-        if (a.ms_flag) mat_->muscLayer(L.spec(layer), d.m2, d.ph, L.radw(layer), t.dydzs, t.dxdzs, rng);
+    auto musc = [&](int layer) {   // musc(m2,p,radw,dydzs,dxdzs)
+        if (!in.ms_flag) return;
+        const MuscAngles s = mat_->muscLayer(L.spec(layer), d.m2, d.ph, L.radw(layer), {t.dydzs, t.dxdzs}, rng);
+        t.dydzs = s.dth;
+        t.dxdzs = s.dph;
     };
-    auto muscExt = [&](int layer, double drift) {
-        if (a.ms_flag)
-            mat_->muscExtLayer(L.spec(layer), d.m2, d.ph, L.radw(layer, drift), drift, t.dydzs, t.dxdzs, t.ys, t.xs, rng);
+    auto muscExt = [&](int layer, double drift) {   // musc_ext(m2,p,radw,drift,dydzs,dxdzs,ys,xs)
+        if (!in.ms_flag) return;
+        const MuscExtRay s = mat_->muscExtLayer(L.spec(layer), d.m2, d.ph, L.radw(layer, drift), drift,
+                                                {t.dydzs, t.dxdzs, t.ys, t.xs}, rng);
+        t.dydzs = s.dph;
+        t.dxdzs = s.dth;
+        t.ys = s.y;
+        t.xs = s.x;
     };
     auto project = [&](double drift) { optics::project(t, drift, pathlen, &d); };
 
@@ -51,7 +60,7 @@ int McHms::mcHmsHut(optics::DecayState& d, McHmsArgs& a, double zinit, IRandom& 
     } else {
         resmult = 1.0;
     }
-    a.resmult = resmult;
+    r.resmult = resmult;
 
     // Initialize the xdc and ydc arrays to zero (real*4 for lfit)
     float xdc[12], ydc[12], zdc[12];
@@ -85,7 +94,7 @@ int McHms::mcHmsHut(optics::DecayState& d, McHmsArgs& a, double zinit, IRandom& 
             project(drift);
             musc(kLDc1Wire + o);
             double tmpran1, tmpran2;
-            if (a.wcs_flag) {
+            if (in.wcs_flag) {
                 tmpran1 = rng.gauss1(nsig_max);   // gaussian, truncated at 99 sigma
                 tmpran2 = rng.gauss1(nsig_max);
             } else {
@@ -111,7 +120,7 @@ int McHms::mcHmsHut(optics::DecayState& d, McHmsArgs& a, double zinit, IRandom& 
     chamber(1);
     if (t.xs > (hdc_1_bot - hdc_1x_offset) || t.xs < (hdc_1_top - hdc_1x_offset) ||
         t.ys > (hdc_1_left - hdc_1y_offset) || t.ys < (hdc_1_right - hdc_1y_offset)) {
-        return stop(kDc1);
+        return stop(StopCode::Dc1);
     }
     musc(kLDc1ExtraCath);
 
@@ -123,7 +132,7 @@ int McHms::mcHmsHut(optics::DecayState& d, McHmsArgs& a, double zinit, IRandom& 
     chamber(2);
     if (t.xs > (hdc_2_bot - hdc_2x_offset) || t.xs < (hdc_2_top - hdc_2x_offset) ||
         t.ys > (hdc_2_left - hdc_2y_offset) || t.ys < (hdc_2_right - hdc_2y_offset)) {
-        return stop(kDc2);
+        return stop(StopCode::Dc2);
     }
     musc(kLDc2ExtraCath);
 
@@ -142,15 +151,15 @@ int McHms::mcHmsHut(optics::DecayState& d, McHmsArgs& a, double zinit, IRandom& 
     float badf, xfp4, yfp4, dxfp4, dyfp4;
     cern::lfit(zdc, xdc, 12, 0, dxfp4, xfp4, badf);
     cern::lfit(zdc, ydc, 12, 0, dyfp4, yfp4, badf);
-    a.x_fp = static_cast<double>(xfp4);
-    a.y_fp = static_cast<double>(yfp4);
-    a.dx_fp = static_cast<double>(dxfp4);
-    a.dy_fp = static_cast<double>(dyfp4);
-    det.fit_done = true;
-    det.xfp4 = xfp4;
-    det.dxfp4 = dxfp4;
-    det.yfp4 = yfp4;
-    det.dyfp4 = dyfp4;
+    r.x_fp = static_cast<double>(xfp4);
+    r.y_fp = static_cast<double>(yfp4);
+    r.dx_fp = static_cast<double>(dxfp4);
+    r.dy_fp = static_cast<double>(dyfp4);
+    r.fit_done = true;
+    r.xfp4 = xfp4;
+    r.dxfp4 = dxfp4;
+    r.yfp4 = yfp4;
+    r.dyfp4 = dyfp4;
 
     // at last cathode foil of second drift chamber set, drift to aerogel
     drift = haer_zentrance - hdc_2_zpos - 0.5 * hdc_nr_plan * hdc_del_plane;
@@ -226,7 +235,7 @@ int McHms::mcHmsHut(optics::DecayState& d, McHmsArgs& a, double zinit, IRandom& 
     musc(kLS2y);
 
     // Test on scintillator trigger (DJG 8/18/98)
-    if (scincount < scintrig) return stop(kScin);
+    if (scincount < scintrig) return stop(StopCode::Scin);
 
     // Drift to back of calorimeter (so that pathlen is calculated to the back of the spectrometer).
     drift = hcal_4ta_zpos - hscin_2y_zpos;
@@ -235,7 +244,7 @@ int McHms::mcHmsHut(optics::DecayState& d, McHmsArgs& a, double zinit, IRandom& 
 
     // FORTRAN-QUIRK (mc_hms_hut.f:582-588): the calorimeter aperture cut is commented out, so hSTOP_cal is
     // never incremented. xcal/ycal (l.596-597) are computed but unused (the fiducial cut is commented out too).
-    return kSuccess;   // ok_hut = .true.
+    return StopCode::Success;   // ok_hut = .true.
 }
 
 }  // namespace hms

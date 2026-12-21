@@ -125,142 +125,149 @@ void McHrs::ensureRecon() {
 }
 
 // Fortran: mc_hrs*.f (l.1-551)
-McHrsDetail McHrs::mcHrs(McHrsArgs& a, IRandom& rng) {
-    McHrsDetail det;
-    a.ok_spec = false;
+McHrsResult McHrs::mcHrs(const McHrsInput& in, IRandom& rng) {
+    McHrsResult r;
+    // The in/out arguments start at the caller's values (Fortran arguments are passed by reference).
+    r.dpp = in.dpp;
+    r.y = in.y;
+    r.dxdz = in.dxdz;
+    r.dydz = in.dydz;
+    r.pathlen = in.pathlen;
+    r.ok_spec = false;
     optics::DecayState d;
-    d.decay_flag = a.decay_flag;
+    d.decay_flag = in.decay_flag;
     d.dflag = false;   // particle has not decayed yet
-    d.m2 = a.m2;
-    d.ctau = a.ctau;
-    d.decdist = a.decdist;
-    d.Mh2_final = a.Mh2_final;
+    d.m2 = in.m2;
+    d.ctau = in.ctau;
+    d.decdist = in.decdist;
+    d.Mh2_final = in.Mh2_final;
     d.rng = &rng;
     d.decay_drift_parent_slopes = corrections().decay_drift_parent_slopes;   // D-037 F7 (project.f)
     d.decay_pi_k_only = corrections().decay_pi_k_only;                       // D-037 F9 (project.f)
     d.trace = transportTrace_;
     if (transportTrace_) transportTrace_->reset();
-    cnt_[kTrials] = cnt_[kTrials] + 1;
-    det.stop_code = body(a, d, rng, det);
-    a.m2 = d.m2;
-    a.decdist = d.decdist;
-    a.Mh2_final = d.Mh2_final;
-    return det;
+    cnt_.count(StopCode::Trials);
+    r.stop = body(in, r, d, rng);
+    r.m2 = d.m2;
+    r.decdist = d.decdist;
+    r.Mh2_final = d.Mh2_final;
+    return r;
 }
 
-int McHrs::body(McHrsArgs& a, optics::DecayState& d, IRandom& rng, McHrsDetail& det) {
+// Fortran: hrsr/mc_hrsr.f, hrsl/mc_hrsl.f:mc_hrs* (l.114-545), the body up to label 500
+StopCode McHrs::body(const McHrsInput& in, McHrsResult& r, optics::DecayState& d, IRandom& rng) {
     const HrsSideParams& P = params();
     const int spectr = P.spectr;
     const double h_exit = P.h_exit, z_entr = P.z_entr, z_exit = P.z_exit;
     optics::Track& t = track_;
     double xt, yt;
-    xt = a.th_spec;   // avoid 'unused variable' error for th_spec (mc_hrs*.f:117)
+    xt = in.th_spec;   // avoid 'unused variable' error for th_spec (mc_hrs*.f:117)
 
     // mock sieve slit (mc_hrs*.f:122-131). FORTRAN-QUIRK: rt and tht are drawn but never applied to xt, yt.
     if (useSieve_) {
-        xt = a.x + z_exit * a.dxdz;
-        yt = a.y + z_exit * a.dydz;
+        xt = in.x + z_exit * r.dxdz;
+        yt = in.y + z_exit * r.dydz;
         xt = 2.50 * std::round(xt / 2.50);
         yt = 1.25 * std::round(yt / 1.25);
         const double rt = 0.1 * std::sqrt(rng.uniform());
         const double tht = 2 * pi * rng.uniform();
         (void)rt;
         (void)tht;
-        a.dxdz = (xt - a.x) / z_exit;
-        a.dydz = (yt - a.y) / z_exit;
+        r.dxdz = (xt - in.x) / z_exit;
+        r.dydz = (yt - in.y) / z_exit;
     }
 
-    t.xs = a.x;
-    t.ys = a.y;
-    t.zs = a.z;
-    t.dxdzs = a.dxdz;
-    t.dydzs = a.dydz;
-    t.dpps = a.dpp;
-    d.ph = a.p_spec * (1. + t.dpps / 100.);
+    t.xs = in.x;
+    t.ys = in.y;
+    t.zs = in.z;
+    t.dxdzs = r.dxdz;
+    t.dydzs = r.dydz;
+    t.dpps = in.dpp;
+    d.ph = in.p_spec * (1. + t.dpps / 100.);
 
     ensureForward();
     optics::CosyEngine& eng = *eng_;
-    double& pathlen = a.pathlen;
+    double& pathlen = r.pathlen;
     double zdrift, ztmp;
     auto project = [&](double z) { optics::project(t, z, pathlen, &d); };
     auto rad = [&]() { return std::sqrt(t.xs * t.xs + t.ys * t.ys); };
-    auto stopHere = [&](int code, double where) { return stop(code, where, t.xs, t.ys); };
+    auto stopHere = [&](StopCode code, double where) { return stop(code, where, t.xs, t.ys); };
 
     // Circular apertures before slitbox (only important for no collimator), l.159-180
     zdrift = 65.686;
     ztmp = zdrift;
     project(zdrift);
-    if (rad() > 7.3787) return stopHere(kSlitHor, 20.);
+    if (rad() > 7.3787) return stopHere(StopCode::SlitHor, 20.);
     zdrift = 80.436 - ztmp;
     ztmp = 80.436;
     project(zdrift);
-    if (rad() > 7.4092) return stopHere(kSlitHor, 21.);
+    if (rad() > 7.4092) return stopHere(StopCode::SlitHor, 21.);
 
     // Check front of fixed slit (l.184-200).
     zdrift = z_entr - ztmp;
     project(zdrift);
-    if (std::fabs(t.ys - y_off) > h_entr) return stopHere(kSlitHor, 1.);
-    if (std::fabs(t.xs - x_off) > v_entr) return stopHere(kSlitVert, 2.);
+    if (std::fabs(t.ys - y_off) > h_entr) return stopHere(StopCode::SlitHor, 1.);
+    if (std::fabs(t.xs - x_off) > v_entr) return stopHere(StopCode::SlitVert, 2.);
 
     // Check back of fixed slit (l.203-218).
     zdrift = z_exit - z_entr;
     project(zdrift);
-    if (std::fabs(t.ys - y_off) > h_exit) return stopHere(kSlitHor, 3.);
-    if (std::fabs(t.xs - x_off) > v_exit) return stopHere(kSlitVert, 4.);
+    if (std::fabs(t.ys - y_off) > h_exit) return stopHere(StopCode::SlitHor, 3.);
+    if (std::fabs(t.xs - x_off) > v_exit) return stopHere(StopCode::SlitVert, 4.);
 
     // Aperture before Q1 (l.222-231)
     ztmp = 135.064;
     zdrift = ztmp - z_exit;
     project(zdrift);
-    if (rad() > 12.5222) return stopHere(kQ1In, 22.);
+    if (rad() > 12.5222) return stopHere(StopCode::Q1In, 22.);
 
     // Go to Q1 IN mag bound (l.235-244)
     if (!eng.adrift(spectr, 1) && log_) *log_ << " Transformation #1 is NOT a drift\n";
     zdrift = eng.driftdist(spectr, 1) - ztmp;
     project(zdrift);
-    if ((t.xs * t.xs + t.ys * t.ys) > r_Q1 * r_Q1) return stopHere(kQ1In, 5.);
+    if ((t.xs * t.xs + t.ys * t.ys) > r_Q1 * r_Q1) return stopHere(StopCode::Q1In, 5.);
 
     // Check aperture at 2/3 of Q1 / Q1 OUT (l.248-266). FORTRAN-BUG(D-061 F1): REAL(16) length literals.
     eng.transp(spectr, 2, t, transpLength(2), pathlen, &d);
-    if ((t.xs * t.xs + t.ys * t.ys) > r_Q1 * r_Q1) return stopHere(kQ1Mid, 6.);
+    if ((t.xs * t.xs + t.ys * t.ys) > r_Q1 * r_Q1) return stopHere(StopCode::Q1Mid, 6.);
     eng.transp(spectr, 3, t, transpLength(3), pathlen, &d);
-    if ((t.xs * t.xs + t.ys * t.ys) > r_Q1 * r_Q1) return stopHere(kQ1Out, 7.);
+    if ((t.xs * t.xs + t.ys * t.ys) > r_Q1 * r_Q1) return stopHere(StopCode::Q1Out, 7.);
 
     // Apertures after Q1, before Q2 (l.270-290)
     zdrift = 300.464 - 253.16;   // Q1 exit is z=253.16
     ztmp = zdrift;               // distance from Q1 exit
     project(zdrift);
-    if (rad() > 14.9225) return stopHere(kQ1Out, 23.);
+    if (rad() > 14.9225) return stopHere(StopCode::Q1Out, 23.);
     zdrift = 314.464 - 300.464;
     ztmp = ztmp + zdrift;
     project(zdrift);
-    if (rad() > 20.9550) return stopHere(kQ2In, 24.);
+    if (rad() > 20.9550) return stopHere(StopCode::Q2In, 24.);
 
     // Go to Q2 IN mag bound (l.294-303)
     if (!eng.adrift(spectr, 4) && log_) *log_ << " Transformation #4 is NOT a drift\n";
     zdrift = eng.driftdist(spectr, 4) - ztmp;
     project(zdrift);
-    if ((t.xs * t.xs + t.ys * t.ys) > r_Q2 * r_Q2) return stopHere(kQ2In, 8.);
+    if ((t.xs * t.xs + t.ys * t.ys) > r_Q2 * r_Q2) return stopHere(StopCode::Q2In, 8.);
 
     // Q2 2/3 and OUT (l.307-325)
     eng.transp(spectr, 5, t, transpLength(5), pathlen, &d);
-    if ((t.xs * t.xs + t.ys * t.ys) > r_Q2 * r_Q2) return stopHere(kQ2Mid, 9.);
+    if ((t.xs * t.xs + t.ys * t.ys) > r_Q2 * r_Q2) return stopHere(StopCode::Q2Mid, 9.);
     eng.transp(spectr, 6, t, transpLength(6), pathlen, &d);
-    if ((t.xs * t.xs + t.ys * t.ys) > r_Q2 * r_Q2) return stopHere(kQ2Out, 10.);
+    if ((t.xs * t.xs + t.ys * t.ys) > r_Q2 * r_Q2) return stopHere(StopCode::Q2Out, 10.);
 
     // Apertures after Q2, before D1 (l.329-360)
     zdrift = 609.664 - 553.020;   // Q2 exit is z=553.02
     ztmp = zdrift;
     project(zdrift);
-    if (rad() > 30.0073) return stopHere(kQ2Out, 25.);
+    if (rad() > 30.0073) return stopHere(StopCode::Q2Out, 25.);
     zdrift = 641.800 - 609.664;
     ztmp = ztmp + zdrift;
     project(zdrift);
-    if (rad() > 30.0073) return stopHere(kQ2Out, 26.);
+    if (rad() > 30.0073) return stopHere(StopCode::Q2Out, 26.);
     zdrift = 819.489 - 641.800;
     ztmp = ztmp + zdrift;
     project(zdrift);
-    if (std::fabs(t.xs) > 50.0 || std::fabs(t.ys) > 15.0) return stopHere(kD1In, 27.);
+    if (std::fabs(t.xs) > 50.0 || std::fabs(t.ys) > 15.0) return stopHere(StopCode::D1In, 27.);
 
     // Go to D1 IN magnetic boundary, intersection with the rotated aperture plane (l.364-383)
     if (!eng.adrift(spectr, 7) && log_) *log_ << " Transformation #7 is NOT a drift\n";
@@ -269,83 +276,82 @@ int McHrs::body(McHrsArgs& a, optics::DecayState& d, IRandom& rng, McHrsDetail& 
     xt = t.xs;
     yt = t.ys;
     optics::rotateHaxis(t, d1_in_ang, xt, yt, corrections());
-    if (std::fabs(xt - 2.500) > 52.5) return stop(kD1In, 11., xt, yt);   // -50 < x < +55
-    if ((std::fabs(yt) + 0.01861 * xt) > 12.5) return stop(kD1In, 12., xt, yt);   // tan(1.066) ~ 0.01861
+    if (std::fabs(xt - 2.500) > 52.5) return stop(StopCode::D1In, 11., xt, yt);   // -50 < x < +55
+    if ((std::fabs(yt) + 0.01861 * xt) > 12.5) return stop(StopCode::D1In, 12., xt, yt);   // tan(1.066) ~ 0.01861
 
     // Go to D1 OUT magnetic boundary (l.388-408)
     eng.transp(spectr, 8, t, transpLength(8), pathlen, &d);
     xt = t.xs;
     yt = t.ys;
     optics::rotateHaxis(t, d1_out_ang, xt, yt, corrections());
-    if (std::fabs(xt - 2.500) > 52.5) return stop(kD1Out, 13., xt, yt);
-    if ((std::fabs(yt) + 0.01861 * xt) > 12.5) return stop(kD1Out, 14., xt, yt);
+    if (std::fabs(xt - 2.500) > 52.5) return stop(StopCode::D1Out, 13., xt, yt);
+    if ((std::fabs(yt) + 0.01861 * xt) > 12.5) return stop(StopCode::D1Out, 14., xt, yt);
 
     // Apertures after D1, before Q3 (l.413-445)
     zdrift = 1745.33546 - 1655.83446;   // D1 exit is z=1655.83446
     ztmp = zdrift;
     project(zdrift);
-    if (rad() > 30.3276) return stopHere(kD1Out, 28.);
-    if (std::fabs(t.xs) > 50.0 || std::fabs(t.ys) > 15.0) return stopHere(kD1Out, 29.);
+    if (rad() > 30.3276) return stopHere(StopCode::D1Out, 28.);
+    if (std::fabs(t.xs) > 50.0 || std::fabs(t.ys) > 15.0) return stopHere(StopCode::D1Out, 29.);
     zdrift = 1759.00946 - 1745.33546;
     ztmp = ztmp + zdrift;
     project(zdrift);
-    if (rad() > 30.3276) return stopHere(kQ3In, 30.);
+    if (rad() > 30.3276) return stopHere(StopCode::Q3In, 30.);
 
     // Go to Q3 IN mag bound (l.449-458)
     if (!eng.adrift(spectr, 9) && log_) *log_ << " Transformation #9 is NOT a drift\n";
     zdrift = eng.driftdist(spectr, 9) - ztmp;
     project(zdrift);
-    if ((t.xs * t.xs + t.ys * t.ys) > r_Q3 * r_Q3) return stopHere(kQ3In, 15.);
+    if ((t.xs * t.xs + t.ys * t.ys) > r_Q3 * r_Q3) return stopHere(StopCode::Q3In, 15.);
 
     // Q3 2/3 and OUT (l.462-480)
     eng.transp(spectr, 10, t, transpLength(10), pathlen, &d);
-    if ((t.xs * t.xs + t.ys * t.ys) > r_Q3 * r_Q3) return stopHere(kQ3Mid, 16.);
+    if ((t.xs * t.xs + t.ys * t.ys) > r_Q3 * r_Q3) return stopHere(StopCode::Q3Mid, 16.);
     eng.transp(spectr, 11, t, transpLength(11), pathlen, &d);
-    if ((t.xs * t.xs + t.ys * t.ys) > r_Q3 * r_Q3) return stopHere(kQ3Out, 17.);
+    if ((t.xs * t.xs + t.ys * t.ys) > r_Q3 * r_Q3) return stopHere(StopCode::Q3Out, 17.);
 
     // Apertures after Q3 (l.484-493)
     zdrift = 2080.38746 - 1997.76446;   // Q3 exit is z=1997.76446
     ztmp = zdrift;
     project(zdrift);
-    if (std::fabs(t.xs) > 35.56 || std::fabs(t.ys) > 17.145) return stopHere(kQ3Out, 31.);
+    if (std::fabs(t.xs) > 35.56 || std::fabs(t.ys) > 17.145) return stopHere(StopCode::Q3Out, 31.);
 
     // Vacuum window is 15.522cm before FP (which is at VDC1), l.497-506
     zdrift = 2327.47246 - 2080.38746;
     ztmp = ztmp + zdrift;
     project(zdrift);
-    if (std::fabs(t.xs) > 99.76635 || std::fabs(t.ys) > 17.145) return stopHere(kQ3Out, 32.);
+    if (std::fabs(t.xs) > 99.76635 || std::fabs(t.ys) > 17.145) return stopHere(StopCode::Q3Out, 32.);
 
     // If we get this far, the particle is in the hut.
-    cnt_[kHut] = cnt_[kHut] + 1;
-    det.reached_hut = true;
+    cnt_.count(StopCode::Hut);
+    r.reached_hut = true;
 
     if (!eng.adrift(spectr, 12) && log_) *log_ << " Transformation #12 is NOT a drift\n";
     zdrift = eng.driftdist(spectr, 12) - ztmp;   // distance left to go
-    const int hutCode = mcHrsHut(d, a, -zdrift, rng, det);
-    if (hutCode != kSuccess) return hutCode;
+    const StopCode hutCode = mcHrsHut(d, in, r, -zdrift, rng);
+    if (hutCode != StopCode::Success) return hutCode;
 
     // replace xs,ys,... with 'tracked' quantities.
-    t.xs = a.x_fp;
-    t.ys = a.y_fp;
-    t.dxdzs = a.dx_fp;
-    t.dydzs = a.dy_fp;
+    t.xs = r.x_fp;
+    t.ys = r.y_fp;
+    t.dxdzs = r.dx_fp;
+    t.dydzs = r.dy_fp;
 
     // Apply offset to y_fp (detectors offset w.r.t optical axis), not to ys (recon), l.524-525.
-    a.y_fp = a.y_fp - P.vdc_offset;
+    r.y_fp = r.y_fp - P.vdc_offset;
 
     ensureRecon();
-    double dpp_recon, dth_recon, dph_recon, y_recon;
-    eng.recon(spectr, t, a.fry, dpp_recon, dth_recon, dph_recon, y_recon);
+    const ReconTarget rec = eng.recon(spectr, t, in.fry);
     // (mc_hrs*.f:529-532: 'if (.not.ok)' after the recon tests the hut flag, always true here)
 
-    a.dpp = dpp_recon;
-    a.dxdz = dph_recon;
-    a.dydz = dth_recon;
-    a.y = y_recon;
+    r.dpp = rec.delta;
+    r.dxdz = rec.dxdz;
+    r.dydz = rec.dydz;
+    r.y = rec.y;
 
-    a.ok_spec = true;
-    cnt_[kSuccesses] = cnt_[kSuccesses] + 1;
-    return kSuccess;
+    r.ok_spec = true;
+    cnt_.count(StopCode::Successes);
+    return StopCode::Success;
 }
 
 }  // namespace hrs

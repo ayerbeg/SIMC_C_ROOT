@@ -159,8 +159,8 @@ int runRecon(const std::string& mdir, const std::string& dir) {
         t.dxdzs = r["xpfp"];
         t.ys = r["yfp"];
         t.dydzs = r["ypfp"];
-        double dp, dt, dph, yt;
-        eng.recon(spectr, t, r["fry"], dp, dt, dph, yt);
+        const ReconTarget rc = eng.recon(spectr, t, r["fry"]);
+        const double dp = rc.delta, dt = rc.dydz, dph = rc.dxdz, yt = rc.y;
         o["dpp_recon"] = dp;
         o["dph_recon"] = dph;
         o["dth_recon"] = dt;

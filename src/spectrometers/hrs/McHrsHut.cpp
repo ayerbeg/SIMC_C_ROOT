@@ -19,21 +19,30 @@ using namespace hut;
 
 }  // namespace
 
-int McHrs::mcHrsHut(optics::DecayState& d, McHrsArgs& a, double zinit, IRandom& rng, McHrsDetail& det) {
+// Fortran: hrsl/mc_hrsl_hut.f:mc_hrsl_hut = hrsr/mc_hrsr_hut.f:mc_hrsr_hut (l.1-498)
+StopCode McHrs::mcHrsHut(optics::DecayState& d, const McHrsInput& in, McHrsResult& r, double zinit, IRandom& rng) {
     optics::Track& t = track_;
-    double& pathlen = a.pathlen;
+    double& pathlen = r.pathlen;
     // Task MSC.1: every call names its layer (HrsLayers.h); radw = the layer's thickness/radlen (thin) or
     // drift/radlen (drift), the Fortran expressions unless the layer is overridden (JSON "detectors").
     const material::LayerStack& L = layers_;
-    auto musc = [&](int layer) {
-        if (a.ms_flag) mat_->muscLayer(L.spec(layer), d.m2, d.ph, L.radw(layer), t.dydzs, t.dxdzs, rng);
+    auto musc = [&](int layer) {   // musc(m2,p,radw,dydzs,dxdzs)
+        if (!in.ms_flag) return;
+        const MuscAngles s = mat_->muscLayer(L.spec(layer), d.m2, d.ph, L.radw(layer), {t.dydzs, t.dxdzs}, rng);
+        t.dydzs = s.dth;
+        t.dxdzs = s.dph;
     };
-    auto muscExt = [&](int layer, double drift) {
-        if (a.ms_flag)
-            mat_->muscExtLayer(L.spec(layer), d.m2, d.ph, L.radw(layer, drift), drift, t.dydzs, t.dxdzs, t.ys, t.xs, rng);
+    auto muscExt = [&](int layer, double drift) {   // musc_ext(m2,p,radw,drift,dydzs,dxdzs,ys,xs)
+        if (!in.ms_flag) return;
+        const MuscExtRay s = mat_->muscExtLayer(L.spec(layer), d.m2, d.ph, L.radw(layer, drift), drift,
+                                                {t.dydzs, t.dxdzs, t.ys, t.xs}, rng);
+        t.dydzs = s.dph;
+        t.dxdzs = s.dth;
+        t.ys = s.y;
+        t.xs = s.x;
     };
     auto project = [&](double drift) { optics::project(t, drift, pathlen, &d); };
-    auto stopHere = [&](int code, double where) { return stop(code, where, t.xs, t.ys); };
+    auto stopHere = [&](StopCode code, double where) { return stop(code, where, t.xs, t.ys); };
     // rotate_haxis(45.0d0,xt,yt) (l.291-293, 354-356). FORTRAN-BUG(D-061 F1e): 45.0d0 is REAL(16); the real*8 dummy rotang
     // reads its low 8 bytes, +0.0, so the Fortran applies NO rotation (rotate_haxis with 0 degrees returns xt, yt
     // unchanged). Corrected: 45 degrees as written. corrections().hrs_vdc_rotation = false: 0 degrees.
@@ -46,7 +55,7 @@ int McHrs::mcHrsHut(optics::DecayState& d, McHrsArgs& a, double zinit, IRandom& 
         ydc[i] = 0.f;
     }
     const double resmult = 1.0;   // l.243: the HRS has no resolution multiplier
-    a.resmult = resmult;
+    r.resmult = resmult;
     double drift, xt, yt;
 
     // Scatter in spectrometer exit foil, which is located at zinit (l.252-253).
@@ -70,7 +79,7 @@ int McHrs::mcHrsHut(optics::DecayState& d, McHrsArgs& a, double zinit, IRandom& 
             project(drift);
             musc(kLDc1Wire + o);
             double tmpran1, tmpran2;
-            if (a.wcs_flag) {
+            if (in.wcs_flag) {
                 tmpran1 = rng.gauss1(nsig_max);
                 tmpran2 = rng.gauss1(nsig_max);
             } else {
@@ -99,7 +108,7 @@ int McHrs::mcHrsHut(optics::DecayState& d, McHrsArgs& a, double zinit, IRandom& 
     optics::rotateHaxis(t, vdcRot, xt, yt, corrections());
     if (xt > (hdc_1_bot - hdc_1x_offset) || xt < (hdc_1_top - hdc_1x_offset) || yt > (hdc_1_left - hdc_1y_offset) ||
         yt < (hdc_1_right - hdc_1y_offset))
-        return stopHere(kDc1, 17.);
+        return stopHere(StopCode::Dc1, 17.);
     musc(kLDc1CloseCath);
 
     // at last cathode foil of first drift chamber set, drift to next (l.310-314)
@@ -113,7 +122,7 @@ int McHrs::mcHrsHut(optics::DecayState& d, McHrsArgs& a, double zinit, IRandom& 
     optics::rotateHaxis(t, vdcRot, xt, yt, corrections());
     if (xt > (hdc_2_bot - hdc_2x_offset) || xt < (hdc_2_top - hdc_2x_offset) || yt > (hdc_2_left - hdc_2y_offset) ||
         yt < (hdc_2_right - hdc_2y_offset))
-        return stopHere(kDc2, 19.);
+        return stopHere(StopCode::Dc2, 19.);
     musc(kLDc2CloseCath);
 
     // fit track to give new focal plane values, use LFIT from GENLIB (l.372-389)
@@ -131,17 +140,17 @@ int McHrs::mcHrsHut(optics::DecayState& d, McHrsArgs& a, double zinit, IRandom& 
     float badf, xfp4, yfp4, dxfp4, dyfp4;
     cern::lfit(zdc, xdc, 12, 0, dxfp4, xfp4, badf);
     cern::lfit(zdc, ydc, 12, 0, dyfp4, yfp4, badf);
-    a.x_fp = static_cast<double>(xfp4);
-    a.y_fp = static_cast<double>(yfp4);
-    a.dx_fp = static_cast<double>(dxfp4);
-    a.dy_fp = static_cast<double>(dyfp4);
-    det.fit_done = true;
+    r.x_fp = static_cast<double>(xfp4);
+    r.y_fp = static_cast<double>(yfp4);
+    r.dx_fp = static_cast<double>(dxfp4);
+    r.dy_fp = static_cast<double>(dyfp4);
+    r.fit_done = true;
 
     // drift to S1 (l.393-405)
     drift = hscin_1x_zpos - hdc_2_zpos - 0.5 * hdc_nr_plan * hdc_del_plane;
     project(drift);
     muscExt(kLAirDc2S1, drift);
-    if (t.ys > hscin_1x_left || t.ys < hscin_1x_right) return stopHere(kS1, 20.);
+    if (t.ys > hscin_1x_left || t.ys < hscin_1x_right) return stopHere(StopCode::S1, 20.);
     musc(kLS1);
 
     // finished first hodoscope, drift to cherenkov (l.409-430)
@@ -162,7 +171,7 @@ int McHrs::mcHrsHut(optics::DecayState& d, McHrsArgs& a, double zinit, IRandom& 
     drift = hscin_2x_zpos - hcer_zexit;
     project(drift);
     muscExt(kLAirCerS2, drift);
-    if (t.ys > hscin_2x_left || t.ys < hscin_2x_right) return stopHere(kS2, 21.);
+    if (t.ys > hscin_2x_left || t.ys < hscin_2x_right) return stopHere(StopCode::S2, 21.);
     musc(kLS2);
 
     // Drift to back of calorimeter (l.452-455)
@@ -172,7 +181,7 @@ int McHrs::mcHrsHut(optics::DecayState& d, McHrsArgs& a, double zinit, IRandom& 
 
     // FORTRAN-QUIRK(D-061 F7): the calorimeter aperture and fiducial cuts are commented out (l.463-470, 480-487): the cal
     // counter is never incremented; xcal/ycal (l.477-478) are unused.
-    return kSuccess;   // ok_hut = .true.
+    return StopCode::Success;   // ok_hut = .true.
 }
 
 }  // namespace hrs

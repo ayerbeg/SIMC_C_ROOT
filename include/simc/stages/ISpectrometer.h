@@ -5,7 +5,7 @@
  *        detector hut, reconstruction), with its input and output tracks.
  *
  * The physics content of the argument list of the original arm routines (mc_hms.f l.1-4) is carried by
- * simc::SpecInput / simc::SpecResult; the exact argument mirrors (McHmsArgs, McShmsArgs, ...) are private to the
+ * simc::SpecInput / simc::SpecResult; the Fortran argument lists (McHmsInput / McHmsResult, ...) are private to the
  * spectrometer kernels.
  * @note Origin: Fortran SIMC hms/mc_hms.f, shms/mc_shms.f, sos/mc_sos.f, hrsr/, hrsl/, calo/.
  */
@@ -17,6 +17,7 @@
 #include <string>
 
 #include "simc/core/Errors.h"
+#include "simc/core/ReconTarget.h"
 #include "simc/stages/IStage.h"
 
 namespace simc {
@@ -101,16 +102,13 @@ public:
      *
      * Used by the polarised-target field tracking (task P15.2b). Default: throws simc::NotPorted.
      * @param fry Vertical raster position given to the reconstruction [cm].
-     * @param delta Out: reconstructed delta [%].
-     * @param dydz Out: reconstructed dy/dz (delta_t).
-     * @param dxdz Out: reconstructed dx/dz (delta_phi).
-     * @param y Out: reconstructed y target [cm].
+     * @return The reconstructed delta [%], dy/dz (delta_t), dx/dz (delta_phi) and y target [cm].
      * @throws simc::NotPorted if the spectrometer does not support it.
      * @note Origin: Fortran SIMC mc_<arm>_recon(delta_p, delta_t, delta_phi, y_tgt, fry) on COMMON /track/, as
      *       trg_track.f:track_to_tgt calls it.
      */
-    virtual void reconstructLastTrack(double fry, double& delta, double& dydz, double& dxdz, double& y) {
-        (void)fry, (void)delta, (void)dydz, (void)dxdz, (void)y;
+    virtual ReconTarget reconstructLastTrack(double fry) {
+        (void)fry;
         throw NotPorted("spectrometer '" + name() + "': no reconstruction for the target-field tracking (track_to_tgt)");
     }
 };

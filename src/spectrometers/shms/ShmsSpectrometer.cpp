@@ -49,17 +49,18 @@ void ShmsSpectrometer::init(const StageContext& ctx) {
 }
 
 const std::map<std::string, long>& ShmsSpectrometer::stopCounters() const {
-    cntMap_.clear();
     const ShmsCounters& c = k_->counters();
-    for (int i = 1; i <= kNumSlots; ++i)
-        if (i != kStopIdSlot) cntMap_[counterName(i)] = c[i];
-    cntMap_["q2_mid_dup"] = c[kQ2Mid];   // simc.f:519-520 prints q2_mid in the Q3 'mid' slot
+    // every slot but stop_id (a COMMON variable, not a counter)
+    spectrometers::FillCounterMap(cntMap_, c, [](int s) {
+        return s == spectrometers::slot(StopCode::StopIdSlot) ? nullptr : counterName(s);
+    });
+    cntMap_["q2_mid_dup"] = c[StopCode::Q2Mid];   // simc.f:519-520 prints q2_mid in the Q3 'mid' slot
     return cntMap_;
 }
 
 // simc.f:montecarlo l.1482-1489 (hadron arm) / l.1747-1755 (electron arm).
 SpecResult ShmsSpectrometer::transport(const SpecInput& in, IRandom& rng) {
-    McShmsArgs a;
+    McShmsInput a;
     a.p_spec = in.p_spec;
     a.th_spec = in.th_spec;
     a.dpp = in.delta;
@@ -79,34 +80,34 @@ SpecResult ShmsSpectrometer::transport(const SpecInput& in, IRandom& rng) {
     a.ctau = ctau_;
     a.decdist = 0.0;
     a.Mh2_final = in.m2;
-    const McShmsDetail det = k_->mcShms(a, rng);
+    const McShmsResult k = k_->mcShms(a, rng);
 
     SpecResult r;
-    r.ok = a.ok_spec;
-    r.stop_reason = det.stop_code == kSuccess ? std::string() : std::string(counterName(det.stop_code));
-    if (det.fit_done) {
-        r.x_fp = a.x_fp;
-        r.dx_fp = a.dx_fp;
-        r.y_fp = a.y_fp;
-        r.dy_fp = a.dy_fp;
+    r.ok = k.ok_spec;
+    r.stop_reason = k.stop == StopCode::Success ? std::string() : std::string(counterName(k.stop));
+    if (k.fit_done) {
+        r.x_fp = k.x_fp;
+        r.dx_fp = k.dx_fp;
+        r.y_fp = k.y_fp;
+        r.dy_fp = k.dy_fp;
     }
     if (r.ok) {
-        r.delta_recon = a.dpp;
-        r.dxdz_recon = a.dxdz;
-        r.dydz_recon = a.dydz;
-        r.y_recon = a.y;
+        r.delta_recon = k.dpp;
+        r.dxdz_recon = k.dxdz;
+        r.dydz_recon = k.dydz;
+        r.y_recon = k.y;
     }
-    r.pathlen = a.pathlen;
-    if (det.reached_hut) r.resolution_factor = a.resmult;   // mc_shms_hut writes resmult (1.0)
-    r.m2_final = a.m2;
-    r.decay_distance = a.decdist;
-    r.Mh2_final = a.Mh2_final;
+    r.pathlen = k.pathlen;
+    if (k.reached_hut) r.resolution_factor = k.resmult;   // mc_shms_hut writes resmult (1.0)
+    r.m2_final = k.m2;
+    r.decay_distance = k.decdist;
+    r.Mh2_final = k.Mh2_final;
     return r;
 }
 
 // Fortran: trg_track.f:827-837 -> mc_shms_recon(delta,dy,dx,y,xxd) with the COMMON /track/ hut values of the last call
-void ShmsSpectrometer::reconstructLastTrack(double fry, double& delta, double& dydz, double& dxdz, double& y) {
-    k_->engine().recon(Code(SpectrometerId::SHMS), k_->track(), fry, delta, dydz, dxdz, y);
+ReconTarget ShmsSpectrometer::reconstructLastTrack(double fry) {
+    return k_->engine().recon(Code(SpectrometerId::SHMS), k_->track(), fry);
 }
 
 }  // namespace shms

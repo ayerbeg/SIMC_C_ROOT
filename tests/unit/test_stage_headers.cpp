@@ -64,8 +64,8 @@ struct DummyRadiator : IRadiator {
 struct DummyMaterial : IMaterialModel {
     DUMMY_STAGE_BASICS("dummy")
     double energyLoss(double, double, double, double, double, double, int, IRandom&) override { return 0; }
-    void musc(double, double, double, double&, double&, IRandom&) override {}
-    void muscExt(double, double, double, double, double&, double&, double&, double&, IRandom&) override {}
+    MuscAngles musc(double, double, double, MuscAngles s, IRandom&) override { return s; }
+    MuscExtRay muscExt(double, double, double, double, MuscExtRay s, IRandom&) override { return s; }
     void targetMusc(double, double, double, double d[2], IRandom&) override { d[0] = d[1] = 0; }   // MSC.1
     void extremeTargetMusc(double, double, double, double& a, double& n) const override { a = n = 0; }
 };

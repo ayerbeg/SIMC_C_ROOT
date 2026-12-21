@@ -373,7 +373,7 @@ int testHmsCollSlitCounters() {
         Mt64Random rng(2025);
         Mt64Random geo(7);
         for (long i = 0; i < totalRays; ++i) {
-            hms::McHmsArgs a;
+            hms::McHmsInput a;
             a.p_spec = 2000.;
             a.dpp = 0.;
             a.dxdz = (geo.uniform() - 0.5) * 0.16;
@@ -382,15 +382,16 @@ int testHmsCollSlitCounters() {
             a.using_HMScoll = true;
             a.ms_flag = true;
             const hms::HmsCounters before = h.counters();
-            const hms::McHmsDetail d = h.mcHms(a, rng);
-            stops[compat].push_back(d.stop_code);
-            if (a.ok_spec) ++ok[compat];
+            const hms::McHmsResult d = h.mcHms(a, rng);
+            stops[compat].push_back(spectrometers::slot(d.stop));
+            if (d.ok_spec) ++ok[compat];
             for (int k = 0; k < 3; ++k) {
-                const long inc = h.counters()[hms::kSlitHor + k] - before[hms::kSlitHor + k];
+                const int sl = spectrometers::slot(hms::StopCode::SlitHor) + k;
+                const long inc = h.counters()[sl] - before[sl];
                 maxPerRay[compat] = std::max(maxPerRay[compat], inc);
             }
         }
-        for (int k = 0; k < 3; ++k) counts[compat][k] = h.counters()[hms::kSlitHor + k];
+        for (int k = 0; k < 3; ++k) counts[compat][k] = h.counters()[spectrometers::slot(hms::StopCode::SlitHor) + k];
     }
     std::printf("  slit hor/vert/oct: compat %ld %ld %ld, corrected %ld %ld %ld; successes %ld / %ld\n", counts[1][0],
                 counts[1][1], counts[1][2], counts[0][0], counts[0][1], counts[0][2], ok[1], ok[0]);
@@ -761,7 +762,7 @@ int testShmsCollSlitCounters() {
         Mt64Random rng(2026);
         Mt64Random geo(11);
         for (long i = 0; i < 2000; ++i) {
-            shms::McShmsArgs a;
+            shms::McShmsInput a;
             a.p_spec = 2500.;
             a.dxdz = (geo.uniform() - 0.5) * 0.10;
             a.dydz = (geo.uniform() - 0.5) * 0.08;
@@ -769,13 +770,15 @@ int testShmsCollSlitCounters() {
             a.using_SHMScoll = true;
             a.ms_flag = true;
             const shms::ShmsCounters before = sh.counters();
-            const shms::McShmsDetail d = sh.mcShms(a, rng);
-            stops[compat].push_back(d.stop_code);
-            if (a.ok_spec) ++ok[compat];
-            for (int k = 0; k < 3; ++k)
-                maxPerRay[compat] = std::max(maxPerRay[compat], sh.counters()[shms::kSlitHor + k] - before[shms::kSlitHor + k]);
+            const shms::McShmsResult d = sh.mcShms(a, rng);
+            stops[compat].push_back(spectrometers::slot(d.stop));
+            if (d.ok_spec) ++ok[compat];
+            for (int k = 0; k < 3; ++k) {
+                const int sl = spectrometers::slot(shms::StopCode::SlitHor) + k;
+                maxPerRay[compat] = std::max(maxPerRay[compat], sh.counters()[sl] - before[sl]);
+            }
         }
-        for (int k = 0; k < 3; ++k) counts[compat][k] = sh.counters()[shms::kSlitHor + k];
+        for (int k = 0; k < 3; ++k) counts[compat][k] = sh.counters()[spectrometers::slot(shms::StopCode::SlitHor) + k];
     }
     std::printf("  SHMS slit hor/vert/oct: compat %ld %ld %ld, corrected %ld %ld %ld; successes %ld / %ld\n",
                 counts[1][0], counts[1][1], counts[1][2], counts[0][0], counts[0][1], counts[0][2], ok[1], ok[0]);
@@ -842,21 +845,21 @@ int testCollStopsGeni() {
 
 // Runs one row of an mc_hms P6.F2 table through McHms with the row's scripted random numbers.
 struct HmsRowRun {
-    hms::McHmsArgs a;
-    hms::McHmsDetail det;
+    hms::McHmsInput a;
+    hms::McHmsResult det;
     optics::CollTrace ct;
     long dcoll{0};
 };
 HmsRowRun runHmsRow(const simcl1::Row& r, hms::McHms& h) {
     HmsRowRun o;
     h.setCollTrace(&o.ct);
-    const long coll0 = h.counters()[hms::kColl];
+    const long coll0 = h.counters()[hms::StopCode::Coll];
     ScriptedRandom rng;
     std::vector<double> g, u;
     for (int k = 1; r.has("g" + std::to_string(k)); ++k) g.push_back(r["g" + std::to_string(k)]);
     for (int k = 1; r.has("u" + std::to_string(k)); ++k) u.push_back(r["u" + std::to_string(k)]);
     rng.load(g, u);
-    hms::McHmsArgs& a = o.a;
+    hms::McHmsInput& a = o.a;
     a.p_spec = r["p_spec"];
     a.th_spec = r["th_spec"];
     a.dpp = r["dpp"];
@@ -874,10 +877,8 @@ HmsRowRun runHmsRow(const simcl1::Row& r, hms::McHms& h) {
     a.ctau = r["ctau"];
     a.decdist = r["decdist_in"];
     a.Mh2_final = r["Mh2_final_in"];
-    a.resmult = r["resmult_in"];
-    a.x_fp = a.dx_fp = a.y_fp = a.dy_fp = -999999.;
     o.det = h.mcHms(a, rng);
-    o.dcoll = h.counters()[hms::kColl] - coll0;
+    o.dcoll = h.counters()[hms::StopCode::Coll] - coll0;
     h.setCollTrace(nullptr);
     return o;
 }
@@ -906,19 +907,20 @@ int testCollRangedOut() {
         if (!d.ct.ranged_out) {
             if (ref["decayed"] != 0) continue;   // decays also change with F7 (D037_F7_project_decay_drift)
             ++other;
-            if (d.det.stop_code == c.det.stop_code && d.dcoll == c.dcoll) ++otherSame;
+            if (d.det.stop == c.det.stop && d.dcoll == c.dcoll) ++otherSame;
             continue;
         }
         ++nRanged;
-        const bool cm = c.det.stop_code == std::lround(ref["stop_code"]) && sameBits(c.a.pathlen, ref["pathlen"]) &&
-                        c.dcoll == 0;
-        const bool co = d.det.stop_code == hms::kColl && d.dcoll == 1 && !d.a.ok_spec;
+        const bool cm = spectrometers::slot(c.det.stop) == std::lround(ref["stop_code"]) &&
+                        sameBits(c.det.pathlen, ref["pathlen"]) && c.dcoll == 0;
+        const bool co = d.det.stop == hms::StopCode::Coll && d.dcoll == 1 && !d.det.ok_spec;
         compatOk += cm;
         corrOk += co;
         std::printf("  row %zu: Fortran/compat stop %s, pathlen %.6g cm (ref %.6g); corrected stop %s after %ld "
                     "collimator energy-loss steps\n",
-                    i + 1, c.det.stop_code ? hms::counterName(c.det.stop_code) : "success", c.a.pathlen,
-                    ref["pathlen"], d.det.stop_code ? hms::counterName(d.det.stop_code) : "success",
+                    i + 1, c.det.stop != hms::StopCode::Success ? hms::counterName(c.det.stop) : "success",
+                    c.det.pathlen, ref["pathlen"],
+                    d.det.stop != hms::StopCode::Success ? hms::counterName(d.det.stop) : "success",
                     d.ct.n_eloss_calls);
     }
     expect(nRanged >= 1, "rows of mc_hms_decay that range out in the collimator: " + std::to_string(nRanged));
@@ -1724,7 +1726,7 @@ int testHrsTranspLengths() {
             hrs::McHrs k(side);
             k.setLog(nullptr);
             k.setCorrections(simc::CompatPolicy::ForMode(compat == 1));
-            hrs::McHrsArgs a;
+            hrs::McHrsInput a;
             a.p_spec = 2500.;
             a.dpp = 0.3;
             a.x = 0.02;
@@ -1734,9 +1736,9 @@ int testHrsTranspLengths() {
             a.m2 = 938.27231 * 938.27231;
             a.Mh2_final = a.m2;
             Mt64Random rng(1);
-            k.mcHrs(a, rng);
-            path[compat] = a.pathlen;
-            ok[compat] = a.ok_spec;
+            const hrs::McHrsResult res = k.mcHrs(a, rng);
+            path[compat] = res.pathlen;
+            ok[compat] = res.ok_spec;
         }
         const std::string nm = hrs::sideParams(side).name;
         expect(ok[1] && sameBits(path[1], -3.134165696542769E+232),
@@ -1790,16 +1792,18 @@ int testHrsVdcRotation() {
         t.dxdzs = 0.;
         t.dydzs = 0.02;
         k.setTrack(t);
-        hrs::McHrsArgs a;
+        hrs::McHrsInput a;
+        hrs::McHrsResult res;
         optics::DecayState d;
         d.m2 = 0.51099906 * 0.51099906;
         d.ph = 2700.;
-        hrs::McHrsDetail det;
         ScriptedRandom rng;
-        code[compat] = k.mcHrsHutDirect(d, a, -15.522000000000105, rng, det);
+        code[compat] = spectrometers::slot(k.mcHrsHutDirect(d, a, res, -15.522000000000105, rng));
     }
-    expect(code[1] == hrs::kSuccess, "compat: no rotation, the ray passes the VDCs (code " + std::to_string(code[1]) + ")");
-    expect(code[0] == hrs::kDc1, "corrected: 45 degree rotation, the ray stops at VDC1 (code " + std::to_string(code[0]) + ")");
+    expect(code[1] == int(hrs::StopCode::Success), "compat: no rotation, the ray passes the VDCs (code "
+        + std::to_string(code[1]) + ")");
+    expect(code[0] == int(hrs::StopCode::Dc1), "corrected: 45 degree rotation, the ray stops at VDC1 (code "
+        + std::to_string(code[0]) + ")");
     return 0;
 }
 
@@ -2033,7 +2037,7 @@ int testHmsCherenkovGas() {
     Mt64Random geo(11);
     long nBoth = 0, nCer = 0, extra2 = 0, fpSame = 0, okOff = 0, okOn = 0;
     for (int i = 0; i < 4000; ++i) {
-        hms::McHmsArgs a;
+        hms::McHmsInput a;
         a.p_spec = 2000.;
         a.dpp = (geo.uniform() - 0.5) * 16.;
         a.dxdz = (geo.uniform() - 0.5) * 0.12;
@@ -2041,18 +2045,17 @@ int testHmsCherenkovGas() {
         a.m2 = me2;
         a.ms_flag = true;
         a.wcs_flag = true;
-        hms::McHmsArgs b = a;
         CountingRandom r1(1000 + i), r2(1000 + i);
-        const hms::McHmsDetail d1 = off.mcHms(a, r1);
-        const hms::McHmsDetail d2 = on.mcHms(b, r2);
-        if (a.ok_spec) ++okOff;
-        if (b.ok_spec) ++okOn;
+        const hms::McHmsResult d1 = off.mcHms(a, r1);
+        const hms::McHmsResult d2 = on.mcHms(a, r2);
+        if (d1.ok_spec) ++okOff;
+        if (d2.ok_spec) ++okOn;
         // both reach the scintillator trigger test after the Cherenkov: the corrected one draws 2 more gauss1
         // (musc_ext 4 instead of the extra musc 2) and nothing else differs before it
         if (d1.fit_done && d2.fit_done) {
             ++nBoth;
-            if (a.x_fp == b.x_fp && a.dx_fp == b.dx_fp && a.y_fp == b.y_fp && a.dy_fp == b.dy_fp) ++fpSame;
-            if (d1.stop_code == 0 && d2.stop_code == 0) {
+            if (d1.x_fp == d2.x_fp && d1.dx_fp == d2.dx_fp && d1.y_fp == d2.y_fp && d1.dy_fp == d2.dy_fp) ++fpSame;
+            if (d1.stop == hms::StopCode::Success && d2.stop == hms::StopCode::Success) {
                 ++nCer;
                 if (r2.ng == r1.ng + 2 && r2.nu == r1.nu) ++extra2;
             }

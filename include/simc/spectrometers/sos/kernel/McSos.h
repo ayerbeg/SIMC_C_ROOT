@@ -7,7 +7,8 @@
  * and the L1 tests). The public plug-in is SosSpectrometer.h (ISpectrometer "sos").
  *
  * McSos: the SOS (Hall C Short Orbit Spectrometer) single-arm Monte Carlo as the Fortran routines (task P14.1), on top
- * of the shared COSY engine. Fortran argument lists and COMMON blocks are mirrored here (McSosArgs, SosCounters).
+ * of the shared COSY engine. The Fortran argument list is split into McSosInput (in) and McSosResult (out); the COMMON
+ * blocks are mirrored here (SosCounters, track()).
  *   McSos::mcSos             Fortran: sos/mc_sos.f:mc_sos (l.1-394)
  *   mcSosHut (private)       Fortran: sos/mc_sos_hut.f:mc_sos_hut (l.1-548), with cern/lfit.f (simc::cern::lfit)
  *   recon                    Fortran: sos/mc_sos_recon.f -> optics::CosyEngine::recon(2, ...)
@@ -26,7 +27,8 @@
  *   * track()      : COMMON /track/ (spectrometers.inc) after the last call (where the ray stopped);
  *   * the COSY maps (transp_init on the first call, mc_sos.f:155-160; recon file on the first recon).
  * The event-level COMMON variables that project/transp use for decay (ctau, decdist, Mh2_final) are passed
- * explicitly through McSosArgs (simc.f:174-177 resets decdist and Mh2_final at the start of every event).
+ * explicitly through McSosInput / McSosResult (simc.f:174-177 resets decdist and Mh2_final at the start of every
+ * event).
  *
  * Random numbers (same order and number as the Fortran):
  *   * 1 grnd() per ray that reaches the hut (resmult draw, mc_sos_hut.f:251), even with smearing off;
@@ -58,6 +60,7 @@
 #include "simc/material/SimcMaterial.h"
 #include "simc/spectrometers/sos/kernel/SosLayers.h"
 #include "simc/optics/CosyEngine.h"
+#include "simc/spectrometers/kernel/StopCounterBlock.h"
 
 namespace simc {
 namespace sos {
@@ -67,26 +70,26 @@ namespace sos {
 
 /// Index of each counter in COMMON /spectrometer2/ (struct_sos.inc l.36-52), 1-based in declaration order.
 /// The "stop code" of a ray is the index of the counter incremented at the `goto 500` that ended it (0 = success).
-enum StopCode : int {
-    kSuccess = 0,  ///< the ray passed (no stop).
-    kTrials = 1,  ///< counter of the trials.
-    kSlitHor = 2,  ///< stop at the SlitHor aperture.
-    kSlitVert = 3,  ///< stop at the SlitVert aperture.
-    kSlitOct = 4,  ///< stop at the SlitOct aperture.
-    kQuadIn = 5,  ///< stop at the QuadIn aperture.
-    kQuadMid = 6,  ///< stop at the QuadMid aperture.
-    kQuadOut = 7,  ///< stop at the QuadOut aperture.
-    kBm01In = 8,  ///< stop at the Bm01In aperture.
-    kBm01Out = 9,  ///< stop at the Bm01Out aperture.
-    kBm02In = 10,  ///< stop at the Bm02In aperture.
-    kBm02Out = 11,  ///< stop at the Bm02Out aperture.
-    kExit = 12,  ///< stop at the spectrometer exit aperture.
-    kHut = 13,  ///< stop before the detector hut.
-    kDc1 = 14,  ///< stop at drift chamber 1.
-    kDc2 = 15,  ///< stop at drift chamber 2.
-    kScin = 16,  ///< stop at the scintillators.
-    kCal = 17,  ///< stop at the calorimeter.
-    kSuccesses = 18,  ///< counter of the successes.
+enum class StopCode : int {
+    Success = 0,  ///< the ray passed (no stop).
+    Trials = 1,  ///< counter of the trials.
+    SlitHor = 2,  ///< stop at the SlitHor aperture.
+    SlitVert = 3,  ///< stop at the SlitVert aperture.
+    SlitOct = 4,  ///< stop at the SlitOct aperture.
+    QuadIn = 5,  ///< stop at the QuadIn aperture.
+    QuadMid = 6,  ///< stop at the QuadMid aperture.
+    QuadOut = 7,  ///< stop at the QuadOut aperture.
+    Bm01In = 8,  ///< stop at the Bm01In aperture.
+    Bm01Out = 9,  ///< stop at the Bm01Out aperture.
+    Bm02In = 10,  ///< stop at the Bm02In aperture.
+    Bm02Out = 11,  ///< stop at the Bm02Out aperture.
+    Exit = 12,  ///< stop at the spectrometer exit aperture.
+    Hut = 13,  ///< counter of the rays that reach the detector hut.
+    Dc1 = 14,  ///< stop at drift chamber 1.
+    Dc2 = 15,  ///< stop at drift chamber 2.
+    Scin = 16,  ///< stop at the scintillators.
+    Cal = 17,  ///< stop at the calorimeter.
+    Successes = 18,  ///< counter of the successes.
 };
 /// Number of SOS stop counters.
 constexpr int kNumCounters = 18;
@@ -97,46 +100,54 @@ constexpr int kNumCounters = 18;
 /// @return the key (a string literal).
 const char* counterName(int idx);
 
-/// Fortran: COMMON /spectrometer2/ sSTOP_* (integer*4 in the Fortran; long here).
-struct SosCounters {
-    std::array<long, kNumCounters + 1> c{};   ///< c[idx], idx = StopCode 1..18 (c[0] unused)
-    /// @param idx counter index.
-    /// @return the counter (modifiable).
-    long& operator[](int idx) { return c.at(static_cast<std::size_t>(idx)); }
-    /// @param idx counter index.
-    /// @return the counter.
-    long operator[](int idx) const { return c.at(static_cast<std::size_t>(idx)); }
+/// @param c a stop code (not Success).
+/// @return counterName(slot(c)).
+inline const char* counterName(StopCode c) { return counterName(spectrometers::slot(c)); }
+
+/// Fortran: COMMON /spectrometer2/ sSTOP_* (integer*4 in the Fortran; long here), indexed by StopCode
+/// (kernel/StopCounterBlock.h).
+using SosCounters = spectrometers::StopCounterBlock<StopCode, kNumCounters>;
+
+/// Inputs of mc_sos (mc_sos.f:1-3): the in-arguments, the start values of the in/out arguments, and the COMMON
+/// variables of the decay code (simulate.inc). Read only by the kernel.
+struct McSosInput {
+    double p_spec{0};    ///< central momentum (MeV/c)
+    double th_spec{0};   ///< central angle (rad); not used (mc_sos.f:118 xt = th_spec)
+    double dpp{0};       ///< dp/p (%)
+    double x{0} /**< @copydoc z */, y{0} /**< @copydoc z */, z{0};   ///< position at the z = 0 plane (cm)
+    double dxdz{0} /**< @copydoc dydz */, dydz{0};   ///< slopes
+    double m2{0};        ///< mass^2 (MeV^2)
+    bool ms_flag{false} /**< @copydoc decay_flag */, wcs_flag{false} /**< @copydoc decay_flag */,
+        decay_flag{false};  ///< multiple scattering, wire-chamber smearing, decay switches.
+    double fry{0};       ///< simc.f passes the raster fry (cm), see the file header
+    double pathlen{0};   ///< path length already accumulated (caller sets 0)
+    double ctau{0};        ///< c*tau (cm), COMMON (simulate.inc)
+    double decdist{0};     ///< decay distance accumulator at the call (simc.f:177 sets 0 per event)
+    double Mh2_final{0};   ///< Mh2_final at the call (simc.f:174 sets Mh2 per event)
 };
 
-/// The argument list of mc_sos (mc_sos.f:1-3), in/out exactly as in the Fortran, plus the COMMON variables of the
-/// decay code. Fields marked "out" keep the caller's value when the routine does not reach the statement that
-/// writes them (as the Fortran arguments do).
-struct McSosArgs {
-    double p_spec{0};    ///< in: central momentum (MeV/c)
-    double th_spec{0};   ///< in: central angle (rad); not used (mc_sos.f:118 xt = th_spec)
-    double dpp{0};       ///< in: dp/p (%);                out if ok: reconstructed delta (%)
-    double x{0} /**< @copydoc z */, y{0} /**< @copydoc z */, z{0};   ///< in: cm at z = 0 plane;  out if ok: y = reconstructed ytar (cm)
-    double dxdz{0} /**< @copydoc dydz */, dydz{0};   ///< in: slopes;             out if ok: dxdz = recon xptar, dydz = recon yptar
-                               ///< (with use_sieve also changed before the transport, mc_sos.f:135-136)
-    double x_fp{0} /**< @copydoc dy_fp */, dx_fp{0} /**< @copydoc dy_fp */, y_fp{0} /**< @copydoc dy_fp */, dy_fp{0};   ///< out after both DCs: fitted focal plane (real*4 values)
-    double m2{0};        ///< in/out: mass^2 (MeV^2), changed on decay
-    bool ms_flag{false} /**< @copydoc decay_flag */, wcs_flag{false} /**< @copydoc decay_flag */, decay_flag{false};  ///< in: multiple scattering, wire-chamber smearing, decay switches.
-    double resmult{0};   ///< out when the hut is reached: DC resolution factor (1 or 2)
-    double fry{0};       ///< in: simc.f passes the raster fry (cm), see the file header
-    bool ok_spec{false};   ///< out
-    double pathlen{0};   ///< in/out: accumulated (caller sets 0)
-    // COMMON (simulate.inc) used by project/transp for decay:
-    double ctau{0};        ///< in: c*tau (cm)
-    double decdist{0};     ///< in/out: decay distance accumulator (simc.f:177 sets 0 per event)
-    double Mh2_final{0};   ///< in/out: set on decay (simc.f:174 sets Mh2 per event)
-};
-
-/// Diagnostics of one mc_sos call (what the reference tables record besides the arguments).
-struct McSosDetail {
-    int stop_code{kSuccess};   ///< StopCode of the counter incremented at the stop (0 = success)
-    bool reached_hut{false};   ///< sSTOP_hut incremented
-    bool fit_done{false};      ///< x_fp..dy_fp written (both chambers passed)
-    float xfp4{0} /**< @copydoc dyfp4 */, dxfp4{0} /**< @copydoc dyfp4 */, yfp4{0} /**< @copydoc dyfp4 */, dyfp4{0};   ///< the real*4 lfit results (valid if fit_done)
+/// Outputs of one mc_sos call: the out and in/out arguments after the call (mc_sos.f:1-3), the decay COMMON variables,
+/// and what the reference tables record besides the arguments. Each field states when the kernel writes it.
+struct McSosResult {
+    bool ok_spec{false};               ///< the ray passed and was reconstructed
+    StopCode stop{StopCode::Success};  ///< counter incremented at the stop (Success if ok_spec)
+    bool reached_hut{false};           ///< sSTOP_hut incremented (resmult written)
+    bool fit_done{false};              ///< both chambers passed: x_fp..dy_fp and xfp4..dyfp4 written
+    /// The arguments dpp, y, dxdz, dydz after the call: reconstructed delta (%), ytar (cm), xptar, yptar if ok_spec;
+    /// otherwise the input values (dxdz, dydz: forced through a sieve hole with use_sieve, mc_sos.f:135-136).
+    double dpp{0};
+    double y{0};      ///< @copydoc dpp
+    double dxdz{0};   ///< @copydoc dpp
+    double dydz{0};   ///< @copydoc dpp
+    double x_fp{0} /**< @copydoc dy_fp */, dx_fp{0} /**< @copydoc dy_fp */, y_fp{0} /**< @copydoc dy_fp */,
+        dy_fp{0};   ///< fitted focal plane (real*4 values); if fit_done, else 0
+    float xfp4{0} /**< @copydoc dyfp4 */, dxfp4{0} /**< @copydoc dyfp4 */, yfp4{0} /**< @copydoc dyfp4 */,
+        dyfp4{0};   ///< the real*4 lfit results; if fit_done, else 0
+    double resmult{0};   ///< DC resolution factor (1 or 2); if reached_hut, else 0
+    double pathlen{0};   ///< accumulated path length (cm), always written
+    double m2{0};        ///< mass^2 after the call (changed on decay), always written
+    double decdist{0};   ///< COMMON decdist after the call, always written
+    double Mh2_final{0}; ///< COMMON Mh2_final after the call, always written
 };
 
 /// @brief The SOS single-arm Monte Carlo with the Fortran COMMON counters and SAVEd state.
@@ -152,11 +163,11 @@ public:
     /// Creates the kernel with its own COSY engine (maps loaded on demand).
     McSos();
 
-    /// Fortran: mc_sos(...). Updates `a` like the Fortran arguments, the counters and track().
-    /// @param[in,out] a the arguments.
+    /// Fortran: mc_sos(...). Updates the counters and track() as the Fortran COMMON blocks.
+    /// @param in the inputs (the in-arguments and the start values of the in/out ones).
     /// @param rng the random generator.
-    /// @return the diagnostics of the call.
-    McSosDetail mcSos(McSosArgs& a, IRandom& rng);
+    /// @return the outputs of the call (out arguments, decay COMMON, stop code, diagnostics).
+    McSosResult mcSos(const McSosInput& in, IRandom& rng);
     /// Load the COSY maps now (the Fortran does it on the first call; loading earlier only moves the file reading).
     void loadMaps() {
         ensureForward();
@@ -166,7 +177,7 @@ public:
     /// @return the stop counters.
     const SosCounters& counters() const { return cnt_; }
     /// Reset all stop counters to 0.
-    void resetCounters() { cnt_ = SosCounters{}; }
+    void resetCounters() { cnt_.reset(); }
     /// COMMON /track/ after the last call.
     /// @return the track.
     const optics::Track& track() const { return track_; }
@@ -183,8 +194,8 @@ public:
     /// @param b true to use the mock sieve.
     void setUseSieve(bool b) { useSieve_ = b; }
     /// The corrections (STYLE.R3, RunSetup::corrections), kept in the (possibly shared) COSY engine: rotate_exact_raddeg,
-    /// decay_pi_k_only, decay_drift_parent_slopes, and the kernel fields (collimator, HRS). Default: every correction
-    /// on. Call it after setEngine().
+    /// decay_pi_k_only, decay_drift_parent_slopes, and the kernel fields (collimator, HRS).
+    /// Default: every correction on. Call it after setEngine().
     /// @param c the corrections.
     void setCorrections(const CompatPolicy& c) { eng_->setCorrections(c); }
     /// @return the corrections (kept in the COSY engine).
@@ -210,31 +221,28 @@ public:
     const material::LayerStack& layers() const { return layers_; }
 
     /// L1 hook (reference/functions/sos/hut_sos): mc_sos_hut alone. The ray is the COMMON /track/ (setTrack); `d`
-    /// carries m2, p, dflag, decay_flag and the decay COMMON; `a` the flags, resmult, pathlen and the focal-plane outputs.
-    /// Returns 0 (ok_hut) or the StopCode of the hut counter incremented.
+    /// carries m2, p, dflag, decay_flag and the decay COMMON; `in` the flags; `r` receives resmult, pathlen (in/out:
+    /// set r.pathlen before the call) and the focal-plane outputs.
     /// @param d the decay state.
-    /// @param a the arguments.
+    /// @param in the inputs (ms_flag, wcs_flag).
+    /// @param[in,out] r the outputs.
     /// @param zinit zinit as mc_sos passes it to mc_sos_hut [cm].
     /// @param rng the random generator.
-    /// @param det the diagnostics.
-    /// @return 0 (ok_hut) or the StopCode of the hut counter.
-    int mcSosHutDirect(optics::DecayState& d, McSosArgs& a, double zinit, IRandom& rng, McSosDetail& det) {
-        return mcSosHut(d, a, zinit, rng, det);
+    /// @return Success (ok_hut) or the StopCode of the hut counter incremented.
+    StopCode mcSosHutDirect(optics::DecayState& d, const McSosInput& in, McSosResult& r, double zinit, IRandom& rng) {
+        return mcSosHut(d, in, r, zinit, rng);
     }
     /// Set COMMON /track/ (for mcSosHutDirect()).
     /// @param t the track.
     void setTrack(const optics::Track& t) { track_ = t; }
 
 private:
-    int body(McSosArgs& a, optics::DecayState& d, IRandom& rng, McSosDetail& det);
-    /// Returns 0 (ok_hut) or the StopCode of the hut counter incremented (dc1, dc2, scin).
-    int mcSosHut(optics::DecayState& d, McSosArgs& a, double zinit, IRandom& rng, McSosDetail& det);
+    StopCode body(const McSosInput& in, McSosResult& r, optics::DecayState& d, IRandom& rng);
+    /// Returns Success (ok_hut) or the StopCode of the hut counter incremented (Dc1, Dc2, Scin).
+    StopCode mcSosHut(optics::DecayState& d, const McSosInput& in, McSosResult& r, double zinit, IRandom& rng);
     void ensureForward();
     void ensureRecon();
-    int stop(int code) {
-        ++cnt_[code];
-        return code;
-    }
+    StopCode stop(StopCode code) { return cnt_.stop(code); }
 
     std::shared_ptr<optics::CosyEngine> eng_;
     std::unique_ptr<IMaterialModel> mat_;   ///< task MSC.1: injected model (default SimcMaterial "simc_material")

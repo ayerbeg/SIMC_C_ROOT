@@ -201,9 +201,14 @@ bool MonteCarlo::run(const Event& orig, MainEvent& main, Event& recon, IRandom& 
         double dx_P_arm = main.SP.p.xptar - sp.offset.xptar;
         double dy_P_arm = main.SP.p.yptar - sp.offset.yptar;
         if (field_) {   // do target field tracking - GAW (simc.f:1425-1432); the returned ok is ignored (T11)
-            bool ok_from = true;
-            field_->trackFromTgt(x_P_arm, y_P_arm, z_P_arm, dx_P_arm, dy_P_arm,
-                                 S.sign_hadron * sp.P * (1 + delta_P_arm / 100.), Mh, 1, ok_from);
+            const optics::TgtTrack at = field_->trackFromTgt({x_P_arm, y_P_arm, z_P_arm, dx_P_arm, dy_P_arm},
+                                                             S.sign_hadron * sp.P * (1 + delta_P_arm / 100.), Mh, 1)
+                                            .track;
+            x_P_arm = at.x;
+            y_P_arm = at.y;
+            z_P_arm = at.z;
+            dx_P_arm = at.dx;
+            dy_P_arm = at.dy;
         }
         // ........ drift this position back to z=0, the plane through the target center
         x_P_arm = x_P_arm - z_P_arm * dx_P_arm;
@@ -273,14 +278,16 @@ bool MonteCarlo::run(const Event& orig, MainEvent& main, Event& recon, IRandom& 
             if (field_) {   // simc.f:1573-1590: reconstruction through the target field
                 const double phad = sp.P * (1. + delta_rec / 100.0);
                 const double ctheta = std::cos(sp.theta);
-                double mom = S.sign_hadron * phad;
-                bool ok = true;
-                field_->trackToTgt(delta_rec, y_rec, dx_rec, dy_rec, frx, -fry, mom, std::sqrt(r.m2_final), ctheta,
-                                   stheta_field, 1, ok, harm,
-                                   [this](double f, double& d, double& yp, double& xp, double& yt) {
-                                       pArm_->reconstructLastTrack(f, d, yp, xp, yt);
-                                   });
-                if (!ok) {
+                const double mom = S.sign_hadron * phad;
+                const optics::TgtReconResult tr =
+                    field_->trackToTgt({delta_rec, dy_rec, dx_rec, y_rec}, frx, -fry, mom, std::sqrt(r.m2_final),
+                                       ctheta, stheta_field, 1, true, harm,
+                                       [this](double f) { return pArm_->reconstructLastTrack(f); });
+                delta_rec = tr.recon.delta;
+                y_rec = tr.recon.y;
+                dx_rec = tr.recon.dxdz;
+                dy_rec = tr.recon.dydz;
+                if (!tr.ok) {
                     info_.p_stop = "target_field";
                     info_.fail_arm = 1;
                     return false;
@@ -359,9 +366,14 @@ bool MonteCarlo::run(const Event& orig, MainEvent& main, Event& recon, IRandom& 
         double dx_E_arm = main.SP.e.xptar - se.offset.xptar;
         double dy_E_arm = main.SP.e.yptar - se.offset.yptar;
         if (field_) {   // GAW - project to z=0 to compare with reconstructed target positions (simc.f:1693-1701)
-            bool ok_from = true;
-            field_->trackFromTgt(x_E_arm, y_E_arm, z_E_arm, dx_E_arm, dy_E_arm, -se.P * (1 + delta_E_arm / 100.),
-                                 constants::Me, -1, ok_from);
+            const optics::TgtTrack at = field_->trackFromTgt({x_E_arm, y_E_arm, z_E_arm, dx_E_arm, dy_E_arm},
+                                                             -se.P * (1 + delta_E_arm / 100.), constants::Me, -1)
+                                            .track;
+            x_E_arm = at.x;
+            y_E_arm = at.y;
+            z_E_arm = at.z;
+            dx_E_arm = at.dx;
+            dy_E_arm = at.dy;
         }
         x_E_arm = x_E_arm - z_E_arm * dx_E_arm;
         y_E_arm = y_E_arm - z_E_arm * dy_E_arm;
@@ -409,14 +421,16 @@ bool MonteCarlo::run(const Event& orig, MainEvent& main, Event& recon, IRandom& 
         if (field_) {   // simc.f:1777-1794
             const double pelec = se.P * (1. + delta_rec / 100.0);
             const double ctheta = std::cos(se.theta);
-            double mom = -1.0 * pelec;
-            bool ok = true;
-            field_->trackToTgt(delta_rec, y_rec, dx_rec, dy_rec, frx, -fry, mom, std::sqrt(constants::Me2), ctheta,
-                               stheta_field, -1, ok, S.params.electron_arm,
-                               [this](double f, double& d, double& yp, double& xp, double& yt) {
-                                   eArm_->reconstructLastTrack(f, d, yp, xp, yt);
-                               });
-            if (!ok) {
+            const double mom = -1.0 * pelec;
+            const optics::TgtReconResult tr =
+                field_->trackToTgt({delta_rec, dy_rec, dx_rec, y_rec}, frx, -fry, mom, std::sqrt(constants::Me2),
+                                   ctheta, stheta_field, -1, true, S.params.electron_arm,
+                                   [this](double f) { return eArm_->reconstructLastTrack(f); });
+            delta_rec = tr.recon.delta;
+            y_rec = tr.recon.y;
+            dx_rec = tr.recon.dxdz;
+            dy_rec = tr.recon.dydz;
+            if (!tr.ok) {
                 info_.e_stop = "target_field";
                 info_.fail_arm = 2;
                 return false;

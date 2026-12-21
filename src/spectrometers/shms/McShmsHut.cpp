@@ -21,32 +21,37 @@ constexpr double nsig_max = 99.0e0;
 constexpr bool use_det_cut = true;   // mc_shms_hut.f:66
 }  // namespace
 
-int McShms::mcShmsHut(optics::DecayState& d, McShmsArgs& a, double /*zinit (unused)*/, IRandom& rng,
-                                McShmsDetail& det) {
+// Fortran: shms/mc_shms_hut.f:mc_shms_hut (l.1-458)
+StopCode McShms::mcShmsHut(optics::DecayState& d, const McShmsInput& in, McShmsResult& r, double /*zinit (unused)*/,
+                           IRandom& rng) {
     optics::Track& t = track_;
-    double& pathlen = a.pathlen;
+    double& pathlen = r.pathlen;
     // Task MSC.1: every call names its layer (ShmsLayers.h); radw = the layer's thickness/radlen (thin) or
     // drift/radlen (drift), the Fortran expressions unless the layer is overridden (JSON "detectors").
     const material::LayerStack& L = layers_;
-    auto musc = [&](int layer) {
-        if (a.ms_flag) mat_->muscLayer(L.spec(layer), d.m2, d.ph, L.radw(layer), t.dydzs, t.dxdzs, rng);
+    auto musc = [&](int layer) {   // musc(m2,p,radw,dydzs,dxdzs)
+        if (!in.ms_flag) return;
+        const MuscAngles s = mat_->muscLayer(L.spec(layer), d.m2, d.ph, L.radw(layer), {t.dydzs, t.dxdzs}, rng);
+        t.dydzs = s.dth;
+        t.dxdzs = s.dph;
     };
-    auto muscExt = [&](int layer, double drift) {
-        if (a.ms_flag)
-            mat_->muscExtLayer(L.spec(layer), d.m2, d.ph, L.radw(layer, drift), drift, t.dydzs, t.dxdzs, t.ys, t.xs, rng);
+    auto muscExt = [&](int layer, double drift) {   // musc_ext(m2,p,radw,drift,dydzs,dxdzs,ys,xs)
+        if (!in.ms_flag) return;
+        const MuscExtRay s = mat_->muscExtLayer(L.spec(layer), d.m2, d.ph, L.radw(layer, drift), drift,
+                                                {t.dydzs, t.dxdzs, t.ys, t.xs}, rng);
+        t.dydzs = s.dph;
+        t.dxdzs = s.dth;
+        t.ys = s.y;
+        t.xs = s.x;
     };
     auto project = [&](double drift) { optics::project(t, drift, pathlen, &d); };
     // stop with stop_id; with use_det_cut = .false. the Fortran would only count and continue
-    auto hutStop = [&](int code, int id) {
-        cnt_[code] = cnt_[code] + 1;
-        cnt_[kStopIdSlot] = id;
-        return code;
-    };
+    auto hutStop = [&](StopCode code, int id) { return stop(code, id); };
 
     // Initialize (mc_shms_hut.f:74-88); hdc_del_plane is a local variable here (not a PARAMETER)
     const double hdc_del_plane = hdc_thick + hdc_wire_thick + hdc_cath_thick;
     const double resmult = 1.0;
-    a.resmult = resmult;
+    r.resmult = resmult;
     float xdc[12], ydc[12], zdc[12];
     for (int i = 0; i < 12; ++i) {
         xdc[i] = 0.f;
@@ -100,7 +105,7 @@ int McShms::mcShmsHut(optics::DecayState& d, McShmsArgs& a, double /*zinit (unus
             project(drift);
             musc(kLDc1Wire + o);
             double tmpran1, tmpran2;
-            if (a.wcs_flag) {
+            if (in.wcs_flag) {
                 tmpran1 = rng.gauss1(nsig_max);
                 tmpran2 = rng.gauss1(nsig_max);
             } else {
@@ -126,7 +131,7 @@ int McShms::mcShmsHut(optics::DecayState& d, McShmsArgs& a, double /*zinit (unus
     chamber(1);
     if (t.xs > (hdc_1_bot - hdc_1x_offset) || t.xs < (hdc_1_top - hdc_1x_offset) ||
         t.ys > (hdc_1_left - hdc_1y_offset) || t.ys < (hdc_1_right - hdc_1y_offset)) {
-        if (use_det_cut) return hutStop(kDc1, 18);
+        if (use_det_cut) return hutStop(StopCode::Dc1, 18);
     }
     musc(kLDc1ExtraCath);
 
@@ -138,7 +143,7 @@ int McShms::mcShmsHut(optics::DecayState& d, McShmsArgs& a, double /*zinit (unus
     chamber(2);
     if (t.xs > (hdc_2_bot - hdc_2x_offset) || t.xs < (hdc_2_top - hdc_2x_offset) ||
         t.ys > (hdc_2_left - hdc_2y_offset) || t.ys < (hdc_2_right - hdc_2y_offset)) {
-        if (use_det_cut) return hutStop(kDc2, 19);
+        if (use_det_cut) return hutStop(StopCode::Dc2, 19);
     }
     musc(kLDc2ExtraCath);
 
@@ -147,14 +152,15 @@ int McShms::mcShmsHut(optics::DecayState& d, McShmsArgs& a, double /*zinit (unus
     project(drift);
     muscExt(kLAirDc2S1x, drift);
     if (t.ys > (hscin_1x_left + hscin_1y_offset) || t.ys < (hscin_1x_right + hscin_1y_offset)) {
-        if (use_det_cut) return hutStop(kS1, 20);
+        if (use_det_cut) return hutStop(StopCode::S1, 20);
     }
     musc(kLS1x);
     drift = hscin_1y_zpos - hscin_1x_zpos;
     project(drift);
     muscExt(kLAirS1xS1y, drift);
     if (t.xs > (hscin_1y_bot + hscin_1x_offset) || t.xs < (hscin_1y_top + hscin_1x_offset)) {
-        if (use_det_cut) return hutStop(kS1, 21);   // FORTRAN-DIFF-CANDIDATE(D-015 F6): both S1 planes count in s1
+        // FORTRAN-DIFF-CANDIDATE(D-015 F6): both S1 planes count in s1
+        if (use_det_cut) return hutStop(StopCode::S1, 21);
     }
     musc(kLS1y);
 
@@ -182,14 +188,16 @@ int McShms::mcShmsHut(optics::DecayState& d, McShmsArgs& a, double /*zinit (unus
     project(drift);
     muscExt(kLAirHgcS2x, drift);
     if (t.ys > (hscin_2x_left + hscin_2y_offset) || t.ys < (hscin_2x_right + hscin_2y_offset)) {
-        if (use_det_cut) return hutStop(kS3, 22);   // FORTRAN-DIFF-CANDIDATE(D-015 F6): the 2x plane counts in s3
+        // FORTRAN-DIFF-CANDIDATE(D-015 F6): the 2x plane counts in s3
+        if (use_det_cut) return hutStop(StopCode::S3, 22);
     }
     musc(kLS2x);
     drift = hscin_2y_zpos - hscin_2x_zpos;
     project(drift);
     muscExt(kLAirS2xS2y, drift);
     if (t.xs > (hscin_2y_bot + hscin_2x_offset) || t.xs < (hscin_2y_top + hscin_2x_offset)) {
-        if (use_det_cut) return hutStop(kS2, 23);   // FORTRAN-DIFF-CANDIDATE(D-015 F6): the 2y plane counts in s2
+        // FORTRAN-DIFF-CANDIDATE(D-015 F6): the 2y plane counts in s2
+        if (use_det_cut) return hutStop(StopCode::S2, 23);
     }
     musc(kLS2y);
 
@@ -198,7 +206,7 @@ int McShms::mcShmsHut(optics::DecayState& d, McShmsArgs& a, double /*zinit (unus
     project(drift);
     muscExt(kLAirS2yCal, drift);
     if (t.ys > hcal_left || t.ys < hcal_right || t.xs > hcal_bottom || t.xs < hcal_top) {
-        if (use_det_cut) return hutStop(kCal, 24);
+        if (use_det_cut) return hutStop(StopCode::Cal, 24);
     }
 
     // fit track to give new focal plane values, use LFIT from GENLIB
@@ -216,25 +224,25 @@ int McShms::mcShmsHut(optics::DecayState& d, McShmsArgs& a, double /*zinit (unus
     float x0, y0, dx, dy, badf;
     cern::lfit(zdc, xdc, 12, 0, dx, x0, badf);
     cern::lfit(zdc, ydc, 12, 0, dy, y0, badf);
-    a.x_fp = static_cast<double>(x0);
-    a.y_fp = static_cast<double>(y0);
-    a.dx_fp = static_cast<double>(dx);
-    a.dy_fp = static_cast<double>(dy);
-    det.fit_done = true;
-    det.xfp4 = x0;
-    det.dxfp4 = dx;
-    det.yfp4 = y0;
-    det.dyfp4 = dy;
+    r.x_fp = static_cast<double>(x0);
+    r.y_fp = static_cast<double>(y0);
+    r.dx_fp = static_cast<double>(dx);
+    r.dy_fp = static_cast<double>(dy);
+    r.fit_done = true;
+    r.xfp4 = x0;
+    r.dxfp4 = dx;
+    r.yfp4 = y0;
+    r.dyfp4 = dy;
 
     // FORTRAN-DIFF-CANDIDATE(D-015 F6): `cal` also counts the fiducial cut on the FITTED track 5 cm inside the
     // calorimeter (mc_shms_hut.f). Question: separate counter intended? (.geni diagnostics only)
-    const double xcal = a.x_fp + a.dx_fp * hcal_4ta_zpos;
-    const double ycal = a.y_fp + a.dy_fp * hcal_4ta_zpos;
+    const double xcal = r.x_fp + r.dx_fp * hcal_4ta_zpos;
+    const double ycal = r.y_fp + r.dy_fp * hcal_4ta_zpos;
     if (ycal > (hcal_left - 5.0) || ycal < (hcal_right + 5.0) || xcal > (hcal_bottom - 5.0) ||
         xcal < (hcal_top + 5.0)) {
-        if (use_det_cut) return hutStop(kCal, 25);
+        if (use_det_cut) return hutStop(StopCode::Cal, 25);
     }
-    return kSuccess;   // ok_hut = .true.
+    return StopCode::Success;   // ok_hut = .true.
 }
 
 }  // namespace shms

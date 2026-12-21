@@ -29,8 +29,9 @@
 
 using namespace simc;
 using simc::hrs::McHrs;
-using simc::hrs::McHrsArgs;
-using simc::hrs::McHrsDetail;
+using simc::hrs::McHrsInput;
+using simc::hrs::McHrsResult;
+using simc::spectrometers::slot;
 using simc::hrs::Side;
 using simcl1::ColumnSpec;
 using simcl1::Outputs;
@@ -112,7 +113,7 @@ int runMc(const std::string& dir, double tol) {
         loadQueues(r, rng);
         side = sideOf(r["spectr"]);
         McHrs& k = K.get(side);
-        McHrsArgs a;
+        McHrsInput a;
         a.p_spec = r["p_spec"];
         a.th_spec = r["th_spec"];
         a.dpp = r["dpp"];
@@ -129,28 +130,29 @@ int runMc(const std::string& dir, double tol) {
         if (r.has("ctau")) a.ctau = r["ctau"];
         a.decdist = r.has("decdist_in") ? r["decdist_in"] : 0.;
         a.Mh2_final = r.has("Mh2_final_in") ? r["Mh2_final_in"] : a.m2;
-        a.x_fp = a.dx_fp = a.y_fp = a.dy_fp = kUnset;
-        a.resmult = r.has("resmult_in") ? r["resmult_in"] : kUnset;
+        // drv_mc_sh.f presets x_fp..dy_fp to kUnset and resmult to resmult_in; mc_hrs* writes them only after both
+        // chambers (fit_done) and in the hut (reached_hut)
+        const double resmult_in = r.has("resmult_in") ? r["resmult_in"] : kUnset;
         a.pathlen = 0.;
         k.setDump({kUnset, kUnset, kUnset});   // drv_mc_sh.f presets the COMMON /g_dump_all_*/
         const hrs::HrsCounters before = k.counters();
-        const McHrsDetail det = k.mcHrs(a, rng);
+        const McHrsResult det = k.mcHrs(a, rng);
         counterDeltas(before, k.counters(), o);
-        codes.push_back(det.stop_code);
-        o["ok"] = a.ok_spec ? 1. : 0.;
-        o["stop_code"] = det.stop_code;
+        codes.push_back(slot(det.stop));
+        o["ok"] = det.ok_spec ? 1. : 0.;
+        o["stop_code"] = slot(det.stop);
         o["reached_hut"] = det.reached_hut ? 1. : 0.;
-        o["x_fp"] = a.x_fp;
-        o["dx_fp"] = a.dx_fp;
-        o["y_fp"] = a.y_fp;
-        o["dy_fp"] = a.dy_fp;
-        o["dpp_out"] = a.dpp;
-        o["dxdz_out"] = a.dxdz;
-        o["dydz_out"] = a.dydz;
-        o["y_out"] = a.y;
-        o["pathlen"] = a.pathlen;
-        o["m2_out"] = a.m2;
-        o["resmult"] = a.resmult;
+        o["x_fp"] = det.fit_done ? det.x_fp : kUnset;
+        o["dx_fp"] = det.fit_done ? det.dx_fp : kUnset;
+        o["y_fp"] = det.fit_done ? det.y_fp : kUnset;
+        o["dy_fp"] = det.fit_done ? det.dy_fp : kUnset;
+        o["dpp_out"] = det.dpp;
+        o["dxdz_out"] = det.dxdz;
+        o["dydz_out"] = det.dydz;
+        o["y_out"] = det.y;
+        o["pathlen"] = det.pathlen;
+        o["m2_out"] = det.m2;
+        o["resmult"] = det.reached_hut ? det.resmult : resmult_in;
         const optics::Track& t = k.track();
         o["xs_end"] = t.xs;
         o["ys_end"] = t.ys;
@@ -160,8 +162,8 @@ int runMc(const std::string& dir, double tol) {
         o["stop_where"] = k.dump().stop_where;
         o["x_stop"] = k.dump().x_stop;
         o["y_stop"] = k.dump().y_stop;
-        o["decdist"] = a.decdist;
-        o["Mh2_final"] = a.Mh2_final;
+        o["decdist"] = det.decdist;
+        o["Mh2_final"] = det.Mh2_final;
         o["n_gauss"] = static_cast<double>(rng.nGauss());
         o["n_unif"] = static_cast<double>(rng.nUniform());
         o["rng_err"] = rng.error() ? 1. : 0.;
@@ -188,9 +190,11 @@ int runMc(const std::string& dir, double tol) {
         if (nagree[kv.first] != kv.second || ncpp[kv.first] != kv.second) okc = false;
     }
     const hrs::HrsCounters& cn = K.get(side).counters();
-    std::printf("  counters: trials %ld (rows %zu), successes %ld (ref %ld)\n", cn[hrs::kTrials], ref.rows.size(),
-                cn[hrs::kSuccesses], nref[0]);
-    if (cn[hrs::kTrials] != static_cast<long>(ref.rows.size()) || cn[hrs::kSuccesses] != nref[0]) okc = false;
+    std::printf("  counters: trials %ld (rows %zu), successes %ld (ref %ld)\n", cn[hrs::StopCode::Trials],
+        ref.rows.size(),
+                cn[hrs::StopCode::Successes], nref[0]);
+    if (cn[hrs::StopCode::Trials] != static_cast<long>(ref.rows.size())
+        || cn[hrs::StopCode::Successes] != nref[0]) okc = false;
     // transp prints 'PROBLEM WITH TRANSFORMATION' for every REAL(16) length (D-061 F1): expected, not checked here
     std::printf("  stop reasons / counters: %s\n", okc ? "PASS" : "FAIL");
     return (rc == 0 && okc) ? 0 : 1;
@@ -356,8 +360,8 @@ int runRecon(const std::string& dir, double tol) {
         t.dxdzs = r["xpfp"];
         t.ys = r["yfp"];
         t.dydzs = r["ypfp"];
-        double dpp, dth, dph, y;
-        eng.recon(static_cast<int>(std::lround(r["spectr"])), t, r["fry"], dpp, dth, dph, y);
+        const ReconTarget rc = eng.recon(static_cast<int>(std::lround(r["spectr"])), t, r["fry"]);
+        const double dpp = rc.delta, dth = rc.dydz, dph = rc.dxdz, y = rc.y;
         o["dpp_recon"] = dpp;
         o["dph_recon"] = dph;
         o["dth_recon"] = dth;
@@ -388,13 +392,12 @@ int runHut(const std::string& dir, double tol) {
         t.dpps = r["dpps"];
         k.setTrack(t);
         k.setDump({kUnset, kUnset, kUnset});
-        McHrsArgs a;
+        McHrsInput a;
         a.ms_flag = std::lround(r["ms_flag"]) != 0;
         a.wcs_flag = std::lround(r["wcs_flag"]) != 0;
         a.decay_flag = std::lround(r["decay_flag"]) != 0;
-        a.resmult = r["resmult_in"];
-        a.pathlen = r["pathlen_in"];
-        a.x_fp = a.dx_fp = a.y_fp = a.dy_fp = kUnset;
+        McHrsResult hr;   // the out arguments of mc_hrs*_hut (pathlen in/out)
+        hr.pathlen = r["pathlen_in"];
         optics::DecayState d;
         d.decay_flag = a.decay_flag;
         d.dflag = std::lround(r["dflag_in"]) != 0;
@@ -405,18 +408,18 @@ int runHut(const std::string& dir, double tol) {
         d.Mh2_final = r["Mh2_final_in"];
         d.rng = &rng;
         d.decay_drift_parent_slopes = d.decay_pi_k_only = !(true);
-        McHrsDetail det;
         const hrs::HrsCounters before = k.counters();
-        const int code = k.mcHrsHutDirect(d, a, r["zinit"], rng, det);
+        const int code = slot(k.mcHrsHutDirect(d, a, hr, r["zinit"], rng));
         counterDeltas(before, k.counters(), o);
         o["ok_hut"] = code == 0 ? 1. : 0.;
         o["stop_code"] = code == 0 ? -1. : static_cast<double>(code);
-        o["x_fp"] = a.x_fp;
-        o["dx_fp"] = a.dx_fp;
-        o["y_fp"] = a.y_fp;
-        o["dy_fp"] = a.dy_fp;
-        o["resmult"] = a.resmult;
-        o["pathlen"] = a.pathlen;
+        // the harness presets x_fp..dy_fp to kUnset; the hut writes them after both chambers, resmult always
+        o["x_fp"] = hr.fit_done ? hr.x_fp : kUnset;
+        o["dx_fp"] = hr.fit_done ? hr.dx_fp : kUnset;
+        o["y_fp"] = hr.fit_done ? hr.y_fp : kUnset;
+        o["dy_fp"] = hr.fit_done ? hr.dy_fp : kUnset;
+        o["resmult"] = hr.resmult;
+        o["pathlen"] = hr.pathlen;
         o["m2_out"] = d.m2;
         o["p_out"] = d.ph;
         o["dflag_out"] = d.dflag ? 1. : 0.;
@@ -446,8 +449,8 @@ void check(bool ok, const std::string& what) {
     if (!ok) ++nfail;
 }
 
-McHrsArgs ray(double p_spec, double dpp, double x, double y, double dxdz, double dydz, double m2, bool smear = false) {
-    McHrsArgs a;
+McHrsInput ray(double p_spec, double dpp, double x, double y, double dxdz, double dydz, double m2, bool smear = false) {
+    McHrsInput a;
     a.p_spec = p_spec;
     a.th_spec = 0.3;
     a.dpp = dpp;
@@ -460,8 +463,6 @@ McHrsArgs ray(double p_spec, double dpp, double x, double y, double dxdz, double
     a.ms_flag = smear;
     a.wcs_flag = smear;
     a.Mh2_final = m2;
-    a.x_fp = a.dx_fp = a.y_fp = a.dy_fp = kUnset;
-    a.resmult = kUnset;
     return a;
 }
 
@@ -497,35 +498,37 @@ int runSelftest() {
         k.loadMaps();
         check(k.engine().nClasses(k.params().spectr) == 12, nm + ": 12 forward classes");
         ScriptedRandom rng;
-        McHrsArgs a = ray(1500., 0.5, 0.05, -0.02, 0.003, -0.004, kMe2);
+        McHrsInput a = ray(1500., 0.5, 0.05, -0.02, 0.003, -0.004, kMe2);
         rng.load({}, {});
-        const McHrsDetail d = k.mcHrs(a, rng);
-        check(a.ok_spec && d.stop_code == 0 && rng.nUniform() == 0 && rng.nGauss() == 0 && a.resmult == 1.0,
+        const McHrsResult d = k.mcHrs(a, rng);
+        check(d.ok_spec && d.stop == hrs::StopCode::Success && rng.nUniform() == 0 && rng.nGauss() == 0
+            && d.resmult == 1.0,
               nm + ": near-central electron passes, no random numbers, resmult 1");
-        std::printf("    %s corrected: pathlen %.6f cm, delta %.6f xptar %.6f yptar %.6f\n", nm.c_str(), a.pathlen, a.dpp,
-                    a.dxdz, a.dydz);
-        check(std::fabs(a.dpp - 0.5) < 0.02 && std::fabs(a.dxdz - 0.003) < 5e-4 && std::fabs(a.dydz + 0.004) < 5e-4,
+        std::printf("    %s corrected: pathlen %.6f cm, delta %.6f xptar %.6f yptar %.6f\n", nm.c_str(), d.pathlen,
+            d.dpp,
+                    d.dxdz, d.dydz);
+        check(std::fabs(d.dpp - 0.5) < 0.02 && std::fabs(d.dxdz - 0.003) < 5e-4 && std::fabs(d.dydz + 0.004) < 5e-4,
               nm + ": recon close to the generated ray");
-        check(a.pathlen > 2000. && a.pathlen < 3500., nm + ": corrected pathlen is physical");
+        check(d.pathlen > 2000. && d.pathlen < 3500., nm + ": corrected pathlen is physical");
         check(log.str().empty(), nm + ": corrected mode prints no transp length warnings");
-        McHrsArgs b = ray(1500., 0.5, 0.05, -0.02, 0.003, -0.004, kMe2, true);
+        McHrsInput b = ray(1500., 0.5, 0.05, -0.02, 0.003, -0.004, kMe2, true);
         rng.load(std::vector<double>(300, 0.0), {});
-        k.mcHrs(b, rng);
-        check(b.ok_spec && rng.nGauss() == 176 && b.dpp == a.dpp && b.y_fp == a.y_fp && b.pathlen == a.pathlen,
+        const McHrsResult db = k.mcHrs(b, rng);
+        check(db.ok_spec && rng.nGauss() == 176 && db.dpp == d.dpp && db.y_fp == d.y_fp && db.pathlen == d.pathlen,
               nm + ": ms=wcs=on success: 176 gauss1, zero gaussians reproduce the ray bitwise");
         // y_fp carries the VDC offset, the recon input (ys) not
-        check(b.y_fp == k.track().ys - k.params().vdc_offset, nm + ": y_fp = fit (recon input ys) - VDC offset");
+        check(db.y_fp == k.track().ys - k.params().vdc_offset, nm + ": y_fp = fit (recon input ys) - VDC offset");
         // 3. fortran_compat: garbage pathlen past Q2, same acceptance decision for this ray
         McHrs kc(side);
         std::ostringstream logc;
         kc.setLog(&logc);
         kc.setCorrections(simc::CompatPolicy::Fortran());
-        McHrsArgs c = ray(1500., 0.5, 0.05, -0.02, 0.003, -0.004, kMe2);
+        McHrsInput c = ray(1500., 0.5, 0.05, -0.02, 0.003, -0.004, kMe2);
         rng.load({}, {});
-        kc.mcHrs(c, rng);
+        const McHrsResult dc = kc.mcHrs(c, rng);
         char buf[64];
-        std::snprintf(buf, sizeof buf, "%.6e", c.pathlen);
-        check(c.ok_spec && c.pathlen < -1e232, nm + ": fortran_compat pathlen = REAL(16) garbage (" + buf + ")");
+        std::snprintf(buf, sizeof buf, "%.6e", dc.pathlen);
+        check(dc.ok_spec && dc.pathlen < -1e232, nm + ": fortran_compat pathlen = REAL(16) garbage (" + buf + ")");
         check(logc.str().find("PROBLEM WITH TRANSFORMATION") != std::string::npos,
               nm + ": fortran_compat prints the transp.f length warning");
         // 4. flat scan: counter bookkeeping
@@ -535,23 +538,25 @@ int runSelftest() {
         std::map<int, long> tally;
         const long N = 100000;
         for (long i = 0; i < N; ++i) {
-            McHrsArgs s = ray(1500., -8. + 16. * mt.uniform(), -0.3 + 0.6 * mt.uniform(), -0.3 + 0.6 * mt.uniform(),
+            McHrsInput s = ray(1500., -8. + 16. * mt.uniform(), -0.3 + 0.6 * mt.uniform(), -0.3 + 0.6 * mt.uniform(),
                               -0.07 + 0.14 * mt.uniform(), -0.04 + 0.08 * mt.uniform(), (i % 2) ? kMp2 : kMe2);
-            ++tally[ks.mcHrs(s, mt).stop_code];
+            ++tally[slot(ks.mcHrs(s, mt).stop)];
         }
         const hrs::HrsCounters& cn = ks.counters();
         long sum = 0;
         bool same = true;
-        for (int i = 2; i <= hrs::kCal; ++i) {
-            if (i == hrs::kHut) continue;
+        for (int i = 2; i <= slot(hrs::StopCode::Cal); ++i) {
+            if (i == slot(hrs::StopCode::Hut)) continue;
             sum += cn[i];
             if (cn[i] != tally[i]) same = false;
         }
-        check(same && cn[hrs::kTrials] == N && N == sum + cn[hrs::kSuccesses] && cn[hrs::kSuccesses] == tally[0] &&
-                  cn[hrs::kHut] == cn[hrs::kDc1] + cn[hrs::kDc2] + cn[hrs::kS1] + cn[hrs::kS2] + cn[hrs::kSuccesses] &&
-                  cn[hrs::kCal] == 0,
+        check(same && cn[hrs::StopCode::Trials] == N && N == sum + cn[hrs::StopCode::Successes]
+            && cn[hrs::StopCode::Successes] == tally[0] &&
+                  cn[hrs::StopCode::Hut] == cn[hrs::StopCode::Dc1] + cn[hrs::StopCode::Dc2] + cn[hrs::StopCode::S1]
+                      + cn[hrs::StopCode::S2] + cn[hrs::StopCode::Successes] &&
+                  cn[hrs::StopCode::Cal] == 0,
               nm + ": counters consistent (trials " + std::to_string(N) + ", successes " +
-                  std::to_string(cn[hrs::kSuccesses]) + "), cal never incremented");
+                  std::to_string(cn[hrs::StopCode::Successes]) + "), cal never incremented");
     }
     // 5. plug-ins and default arms
     {
@@ -576,11 +581,11 @@ int runSelftest() {
         const SpecResult res = r->transport(in, mt);
         McHrs k(Side::Right);
         k.setLog(nullptr);
-        McHrsArgs a = ray(1500., 0.5, 0.05, -0.02, 0.003, -0.004, kMe2);
+        McHrsInput a = ray(1500., 0.5, 0.05, -0.02, 0.003, -0.004, kMe2);
         a.fry = 0.1;
         Mt64Random mt2(1);
-        k.mcHrs(a, mt2);
-        check(res.ok && res.y_recon == a.y && res.delta_recon == a.dpp && res.resolution_factor == 1.0,
+        const McHrsResult kr = k.mcHrs(a, mt2);
+        check(res.ok && res.y_recon == kr.y && res.delta_recon == kr.dpp && res.resolution_factor == 1.0,
               "plug-in uses the raster fry (bitwise vs kernel)");
         check(r->stopCounters().size() == 21, "stopCounters: 21 keys");
         check(driver::MonteCarlo::DefaultArm(3).type == "hrsr" && driver::MonteCarlo::DefaultArm(4).type == "hrsl",

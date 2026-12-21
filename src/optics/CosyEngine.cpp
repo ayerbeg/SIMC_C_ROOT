@@ -718,8 +718,7 @@ double CosyEngine::transp(int spectr, int cls, Track& t, double zd, double& path
 // Fortran: hms/mc_hms_recon.f (l.95-129), shms/mc_shms_recon.f (l.121-155), sos/mc_sos_recon.f (l.104-141) — identical
 // arithmetic, except the zero guard: HMS/SHMS replace only hut(5) (fry) by 1e-30, SOS all five hut values
 // (mc_sos_recon.f:120-122), HRS-R/L (mc_hrs*_recon.f:118) only hut(5), with the REAL(16) literal 1.d-30.
-void CosyEngine::recon(int spectr, const Track& t, double fry, double& delta_p, double& delta_t, double& delta_phi,
-                       double& y_tgt) const {
+ReconTarget CosyEngine::recon(int spectr, const Track& t, double fry) const {
     const std::vector<ReconTerm>& terms = reconTerms(spectr);
     double sum[4] = {0., 0., 0., 0.};
     double hut[5];
@@ -753,10 +752,12 @@ void CosyEngine::recon(int spectr, const Track& t, double fry, double& delta_p, 
         sum[2] = sum[2] + term * e.coeff[2];
         sum[3] = sum[3] + term * e.coeff[3];
     }
-    delta_phi = sum[0];        // slope
-    y_tgt = sum[1] * 100.;     // m --> cm
-    delta_t = sum[2];          // slope
-    delta_p = sum[3] * 100.;   // percent deviation
+    ReconTarget r;
+    r.dxdz = sum[0];            // delta_phi: slope
+    r.y = sum[1] * 100.;        // y_tgt: m --> cm
+    r.dydz = sum[2];            // delta_t: slope
+    r.delta = sum[3] * 100.;    // delta_p: percent deviation
+    return r;
 }
 
 }  // namespace optics

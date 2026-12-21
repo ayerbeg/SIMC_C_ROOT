@@ -57,6 +57,7 @@
 #include "simc/material/SimcMaterial.h"
 #include "simc/spectrometers/hrs/kernel/HrsLayers.h"
 #include "simc/optics/CosyEngine.h"
+#include "simc/spectrometers/kernel/StopCounterBlock.h"
 
 namespace simc {
 namespace hrs {
@@ -68,29 +69,29 @@ namespace hrs {
 enum class Side { Right /**< HRS-R (arm 3) */, Left /**< HRS-L (arm 4) */ };
 
 /// Index of each counter in COMMON /spectrometer3|4/ (struct_hrs*.inc), 1-based in declaration order.
-enum StopCode : int {
-    kSuccess = 0,  ///< the ray passed (no stop).
-    kTrials = 1,  ///< counter of the trials.
-    kSlitHor = 2,  ///< stop at the SlitHor aperture.
-    kSlitVert = 3,  ///< stop at the SlitVert aperture.
-    kQ1In = 4,  ///< stop at the Q1In aperture.
-    kQ1Mid = 5,  ///< stop at the Q1Mid aperture.
-    kQ1Out = 6,  ///< stop at the Q1Out aperture.
-    kQ2In = 7,  ///< stop at the Q2In aperture.
-    kQ2Mid = 8,  ///< stop at the Q2Mid aperture.
-    kQ2Out = 9,  ///< stop at the Q2Out aperture.
-    kQ3In = 10,  ///< stop at the Q3In aperture.
-    kQ3Mid = 11,  ///< stop at the Q3Mid aperture.
-    kQ3Out = 12,  ///< stop at the Q3Out aperture.
-    kD1In = 13,  ///< stop at the D1In aperture.
-    kD1Out = 14,  ///< stop at the D1Out aperture.
-    kHut = 15,  ///< stop before the detector hut.
-    kDc1 = 16,  ///< stop at drift chamber 1.
-    kDc2 = 17,  ///< stop at drift chamber 2.
-    kS1 = 18,  ///< stop at scintillator plane S1.
-    kS2 = 19,  ///< stop at scintillator plane S2.
-    kCal = 20,  ///< stop at the calorimeter.
-    kSuccesses = 21,  ///< counter of the successes.
+enum class StopCode : int {
+    Success = 0,  ///< the ray passed (no stop).
+    Trials = 1,  ///< counter of the trials.
+    SlitHor = 2,  ///< stop at the SlitHor aperture.
+    SlitVert = 3,  ///< stop at the SlitVert aperture.
+    Q1In = 4,  ///< stop at the Q1In aperture.
+    Q1Mid = 5,  ///< stop at the Q1Mid aperture.
+    Q1Out = 6,  ///< stop at the Q1Out aperture.
+    Q2In = 7,  ///< stop at the Q2In aperture.
+    Q2Mid = 8,  ///< stop at the Q2Mid aperture.
+    Q2Out = 9,  ///< stop at the Q2Out aperture.
+    Q3In = 10,  ///< stop at the Q3In aperture.
+    Q3Mid = 11,  ///< stop at the Q3Mid aperture.
+    Q3Out = 12,  ///< stop at the Q3Out aperture.
+    D1In = 13,  ///< stop at the D1In aperture.
+    D1Out = 14,  ///< stop at the D1Out aperture.
+    Hut = 15,  ///< counter of the rays that reach the detector hut.
+    Dc1 = 16,  ///< stop at drift chamber 1.
+    Dc2 = 17,  ///< stop at drift chamber 2.
+    S1 = 18,  ///< stop at scintillator plane S1.
+    S2 = 19,  ///< stop at scintillator plane S2.
+    Cal = 20,  ///< stop at the calorimeter.
+    Successes = 21,  ///< counter of the successes.
 };
 /// Number of HRS stop counters.
 constexpr int kNumCounters = 21;
@@ -101,16 +102,12 @@ constexpr int kNumCounters = 21;
 /// @return the key (a string literal).
 const char* counterName(int idx);
 
-/// Fortran: COMMON /spectrometer3|4/ STOP counters (long here).
-struct HrsCounters {
-    std::array<long, kNumCounters + 1> c{};  ///< c[idx], idx = StopCode 1..21 (c[0] unused).
-    /// @param idx counter index.
-    /// @return the counter (modifiable).
-    long& operator[](int idx) { return c.at(static_cast<std::size_t>(idx)); }
-    /// @param idx counter index.
-    /// @return the counter.
-    long operator[](int idx) const { return c.at(static_cast<std::size_t>(idx)); }
-};
+/// @param c a stop code (not Success).
+/// @return counterName(slot(c)).
+inline const char* counterName(StopCode c) { return counterName(spectrometers::slot(c)); }
+
+/// Fortran: COMMON /spectrometer3|4/ STOP counters (long here), indexed by StopCode (kernel/StopCounterBlock.h).
+using HrsCounters = spectrometers::StopCounterBlock<StopCode, kNumCounters>;
 
 /// COMMON /g_dump_all_r|l/ (g_dump_all_events.inc): where the last stopped ray stopped.
 struct HrsDump {
@@ -146,27 +143,41 @@ __extension__ typedef __float128 Quad;
 /// @return the double formed by its low 8 bytes.
 double low8(Quad q);
 
-/// The argument list of mc_hrs*(...) (mc_hrsl.f:1-3), as McSosArgs.
-struct McHrsArgs {
-    double p_spec{0} /**< @copydoc th_spec */, th_spec{0};  ///< in: central momentum [MeV/c] and angle [rad].
-    double dpp{0};  ///< in: dp/p [%]; out if ok: reconstructed delta [%].
-    double x{0} /**< @copydoc z */, y{0} /**< @copydoc z */, z{0};  ///< in: position at z = 0 [cm]; out if ok: y = reconstructed ytar [cm].
-    double dxdz{0} /**< @copydoc dydz */, dydz{0};  ///< in: slopes; out if ok: reconstructed xptar, yptar.
-    double x_fp{0} /**< @copydoc dy_fp */, dx_fp{0} /**< @copydoc dy_fp */, y_fp{0} /**< @copydoc dy_fp */, dy_fp{0};  ///< out after both DCs: fitted focal plane.
-    double m2{0};  ///< in/out: mass squared [MeV^2] (changed on decay).
-    bool ms_flag{false} /**< @copydoc decay_flag */, wcs_flag{false} /**< @copydoc decay_flag */, decay_flag{false};  ///< in: multiple scattering, wire-chamber smearing, decay switches.
-    double resmult{0};  ///< out when the hut is reached: DC resolution factor.
-    double fry{0};  ///< in: vertical raster position [cm].
-    bool ok_spec{false};  ///< out: the ray passed.
-    double pathlen{0};  ///< in/out: accumulated path length [cm].
-    double ctau{0} /**< @copydoc Mh2_final */, decdist{0} /**< @copydoc Mh2_final */, Mh2_final{0};   ///< COMMON (simulate.inc) of the decay code
+/// Inputs of mc_hrs*(...) (mc_hrsl.f:1-3), as McSosInput: the in-arguments, the start values of the in/out arguments
+/// and the decay COMMON variables. Read only by the kernel.
+struct McHrsInput {
+    double p_spec{0} /**< @copydoc th_spec */, th_spec{0};  ///< central momentum [MeV/c] and angle [rad].
+    double dpp{0};  ///< dp/p [%].
+    double x{0} /**< @copydoc z */, y{0} /**< @copydoc z */, z{0};  ///< position at z = 0 [cm].
+    double dxdz{0} /**< @copydoc dydz */, dydz{0};  ///< slopes.
+    double m2{0};  ///< mass squared [MeV^2].
+    bool ms_flag{false} /**< @copydoc decay_flag */, wcs_flag{false} /**< @copydoc decay_flag */,
+        decay_flag{false};  ///< multiple scattering, wire-chamber smearing, decay switches.
+    double fry{0};  ///< vertical raster position [cm].
+    double pathlen{0};  ///< path length already accumulated [cm] (caller sets 0).
+    double ctau{0} /**< @copydoc Mh2_final */, decdist{0} /**< @copydoc Mh2_final */,
+        Mh2_final{0};   ///< decay COMMON (simulate.inc) at the call
 };
 
-/// Diagnostics of one mc_hrs* call.
-struct McHrsDetail {
-    int stop_code{kSuccess};  ///< StopCode of the counter incremented (0 = success).
-    bool reached_hut{false};  ///< the hut was reached.
-    bool fit_done{false};  ///< x_fp..dy_fp written.
+/// Outputs of one mc_hrs* call, as McSosResult. Each field states when the kernel writes it.
+struct McHrsResult {
+    bool ok_spec{false};               ///< the ray passed and was reconstructed.
+    StopCode stop{StopCode::Success};  ///< counter incremented at the stop (Success if ok_spec).
+    bool reached_hut{false};           ///< the hut was reached (resmult written).
+    bool fit_done{false};              ///< x_fp..dy_fp written.
+    /// The arguments dpp, y, dxdz, dydz after the call: reconstructed delta [%], ytar [cm], xptar, yptar if ok_spec;
+    /// otherwise the input values (dxdz, dydz: changed by the mock sieve, mc_hrs*.f:122-131).
+    double dpp{0};
+    double y{0};      ///< @copydoc dpp
+    double dxdz{0};   ///< @copydoc dpp
+    double dydz{0};   ///< @copydoc dpp
+    double x_fp{0} /**< @copydoc dy_fp */, dx_fp{0} /**< @copydoc dy_fp */, y_fp{0} /**< @copydoc dy_fp */,
+        dy_fp{0};  ///< fitted focal plane (y_fp with the VDC offset); if fit_done, else 0.
+    double resmult{0};   ///< DC resolution factor; if reached_hut, else 0.
+    double pathlen{0};   ///< accumulated path length [cm], always written.
+    double m2{0};        ///< mass squared after the call (changed on decay), always written.
+    double decdist{0};   ///< COMMON decdist after the call, always written.
+    double Mh2_final{0}; ///< COMMON Mh2_final after the call, always written.
 };
 
 /// @brief The HRS single-arm Monte Carlo of one side with the Fortran COMMON counters and SAVEd state.
@@ -181,11 +192,11 @@ public:
     /// @param side the HRS side.
     explicit McHrs(Side side);
 
-    /// Fortran: mc_hrsr / mc_hrsl(...).
-    /// @param[in,out] a the arguments.
+    /// Fortran: mc_hrsr / mc_hrsl(...). Updates the counters, dump() and track() as the Fortran COMMON blocks.
+    /// @param in the inputs (the in-arguments and the start values of the in/out ones).
     /// @param rng the random generator.
-    /// @return the diagnostics of the call.
-    McHrsDetail mcHrs(McHrsArgs& a, IRandom& rng);
+    /// @return the outputs of the call (out arguments, decay COMMON, stop code, diagnostics).
+    McHrsResult mcHrs(const McHrsInput& in, IRandom& rng);
     /// Load the COSY maps now (the Fortran does it on the first call).
     void loadMaps() {
         ensureForward();
@@ -231,13 +242,13 @@ public:
 
     /// L1 hook (reference/functions/hrs*/hut_hrs*): mc_hrs*_hut alone on track().
     /// @param d the decay state.
-    /// @param a the arguments.
+    /// @param in the inputs (ms_flag, wcs_flag).
+    /// @param[in,out] r the outputs (r.pathlen in/out: set it before the call).
     /// @param zinit zinit as mc_hrs* passes it to the hut routine [cm].
     /// @param rng the random generator.
-    /// @param det the diagnostics.
-    /// @return 0 (ok_hut) or the StopCode of the hut counter.
-    int mcHrsHutDirect(optics::DecayState& d, McHrsArgs& a, double zinit, IRandom& rng, McHrsDetail& det) {
-        return mcHrsHut(d, a, zinit, rng, det);
+    /// @return Success (ok_hut) or the StopCode of the hut counter.
+    StopCode mcHrsHutDirect(optics::DecayState& d, const McHrsInput& in, McHrsResult& r, double zinit, IRandom& rng) {
+        return mcHrsHut(d, in, r, zinit, rng);
     }
     /// The zd passed to transp for class `cls` (D-061 F1: garbage with corrections().hrs_transp_lengths off).
     /// @param cls COSY class.
@@ -257,12 +268,12 @@ public:
     const material::LayerStack& layers() const { return layers_; }
 
 private:
-    int body(McHrsArgs& a, optics::DecayState& d, IRandom& rng, McHrsDetail& det);
-    int mcHrsHut(optics::DecayState& d, McHrsArgs& a, double zinit, IRandom& rng, McHrsDetail& det);
+    StopCode body(const McHrsInput& in, McHrsResult& r, optics::DecayState& d, IRandom& rng);
+    StopCode mcHrsHut(optics::DecayState& d, const McHrsInput& in, McHrsResult& r, double zinit, IRandom& rng);
     void ensureForward();
     void ensureRecon();
-    int stop(int code, double where, double x, double y) {
-        ++cnt_[code];
+    StopCode stop(StopCode code, double where, double x, double y) {
+        cnt_.stop(code);
         dump_.stop_where = where;
         dump_.x_stop = x;
         dump_.y_stop = y;

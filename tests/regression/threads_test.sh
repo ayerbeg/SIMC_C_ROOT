@@ -8,6 +8,11 @@
 #          --threads 1 must be bitwise the run without the option (the sequential loop)
 #   refuse <simc++> <inp> <workdir>
 #          --threads 2 with --fortran-compat, and with the pipeline rng "ranlux", must stop with exit 2 and a message
+#   corr   <simc++> <simc_root_identity> <inp> <workdir> <N> <ngen> <key> [<key> ...]
+#          (STYLE.R4) the default mode with the listed CompatPolicy keys set to false (--settings {"corrections": ...}):
+#          the log must report every key; two --threads N runs must be identical (the repro rule) and --threads 1 must
+#          be bitwise the sequential run (the one rule). The keys switch on Fortran behaviour with saved state
+#          (sf_lookup SAVEd interval) or other per-event branches: each worker must keep its own copy.
 set -uo pipefail
 mode=$1; shift
 # the input (.inp) is argument 3 (repro, one) or 2 (refuse): skip (77) when it is absent (no SIMC_FORTRAN_DIR /
@@ -69,6 +74,34 @@ elif [[ $mode == refuse ]]; then
   "$SIMC" "$INP" -o "$W/z" --threads 0 > "$W/zero.log" 2>&1; rc=$?
   [[ $rc == 1 ]] || { echo "--threads 0: exit $rc (expected 1)"; exit 1; }
   echo "refusals OK"
+elif [[ $mode == corr ]]; then
+  SIMC=$1; IDENT=$2; INP=$3; W=$4; N=$5; NGEN=$6; shift 6
+  [[ $# -gt 0 ]] || { echo "corr: no correction key given"; exit 2; }
+  rm -rf "$W"; mkdir -p "$W"
+  json='{"corrections": {'; sep=''
+  for k in "$@"; do json+="$sep\"$k\": false"; sep=', '; done
+  echo "$json}}" > "$W/settings.json"
+  S=(--seed 4242 --ngen "$NGEN" --settings "$W/settings.json" --quiet)
+  for r in a b; do
+    "$SIMC" "$INP" -o "$W/$r" "${S[@]}" --threads "$N" > "$W/$r.log" 2>&1 ||
+      { echo "run $r failed (exit $?)"; tail -5 "$W/$r.log"; exit 1; }
+  done
+  "$SIMC" "$INP" -o "$W/default" "${S[@]}" > "$W/default.log" 2>&1 ||
+    { echo "sequential run failed"; tail -5 "$W/default.log"; exit 1; }
+  "$SIMC" "$INP" -o "$W/one" "${S[@]}" --threads 1 > "$W/one.log" 2>&1 ||
+    { echo "--threads 1 run failed"; tail -5 "$W/one.log"; exit 1; }
+  for k in "$@"; do
+    for r in a default one; do
+      grep -q "corrections\.$k = false" "$W/$r.log" || { echo "$r.log does not report corrections.$k = false"; exit 1; }
+    done
+  done
+  grep -q "event loop on $N threads" "$W/a.log" || { echo "the log does not report $N threads"; exit 1; }
+  succ=$(grep -E -- '---> Last Event' "$W/a.log" | awk '{print $6}')
+  [[ $succ == "$NGEN" ]] || { echo "successes $succ != ngen $NGEN"; exit 1; }
+  st=0
+  echo "--threads $N, two runs:"; same_dir "$W/a" "$W/b" "$IDENT" || st=1
+  echo "--threads 1 vs sequential:"; same_dir "$W/default" "$W/one" "$IDENT" || st=1
+  exit $st
 else
-  echo "usage: $0 repro|one|refuse ..."; exit 2
+  echo "usage: $0 repro|one|refuse|corr ..."; exit 2
 fi

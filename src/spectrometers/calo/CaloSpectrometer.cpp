@@ -26,15 +26,13 @@ void CaloSpectrometer::configure(const Json& config, const SimcParameters& param
 void CaloSpectrometer::init(const StageContext& ctx) { k_->setCorrections(ctx.setup.corrections); }
 
 const std::map<std::string, long>& CaloSpectrometer::stopCounters() const {
-    cntMap_.clear();
-    const CaloCounters& c = k_->counters();
-    for (int i = 1; i <= kNumCounters; ++i) cntMap_[counterName(i)] = c[i];
+    spectrometers::FillCounterMap(cntMap_, k_->counters(), [](int s) { return counterName(s); });
     return cntMap_;
 }
 
 // simc.f:1557-1563 (hadron arm, no pi0), 1519-1522/1536-1539 (each pi0 photon), 1761-1765 (electron arm)
 SpecResult CaloSpectrometer::transport(const SpecInput& in, IRandom& rng) {
-    McCaloArgs a;
+    McCaloInput a;
     a.p_spec = in.p_spec;
     a.th_spec = in.th_spec;
     a.dpp = in.delta;
@@ -55,26 +53,26 @@ SpecResult CaloSpectrometer::transport(const SpecInput& in, IRandom& rng) {
     a.ctau = ctau_;
     a.decdist = 0.0;
     a.Mh2_final = in.m2;
-    const McCaloDetail det = k_->mcCalo(a, rng);
+    const McCaloResult k = k_->mcCalo(a, rng);
 
     SpecResult r;
-    r.ok = a.ok_spec;
-    r.stop_reason = det.stop_code == kSuccess ? std::string() : std::string(counterName(det.stop_code));
+    r.ok = k.ok_spec;
+    r.stop_reason = k.stop == StopCode::Success ? std::string() : std::string(counterName(k.stop));
     if (r.ok) {
-        r.x_fp = a.x_fp;
-        r.dx_fp = a.dx_fp;
-        r.y_fp = a.y_fp;
-        r.dy_fp = a.dy_fp;
+        r.x_fp = k.x_fp;
+        r.dx_fp = k.dx_fp;
+        r.y_fp = k.y_fp;
+        r.dy_fp = k.dy_fp;
     }
     // the arguments are returned unchanged (no reconstruction, mc_calo.f:167)
-    r.delta_recon = a.dpp;
-    r.dxdz_recon = a.dxdz;
-    r.dydz_recon = a.dydz;
-    r.y_recon = a.y;
-    r.pathlen = a.pathlen;
-    r.m2_final = a.m2;
-    r.decay_distance = a.decdist;
-    r.Mh2_final = a.Mh2_final;
+    r.delta_recon = k.dpp;
+    r.dxdz_recon = k.dxdz;
+    r.dydz_recon = k.dydz;
+    r.y_recon = k.y;
+    r.pathlen = k.pathlen;
+    r.m2_final = k.m2;
+    r.decay_distance = k.decdist;
+    r.Mh2_final = k.Mh2_final;
     return r;   // resolution_factor: not written by mc_calo (D-062 G7)
 }
 

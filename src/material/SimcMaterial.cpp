@@ -99,10 +99,10 @@ double SimcMaterial::energyLoss(double len, double dens, double zeff, double aef
 }
 
 // Fortran: shared/musc.f:musc (l.1-58)
-void SimcMaterial::musc(double m2, double p, double rad_len, double& dth, double& dph, IRandom& rng) {
+MuscAngles SimcMaterial::musc(double m2, double p, double rad_len, MuscAngles s, IRandom& rng) {
     constexpr double Es = 13.6;         // MeV
     constexpr double epsilon = 0.088;
-    if (rad_len == 0) return;
+    if (rad_len == 0) return s;
     if (p < 25. && log_)
         *log_ << " Momentum passed to musc.f should be in MeV, but p= " << fortran::listReal(p) << "\n";
 
@@ -111,16 +111,16 @@ void SimcMaterial::musc(double m2, double p, double rad_len, double& dth, double
     const double theta_sigma = Es / p / beta * std::sqrt(rad_len) * (1 + epsilon * std::log10(rad_len / (beta * beta)));
 
     // Compute new trajectory angles (units are rad)
-    dth = dth + theta_sigma * rng.gauss1(kMuscNsig);
-    dph = dph + theta_sigma * rng.gauss1(kMuscNsig);
+    s.dth = s.dth + theta_sigma * rng.gauss1(kMuscNsig);
+    s.dph = s.dph + theta_sigma * rng.gauss1(kMuscNsig);
+    return s;
 }
 
 // Fortran: shared/musc_ext.f:musc_ext (l.1-54). Note the argument order (dph before dth, y before x).
-void SimcMaterial::muscExt(double m2, double p, double rad_len, double x_len, double& dph, double& dth, double& y,
-                           double& x, IRandom& rng) {
+MuscExtRay SimcMaterial::muscExt(double m2, double p, double rad_len, double x_len, MuscExtRay s, IRandom& rng) {
     constexpr double Es = 13.6;
     constexpr double epsilon = 0.088;
-    if (rad_len == 0) return;
+    if (rad_len == 0) return s;
     if (x_len <= 0 || rad_len < 0) {
         if (log_) {
             *log_ << " x_len or rad_len < 0 in musc_ext.f\n";
@@ -140,13 +140,14 @@ void SimcMaterial::muscExt(double m2, double p, double rad_len, double x_len, do
     // thick scatterer (PDG: y = x_len*theta0*(g2/sqrt(12) + g1/2), theta = theta0*g1)
     double g1 = rng.gauss1(kMuscNsig);   // gaussian, truncated at 99 sigma
     double g2 = rng.gauss1(kMuscNsig);
-    dth = dth + theta_sigma * g1;
-    x = x + theta_sigma * x_len * g2 / std::sqrt(12.) + theta_sigma * x_len * g1 / 2.;
+    s.dth = s.dth + theta_sigma * g1;
+    s.x = s.x + theta_sigma * x_len * g2 / std::sqrt(12.) + theta_sigma * x_len * g1 / 2.;
 
     g1 = rng.gauss1(kMuscNsig);
     g2 = rng.gauss1(kMuscNsig);
-    dph = dph + theta_sigma * g1;
-    y = y + theta_sigma * x_len * g2 / std::sqrt(12.) + theta_sigma * x_len * g1 / 2.;
+    s.dph = s.dph + theta_sigma * g1;
+    s.y = s.y + theta_sigma * x_len * g2 / std::sqrt(12.) + theta_sigma * x_len * g1 / 2.;
+    return s;
 }
 
 // Fortran: target.f:target_musc (l.548-577); moved here from HallCCryoTarget::targetMusc (task MSC.1), unchanged.

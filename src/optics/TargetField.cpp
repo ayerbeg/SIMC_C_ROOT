@@ -232,35 +232,38 @@ void TargetField::trackToPlane(Vec& u, double E, double dl, double a, double b, 
 }
 
 // Fortran: trg_track.f:track_from_tgt (l.591-664)
-void TargetField::trackFromTgt(double& x, double& y, double& z, double& dx, double& dy, double mom, double mass,
-                               int spect, bool& ok) {
+TgtTrackResult TargetField::trackFromTgt(const TgtTrack& vertex, double mom, double mass, int spect) {
     const double vel = std::fabs(mom) / std::sqrt(mom * mom + mass * mass) * cc;
     const double eng = sgn(mom) * std::sqrt(mom * mom + mass * mass);
     Vec vT{};
-    vT[0] = x;
-    vT[1] = y;
-    vT[2] = z;
-    vT[5] = vel / std::sqrt(1 + dx * dx + dy * dy);
-    vT[3] = dx * vT[5];
-    vT[4] = dy * vT[5];
+    vT[0] = vertex.x;
+    vT[1] = vertex.y;
+    vT[2] = vertex.z;
+    vT[5] = vel / std::sqrt(1 + vertex.dx * vertex.dx + vertex.dy * vertex.dy);
+    vT[3] = vertex.dx * vT[5];
+    vT[4] = vertex.dy * vT[5];
+    TgtTrackResult r;
     // for debugging, run track first to z=0 (T11: the result is only the start of the next tracking)
-    ok = true;
-    trackToPlane(vT, eng, 1., 0., 0., 1., 0., ok, spect);
+    r.ok = true;
+    trackToPlane(vT, eng, 1., 0., 0., 1., 0., r.ok, spect);
     // track through magnetic field to z=100 cm plane
-    ok = true;
-    trackToPlane(vT, eng, 1., 0., 0., 1., -100., ok, spect);
+    r.ok = true;
+    trackToPlane(vT, eng, 1., 0., 0., 1., -100., r.ok, spect);
     // translate back into SIMC variables
-    x = vT[0];
-    y = vT[1];
-    z = vT[2];
-    dx = vT[3] / vT[5];
-    dy = vT[4] / vT[5];
+    r.track.x = vT[0];
+    r.track.y = vT[1];
+    r.track.z = vT[2];
+    r.track.dx = vT[3] / vT[5];
+    r.track.dy = vT[4] / vT[5];
+    return r;
 }
 
 // Fortran: trg_track.f:track_to_tgt (l.738-874)
-void TargetField::trackToTgt(double& delta, double& y, double& dx, double& dy, double frx, double fry, double& mom,
-                             double mass, double ctheta, double stheta, int spect, bool& ok, int arm,
-                             const ReconFn& recon, int* n_recon) {
+TgtReconResult TargetField::trackToTgt(const ReconTarget& start, double frx, double fry, double mom, double mass,
+                                       double ctheta, double stheta, int spect, bool ok, int arm,
+                                       const ReconFn& recon) {
+    // the Fortran arguments delta, y, dx, dy (in/out)
+    double delta = start.delta, y = start.y, dx = start.dxdz, dy = start.dydz;
     // copy vertical offset into another variable
     double xx = -fry;
     double vel = std::fabs(mom) / std::sqrt(mom * mom + mass * mass) * cc;
@@ -290,7 +293,13 @@ void TargetField::trackToTgt(double& delta, double& y, double& dx, double& dy, d
         xx = xx + std::fmin(1., std::fmax(-1., (vTx[0] - vT[0])));
         const double xxd = xx;
         // now find a better approximation: mc_<arm>_recon(delta,dy,dx,y,xxd)
-        if (arm >= 1 && arm <= 6 && recon) recon(xxd, delta, dy, dx, y);
+        if (arm >= 1 && arm <= 6 && recon) {
+            const ReconTarget rec = recon(xxd);
+            delta = rec.delta;
+            dy = rec.dydz;
+            dx = rec.dxdz;
+            y = rec.y;
+        }
         mom = mom_0 * (1.e0 + delta / 100.e0);
         vel = std::fabs(mom) / std::sqrt(mom * mom + mass * mass) * cc;
         eng = sgn(mom) * std::sqrt(mom * mom + mass * mass);
@@ -307,10 +316,15 @@ void TargetField::trackToTgt(double& delta, double& y, double& dx, double& dy, d
     }
     if (delx > .2) ok = false;
     // calculate the result in HMS coordinates
-    dy = vT[4] / vT[5];
-    dx = vT[3] / vT[5];
-    y = vT[1];
-    if (n_recon) *n_recon = n;
+    TgtReconResult r;
+    r.recon.delta = delta;
+    r.recon.dydz = vT[4] / vT[5];
+    r.recon.dxdz = vT[3] / vT[5];
+    r.recon.y = vT[1];
+    r.mom = mom;
+    r.ok = ok;
+    r.n_recon = n;
+    return r;
 }
 
 }  // namespace optics

@@ -33,12 +33,36 @@
 #include <vector>
 
 #include "simc/core/FortranLiterals.h"
+#include "simc/core/ReconTarget.h"
 
 namespace simc {
 namespace optics {
 
 /// @addtogroup optics
 /// @{
+
+/// A track at the target in SIMC variables: position and slopes (Fortran track_from_tgt arguments x, y, z, dx, dy).
+struct TgtTrack {
+    double x{0};    ///< position [cm]
+    double y{0};    ///< position [cm]
+    double z{0};    ///< position [cm]
+    double dx{0};   ///< slope dx/dz
+    double dy{0};   ///< slope dy/dz
+};
+
+/// Result of TargetField::trackFromTgt().
+struct TgtTrackResult {
+    TgtTrack track;   ///< the track at the z = 100 cm plane (out values of x, y, z, dx, dy)
+    bool ok{false};   ///< the tracking succeeded (the Fortran ok out)
+};
+
+/// Result of TargetField::trackToTgt().
+struct TgtReconResult {
+    ReconTarget recon;   ///< delta [%], dydz (dy), dxdz (dx), y [cm] after the tracking (Fortran delta, dy, dx, y out)
+    double mom{0};       ///< momentum after the iteration [MeV/c] (Fortran mom out)
+    bool ok{false};      ///< the tracking succeeded (Fortran ok out)
+    int n_recon{0};      ///< number of iterations
+};
 
 /// @brief The polarized-target field map and the Runge-Kutta tracking between the vertex and z = 0 (trg_track.f).
 ///
@@ -83,35 +107,31 @@ public:
     /// @param spect arm (-1 electron, +1 hadron).
     void trackToPlane(Vec& u, double E, double dl, double a, double b, double c, double d, bool& ok, int spect);
     /// Fortran: track_from_tgt(x,y,z,dx,dy,mom,mass,spect,ok). mom [MeV/c] with the charge sign.
-    /// @param[in,out] x,y,z position [cm] (vertex in, position at z = 0 out).
-    /// @param[in,out] dx,dy slopes.
+    /// @param vertex the track at the vertex: position [cm] and slopes.
     /// @param mom momentum with the charge sign [MeV/c].
     /// @param mass particle mass [MeV].
     /// @param spect arm (-1 electron, +1 hadron).
-    /// @param[out] ok the track succeeded.
-    void trackFromTgt(double& x, double& y, double& z, double& dx, double& dy, double mom, double mass, int spect,
-                      bool& ok);
+    /// @return the track at the z = 100 cm plane (Fortran x,y,z,dx,dy out) and ok (the tracking succeeded).
+    TgtTrackResult trackFromTgt(const TgtTrack& vertex, double mom, double mass, int spect);
 
     /// mc_<arm>_recon(delta,dy,dx,y,fry) on the focal-plane track of the last spectrometer call (COMMON /track/).
-    using ReconFn = std::function<void(double fry, double& delta, double& dy, double& dx, double& y)>;
+    using ReconFn = std::function<ReconTarget(double fry)>;
     /// Fortran: track_to_tgt(delta,y,dx,dy,frx,fry,mom,mass,ctheta,stheta,spect,ok,arm). `recon` is called for arm
     /// 1..6 (mc_hms/sos/hrsr/hrsl/shms_recon dispatch, trg_track.f:827-837); for any other arm no reconstruction is
-    /// made. mom is in/out (INTENT(INOUT) in the Fortran); `n_recon` (optional) returns the number of iterations.
-    /// @param[in,out] delta reconstructed delta [%].
-    /// @param[in,out] y reconstructed ytar [cm].
-    /// @param[in,out] dx,dy reconstructed slopes.
+    /// made. mom and ok are INTENT(INOUT) in the Fortran: their start values are arguments, their final values are in
+    /// the result.
+    /// @param start the reconstructed target quantities of the spectrometer (Fortran delta, dy, dx, y in).
     /// @param frx,fry beam position [cm].
-    /// @param[in,out] mom momentum [MeV/c].
+    /// @param mom momentum at the call [MeV/c].
     /// @param mass particle mass [MeV].
     /// @param ctheta,stheta cosine and sine of the arm angle.
     /// @param spect arm (-1 electron, +1 hadron).
-    /// @param[out] ok the tracking succeeded.
+    /// @param ok ok at the call (false: no tracking, trgTrackToPlane returns at once).
     /// @param arm the arm code.
     /// @param recon the reconstruction of the arm.
-    /// @param[out] n_recon number of iterations (optional, may be nullptr).
-    void trackToTgt(double& delta, double& y, double& dx, double& dy, double frx, double fry, double& mom, double mass,
-                    double ctheta, double stheta, int spect, bool& ok, int arm, const ReconFn& recon,
-                    int* n_recon = nullptr);
+    /// @return the target quantities after the tracking, the final mom and ok, and the number of iterations.
+    TgtReconResult trackToTgt(const ReconTarget& start, double frx, double fry, double mom, double mass, double ctheta,
+                              double stheta, int spect, bool ok, int arm, const ReconFn& recon);
 
     /// COMMON /trgConversionFactor/ factor.
     /// @return the conversion factor.

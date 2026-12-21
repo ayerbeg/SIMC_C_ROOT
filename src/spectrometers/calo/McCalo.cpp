@@ -24,62 +24,67 @@ const char* counterName(int idx) {
 }
 
 // Fortran: calo/mc_calo_recon.f (l.1-60)
-void mcCaloRecon(const optics::Track& t, double fry, double delta_y, double delta_z, double drift_to_cal,
-                 double& delta_p, double& delta_t, double& delta_phi, double& y_tgt) {
-    delta_p = t.dpps;
-    delta_phi = (t.xs - fry) / (drift_to_cal - delta_z);
-    delta_t = (t.ys - delta_y) / (drift_to_cal - delta_z);
-    y_tgt = -100.;
+ReconTarget mcCaloRecon(const optics::Track& t, double fry, double delta_y, double delta_z, double drift_to_cal) {
+    ReconTarget r;
+    r.delta = t.dpps;                                              // delta_p
+    r.dxdz = (t.xs - fry) / (drift_to_cal - delta_z);              // delta_phi
+    r.dydz = (t.ys - delta_y) / (drift_to_cal - delta_z);          // delta_t
+    r.y = -100.;                                                   // y_tgt
+    return r;
 }
 
 // Fortran: calo/mc_calo.f:mc_calo (l.1-191)
-McCaloDetail McCalo::mcCalo(McCaloArgs& a, IRandom& rng) {
-    McCaloDetail det;
+McCaloResult McCalo::mcCalo(const McCaloInput& in, IRandom& rng) {
+    McCaloResult r;
+    // The in/out arguments start at the caller's values; mc_calo never changes dpp, y, dxdz, dydz (mc_calo.f:167).
+    r.dpp = in.dpp;
+    r.y = in.y;
+    r.dxdz = in.dxdz;
+    r.dydz = in.dydz;
+    r.pathlen = in.pathlen;
     optics::Track& t = track_;   // COMMON /track/
     // ctheta = cos(th_spec), stheta = sin(th_spec) (l.111-112): unused
-    a.ok_spec = false;
+    r.ok_spec = false;
     optics::DecayState d;
-    d.decay_flag = a.decay_flag;
+    d.decay_flag = in.decay_flag;
     d.dflag = false;   // particle has not decayed yet
-    d.m2 = a.m2;
-    d.ctau = a.ctau;
-    d.decdist = a.decdist;
-    d.Mh2_final = a.Mh2_final;
+    d.m2 = in.m2;
+    d.ctau = in.ctau;
+    d.decdist = in.decdist;
+    d.Mh2_final = in.Mh2_final;
     d.rng = &rng;
     d.decay_drift_parent_slopes = corr_.decay_drift_parent_slopes;   // D-037 F7 (project.f)
     d.decay_pi_k_only = corr_.decay_pi_k_only;                       // D-037 F9 (project.f)
-    cnt_[kTrials] = cnt_[kTrials] + 1;
+    cnt_.count(StopCode::Trials);
 
-    t.xs = a.x;
-    t.ys = a.y;
-    t.zs = a.z;
-    t.dxdzs = a.dxdz;
-    t.dydzs = a.dydz;
-    t.dpps = a.dpp;
-    d.ph = a.p_spec * (1. + t.dpps / 100.);   // p
+    t.xs = in.x;
+    t.ys = in.y;
+    t.zs = in.z;
+    t.dxdzs = in.dxdz;
+    t.dydzs = in.dydz;
+    t.dpps = in.dpp;
+    d.ph = in.p_spec * (1. + t.dpps / 100.);   // p
 
-    const double zdrift = a.drift_to_cal;
-    optics::project(t, zdrift, a.pathlen, &d);
+    const double zdrift = in.drift_to_cal;
+    optics::project(t, zdrift, r.pathlen, &d);
     if (std::fabs(t.ys) > h_entr) {
-        ++cnt_[kSlitHor];
-        det.stop_code = kSlitHor;
+        r.stop = cnt_.stop(StopCode::SlitHor);
     } else if (std::fabs(t.xs) > v_entr) {
-        ++cnt_[kSlitVert];
-        det.stop_code = kSlitVert;
+        r.stop = cnt_.stop(StopCode::SlitVert);
     } else {
-        a.x_fp = t.xs;
-        a.y_fp = t.ys;
-        a.dx_fp = t.dxdzs;
-        a.dy_fp = t.dydzs;
+        r.x_fp = t.xs;
+        r.y_fp = t.ys;
+        r.dx_fp = t.dxdzs;
+        r.dy_fp = t.dydzs;
         // (mc_calo.f:167: the call of mc_calo_recon is commented out; dpp, dxdz, dydz, y are returned unchanged)
-        a.ok_spec = true;
-        cnt_[kSuccesses] = cnt_[kSuccesses] + 1;
+        r.ok_spec = true;
+        cnt_.count(StopCode::Successes);
     }
     // label 500
-    a.m2 = d.m2;
-    a.decdist = d.decdist;
-    a.Mh2_final = d.Mh2_final;
-    return det;
+    r.m2 = d.m2;
+    r.decdist = d.decdist;
+    r.Mh2_final = d.Mh2_final;
+    return r;
 }
 
 }  // namespace calo

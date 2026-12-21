@@ -154,9 +154,12 @@ Select it per arm: \code{\{"pipeline":\ \{"spectrometers":\ \{"hadron":\ \{"type
 same type and the same config share one object (one counter block). The arm \emph{codes} of the input still select the
 default plug-in, the target-window materials in \code{hallc\_\allowbreak{}cryo} and the built-in \code{.\allowbreak{}geni} blocks; a plug-in replaces the
 single-arm Monte Carlo only, and its counters appear in a generic \code{.\allowbreak{}geni} block and in the summary JSON. For real optics
-reuse \code{optics::\allowbreak{}Cosy\allowbreak{}Engine}\simcidx{Classes and interfaces!CosyEngine@\code{CosyEngine}} (COSY maps, \code{transp}, \code{project}, recon); put the kernel state (track, counters,
-argument mirrors) in \code{include/\allowbreak{}simc/\allowbreak{}spectrometers/\allowbreak{}<name>\allowbreak{}/\allowbreak{}kernel/} behind a pimpl, as \code{HmsSpectrometer}\simcidx{Classes and interfaces!HmsSpectrometer@\code{HmsSpectrometer}} does. A spectrometer ported
-from the Fortran also needs reference ray tables and a full-run identity test (translation report). For the target-field tracking implement \code{reconstruct\allowbreak{}Last\allowbreak{}Track}.
+reuse \code{optics::\allowbreak{}Cosy\allowbreak{}Engine}\simcidx{Classes and interfaces!CosyEngine@\code{CosyEngine}} (COSY maps, \code{transp}, \code{project}, \code{recon} returning a \code{ReconTarget}); put the kernel state
+(track, counters) in \code{include/\allowbreak{}simc/\allowbreak{}spectrometers/\allowbreak{}<name>\allowbreak{}/\allowbreak{}kernel/} behind a pimpl, as \code{HmsSpectrometer}\simcidx{Classes and interfaces!HmsSpectrometer@\code{HmsSpectrometer}} does: an input
+struct and a result struct for the routine, an \code{enum\ class\ Stop\allowbreak{}Code} with the counter slots, and a
+\code{spectrometers::\allowbreak{}Stop\allowbreak{}Counter\allowbreak{}Block} for the counters (§3.5, "Spectrometer kernels"). A spectrometer ported from the Fortran
+also needs reference ray tables and a full-run identity test (translation report). For the target-field tracking
+implement \code{reconstruct\allowbreak{}Last\allowbreak{}Track(\allowbreak{}fry)}, which returns a \code{ReconTarget}.
 
 \section{\texorpdfstring{A new reaction (\code{IReaction})}{A new reaction (IReaction)}}\label{developer_manual-04u5fextending:45-a-new-reaction-ireaction}
 A reaction is the largest plug-in: it owns the generation, the vertex completion and the weight. Steps:

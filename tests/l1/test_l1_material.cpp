@@ -166,10 +166,10 @@ int runMusc(const std::string& dir) {
     int rc = simcl1::run("musc_fixedrng (" + dir + ")", dir, cols({"dth", "dph"}, {"n_gauss", "nsig_arg", "rng_err"}),
                          [&](const Row& r, Outputs& o) {
                              rng.load({r["g1"], r["g2"]});
-                             double dth = r["dth_in"], dph = r["dph_in"];
-                             mat.musc(r["m2"], r["p"], r["rad_len"], dth, dph, rng);
-                             o["dth"] = dth;
-                             o["dph"] = dph;
+                             const simc::MuscAngles m =
+                                 mat.musc(r["m2"], r["p"], r["rad_len"], {r["dth_in"], r["dph_in"]}, rng);
+                             o["dth"] = m.dth;
+                             o["dph"] = m.dph;
                              counters(rng, o, false);
                          });
     return withLog(rc, dir, log);
@@ -183,12 +183,13 @@ int runMuscExt(const std::string& dir) {
     int rc = simcl1::run("musc_ext_fixedrng (" + dir + ")", dir,
                          cols({"dph", "dth", "y", "x"}, {"n_gauss", "nsig_arg", "rng_err"}), [&](const Row& r, Outputs& o) {
                              rng.load({r["g1"], r["g2"], r["g3"], r["g4"]});
-                             double dph = r["dph_in"], dth = r["dth_in"], y = r["y_in"], x = r["x_in"];
-                             mat.muscExt(r["m2"], r["p"], r["rad_len"], r["x_len"], dph, dth, y, x, rng);
-                             o["dph"] = dph;
-                             o["dth"] = dth;
-                             o["y"] = y;
-                             o["x"] = x;
+                             const simc::MuscExtRay m = mat.muscExt(
+                                 r["m2"], r["p"], r["rad_len"], r["x_len"], {r["dph_in"], r["dth_in"], r["y_in"],
+                                     r["x_in"]}, rng);
+                             o["dph"] = m.dph;
+                             o["dth"] = m.dth;
+                             o["y"] = m.y;
+                             o["x"] = m.x;
                              counters(rng, o, false);
                          });
     return withLog(rc, dir, log);
@@ -478,10 +479,9 @@ int runDistributions(const std::string& dir, int cfgid) {
         mat.setLog(&log);
         std::vector<double> a(nsamp), b(nsamp);
         for (std::size_t i = 0; i < nsamp; ++i) {
-            double dth = 0., dph = 0.;
-            mat.musc(r["m2"], r["p"], r["rad_len"], dth, dph, rng);
-            a[i] = dth;
-            b[i] = dph;
+            const simc::MuscAngles m = mat.musc(r["m2"], r["p"], r["rad_len"], {0., 0.}, rng);
+            a[i] = m.dth;
+            b[i] = m.dph;
         }
         fail += compareDistribution(dir, cfgid, "dth", a, fsum.at("dth"));
         fail += compareDistribution(dir, cfgid, "dph", b, fsum.at("dph"));
@@ -563,20 +563,20 @@ int runSelftest() {
         m.setLog(nullptr);
         ScriptedRandom s;
         s.load({1, 1, 1, 1});
-        double a = 0, b = 0, c = 0, d = 0;
+        const simc::MuscExtRay a{};
         bool t1 = false, t2 = false;
         try {
-            m.muscExt(0.26, 1000., 0.01, 0.0, a, b, c, d, s);
+            m.muscExt(0.26, 1000., 0.01, 0.0, a, s);
         } catch (const simc::FortranStop&) {
             t1 = true;
         }
         try {
-            m.muscExt(0.26, 1000., -0.01, 1.0, a, b, c, d, s);
+            m.muscExt(0.26, 1000., -0.01, 1.0, a, s);
         } catch (const simc::FortranStop&) {
             t2 = true;
         }
         expect(t1 && t2, "musc_ext STOP (x_len<=0, rad_len<0) -> FortranStop");
-        m.muscExt(0.26, 1000., 0.0, -1.0, a, b, c, d, s);
+        m.muscExt(0.26, 1000., 0.0, -1.0, a, s);
         expect(s.nGauss() == 0, "musc_ext rad_len==0 returns before the STOP test");
     }
     // Target: configure from parameters (dbase.f conversions) + init

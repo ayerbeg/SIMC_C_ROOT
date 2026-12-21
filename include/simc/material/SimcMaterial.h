@@ -61,9 +61,8 @@ public:
 
     double energyLoss(double len_cm, double density, double zeff, double aeff, double epart, double mpart,
                       int typeflag, IRandom& rng) override;
-    void musc(double m2, double p, double rad_len, double& dth, double& dph, IRandom& rng) override;
-    void muscExt(double m2, double p, double rad_len, double x_len, double& dph, double& dth, double& y,
-                 double& x, IRandom& rng) override;
+    MuscAngles musc(double m2, double p, double rad_len, MuscAngles s, IRandom& rng) override;
+    MuscExtRay muscExt(double m2, double p, double rad_len, double x_len, MuscExtRay s, IRandom& rng) override;
     void targetMusc(double p, double beta, double teff, double dangles[2], IRandom& rng) override;
     void extremeTargetMusc(double p, double beta, double teff, double& dangle, double& nsig) const override;
 

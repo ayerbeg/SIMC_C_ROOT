@@ -45,8 +45,8 @@ bool McShms::mcShmsColl(optics::DecayState& d, double p_spec, double& pathlen, I
     // coll_slit_count_once = false counts per step.
     const bool perStep = !corrections().coll_slit_count_once;
     bool slit_h_flag = false, slit_v_flag = false, slit_o_flag = false;
-    auto count = [&](int code, bool& flag) {
-        if (perStep || !flag) cnt_[code] = cnt_[code] + 1;
+    auto count = [&](StopCode code, bool& flag) {
+        if (perStep || !flag) cnt_.count(code);
         flag = true;
     };
 
@@ -54,17 +54,17 @@ bool McShms::mcShmsColl(optics::DecayState& d, double p_spec, double& pathlen, I
         bool step_flag = false;
         if (std::fabs(t.ys - y_off) > h_step) {
             step_flag = true;
-            count(kSlitHor, slit_h_flag);
+            count(StopCode::SlitHor, slit_h_flag);
             thick_temp_ = step_size;
         }
         if (std::fabs(t.xs - x_off) > v_step) {
             step_flag = true;
-            count(kSlitVert, slit_v_flag);
+            count(StopCode::SlitVert, slit_v_flag);
             thick_temp_ = step_size;
         }
         if (std::fabs(t.xs - x_off) > (-v_step / h_step * std::fabs(t.ys - y_off) + 3 * v_step / 2)) {
             step_flag = true;
-            count(kSlitOct, slit_o_flag);
+            count(StopCode::SlitOct, slit_o_flag);
             thick_temp_ = step_size;
         }
         const double thick = thick_temp_;
@@ -82,7 +82,9 @@ bool McShms::mcShmsColl(optics::DecayState& d, double p_spec, double& pathlen, I
             // purpose of the stepping) or should it follow ms_flag? Kept in both modes.
             // task MSC.1: coll_radw = thick/coll_radl through the layer table (ShmsLayers.cpp: the same coll_radl)
             const double coll_radw = layers_.radw(kLColl, thick);
-            mat_->muscLayer(layers_.spec(kLColl), m2, p, coll_radw, t.dydzs, t.dxdzs, rng);
+            const MuscAngles sc = mat_->muscLayer(layers_.spec(kLColl), m2, p, coll_radw, {t.dydzs, t.dxdzs}, rng);
+            t.dydzs = sc.dth;
+            t.dxdzs = sc.dph;
             epart = std::sqrt(p * p + m2);
             eloss = mat_->energyLoss(thick, coll_dens, zcoll, acoll, epart, std::sqrt(m2), 1, rng);
             if (collTrace_) hms::traceEloss(*collTrace_, thick, epart, std::sqrt(m2), eloss);

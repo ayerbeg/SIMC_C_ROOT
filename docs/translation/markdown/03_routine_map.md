@@ -107,7 +107,8 @@ Zero-initialised COMMON semantics are reproduced by value-initialisation of the 
   FORTRAN-BUG, 87 FORTRAN-DIFF-CANDIDATE, 72 FORTRAN-QUIRK and 3 FORTRAN-OPEN markers.
 * **Names**: C++ names are camelCase versions of the Fortran ones (`peaked_rad_weight` → `peakedRadWeight`,
   `trip_thru_target` → `tripThruTarget`), in a namespace per module (`simc::radiation`, `simc::optics`, `simc::pion`,
-  ...). Kernel argument mirrors keep the Fortran names (`McHmsArgs`). Fortran 1-based arrays are either shifted to
+  ...). Kernel argument lists keep the Fortran names, split into the inputs and the outputs of the
+  routine (`McHmsInput`, `McHmsResult`). Fortran 1-based arrays are either shifted to
   0-based with a comment (`teff(1:3) → [0..2]`) or kept 1-based with an unused element 0 in kernels where the index
   arithmetic matters (`FortranHistSink::Hist::buf[1..50]`).
 * Fortran variables of structure fields keep their names in C++ (`main.SP.p.delta`, `targ.Eloss[i].ave`), so a reader

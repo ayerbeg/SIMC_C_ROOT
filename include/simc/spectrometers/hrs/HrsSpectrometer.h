@@ -54,11 +54,8 @@ public:
     const std::map<std::string, long>& stopCounters() const override;
     /// mc_hrs_recon on the last hut track (trg_track.f:track_to_tgt, P15.2b).
     /// @param fry vertical beam position [cm].
-    /// @param[out] delta reconstructed delta [%].
-    /// @param[out] dydz reconstructed yptar.
-    /// @param[out] dxdz reconstructed xptar.
-    /// @param[out] y reconstructed ytar [cm].
-    void reconstructLastTrack(double fry, double& delta, double& dydz, double& dxdz, double& y) override;
+    /// @return the reconstructed delta [%], yptar, xptar and ytar [cm].
+    ReconTarget reconstructLastTrack(double fry) override;
 
     /// @return the kernel (owned by the plug-in).
     McHrs& kernel() { return *k_; }

@@ -152,9 +152,12 @@ Select it per arm: `{"pipeline": {"spectrometers": {"hadron": {"type": "toy_wind
 same type and the same config share one object (one counter block). The arm *codes* of the input still select the
 default plug-in, the target-window materials in `hallc_cryo` and the built-in `.geni` blocks; a plug-in replaces the
 single-arm Monte Carlo only, and its counters appear in a generic `.geni` block and in the summary JSON. For real optics
-reuse `optics::CosyEngine` (COSY maps, `transp`, `project`, recon); put the kernel state (track, counters,
-argument mirrors) in `include/simc/spectrometers/<name>/kernel/` behind a pimpl, as `HmsSpectrometer` does. A spectrometer ported
-from the Fortran also needs reference ray tables and a full-run identity test (translation report). For the target-field tracking implement `reconstructLastTrack`.
+reuse `optics::CosyEngine` (COSY maps, `transp`, `project`, `recon` returning a `ReconTarget`); put the kernel state
+(track, counters) in `include/simc/spectrometers/<name>/kernel/` behind a pimpl, as `HmsSpectrometer` does: an input
+struct and a result struct for the routine, an `enum class StopCode` with the counter slots, and a
+`spectrometers::StopCounterBlock` for the counters (§3.5, "Spectrometer kernels"). A spectrometer ported from the Fortran
+also needs reference ray tables and a full-run identity test (translation report). For the target-field tracking
+implement `reconstructLastTrack(fry)`, which returns a `ReconTarget`.
 
 ## 4.5 A new reaction (`IReaction`)
 

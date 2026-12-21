@@ -7,8 +7,8 @@
  * src/spectrometers/shms and the L1 tests). The public plug-in is ShmsSpectrometer.h (ISpectrometer "shms").
  *
  * McShms: the SHMS single-arm Monte Carlo as the Fortran routines (task P6.3; split from the plug-in in P7.4), on top
- * of the shared COSY engine (P6.1). Fortran argument lists and COMMON blocks are mirrored here (McShmsArgs,
- * ShmsCounters, ShmsTrace).
+ * of the shared COSY engine (P6.1). The Fortran argument list is split into McShmsInput (in) and McShmsResult (out);
+ * the COMMON blocks are mirrored here (ShmsCounters, track(), ShmsTrace).
  *   McShms::mcShms            Fortran: shms/mc_shms.f:mc_shms (l.1-1108)
  *   mcShmsColl (private)      Fortran: shms/mc_shms_coll.f (l.1-149), with hms/pion_coll_absorb.f (hms::pionCollAbsorb)
  *   mcShmsHut  (private)      Fortran: shms/mc_shms_hut.f  (l.1-458) + shms/hut.inc, with cern/lfit.f (simc::cern::lfit)
@@ -25,7 +25,7 @@
  *                   mc_shms writes (x_hb_in ... y_d_out aperture positions, xs_fp ... dydzs_fp);
  *   * the COSY maps (transp_init on the first call; recon file on the first recon);
  *   * mc_shms_coll's static thick_temp; enerloss_new's statics (owned SimcMaterial).
- * Decay COMMON variables (ctau, decdist, Mh2_final) are passed explicitly through McShmsArgs.
+ * Decay COMMON variables (ctau, decdist, Mh2_final) are passed explicitly through McShmsInput / McShmsResult.
  *
  * Random numbers (same order and number as the Fortran):
  *   * flags off: none (mc_shms_hut sets resmult = 1.0 and draws nothing);
@@ -65,6 +65,7 @@
 #include "simc/material/SimcMaterial.h"
 #include "simc/spectrometers/shms/kernel/ShmsLayers.h"
 #include "simc/optics/CosyEngine.h"
+#include "simc/spectrometers/kernel/StopCounterBlock.h"
 
 namespace simc {
 namespace shms {
@@ -72,104 +73,123 @@ namespace shms {
 /// @addtogroup spectrometers
 /// @{
 
-/// Index of each variable in COMMON /spectrometer_shms/ (struct_shms.inc l.89-107), 1-based as in the harness
-/// tables. The stop code of a ray is the index of the counter incremented at the stop (0 = success).
-enum StopCode : int {
-    kSuccess = 0,  ///< the ray passed (no stop).
-    kTrials = 1,  ///< counter of the trials.
-    kSuccesses = 2,  ///< counter of the successes.
-    kTargHor = 3,  ///< stop at the TargHor aperture.
-    kTargVert = 4,  ///< stop at the TargVert aperture.
-    kTargOct = 5,  ///< stop at the TargOct aperture.
-    kSlitHor = 6,  ///< stop at the SlitHor aperture.
-    kSlitVert = 7,  ///< stop at the SlitVert aperture.
-    kSlitOct = 8,  ///< stop at the SlitOct aperture.
-    kHBIn = 9,  ///< stop at the HBIn aperture.
-    kHBMen = 10,  ///< stop at the HBMen aperture.
-    kHBMex = 11,  ///< stop at the HBMex aperture.
-    kHBOut = 12,  ///< stop at the HBOut aperture.
-    kQ1In = 13,  ///< stop at the Q1In aperture.
-    kQ1Men = 14,  ///< stop at the Q1Men aperture.
-    kQ1Mid = 15,  ///< stop at the Q1Mid aperture.
-    kQ1Mex = 16,  ///< stop at the Q1Mex aperture.
-    kQ1Out = 17,  ///< stop at the Q1Out aperture.
-    kQ2In = 18,  ///< stop at the Q2In aperture.
-    kQ2Men = 19,  ///< stop at the Q2Men aperture.
-    kQ2Mid = 20,  ///< stop at the Q2Mid aperture.
-    kQ2Mex = 21,  ///< stop at the Q2Mex aperture.
-    kQ2Out = 22,  ///< stop at the Q2Out aperture.
-    kQ3In = 23,  ///< stop at the Q3In aperture.
-    kQ3Men = 24,  ///< stop at the Q3Men aperture.
-    kQ3Mid = 25,  ///< stop at the Q3Mid aperture.
-    kQ3Mex = 26,  ///< stop at the Q3Mex aperture.
-    kQ3Out = 27,  ///< stop at the Q3Out aperture.
-    kD1In = 28,  ///< stop at the D1In aperture.
-    kD1Flr = 29,  ///< stop at the D1Flr aperture.
-    kD1Men = 30,  ///< stop at the D1Men aperture.
-    kD1Mid1 = 31,   ///< ... kD1Mid7 = 37
-    kD1Mex = 38,  ///< stop at the D1Mex aperture.
-    kD1Out = 39,  ///< stop at the D1Out aperture.
-    kBPIn = 40,  ///< stop at the BPIn aperture.
-    kBPOut = 41,  ///< stop at the BPOut aperture.
-    kHut = 42,  ///< stop before the detector hut.
-    kDc1 = 43,  ///< stop at drift chamber 1.
-    kDc2 = 44,  ///< stop at drift chamber 2.
-    kCer1 = 45,  ///< stop at Cherenkov 1.
-    kCer2 = 46,  ///< stop at Cherenkov 2.
-    kS1 = 47,  ///< stop at scintillator plane S1.
-    kS2 = 48,  ///< stop at scintillator plane S2.
-    kS3 = 49,  ///< stop at scintillator plane S3.
-    kCal = 50,  ///< stop at the calorimeter.
-    kStopIdSlot = 51,   ///< COMMON variable stop_id (not a counter)
-    kColl = 52,         ///< sSTOP_coll
+/// Stop codes of mc_shms: the 1-based slot of each variable in COMMON /spectrometer_shms/ (struct_shms.inc l.89-107),
+/// as in the harness tables. The stop code of a ray is the slot of the counter incremented at the stop (Success = 0:
+/// the ray passed). The counters themselves: ShmsCounters (kernel/StopCounterBlock.h).
+enum class StopCode : int {
+    Success = 0,  ///< the ray passed (no stop).
+    Trials = 1,  ///< counter of the trials.
+    Successes = 2,  ///< counter of the successes.
+    TargHor = 3,  ///< stop at the TargHor aperture.
+    TargVert = 4,  ///< stop at the TargVert aperture.
+    TargOct = 5,  ///< stop at the TargOct aperture.
+    SlitHor = 6,  ///< stop at the SlitHor aperture.
+    SlitVert = 7,  ///< stop at the SlitVert aperture.
+    SlitOct = 8,  ///< stop at the SlitOct aperture.
+    HBIn = 9,  ///< stop at the HBIn aperture.
+    HBMen = 10,  ///< stop at the HBMen aperture.
+    HBMex = 11,  ///< stop at the HBMex aperture.
+    HBOut = 12,  ///< stop at the HBOut aperture.
+    Q1In = 13,  ///< stop at the Q1In aperture.
+    Q1Men = 14,  ///< stop at the Q1Men aperture.
+    Q1Mid = 15,  ///< stop at the Q1Mid aperture.
+    Q1Mex = 16,  ///< stop at the Q1Mex aperture.
+    Q1Out = 17,  ///< stop at the Q1Out aperture.
+    Q2In = 18,  ///< stop at the Q2In aperture.
+    Q2Men = 19,  ///< stop at the Q2Men aperture.
+    Q2Mid = 20,  ///< stop at the Q2Mid aperture.
+    Q2Mex = 21,  ///< stop at the Q2Mex aperture.
+    Q2Out = 22,  ///< stop at the Q2Out aperture.
+    Q3In = 23,  ///< stop at the Q3In aperture.
+    Q3Men = 24,  ///< stop at the Q3Men aperture.
+    Q3Mid = 25,  ///< stop at the Q3Mid aperture.
+    Q3Mex = 26,  ///< stop at the Q3Mex aperture.
+    Q3Out = 27,  ///< stop at the Q3Out aperture.
+    D1In = 28,  ///< stop at the D1In aperture.
+    D1Flr = 29,  ///< stop at the D1Flr aperture.
+    D1Men = 30,  ///< stop at the D1Men aperture.
+    D1Mid1 = 31,  ///< stop at the D1 interior aperture 1.
+    D1Mid2 = 32,  ///< stop at the D1 interior aperture 2.
+    D1Mid3 = 33,  ///< stop at the D1 interior aperture 3.
+    D1Mid4 = 34,  ///< stop at the D1 interior aperture 4.
+    D1Mid5 = 35,  ///< stop at the D1 interior aperture 5.
+    D1Mid6 = 36,  ///< stop at the D1 interior aperture 6.
+    D1Mid7 = 37,  ///< stop at the D1 interior aperture 7.
+    D1Mex = 38,  ///< stop at the D1Mex aperture.
+    D1Out = 39,  ///< stop at the D1Out aperture.
+    BPIn = 40,  ///< stop at the BPIn aperture.
+    BPOut = 41,  ///< stop at the BPOut aperture.
+    Hut = 42,  ///< counter of the rays that reach the detector hut.
+    Dc1 = 43,  ///< stop at drift chamber 1.
+    Dc2 = 44,  ///< stop at drift chamber 2.
+    Cer1 = 45,  ///< stop at Cherenkov 1.
+    Cer2 = 46,  ///< stop at Cherenkov 2.
+    S1 = 47,  ///< stop at scintillator plane S1.
+    S2 = 48,  ///< stop at scintillator plane S2.
+    S3 = 49,  ///< stop at scintillator plane S3.
+    Cal = 50,  ///< stop at the calorimeter.
+    StopIdSlot = 51,   ///< COMMON variable stop_id (not a counter)
+    Coll = 52,         ///< sSTOP_coll
 };
 /// Number of counter slots of COMMON /spectrometer_shms/ (including the stop_id slot).
 constexpr int kNumSlots = 52;
 
 /// Summary/.geni key of slot `idx` (docs/manual/markdown/reference/OUTPUT_FORMAT.md): trials, successes, targ_hor, ..., hb_in, ..., q1_in,
-/// ..., D1_in, D1_flr, D1_men, D1_mid1..7, D1_mex, D1_out, BP_in, BP_out, hut, dc1, dc2, cer1, cer2, s1, s2, s3,
-/// cal, "stop_id" (51), coll.
+/// ..., D1_in, D1_flr, D1_men, D1_mid1..7, D1_mex, D1_out, BP_in, BP_out, hut, dc1, dc2, cer1, cer2,
+/// s1, s2, s3, cal, "stop_id" (51), coll.
 /// @param idx slot index (1..52).
 /// @return the key (a string literal).
 const char* counterName(int idx);
 
-/// Fortran: COMMON /spectrometer_shms/ (slot 51 = stop_id of the last call).
-struct ShmsCounters {
-    std::array<long, kNumSlots + 1> c{};   ///< c[idx], idx 1..52 (c[0] unused)
-    /// @param idx slot index.
-    /// @return the counter (modifiable).
-    long& operator[](int idx) { return c.at(static_cast<std::size_t>(idx)); }
-    /// @param idx slot index.
-    /// @return the counter.
-    long operator[](int idx) const { return c.at(static_cast<std::size_t>(idx)); }
-};
+/// @param c a stop code (not Success).
+/// @return counterName(slot(c)).
+inline const char* counterName(StopCode c) { return counterName(spectrometers::slot(c)); }
 
-/// Argument list of mc_shms (mc_shms.f:1-4) plus the decay COMMON variables; in/out as in the Fortran.
-struct McShmsArgs {
-    double p_spec{0};    ///< in (MeV/c)
-    double th_spec{0};   ///< in (rad), unused
-    double dpp{0};       ///< in (%); out if ok: recon delta
-    double x{0} /**< @copydoc z */, y{0} /**< @copydoc z */, z{0};   ///< in (cm); out if ok: y = recon ytar
-    double dxdz{0} /**< @copydoc dydz */, dydz{0};   ///< in; out if ok: dxdz = recon xptar, dydz = recon yptar
-    double x_fp{0} /**< @copydoc dy_fp */, dx_fp{0} /**< @copydoc dy_fp */, y_fp{0} /**< @copydoc dy_fp */, dy_fp{0};   ///< out after the fit (real*4 values), else unchanged
-    double m2{0};        ///< in/out (decay)
-    bool ms_flag{false} /**< @copydoc decay_flag */, wcs_flag{false} /**< @copydoc decay_flag */, decay_flag{false};  ///< in: multiple scattering, wire-chamber smearing, decay switches.
-    double resmult{0};   ///< out when the hut is entered (always 1.0)
-    double fry{0};       ///< in: xtar_init
-    bool ok_spec{false};  ///< out: the ray passed.
-    double pathlen{0};   ///< in/out
+/// Fortran: COMMON /spectrometer_shms/ (slot 51 = stop_id of the last call, written with set()), indexed by StopCode.
+using ShmsCounters = spectrometers::StopCounterBlock<StopCode, kNumSlots>;
+
+/// Inputs of mc_shms (mc_shms.f:1-4): the in-arguments, the start values of the in/out arguments, and the decay COMMON
+/// variables (simulate.inc). Read only by the kernel.
+struct McShmsInput {
+    double p_spec{0};    ///< central momentum (MeV/c)
+    double th_spec{0};   ///< central angle (rad), unused
+    double dpp{0};       ///< dp/p (%)
+    double x{0} /**< @copydoc z */, y{0} /**< @copydoc z */, z{0};   ///< position at the z = 0 plane (cm)
+    double dxdz{0} /**< @copydoc dydz */, dydz{0};   ///< slopes
+    double m2{0};        ///< mass^2 (MeV^2)
+    bool ms_flag{false} /**< @copydoc decay_flag */, wcs_flag{false} /**< @copydoc decay_flag */,
+        decay_flag{false};  ///< multiple scattering, wire-chamber smearing, decay switches.
+    double fry{0};       ///< xtar_init (cm)
+    double pathlen{0};   ///< path length already accumulated (caller sets 0)
     int spectr{5};       ///< 5 = SHMS (any other value -> FortranStop, mc_shms.f:335-340)
-    bool using_SHMScoll{false};  ///< in: use the collimator.
-    double ctau{0} /**< @copydoc Mh2_final */, decdist{0} /**< @copydoc Mh2_final */, Mh2_final{0};   ///< COMMON (simulate.inc), see hms/kernel/McHms.h
+    bool using_SHMScoll{false};  ///< use the collimator.
+    double ctau{0} /**< @copydoc Mh2_final */, decdist{0} /**< @copydoc Mh2_final */,
+        Mh2_final{0};   ///< decay COMMON (simulate.inc) at the call, see hms/kernel/McHms.h
 };
 
-/// Diagnostics of one mc_shms call.
-struct McShmsDetail {
-    int stop_code{kSuccess};   ///< slot of the counter incremented at the stop (0 = success)
-    int stop_id{0};            ///< COMMON stop_id after the call
-    bool reached_hut{false};  ///< the hut was entered.
-    bool fit_done{false};  ///< x_fp..dy_fp written.
-    float xfp4{0} /**< @copydoc dyfp4 */, dxfp4{0} /**< @copydoc dyfp4 */, yfp4{0} /**< @copydoc dyfp4 */, dyfp4{0};  ///< the real*4 lfit results (valid if fit_done).
+/// Outputs of one mc_shms call: the out and in/out arguments after the call, the decay COMMON variables, and the
+/// diagnostics the reference tables record. Each field states when the kernel writes it.
+struct McShmsResult {
+    bool ok_spec{false};               ///< the ray passed and was reconstructed
+    StopCode stop{StopCode::Success};  ///< counter incremented at the stop (Success if ok_spec)
+    int stop_id{0};                    ///< COMMON stop_id after the call
+    bool reached_hut{false};           ///< the hut was entered (resmult written)
+    bool fit_done{false};              ///< x_fp..dy_fp and xfp4..dyfp4 written
+    /// The arguments dpp, y, dxdz, dydz after the call: reconstructed delta (%), ytar (cm), xptar, yptar if ok_spec;
+    /// otherwise the input values (dxdz, dydz: forced through a sieve hole with use_sieve / use_2sieve).
+    double dpp{0};
+    double y{0};      ///< @copydoc dpp
+    double dxdz{0};   ///< @copydoc dpp
+    double dydz{0};   ///< @copydoc dpp
+    double x_fp{0} /**< @copydoc dy_fp */, dx_fp{0} /**< @copydoc dy_fp */, y_fp{0} /**< @copydoc dy_fp */,
+        dy_fp{0};   ///< fitted focal plane (real*4 values); if fit_done, else 0
+    float xfp4{0} /**< @copydoc dyfp4 */, dxfp4{0} /**< @copydoc dyfp4 */, yfp4{0} /**< @copydoc dyfp4 */,
+        dyfp4{0};  ///< the real*4 lfit results; if fit_done, else 0
+    double resmult{0};   ///< DC resolution factor (always 1.0); if reached_hut, else 0
+    double pathlen{0};   ///< accumulated path length (cm), always written
+    double m2{0};        ///< mass^2 after the call (changed on decay), always written
+    double decdist{0};   ///< COMMON decdist after the call, always written
+    double Mh2_final{0}; ///< COMMON Mh2_final after the call, always written
 };
 
 /// The other COMMON /track/ variables written by mc_shms (spectrometers.inc): aperture-plane positions and the
@@ -193,11 +213,11 @@ public:
     /// Creates the kernel with its own COSY engine (maps loaded on demand).
     McShms();
 
-    /// Fortran: mc_shms(...).
-    /// @param[in,out] a the arguments.
+    /// Fortran: mc_shms(...). Updates the counters, track() and trace() as the Fortran COMMON blocks.
+    /// @param in the inputs (the in-arguments and the start values of the in/out ones).
     /// @param rng the random generator.
-    /// @return the diagnostics of the call.
-    McShmsDetail mcShms(McShmsArgs& a, IRandom& rng);
+    /// @return the outputs of the call (out arguments, decay COMMON, stop code, diagnostics).
+    McShmsResult mcShms(const McShmsInput& in, IRandom& rng);
     /// Load the COSY maps of spectrometer `spectr` now (5 = SHMS; anything else -> FortranStop, mc_shms.f:335-347).
     /// @param spectr spectrometer number (5).
     void loadMaps(int spectr) {
@@ -208,9 +228,9 @@ public:
     /// @return the stop counters.
     const ShmsCounters& counters() const { return cnt_; }
     /// @return COMMON stop_id of the last call.
-    int stopId() const { return static_cast<int>(cnt_[kStopIdSlot]); }
+    int stopId() const { return static_cast<int>(cnt_[StopCode::StopIdSlot]); }
     /// Reset all counter slots to 0.
-    void resetCounters() { cnt_ = ShmsCounters{}; }
+    void resetCounters() { cnt_.reset(); }
     /// @return COMMON /track/ after the last call.
     const optics::Track& track() const { return track_; }
     /// @return the aperture-plane positions of the last call.
@@ -238,8 +258,8 @@ public:
     /// @return the use_sieve option.
     bool useSieve() const { return useSieve_; }
     /// The corrections (STYLE.R3, RunSetup::corrections), kept in the (possibly shared) COSY engine: rotate_exact_raddeg,
-    /// decay_pi_k_only, decay_drift_parent_slopes, and the kernel fields (collimator, HRS). Default: every correction
-    /// on. Call it after setEngine().
+    /// decay_pi_k_only, decay_drift_parent_slopes, and the kernel fields (collimator, HRS).
+    /// Default: every correction on. Call it after setEngine().
     /// @param c the corrections.
     void setCorrections(const CompatPolicy& c) { eng_->setCorrections(c); }
     /// @return the corrections (kept in the COSY engine).
@@ -284,21 +304,18 @@ public:
     const material::LayerStack& layers() const { return layers_; }
 
 private:
-    int body(McShmsArgs& a, optics::DecayState& d, IRandom& rng, McShmsDetail& det);
+    StopCode body(const McShmsInput& in, McShmsResult& r, optics::DecayState& d, IRandom& rng);
     bool mcShmsColl(optics::DecayState& d, double p_spec, double& pathlen, IRandom& rng);
-    /// Returns 0 (ok_hut) or the slot of the counter of the hut stop (stop_id set as in the Fortran).
-    int mcShmsHut(optics::DecayState& d, McShmsArgs& a, double zinit, IRandom& rng, McShmsDetail& det);
+    /// Returns Success (ok_hut) or the code of the counter of the hut stop (stop_id set as in the Fortran).
+    StopCode mcShmsHut(optics::DecayState& d, const McShmsInput& in, McShmsResult& r, double zinit, IRandom& rng);
     void ensureForward(int spectr);
     void ensureRecon(int spectr);
-    int stop(int code, int id) {
-        ++cnt_[code];
-        cnt_[kStopIdSlot] = id;
+    StopCode stop(StopCode code, int id) {
+        cnt_.stop(code);
+        cnt_.set(StopCode::StopIdSlot, id);
         return code;
     }
-    int stop(int code) {   // stop_id unchanged (collimator stops)
-        ++cnt_[code];
-        return code;
-    }
+    StopCode stop(StopCode code) { return cnt_.stop(code); }   // stop_id unchanged (collimator stops)
 
     std::shared_ptr<optics::CosyEngine> eng_;   ///< shared on purpose: several spectrometers may use one engine
     std::unique_ptr<IMaterialModel> mat_;   ///< task MSC.1: injected model (default SimcMaterial "simc_material")

@@ -30,6 +30,7 @@
 #include <vector>
 #include "simc/core/CompatPolicy.h"
 #include "simc/core/Errors.h"
+#include "simc/core/ReconTarget.h"
 #include "simc/optics/TransportTrace.h"
 
 namespace simc {
@@ -225,18 +226,14 @@ public:
     double transp(int spectr, int cls, Track& t, double zd, double& pathlen, DecayState* decay = nullptr);
 
     /// Fortran: mc_hms_recon / mc_shms_recon(delta_p,delta_t,delta_phi,y_tgt,fry[,spectr]) on the focal-plane
-    /// track t (xs, dxdzs, ys, dydzs). Outputs: delta_p [%], delta_t = yptar, delta_phi = xptar [slopes], y_tgt [cm].
+    /// track t (xs, dxdzs, ys, dydzs).
     /// FORTRAN-QUIRK (D-015): |fry/100| <= 1e-30 is replaced by 1e-30 (avoid 0**0); for the SOS (spectr 2,
     /// mc_sos_recon.f:120-122) every one of the five hut values.
     /// @param spectr spectrometer number.
     /// @param t the focal-plane track.
     /// @param fry vertical beam position (raster) [cm].
-    /// @param[out] delta_p delta [%].
-    /// @param[out] delta_t yptar.
-    /// @param[out] delta_phi xptar.
-    /// @param[out] y_tgt ytar [cm].
-    void recon(int spectr, const Track& t, double fry, double& delta_p, double& delta_t, double& delta_phi,
-               double& y_tgt) const;
+    /// @return delta_p [%] (ReconTarget::delta), delta_t = yptar (dydz), delta_phi = xptar (dxdz), y_tgt [cm] (y).
+    ReconTarget recon(int spectr, const Track& t, double fry) const;
 
     /// Where the Fortran write(6,*) warnings go (default std::cout; nullptr = silent).
     /// @param os the stream (not owned), or nullptr.

@@ -30,19 +30,28 @@ bool inHodo2(const optics::Track& t) {   // mc_sos_hut.f:472-475, 483-486
 
 }  // namespace
 
-int McSos::mcSosHut(optics::DecayState& d, McSosArgs& a, double zinit, IRandom& rng, McSosDetail& det) {
+// Fortran: sos/mc_sos_hut.f:mc_sos_hut (l.1-548)
+StopCode McSos::mcSosHut(optics::DecayState& d, const McSosInput& in, McSosResult& r, double zinit, IRandom& rng) {
     optics::Track& t = track_;
-    double& pathlen = a.pathlen;
+    double& pathlen = r.pathlen;
     // m2 = d.m2, p = d.ph (updated by project() on decay)
     // Task MSC.1: every call names its layer (SosLayers.h); radw = the layer's thickness/radlen (thin) or
     // drift/radlen (drift), the Fortran expressions unless the layer is overridden (JSON "detectors").
     const material::LayerStack& L = layers_;
-    auto musc = [&](int layer) {
-        if (a.ms_flag) mat_->muscLayer(L.spec(layer), d.m2, d.ph, L.radw(layer), t.dydzs, t.dxdzs, rng);
+    auto musc = [&](int layer) {   // musc(m2,p,radw,dydzs,dxdzs)
+        if (!in.ms_flag) return;
+        const MuscAngles s = mat_->muscLayer(L.spec(layer), d.m2, d.ph, L.radw(layer), {t.dydzs, t.dxdzs}, rng);
+        t.dydzs = s.dth;
+        t.dxdzs = s.dph;
     };
-    auto muscExt = [&](int layer, double drift) {
-        if (a.ms_flag)
-            mat_->muscExtLayer(L.spec(layer), d.m2, d.ph, L.radw(layer, drift), drift, t.dydzs, t.dxdzs, t.ys, t.xs, rng);
+    auto muscExt = [&](int layer, double drift) {   // musc_ext(m2,p,radw,drift,dydzs,dxdzs,ys,xs)
+        if (!in.ms_flag) return;
+        const MuscExtRay s = mat_->muscExtLayer(L.spec(layer), d.m2, d.ph, L.radw(layer, drift), drift,
+                                                {t.dydzs, t.dxdzs, t.ys, t.xs}, rng);
+        t.dydzs = s.dph;
+        t.dxdzs = s.dth;
+        t.ys = s.y;
+        t.xs = s.x;
     };
     auto project = [&](double drift) { optics::project(t, drift, pathlen, &d); };
 
@@ -55,7 +64,7 @@ int McSos::mcSosHut(optics::DecayState& d, McSosArgs& a, double zinit, IRandom& 
     } else {
         resmult = 1.0;
     }
-    a.resmult = resmult;
+    r.resmult = resmult;
 
     // Initialize the xdc and ydc arrays to zero (real*4 for lfit)
     float xdc[12], ydc[12], zdc[12];
@@ -75,9 +84,12 @@ int McSos::mcSosHut(optics::DecayState& d, McSosArgs& a, double zinit, IRandom& 
     if (drift <= 0.001) drift = 0.001;   // avoid drift<=0
     project(drift);                      // drift and decay
     // radw = sfoil_exit_thick/sfoil_exit_radlen/cos(sfoil_exit_ang) (l.285): the table quotient, then /cos
-    if (a.ms_flag)
-        mat_->muscLayer(L.spec(kLExitWindow), d.m2, d.ph, L.radw(kLExitWindow) / std::cos(sfoil_exit_ang), t.dydzs,
-                        t.dxdzs, rng);
+    if (in.ms_flag) {
+        const MuscAngles s = mat_->muscLayer(L.spec(kLExitWindow), d.m2, d.ph,
+                                             L.radw(kLExitWindow) / std::cos(sfoil_exit_ang), {t.dydzs, t.dxdzs}, rng);
+        t.dydzs = s.dth;
+        t.dxdzs = s.dph;
+    }
 
     // Go to first drift chamber set (air MS before the DCs instead of 1/2 way through), l.297-301
     drift = (sdc_1_zpos - 0.5 * sdc_nr_plan * sdc_del_plane) - (sfoil_exit_zpos + xt * std::tan(sfoil_exit_ang));
@@ -96,7 +108,7 @@ int McSos::mcSosHut(optics::DecayState& d, McSosArgs& a, double zinit, IRandom& 
             project(drift);
             musc(kLDc1Wire + o);
             double tmpran1, tmpran2;
-            if (a.wcs_flag) {
+            if (in.wcs_flag) {
                 tmpran1 = rng.gauss1(nsig_max);   // gaussian, truncated at 99 sigma
                 tmpran2 = rng.gauss1(nsig_max);
             } else {
@@ -121,7 +133,7 @@ int McSos::mcSosHut(optics::DecayState& d, McSosArgs& a, double zinit, IRandom& 
     chamber(1);
     if (t.xs > (sdc_1_bot - sdc_1x_offset) || t.xs < (sdc_1_top - sdc_1x_offset) ||
         t.ys > (sdc_1_left - sdc_1y_offset) || t.ys < (sdc_1_right - sdc_1y_offset)) {
-        return stop(kDc1);
+        return stop(StopCode::Dc1);
     }
     musc(kLDc1CloseCath);
 
@@ -133,7 +145,7 @@ int McSos::mcSosHut(optics::DecayState& d, McSosArgs& a, double zinit, IRandom& 
     chamber(2);
     if (t.xs > (sdc_2_bot - sdc_2x_offset) || t.xs < (sdc_2_top - sdc_2x_offset) ||
         t.ys > (sdc_2_left - sdc_2y_offset) || t.ys < (sdc_2_right - sdc_2y_offset)) {
-        return stop(kDc2);
+        return stop(StopCode::Dc2);
     }
     musc(kLDc2CloseCath);
 
@@ -152,15 +164,15 @@ int McSos::mcSosHut(optics::DecayState& d, McSosArgs& a, double zinit, IRandom& 
     float badf, xfp4, yfp4, dxfp4, dyfp4;
     cern::lfit(zdc, xdc, 12, 0, dxfp4, xfp4, badf);
     cern::lfit(zdc, ydc, 12, 0, dyfp4, yfp4, badf);
-    a.x_fp = static_cast<double>(xfp4);
-    a.y_fp = static_cast<double>(yfp4);
-    a.dx_fp = static_cast<double>(dxfp4);
-    a.dy_fp = static_cast<double>(dyfp4);
-    det.fit_done = true;
-    det.xfp4 = xfp4;
-    det.dxfp4 = dxfp4;
-    det.yfp4 = yfp4;
-    det.dyfp4 = dyfp4;
+    r.x_fp = static_cast<double>(xfp4);
+    r.y_fp = static_cast<double>(yfp4);
+    r.dx_fp = static_cast<double>(dxfp4);
+    r.dy_fp = static_cast<double>(dyfp4);
+    r.fit_done = true;
+    r.xfp4 = xfp4;
+    r.dxfp4 = dxfp4;
+    r.yfp4 = yfp4;
+    r.dyfp4 = dyfp4;
 
     // at last cathode foil of second drift chamber set, drift to hodoscopes (l.418-427)
     drift = sscin_1y_zpos - sdc_2_zpos - 0.5 * sdc_nr_plan * sdc_del_plane;
@@ -208,7 +220,7 @@ int McSos::mcSosHut(optics::DecayState& d, McSosArgs& a, double zinit, IRandom& 
     musc(kLS2x);
 
     // Test on scintillator trigger (DJG 8/18/98)
-    if (scincount < scintrig) return stop(kScin);
+    if (scincount < scintrig) return stop(StopCode::Scin);
 
     // Drift to back of calorimeter (so that pathlen is calculated to the back of the spectrometer), l.500-503.
     drift = scal_4ta_zpos - sscin_2x_zpos;
@@ -217,7 +229,7 @@ int McSos::mcSosHut(optics::DecayState& d, McSosArgs& a, double zinit, IRandom& 
 
     // FORTRAN-QUIRK(D-061 F7): the calorimeter aperture cut (l.519-525) and the fiducial cut on the fitted track
     // (l.535-539) are commented out, so sSTOP_cal is never incremented; xcal/ycal (l.533-534) are computed but unused.
-    return kSuccess;   // ok_hut = .true.
+    return StopCode::Success;   // ok_hut = .true.
 }
 
 }  // namespace sos

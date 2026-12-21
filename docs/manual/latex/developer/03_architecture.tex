@@ -186,7 +186,9 @@ Start-up: \code{target\allowbreak{}Init(\allowbreak{}Target\allowbreak{}Init\all
 called by \code{BuildRunSetup}; they get everything through their arguments (the provider instance is never configured).
 Plug-in: \code{hallc\_\allowbreak{}cryo} (material/\allowbreak{}HallCCryoTarget.\allowbreak{}h),\allowbreak{} which uses an \code{IMaterialModel}\simcidx{Classes and interfaces!IMaterialModel@\code{IMaterialModel}}.
 \item \textbf{\code{IMaterialModel}\simcidx{Classes and interfaces!IMaterialModel@\code{IMaterialModel}}} (stages/\allowbreak{}IMaterialModel.\allowbreak{}h): \code{energy\allowbreak{}Loss(\allowbreak{}len,\ density,\ zeff,\ aeff,\ E,\ m,\ typeflag,\ rng)},
-\code{musc(\allowbreak{}.\allowbreak{}.\allowbreak{}.\allowbreak{})}, \code{muscExt(\allowbreak{}.\allowbreak{}.\allowbreak{}.\allowbreak{})}, the layer-aware \code{musc\allowbreak{}Layer(\allowbreak{}layer,\ .\allowbreak{}.\allowbreak{}.\allowbreak{})}/\code{musc\allowbreak{}Ext\allowbreak{}Layer(\allowbreak{}layer,\ .\allowbreak{}.\allowbreak{}.\allowbreak{})} (they also pass the
+\code{musc(\allowbreak{}m2,\ p,\ rad\_\allowbreak{}len,\ Musc\allowbreak{}Angles,\ rng)\ →\ Musc\allowbreak{}Angles} (thin slab: the two angles before and after),
+\code{musc\allowbreak{}Ext(\allowbreak{}m2,\ p,\ rad\_\allowbreak{}len,\ x\_\allowbreak{}len,\ Musc\allowbreak{}Ext\allowbreak{}Ray,\ rng)\ →\ Musc\allowbreak{}Ext\allowbreak{}Ray} (thick slab: angles and positions before and after),
+the layer-aware \code{musc\allowbreak{}Layer(\allowbreak{}layer,\ .\allowbreak{}.\allowbreak{}.\allowbreak{})}/\code{musc\allowbreak{}Ext\allowbreak{}Layer(\allowbreak{}layer,\ .\allowbreak{}.\allowbreak{}.\allowbreak{})} (they also pass the
 \code{material::\allowbreak{}Layer\allowbreak{}Spec}\simcidx{Classes and interfaces!LayerSpec@\code{LayerSpec}} of the layer: its material identity and Fortran origin), \code{target\allowbreak{}Musc(\allowbreak{}p,\ beta,\ teff,\ .\allowbreak{}.\allowbreak{}.\allowbreak{})} and
 \code{extreme\allowbreak{}Target\allowbreak{}Musc(\allowbreak{}.\allowbreak{}.\allowbreak{}.\allowbreak{})} (target.f), \code{last\allowbreak{}Energy\allowbreak{}Loss\allowbreak{}Clamped(\allowbreak{})}, \code{setLog(\allowbreak{})}. \textbf{All multiple scattering goes through
 it} (task MSC.1): the target (\code{hallc\_\allowbreak{}cryo} → \code{targetMusc}) and the spectrometer huts and collimators (each kernel
@@ -226,8 +228,36 @@ the D/A(e,e'p) reactions, created in their \code{init(\allowbreak{})} from \code
 input track in the TRANSPORT frame at z = 0, central momentum and angle, mass², smearing and decay flags, recon
 arguments; output \code{ok}/\code{stop\_\allowbreak{}reason}, focal plane, reconstructed target quantities, path length, optional
 \code{resolution\_\allowbreak{}factor}, mass² after decay, decay distance), \code{stopCounters(\allowbreak{})} (name → count incl. \code{trials} and
-\code{successes}; they go to the \code{.\allowbreak{}geni} and the summary), \code{reconstruct\allowbreak{}Last\allowbreak{}Track(\allowbreak{}fry,\ .\allowbreak{}.\allowbreak{}.\allowbreak{})} (re-reconstruction of the last
-focal-plane track for the target field; default throws \code{NotPorted}\simcidx{Classes and interfaces!NotPorted@\code{NotPorted}}). Called by \code{MonteCarlo::\allowbreak{}run}\simcidx{Classes and interfaces!MonteCarlo@\code{MonteCarlo}}.
+\code{successes}; they go to the \code{.\allowbreak{}geni} and the summary), \code{reconstruct\allowbreak{}Last\allowbreak{}Track(\allowbreak{}fry)\ →\ Recon\allowbreak{}Target} (re-reconstruction of
+the last focal-plane track for the target field: delta, dy/dz, dx/dz, y target; default throws \code{NotPorted}\simcidx{Classes and interfaces!NotPorted@\code{NotPorted}}). Called
+by \code{MonteCarlo::\allowbreak{}run}\simcidx{Classes and interfaces!MonteCarlo@\code{MonteCarlo}}.
+\item \textbf{Spectrometer kernels} (\code{<arm>\allowbreak{}/\allowbreak{}kernel/\allowbreak{}Mc<Arm>\allowbreak{}.\allowbreak{}h}): the Fortran-faithful single-arm routines behind the plug-ins
+\code{hms}, \code{shms}, \code{sos}, \code{hrsr}/\code{hrsl} and \code{calo}. Their contract:
+
+\begin{itemize}
+\item \code{Mc<Arm>\allowbreak{}Result\ mc<Arm>\allowbreak{}(\allowbreak{}const\ Mc<Arm>\allowbreak{}Input\&\ in,\ IRandom\&\ rng)}. The input holds the in-arguments of the Fortran
+routine and the start values of its in/out arguments (\code{pathlen}, \code{m2}, and the decay variables \code{decdist},
+\code{Mh2\_\allowbreak{}final} of COMMON /\allowbreak{}simulate/\allowbreak{}). The kernel never writes it.
+\item The result holds everything the routine writes: \code{ok\_\allowbreak{}spec}, the stop code \code{stop}, the flags \code{reached\_\allowbreak{}hut} and
+\code{fit\_\allowbreak{}done}, the in/out arguments after the call (\code{dpp}, \code{y}, \code{dxdz}, \code{dydz}: the reconstructed values on success,
+otherwise the input values, or the slopes forced through a sieve hole), the focal plane (\code{x\_\allowbreak{}fp} ... \code{dy\_\allowbreak{}fp}, valid
+if \code{fit\_\allowbreak{}done}), \code{resmult} (valid if \code{reached\_\allowbreak{}hut}), \code{pathlen}, \code{m2}, \code{decdist}, \code{Mh2\_\allowbreak{}final}. A field that the
+Fortran would leave untouched keeps its default (0); the flags say which fields were written.
+\item The stop code is an \code{enum\ class\ Stop\allowbreak{}Code} per arm whose values are the 1-based positions ("slots") of the
+counters in the Fortran COMMON block (\code{StopCode::\allowbreak{}Success} = 0 for a ray that passed). The slot numbers are the
+column order of the reference tables and of the \code{.\allowbreak{}geni} stop lines; they are never renumbered.
+\item The counters are one \code{spectrometers::\allowbreak{}Stop\allowbreak{}Counter\allowbreak{}Block<Stop\allowbreak{}Code,\ N>} per kernel
+(spectrometers/\allowbreak{}kernel/\allowbreak{}StopCounterBlock.\allowbreak{}h): \code{count(\allowbreak{}code)} for trials, hut and successes, \code{stop(\allowbreak{}code)} at an
+aperture (count and return the code), \code{set(\allowbreak{}code,\ value)} for a slot that holds a value (the SHMS \code{stop\_\allowbreak{}id}), read by
+code or by slot number. The plug-ins build the \code{stopCounters(\allowbreak{})} map with \code{spectrometers::\allowbreak{}Fill\allowbreak{}Counter\allowbreak{}Map} and the
+kernel's \code{counterName(\allowbreak{}slot)}, so the \code{.\allowbreak{}geni} attribution is the one of the Fortran COMMON block.
+\item The COSY reconstruction (\code{optics::\allowbreak{}Cosy\allowbreak{}Engine::\allowbreak{}recon(\allowbreak{}spectr,\ track,\ fry)}) and \code{calo::\allowbreak{}mcCaloRecon} return a
+\code{ReconTarget} (core/\allowbreak{}ReconTarget.\allowbreak{}h). The target-field tracking takes and returns structs as well:
+\code{Target\allowbreak{}Field::\allowbreak{}track\allowbreak{}From\allowbreak{}Tgt(\allowbreak{}Tgt\allowbreak{}Track,\ mom,\ mass,\ spect)\ →\ Tgt\allowbreak{}Track\allowbreak{}Result} and \code{track\allowbreak{}To\allowbreak{}Tgt(\allowbreak{}Recon\allowbreak{}Target\ start,\ frx,\ fry,\ mom,\ mass,\ ctheta,\ stheta,\ spect,\ ok,\ arm,\ recon)\ →\ Tgt\allowbreak{}Recon\allowbreak{}Result} (the target quantities, the final momentum,
+ok and the number of iterations).
+\item The order and number of random draws, and the point at which each counter is incremented,\allowbreak{} are those of the Fortran
+routine; the interface carries no numerics.
+\end{itemize}
 \item \textbf{\code{IOutputSink}\simcidx{Classes and interfaces!IOutputSink@\code{IOutputSink}}} (stages/\allowbreak{}IOutputSink.\allowbreak{}h): \code{beginRun(\allowbreak{}setup)} (after \code{initialise}), \code{fill(\allowbreak{}main,\ vertex,\ orig,\ recon,\ success)} (every try), \code{endRun(\allowbreak{}summary)} (in \code{finish}). Optional capability interfaces:
 \textbf{\code{driver::\allowbreak{}IReport\allowbreak{}Sink}\simcidx{Classes and interfaces!IReportSink@\code{IReportSink}}} (driver/\allowbreak{}ReportSink.\allowbreak{}h: \code{write\allowbreak{}Report(\allowbreak{}setup,\ Run\allowbreak{}Report)}, called after \code{endRun}; used by
 \code{fortran\_\allowbreak{}hist} for \code{.\allowbreak{}hist/\allowbreak{}.\allowbreak{}geni/\allowbreak{}.\allowbreak{}gen}) and \textbf{\code{IParallelSink}\simcidx{Classes and interfaces!IParallelSink@\code{IParallelSink}}} (stages/\allowbreak{}IParallelSink.\allowbreak{}h: \code{make\allowbreak{}Worker\allowbreak{}Sink(\allowbreak{}k,\ n)},
@@ -404,6 +434,7 @@ private header of a module, not installed.
 \code{simc/\allowbreak{}core/\allowbreak{}Fortran\allowbreak{}Literals.\allowbreak{}h} & the named Fortran literals that differ from constants.inc (truncated pi, GeV masses, ...), each with its Fortran file:line \\
 \code{simc/\allowbreak{}core/\allowbreak{}Fwd.\allowbreak{}h} & forward declarations of the data model \\
 \code{simc/\allowbreak{}core/\allowbreak{}Json.\allowbreak{}h} & the JSON library choice (\code{simc::\allowbreak{}Json} = nlohmann::\allowbreak{}json) \\
+\code{simc/\allowbreak{}core/\allowbreak{}Recon\allowbreak{}Target.\allowbreak{}h} & \code{ReconTarget}: the four reconstructed target quantities (delta, dy/dz, dx/dz, y) \\
 \code{simc/\allowbreak{}core/\allowbreak{}Registry.\allowbreak{}h} & \code{Registry<I>}, \code{SIMC\_\allowbreak{}REGISTER}\simcidx{SIMC_REGISTER@\code{SIMC\_REGISTER}} \\
 \code{simc/\allowbreak{}core/\allowbreak{}Run\allowbreak{}Setup.\allowbreak{}h} & \code{RunSetup}\simcidx{Classes and interfaces!RunSetup@\code{RunSetup}} and its parts (flags, target, cuts, limits, slops, axes) \\
 \code{simc/\allowbreak{}core/\allowbreak{}Run\allowbreak{}Summary.\allowbreak{}h} & end-of-run numbers handed to the sinks (\code{RunSummary}\simcidx{Classes and interfaces!RunSummary@\code{RunSummary}}, \code{StopCounters}\simcidx{Classes and interfaces!StopCounters@\code{StopCounters}}) \\
@@ -563,6 +594,7 @@ private header of a module, not installed.
 \code{simc/\allowbreak{}spectrometers/\allowbreak{}hrs/\allowbreak{}kernel/\allowbreak{}Mc\allowbreak{}Hrs.\allowbreak{}h} & kernel: \code{McHrs}\simcidx{Classes and interfaces!McHrs@\code{McHrs}} (both sides; transport, hut) \\
 \code{simc/\allowbreak{}spectrometers/\allowbreak{}calo/\allowbreak{}Calo\allowbreak{}Spectrometer.\allowbreak{}h} & ISpectrometer \code{calo} (arms 7/8) \\
 \code{simc/\allowbreak{}spectrometers/\allowbreak{}calo/\allowbreak{}kernel/\allowbreak{}Mc\allowbreak{}Calo.\allowbreak{}h} & kernel: \code{McCalo}\simcidx{Classes and interfaces!McCalo@\code{McCalo}} \\
+\code{simc/\allowbreak{}spectrometers/\allowbreak{}kernel/\allowbreak{}Stop\allowbreak{}Counter\allowbreak{}Block.\allowbreak{}h} & kernel: \code{StopCounterBlock} (the stop counters of every arm kernel, indexed by its \code{enum\ class\ Stop\allowbreak{}Code}), \code{FillCounterMap}, \code{slot} \\
 \code{simc/\allowbreak{}spectrometers/\allowbreak{}hms/\allowbreak{}kernel/\allowbreak{}Hms\allowbreak{}Layers.\allowbreak{}h} & kernel: the HMS scattering-layer table (collimator + hut; MSC.1) \\
 \code{simc/\allowbreak{}spectrometers/\allowbreak{}shms/\allowbreak{}kernel/\allowbreak{}Shms\allowbreak{}Layers.\allowbreak{}h} & kernel: the SHMS scattering-layer table \\
 \code{simc/\allowbreak{}spectrometers/\allowbreak{}sos/\allowbreak{}kernel/\allowbreak{}Sos\allowbreak{}Layers.\allowbreak{}h} & kernel: the SOS scattering-layer table \\

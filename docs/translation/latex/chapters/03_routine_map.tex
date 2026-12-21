@@ -119,7 +119,8 @@ Zero-initialised COMMON semantics are reproduced by value-initialisation of the 
 FORTRAN-BUG,\allowbreak{} 87 FORTRAN-DIFF-CANDIDATE,\allowbreak{} 72 FORTRAN-QUIRK and 3 FORTRAN-OPEN markers.
 \item \textbf{Names}: C++ names are camelCase versions of the Fortran ones (\code{peaked\_\allowbreak{}rad\_\allowbreak{}weight} → \code{peakedRadWeight},
 \code{trip\_\allowbreak{}thru\_\allowbreak{}target} → \code{tripThruTarget}), in a namespace per module (\code{simc::\allowbreak{}radiation}, \code{simc::\allowbreak{}optics}, \code{simc::\allowbreak{}pion},
-...). Kernel argument mirrors keep the Fortran names (\code{McHmsArgs}\simcidx{Classes and interfaces!McHmsArgs@\code{McHmsArgs}}). Fortran 1-based arrays are either shifted to
+...). Kernel argument lists keep the Fortran names, split into the inputs and the outputs of the
+routine (\code{McHmsInput}, \code{McHmsResult}). Fortran 1-based arrays are either shifted to
 0-based with a comment (\code{teff(\allowbreak{}1:\allowbreak{}3)\ →\ [0.\allowbreak{}.\allowbreak{}2]}) or kept 1-based with an unused element 0 in kernels where the index
 arithmetic matters (\code{Fortran\allowbreak{}Hist\allowbreak{}Sink::\allowbreak{}Hist::\allowbreak{}buf[1.\allowbreak{}.\allowbreak{}50]}).
 \item Fortran variables of structure fields keep their names in C++ (\code{main.\allowbreak{}SP.\allowbreak{}p.\allowbreak{}delta}, \code{targ.\allowbreak{}Eloss[i].\allowbreak{}ave}), so a reader

@@ -29,7 +29,9 @@
 
 using namespace simc;
 using simc::calo::McCalo;
-using simc::calo::McCaloArgs;
+using simc::calo::McCaloInput;
+using simc::calo::McCaloResult;
+using simc::spectrometers::slot;
 using simcl1::ColumnSpec;
 using simcl1::Outputs;
 using simcl1::Row;
@@ -48,8 +50,8 @@ std::vector<ColumnSpec> present(const std::string& dir, const std::vector<Column
     return c;
 }
 
-McCaloArgs argsOf(const Row& r) {
-    McCaloArgs a;
+McCaloInput argsOf(const Row& r) {
+    McCaloInput a;
     a.spect_side = static_cast<int>(std::lround(r["spect_side"]));
     a.p_spec = r["p_spec"];
     a.th_spec = r["th_spec"];
@@ -68,12 +70,10 @@ McCaloArgs argsOf(const Row& r) {
     a.ctau = r["ctau"];
     a.decdist = r["decdist_in"];
     a.Mh2_final = r["Mh2_final_in"];
-    a.resmult = r["resmult_in"];
     a.pathlen = r["pathlen_in"];
     a.using_tgt_field = std::lround(r["using_tgt_field"]) != 0;
     a.prot_zbeam = r["prot_zbeam"];
     a.drift_to_cal = r["drift_to_cal"];
-    a.x_fp = a.dx_fp = a.y_fp = a.dy_fp = kUnset;
     return a;
 }
 
@@ -96,31 +96,33 @@ int runMc(const std::string& dir, double tol) {
     for (const char* n : {"n_gauss", "n_unif", "rng_err", "row", "d_1", "d_2", "d_3", "d_4"}) known.push_back({n, 0.0, 0.0});
     return simcl1::run("mc_calo (" + dir + ")", dir, present(dir, known), [&](const Row& r, Outputs& o) {
         loadQueues(r, rng);
-        McCaloArgs a = argsOf(r);
+        McCaloInput a = argsOf(r);
         const calo::CaloCounters before = k.counters();
-        const calo::McCaloDetail det = k.mcCalo(a, rng);
+        const McCaloResult det = k.mcCalo(a, rng);
         for (int i = 1; i <= 4; ++i) o["d_" + std::to_string(i)] = static_cast<double>(k.counters()[i] - before[i]);
-        o["ok"] = a.ok_spec ? 1. : 0.;
-        o["stop_code"] = det.stop_code;
-        o["x_fp"] = a.x_fp;
-        o["dx_fp"] = a.dx_fp;
-        o["y_fp"] = a.y_fp;
-        o["dy_fp"] = a.dy_fp;
-        o["resmult"] = a.resmult;
-        o["dpp_out"] = a.dpp;
-        o["dxdz_out"] = a.dxdz;
-        o["dydz_out"] = a.dydz;
-        o["y_out"] = a.y;
-        o["pathlen"] = a.pathlen;
-        o["m2_out"] = a.m2;
+        o["ok"] = det.ok_spec ? 1. : 0.;
+        o["stop_code"] = slot(det.stop);
+        // the harness presets x_fp..dy_fp to kUnset; mc_calo writes them only for a hit (ok_spec)
+        o["x_fp"] = det.ok_spec ? det.x_fp : kUnset;
+        o["dx_fp"] = det.ok_spec ? det.dx_fp : kUnset;
+        o["y_fp"] = det.ok_spec ? det.y_fp : kUnset;
+        o["dy_fp"] = det.ok_spec ? det.dy_fp : kUnset;
+        // D-062 G7: mc_calo never writes resmult (McCaloResult has no resmult): the argument keeps resmult_in
+        o["resmult"] = r["resmult_in"];
+        o["dpp_out"] = det.dpp;
+        o["dxdz_out"] = det.dxdz;
+        o["dydz_out"] = det.dydz;
+        o["y_out"] = det.y;
+        o["pathlen"] = det.pathlen;
+        o["m2_out"] = det.m2;
         const optics::Track& t = k.track();
         o["xs_end"] = t.xs;
         o["ys_end"] = t.ys;
         o["dxdzs_end"] = t.dxdzs;
         o["dydzs_end"] = t.dydzs;
         o["dpps_end"] = t.dpps;
-        o["decdist"] = a.decdist;
-        o["Mh2_final"] = a.Mh2_final;
+        o["decdist"] = det.decdist;
+        o["Mh2_final"] = det.Mh2_final;
         o["n_gauss"] = static_cast<double>(rng.nGauss());
         o["n_unif"] = static_cast<double>(rng.nUniform());
         o["rng_err"] = rng.error() ? 1. : 0.;
@@ -156,7 +158,7 @@ int runStops(const std::string& dir) {
         k.setCorrections(simc::CompatPolicy::Fortran());
         ScriptedRandom rng(ScriptedRandom::GaussMode::Scripted);
         loadQueues(r, rng);
-        McCaloArgs a = argsOf(r);
+        McCaloInput a = argsOf(r);
         std::string got = "(no STOP)";
         try {
             k.mcCalo(a, rng);
@@ -182,12 +184,11 @@ int runRecon(const std::string& dir, double tol) {
         t.dxdzs = r["dxdzs"];
         t.dydzs = r["dydzs"];
         t.dpps = r["dpps"];
-        double dp, dt, dphi, y;
-        calo::mcCaloRecon(t, r["fry"], r["delta_y"], r["delta_z"], r["drift_to_cal"], dp, dt, dphi, y);
-        o["delta_p"] = dp;
-        o["delta_t"] = dt;
-        o["delta_phi"] = dphi;
-        o["y_tgt"] = y;
+        const ReconTarget rc = calo::mcCaloRecon(t, r["fry"], r["delta_y"], r["delta_z"], r["drift_to_cal"]);
+        o["delta_p"] = rc.delta;
+        o["delta_t"] = rc.dydz;
+        o["delta_phi"] = rc.dxdz;
+        o["y_tgt"] = rc.y;
     });
 }
 

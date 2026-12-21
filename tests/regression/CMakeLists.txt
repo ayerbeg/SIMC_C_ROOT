@@ -288,6 +288,23 @@ add_test(NAME threads_refusal
                  ${SIMC_FORTRAN_DIR}/infiles/eep_h_elastic_rad_A.inp ${CMAKE_CURRENT_BINARY_DIR}/threads_refusal)
 set_tests_properties(threads_reproducibility_eep threads_reproducibility_poltar threads_one_is_sequential threads_refusal
                      PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900 LABELS "regression;threads")
+# STYLE.R4 (R3 follow-up): the same two rules in the default mode with Fortran-behaviour corrections switched off
+# (CompatPolicy keys false through --settings): sf_lookup_last_interval (SAVEd interpolation state; Benhar C12 SF),
+# kaon_survival_zaero / sidis_survival_zaero (decay-OFF survival path: SAVEd zaero for the SHMS hadron arm),
+# rotate_exact_raddeg (COSY rotations at the HMS dipole apertures). --threads 2; a key that does not apply to an
+# input is harmless.
+set(_thr_corr_keys sf_lookup_last_interval kaon_survival_zaero sidis_survival_zaero rotate_exact_raddeg)
+foreach(_c "eep_c12;eep_c12_rad_A;2000" "kaon;kaon_h_k1_rad_dec0_A;1000" "sidis;sidis_h_k1_kp_rad_A;1000")
+    list(GET _c 0 _t)
+    list(GET _c 1 _i)
+    list(GET _c 2 _n)
+    add_test(NAME threads_corrections_off_${_t}
+             COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/threads_test.sh corr $<TARGET_FILE:simcpp>
+                     $<TARGET_FILE:simc_root_identity> ${SIMC_FORTRAN_DIR}/infiles/${_i}.inp
+                     ${CMAKE_CURRENT_BINARY_DIR}/threads_corr_${_t} 2 ${_n} ${_thr_corr_keys})
+    set_tests_properties(threads_corrections_off_${_t} PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900
+                         LABELS "regression;threads")
+endforeach()
 
 # RT2.C1: the four external HEEP benchmark inputs (SIMC++_Project/RealTests; the archived RT2 inputs of seed 1001 in
 # SIMC_REFERENCE_DIR/runs/rt2_<input>_s1001_n200000/), 20000 events, seed 4242, in both modes, against baselines of

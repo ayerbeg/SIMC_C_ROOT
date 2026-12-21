@@ -92,87 +92,94 @@ void McShms::ensureRecon(int spectr) {
 }
 
 // Fortran: mc_shms.f:mc_shms (l.1-1108)
-McShmsDetail McShms::mcShms(McShmsArgs& a, IRandom& rng) {
-    McShmsDetail det;
+McShmsResult McShms::mcShms(const McShmsInput& in, IRandom& rng) {
+    McShmsResult r;
+    // The in/out arguments start at the caller's values (Fortran arguments are passed by reference).
+    r.dpp = in.dpp;
+    r.y = in.y;
+    r.dxdz = in.dxdz;
+    r.dydz = in.dydz;
+    r.pathlen = in.pathlen;
     // mc_shms.f:257-258: cer_flag = .true., vac_flag = .false. (ShmsNgcMode::Ngc); task MSC.1c (iii) makes the slot a
     // detector-configuration key ("detectors": {"shms": {"ngc": {"mode"}}})
     cerFlag_ = (ngcMode_ == ShmsNgcMode::Ngc);
     vacFlag_ = (ngcMode_ == ShmsNgcMode::Vacuum);
-    cnt_[kStopIdSlot] = 0;   // stop_id = 0
-    a.ok_spec = false;
+    cnt_.set(StopCode::StopIdSlot, 0);   // stop_id = 0
+    r.ok_spec = false;
     optics::DecayState d;
-    d.decay_flag = a.decay_flag;
+    d.decay_flag = in.decay_flag;
     d.dflag = false;
-    d.m2 = a.m2;
-    d.ctau = a.ctau;
-    d.decdist = a.decdist;
-    d.Mh2_final = a.Mh2_final;
+    d.m2 = in.m2;
+    d.ctau = in.ctau;
+    d.decdist = in.decdist;
+    d.Mh2_final = in.Mh2_final;
     d.rng = &rng;
     d.decay_drift_parent_slopes = corrections().decay_drift_parent_slopes;   // D-037 F7 (project.f)
     d.decay_pi_k_only = corrections().decay_pi_k_only;                       // D-037 F9 (project.f)
     d.trace = transportTrace_;
     if (transportTrace_) transportTrace_->reset();
     if (collTrace_) collTrace_->reset();
-    cnt_[kTrials] = cnt_[kTrials] + 1;
-    det.stop_code = body(a, d, rng, det);
-    det.stop_id = static_cast<int>(cnt_[kStopIdSlot]);
-    a.m2 = d.m2;
-    a.decdist = d.decdist;
-    a.Mh2_final = d.Mh2_final;
-    return det;
+    cnt_.count(StopCode::Trials);
+    r.stop = body(in, r, d, rng);
+    r.stop_id = static_cast<int>(cnt_[StopCode::StopIdSlot]);
+    r.m2 = d.m2;
+    r.decdist = d.decdist;
+    r.Mh2_final = d.Mh2_final;
+    return r;
 }
 
-int McShms::body(McShmsArgs& a, optics::DecayState& d, IRandom& rng, McShmsDetail& det) {
+// Fortran: shms/mc_shms.f:mc_shms (l.257-1102), the body up to label 500
+StopCode McShms::body(const McShmsInput& in, McShmsResult& r, optics::DecayState& d, IRandom& rng) {
     optics::Track& t = track_;
     ShmsTrace& tr = trace_;
     double xt, yt, zdrift;
-    xt = a.th_spec;   // avoid 'unused variable' error for th_spec (mc_shms.f:265)
+    xt = in.th_spec;   // avoid 'unused variable' error for th_spec (mc_shms.f:265)
     // spec(1:58) = -100000. (spec_ntuple): the spec array is never output — not ported.
 
     // Sieve in front of HB (mc_shms.f:276-288)
     if (use2Sieve_) {
         const double z_slit = zd_hbin;
-        xt = a.x + z_slit * a.dxdz;
-        yt = a.y + z_slit * a.dydz;
+        xt = in.x + z_slit * r.dxdz;
+        yt = in.y + z_slit * r.dydz;
         xt = 2.5 * std::round(xt / 2.5);   // nint: half away from zero
         yt = 1.64 * std::round(yt / 1.64);
         const double rt = 0.3 * std::sqrt(rng.uniform());
         const double tht = 2 * pi * rng.uniform();
         xt = xt + rt * std::cos(tht);
         yt = yt + rt * std::sin(tht);
-        a.dxdz = (xt - a.x) / z_slit;
-        a.dydz = (yt - a.y) / z_slit;
+        r.dxdz = (xt - in.x) / z_slit;
+        r.dydz = (yt - in.y) / z_slit;
     }
     // Mock sieve slit at the collimator (mc_shms.f:293-315)
     if (useSieve_) {
         const double z_slit = zd_hbin + zd_hbmen + zd_hbmex + zd_hbout + z_entr;
-        xt = a.x + z_slit * a.dxdz;
-        yt = a.y + z_slit * a.dydz;
+        xt = in.x + z_slit * r.dxdz;
+        yt = in.y + z_slit * r.dydz;
         xt = 2.5 * std::round(xt / 2.5);
         yt = 1.64 * std::round(yt / 1.64);
         const double rt = 0.3 * std::sqrt(rng.uniform());
         const double tht = 2 * pi * rng.uniform();
         xt = xt + rt * std::cos(tht);
         yt = yt + rt * std::sin(tht);
-        a.dxdz = (xt - a.x) / z_slit;
-        a.dydz = (yt - a.y) / z_slit;
+        r.dxdz = (xt - in.x) / z_slit;
+        r.dydz = (yt - in.y) / z_slit;
     }
 
     // particle momentum
-    t.dpps = a.dpp;
-    d.ph = a.p_spec * (1. + t.dpps / 100.);
+    t.dpps = in.dpp;
+    d.ph = in.p_spec * (1. + t.dpps / 100.);
 
-    t.xs = a.x;
-    t.ys = a.y;
-    t.zs = a.z;
-    t.dxdzs = a.dxdz;
-    t.dydzs = a.dydz;
+    t.xs = in.x;
+    t.ys = in.y;
+    t.zs = in.z;
+    t.dxdzs = r.dxdz;
+    t.dydzs = r.dydz;
 
     // Read in transport coefficients (first_time_here; spectr must be 5).
-    const int spectr = a.spectr;
+    const int spectr = in.spectr;
     ensureForward(spectr);
     optics::CosyEngine& eng = *eng_;
-    double& pathlen = a.pathlen;
+    double& pathlen = r.pathlen;
     auto project = [&](double z) { optics::project(t, z, pathlen, &d); };
     auto transp = [&](int cls, double zd) { eng.transp(spectr, cls, t, zd, pathlen, &d); };
 
@@ -190,7 +197,7 @@ int McShms::body(McShmsArgs& a, optics::DecayState& d, IRandom& rng, McShmsDetai
         yt = yt + hb_in.off;
         tr.x[tHbIn] = xt;
         tr.y[tHbIn] = yt;
-        if ((xt * xt > r_HBx * r_HBx) || (yt > r_HBfyp) || (yt < r_HBfym)) return stop(kHBIn, 1);
+        if ((xt * xt > r_HBx * r_HBx) || (yt > r_HBfyp) || (yt < r_HBfym)) return stop(StopCode::HBIn, 1);
 
         // Go to HB Mag entrance
         zdrift = zd_hbmen;
@@ -201,7 +208,7 @@ int McShms::body(McShmsArgs& a, optics::DecayState& d, IRandom& rng, McShmsDetai
         yt = yt + hb_men.off;
         tr.x[tHbMen] = xt;
         tr.y[tHbMen] = yt;
-        if ((xt * xt > r_HBx * r_HBx) || (yt > r_HBmenyp) || (yt < r_HBmenym)) return stop(kHBMen, 2);
+        if ((xt * xt > r_HBx * r_HBx) || (yt > r_HBmenyp) || (yt < r_HBmenym)) return stop(StopCode::HBMen, 2);
 
         // Go to HB Mag exit
         transp(3, zd_hbmex);
@@ -211,7 +218,7 @@ int McShms::body(McShmsArgs& a, optics::DecayState& d, IRandom& rng, McShmsDetai
         yt = yt + hb_mex.off;
         tr.x[tHbMex] = xt;
         tr.y[tHbMex] = yt;
-        if ((xt * xt > r_HBx * r_HBx) || (yt > r_HBmexyp) || (yt < r_HBmexym)) return stop(kHBMex, 3);
+        if ((xt * xt > r_HBx * r_HBx) || (yt > r_HBmexyp) || (yt < r_HBmexym)) return stop(StopCode::HBMex, 3);
 
         // Go to HB exit
         zdrift = zd_hbout;
@@ -222,17 +229,17 @@ int McShms::body(McShmsArgs& a, optics::DecayState& d, IRandom& rng, McShmsDetai
         yt = yt + hb_out.off;
         tr.x[tHbOut] = xt;
         tr.y[tHbOut] = yt;
-        if ((xt * xt > r_HBx * r_HBx) || (yt > r_HBbyp) || (yt < r_HBbym)) return stop(kHBOut, 4);
+        if ((xt * xt > r_HBx * r_HBx) || (yt > r_HBbyp) || (yt < r_HBbym)) return stop(StopCode::HBOut, 4);
     }
 
     // GH collimator routine including pion/muon scattering (mc_shms.f:503-568)
-    if (a.using_SHMScoll && (d.m2 > 100.0 * 100.0) && (d.m2 < 200.0 * 200.0)) {
+    if (in.using_SHMScoll && (d.m2 > 100.0 * 100.0) && (d.m2 < 200.0 * 200.0)) {
         zdrift = z_entr;
         project(zdrift);
-        const bool Scollsuccess = mcShmsColl(d, a.p_spec, pathlen, rng);
+        const bool Scollsuccess = mcShmsColl(d, in.p_spec, pathlen, rng);
         if (!Scollsuccess) {
             saveCollSuccess_ = 1.5;   // COMMON /save_coll/, never read in SIMC (D-037 F10)
-            return stop(kColl);   // stop_id stays 0
+            return stop(StopCode::Coll);   // stop_id stays 0
         }
     } else {
         if (useColl_) {
@@ -241,18 +248,18 @@ int McShms::body(McShmsArgs& a, optics::DecayState& d, IRandom& rng, McShmsDetai
             xt = t.xs;
             yt = t.ys;
             // FORTRAN-QUIRK: the collimator stops leave stop_id = 0
-            if (std::fabs(yt - y_off) > h_entr) return stop(kSlitHor);
-            if (std::fabs(xt - x_off) > v_entr) return stop(kSlitVert);
+            if (std::fabs(yt - y_off) > h_entr) return stop(StopCode::SlitHor);
+            if (std::fabs(xt - x_off) > v_entr) return stop(StopCode::SlitVert);
             if (std::fabs(xt - x_off) > (-v_entr / h_entr * std::fabs(yt - y_off) + 3 * v_entr / 2))
-                return stop(kSlitOct);
+                return stop(StopCode::SlitOct);
             zdrift = z_thick;
             project(zdrift);
             xt = t.xs;
             yt = t.ys;
-            if (std::fabs(yt - y_off) > (h_exit)) return stop(kSlitHor);
-            if (std::fabs(xt - x_off) > (v_exit)) return stop(kSlitVert);
+            if (std::fabs(yt - y_off) > (h_exit)) return stop(StopCode::SlitHor);
+            if (std::fabs(xt - x_off) > (v_exit)) return stop(StopCode::SlitVert);
             if (std::fabs(xt - x_off) > ((-v_exit) / (h_exit)*std::fabs(yt - y_off) + 3 * (v_exit) / 2))
-                return stop(kSlitOct);
+                return stop(StopCode::SlitOct);
         }
     }
 
@@ -270,67 +277,67 @@ int McShms::body(McShmsArgs& a, optics::DecayState& d, IRandom& rng, McShmsDetai
     }
     project(zdrift);
     rec(tQ1In);
-    if (circ(r_Q1)) return stop(kQ1In, 5);
+    if (circ(r_Q1)) return stop(StopCode::Q1In, 5);
     zdrift = zd_q1men;
     project(zdrift);
     rec(tQ1Men);
-    if (circ(r_Q1)) return stop(kQ1Men, 6);
+    if (circ(r_Q1)) return stop(StopCode::Q1Men, 6);
     transp(7, zd_q1mid);
     rec(tQ1Mid);
-    if (circ(r_Q1)) return stop(kQ1Mid, 7);
+    if (circ(r_Q1)) return stop(StopCode::Q1Mid, 7);
     transp(8, zd_q1mex);
     rec(tQ1Mex);
-    if (circ(r_Q1)) return stop(kQ1Mex, 8);
+    if (circ(r_Q1)) return stop(StopCode::Q1Mex, 8);
     zdrift = zd_q1out;
     project(zdrift);
     rec(tQ1Out);
-    if (circ(r_Q1)) return stop(kQ1Out, 9);
+    if (circ(r_Q1)) return stop(StopCode::Q1Out, 9);
 
     // Q2 (mc_shms.f:641-701)
     zdrift = zd_q2in;
     project(zdrift);
     rec(tQ2In);
-    if (circ(r_Q2)) return stop(kQ2In, 10);
+    if (circ(r_Q2)) return stop(StopCode::Q2In, 10);
     zdrift = zd_q2men;
     project(zdrift);
     rec(tQ2Men);
-    if (circ(r_Q2)) return stop(kQ2Men, 11);
+    if (circ(r_Q2)) return stop(StopCode::Q2Men, 11);
     transp(12, zd_q2mid);
     rec(tQ2Mid);
-    if (circ(r_Q2)) return stop(kQ2Mid, 12);
+    if (circ(r_Q2)) return stop(StopCode::Q2Mid, 12);
     transp(13, zd_q2mex);
     rec(tQ2Mex);
-    if (circ(r_Q2)) return stop(kQ2Mex, 13);
+    if (circ(r_Q2)) return stop(StopCode::Q2Mex, 13);
     zdrift = zd_q2out;
     project(zdrift);
     rec(tQ2Out);
-    if (circ(r_Q2)) return stop(kQ2Out, 14);
+    if (circ(r_Q2)) return stop(StopCode::Q2Out, 14);
 
     // Q3 (mc_shms.f:704-764)
     zdrift = zd_q3in;
     project(zdrift);
     rec(tQ3In);
-    if (circ(r_Q3)) return stop(kQ3In, 15);
+    if (circ(r_Q3)) return stop(StopCode::Q3In, 15);
     zdrift = zd_q3men;
     project(zdrift);
     rec(tQ3Men);
-    if (circ(r_Q3)) return stop(kQ3Men, 16);
+    if (circ(r_Q3)) return stop(StopCode::Q3Men, 16);
     transp(17, zd_q3mid);
     rec(tQ3Mid);
-    if (circ(r_Q3)) return stop(kQ3Mid, 17);
+    if (circ(r_Q3)) return stop(StopCode::Q3Mid, 17);
     transp(18, zd_q3mex);
     rec(tQ3Mex);
-    if (circ(r_Q3)) return stop(kQ3Mex, 18);
+    if (circ(r_Q3)) return stop(StopCode::Q3Mex, 18);
     zdrift = zd_q3out;
     project(zdrift);
     rec(tQ3Out);
-    if (circ(r_Q3)) return stop(kQ3Out, 19);
+    if (circ(r_Q3)) return stop(StopCode::Q3Out, 19);
 
     // D1 mechanical entrance (mc_shms.f:815-825)
     zdrift = zd_q3d1trans;
     project(zdrift);
     rec(tDIn);
-    if (circ(r_D1)) return stop(kD1In, 20);
+    if (circ(r_D1)) return stop(StopCode::D1In, 20);
 
     // Rotated/offset apertures (ShmsGeometry.h d1_*): xt,yt = rotate_haxis(ang) of (xs,ys), then xt += off.
     auto dip = [&](const RotatedPlane& pl, int i) {
@@ -346,33 +353,33 @@ int McShms::body(McShmsArgs& a, optics::DecayState& d, IRandom& rng, McShmsDetai
     // D1 entrance flare (mc_shms.f:832-846): xt = xt - 3.5
     zdrift = zd_d1flare;
     project(zdrift);
-    if (dip(d1_flr, tDFlr)) return stop(kD1Flr, 21);
+    if (dip(d1_flr, tDFlr)) return stop(StopCode::D1Flr, 21);
     // D1 magnetic entrance
     zdrift = zd_d1men;
     project(zdrift);
-    if (dip(d1_men, tDMen)) return stop(kD1Men, 22);
+    if (dip(d1_men, tDMen)) return stop(StopCode::D1Men, 22);
     // dipole interior apertures 1..7 (mc_shms.f:874-993)
     transp(23, zd_d1mid);
-    if (dip(d1_mid[0], tDM1)) return stop(kD1Mid1, 23);
+    if (dip(d1_mid[0], tDM1)) return stop(StopCode::D1Mid1, 23);
     transp(24, zd_d1mid);
-    if (dip(d1_mid[1], tDM1 + 1)) return stop(kD1Mid1 + 1, 24);
+    if (dip(d1_mid[1], tDM1 + 1)) return stop(StopCode::D1Mid2, 24);
     transp(25, zd_d1mid);
-    if (dip(d1_mid[2], tDM1 + 2)) return stop(kD1Mid1 + 2, 25);
+    if (dip(d1_mid[2], tDM1 + 2)) return stop(StopCode::D1Mid3, 25);
     transp(26, zd_d1mid);
-    if (dip(d1_mid[3], tDM1 + 3)) return stop(kD1Mid1 + 3, 26);
+    if (dip(d1_mid[3], tDM1 + 3)) return stop(StopCode::D1Mid4, 26);
     transp(27, zd_d1mid);
-    if (dip(d1_mid[4], tDM1 + 4)) return stop(kD1Mid1 + 4, 27);
+    if (dip(d1_mid[4], tDM1 + 4)) return stop(StopCode::D1Mid5, 27);
     transp(28, zd_d1mid);
-    if (dip(d1_mid[5], tDM1 + 5)) return stop(kD1Mid1 + 5, 28);
+    if (dip(d1_mid[5], tDM1 + 5)) return stop(StopCode::D1Mid6, 28);
     transp(29, zd_d1mid);
-    if (dip(d1_mid[6], tDM1 + 6)) return stop(kD1Mid1 + 6, 29);
+    if (dip(d1_mid[6], tDM1 + 6)) return stop(StopCode::D1Mid7, 29);
     // D1 magnetic exit
     transp(30, zd_d1mex);
-    if (dip(d1_mex, tDMex)) return stop(kD1Mex, 30);
+    if (dip(d1_mex, tDMex)) return stop(StopCode::D1Mex, 30);
     // D1 OUT mechanical boundary: xt = xt - 6.88
     zdrift = zd_d1out;
     project(zdrift);
-    if (dip(d1_out, tDOut)) return stop(kD1Out, 31);
+    if (dip(d1_out, tDOut)) return stop(StopCode::D1Out, 31);
 
     // Transport to the hut (not all the way to the focal plane), mc_shms.f:1037-1047
     if (cerFlag_) {
@@ -387,34 +394,33 @@ int McShms::body(McShmsArgs& a, optics::DecayState& d, IRandom& rng, McShmsDetai
     project(zdrift);
 
     // If we get this far, the particle is in the hut.
-    cnt_[kHut] = cnt_[kHut] + 1;
-    det.reached_hut = true;
+    cnt_.count(StopCode::Hut);
+    r.reached_hut = true;
     tr.xs_fp = t.xs;
     tr.ys_fp = t.ys;
     tr.dxdzs_fp = t.dxdzs;
     tr.dydzs_fp = t.dydzs;
 
     // and track through the detector hut (zinit = 0.0, unused by mc_shms_hut)
-    const int hutCode = mcShmsHut(d, a, 0.0, rng, det);
-    if (hutCode != kSuccess) return hutCode;
+    const StopCode hutCode = mcShmsHut(d, in, r, 0.0, rng);
+    if (hutCode != StopCode::Success) return hutCode;
 
-    t.xs = a.x_fp;
-    t.ys = a.y_fp;
-    t.dxdzs = a.dx_fp;
-    t.dydzs = a.dy_fp;
+    t.xs = r.x_fp;
+    t.ys = r.y_fp;
+    t.dxdzs = r.dx_fp;
+    t.dydzs = r.dy_fp;
 
     // Reconstruct target quantities.
     ensureRecon(spectr);
-    double dpp_recon, dth_recon, dph_recon, y_recon;
-    eng.recon(spectr, t, a.fry, dpp_recon, dth_recon, dph_recon, y_recon);
+    const ReconTarget tgt = eng.recon(spectr, t, in.fry);
 
-    a.dpp = dpp_recon;
-    a.dxdz = dph_recon;
-    a.dydz = dth_recon;
-    a.y = y_recon;
-    a.ok_spec = true;
-    cnt_[kSuccesses] = cnt_[kSuccesses] + 1;
-    return kSuccess;
+    r.dpp = tgt.delta;
+    r.dxdz = tgt.dxdz;
+    r.dydz = tgt.dydz;
+    r.y = tgt.y;
+    r.ok_spec = true;
+    cnt_.count(StopCode::Successes);
+    return StopCode::Success;
 }
 
 }  // namespace shms

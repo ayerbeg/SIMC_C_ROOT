@@ -39,15 +39,13 @@ void SosSpectrometer::init(const StageContext& ctx) {
 }
 
 const std::map<std::string, long>& SosSpectrometer::stopCounters() const {
-    cntMap_.clear();
-    const SosCounters& c = k_->counters();
-    for (int i = 1; i <= kNumCounters; ++i) cntMap_[counterName(i)] = c[i];
+    spectrometers::FillCounterMap(cntMap_, k_->counters(), [](int s) { return counterName(s); });
     return cntMap_;
 }
 
 // simc.f:montecarlo l.1468-1472 (hadron arm) / l.1734-1738 (electron arm), l.1491-1500 / 1795-1803 (RECON <- arguments).
 SpecResult SosSpectrometer::transport(const SpecInput& in, IRandom& rng) {
-    McSosArgs a;
+    McSosInput a;
     a.p_spec = in.p_spec;
     a.th_spec = in.th_spec;
     a.dpp = in.delta;
@@ -65,34 +63,34 @@ SpecResult SosSpectrometer::transport(const SpecInput& in, IRandom& rng) {
     a.ctau = ctau_;
     a.decdist = 0.0;        // simc.f:177
     a.Mh2_final = in.m2;    // simc.f:174 (Mh2 for the hadron arm)
-    const McSosDetail det = k_->mcSos(a, rng);
+    const McSosResult k = k_->mcSos(a, rng);
 
     SpecResult r;
-    r.ok = a.ok_spec;
-    r.stop_reason = det.stop_code == kSuccess ? std::string() : std::string(counterName(det.stop_code));
-    if (det.fit_done) {
-        r.x_fp = a.x_fp;
-        r.dx_fp = a.dx_fp;
-        r.y_fp = a.y_fp;
-        r.dy_fp = a.dy_fp;
+    r.ok = k.ok_spec;
+    r.stop_reason = k.stop == StopCode::Success ? std::string() : std::string(counterName(k.stop));
+    if (k.fit_done) {
+        r.x_fp = k.x_fp;
+        r.dx_fp = k.dx_fp;
+        r.y_fp = k.y_fp;
+        r.dy_fp = k.dy_fp;
     }
     if (r.ok) {
-        r.delta_recon = a.dpp;
-        r.dxdz_recon = a.dxdz;
-        r.dydz_recon = a.dydz;
-        r.y_recon = a.y;
+        r.delta_recon = k.dpp;
+        r.dxdz_recon = k.dxdz;
+        r.dydz_recon = k.dydz;
+        r.y_recon = k.y;
     }
-    r.pathlen = a.pathlen;
-    if (det.reached_hut) r.resolution_factor = a.resmult;   // mc_sos_hut writes resmult
-    r.m2_final = a.m2;
-    r.decay_distance = a.decdist;
-    r.Mh2_final = a.Mh2_final;
+    r.pathlen = k.pathlen;
+    if (k.reached_hut) r.resolution_factor = k.resmult;   // mc_sos_hut writes resmult
+    r.m2_final = k.m2;
+    r.decay_distance = k.decdist;
+    r.Mh2_final = k.Mh2_final;
     return r;
 }
 
 // Fortran: trg_track.f:827-837 -> mc_sos_recon(delta,dy,dx,y,xxd) with the COMMON /track/ hut values of the last call
-void SosSpectrometer::reconstructLastTrack(double fry, double& delta, double& dydz, double& dxdz, double& y) {
-    k_->engine().recon(2, k_->track(), fry, delta, dydz, dxdz, y);
+ReconTarget SosSpectrometer::reconstructLastTrack(double fry) {
+    return k_->engine().recon(2, k_->track(), fry);
 }
 
 }  // namespace sos

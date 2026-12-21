@@ -108,7 +108,9 @@ struct SpecResult { bool ok; std::string stop_reason; double x_fp, dx_fp, y_fp, 
 class ISpectrometer : public IStage {
     virtual SpecResult transport(const SpecInput& in, IRandom& rng) = 0;
     virtual const std::map<std::string, long>& stopCounters() const = 0;
+    virtual ReconTarget reconstructLastTrack(double fry);   // optional (target field); default throws NotPorted
 };
+struct ReconTarget { double delta, dydz, dxdz, y; };       // core/ReconTarget.h
 ```
 
 The input is the track in the spectrometer TRANSPORT frame (x down, y left, z along the central ray), already
@@ -124,6 +126,8 @@ central momentum in MeV/c and the mass squared in MeV^2. `driver::MonteCarlo` bu
   cm (0 without decay).
 * `stopCounters()`: name → count. It should contain `trials` and `successes`. The counters appear in the
   `.summary.json` (`stops.<name>`) and, for non-Fortran spectrometers, in a generic block of the `.geni`.
+* `reconstructLastTrack(fry)`: only for the polarized-target field tracking. It reconstructs the focal-plane track of
+  the last `transport()` again with another vertical raster position and returns delta [%], dy/dz, dx/dz and y [cm].
 
 `examples/ideal_box/IdealBoxSpectrometer.cpp` (about 90 lines) has perfect resolution and a rectangular
 acceptance in delta, xptar and yptar (JSON `delta_min/max` in %, `xptar_min/max` and `yptar_min/max` in rad,

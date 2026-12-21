@@ -38,8 +38,9 @@
 using namespace simc;
 using simc::hms::HmsSpectrometer;
 using simc::hms::McHms;
-using simc::hms::McHmsArgs;
-using simc::hms::McHmsDetail;
+using simc::hms::McHmsInput;
+using simc::hms::McHmsResult;
+using simc::spectrometers::slot;
 using simcl1::ColumnSpec;
 using simcl1::Outputs;
 using simcl1::Row;
@@ -77,7 +78,7 @@ int runMc(const std::string& dir, double tol) {
         for (int k = 1; r.has("u" + std::to_string(k)); ++k) u.push_back(r["u" + std::to_string(k)]);
         rng.load(g, u);
         if (std::lround(r["spectr"]) != 1) throw std::runtime_error("not an HMS row");
-        McHmsArgs a;
+        McHmsInput a;
         a.p_spec = r["p_spec"];
         a.th_spec = r["th_spec"];
         a.dpp = r["dpp"];
@@ -92,27 +93,27 @@ int runMc(const std::string& dir, double tol) {
         a.wcs_flag = std::lround(r["wcs_flag"]) != 0;
         a.decay_flag = std::lround(r["decay_flag"]) != 0;
         a.using_HMScoll = std::lround(r["using_coll"]) != 0;
-        a.x_fp = a.dx_fp = a.y_fp = a.dy_fp = kUnset;
-        a.resmult = kUnset;
         a.pathlen = 0.;
-        const McHmsDetail det = hms.mcHms(a, rng);
-        codes.push_back(det.stop_code);
+        const McHmsResult det = hms.mcHms(a, rng);
+        codes.push_back(slot(det.stop));
         huts.push_back(det.reached_hut ? 1 : 0);
-        o["ok"] = a.ok_spec ? 1. : 0.;
-        o["stop_code"] = det.stop_code;
+        o["ok"] = det.ok_spec ? 1. : 0.;
+        o["stop_code"] = slot(det.stop);
         o["stop_id"] = -1.;
         o["reached_hut"] = det.reached_hut ? 1. : 0.;
-        o["x_fp"] = a.x_fp;
-        o["dx_fp"] = a.dx_fp;
-        o["y_fp"] = a.y_fp;
-        o["dy_fp"] = a.dy_fp;
-        o["dpp_out"] = a.dpp;
-        o["dxdz_out"] = a.dxdz;
-        o["dydz_out"] = a.dydz;
-        o["y_out"] = a.y;
-        o["pathlen"] = a.pathlen;
-        o["m2_out"] = a.m2;
-        o["resmult"] = a.resmult;
+        // the harness presets the out arguments to kUnset; mc_hms writes x_fp..dy_fp after both chambers (fit_done)
+        // and resmult in the hut (reached_hut)
+        o["x_fp"] = det.fit_done ? det.x_fp : kUnset;
+        o["dx_fp"] = det.fit_done ? det.dx_fp : kUnset;
+        o["y_fp"] = det.fit_done ? det.y_fp : kUnset;
+        o["dy_fp"] = det.fit_done ? det.dy_fp : kUnset;
+        o["dpp_out"] = det.dpp;
+        o["dxdz_out"] = det.dxdz;
+        o["dydz_out"] = det.dydz;
+        o["y_out"] = det.y;
+        o["pathlen"] = det.pathlen;
+        o["m2_out"] = det.m2;
+        o["resmult"] = det.reached_hut ? det.resmult : kUnset;
         const optics::Track& t = hms.track();
         o["xs_end"] = t.xs;
         o["ys_end"] = t.ys;
@@ -151,13 +152,14 @@ int runMc(const std::string& dir, double tol) {
         if (nagree[kv.first] != kv.second || ncpp[kv.first] != kv.second) okc = false;
     }
     const hms::HmsCounters& cn = hms.counters();
-    std::printf("  counters: trials %ld (rows %zu), hut %ld (ref %ld), successes %ld (ref %ld)\n", cn[hms::kTrials],
-                ref.rows.size(), cn[hms::kHut], hutRef, cn[hms::kSuccesses], nref[0]);
-    if (cn[hms::kTrials] != static_cast<long>(ref.rows.size()) || cn[hms::kHut] != hutRef ||
-        cn[hms::kSuccesses] != nref[0])
+    std::printf("  counters: trials %ld (rows %zu), hut %ld (ref %ld), successes %ld (ref %ld)\n",
+        cn[hms::StopCode::Trials],
+                ref.rows.size(), cn[hms::StopCode::Hut], hutRef, cn[hms::StopCode::Successes], nref[0]);
+    if (cn[hms::StopCode::Trials] != static_cast<long>(ref.rows.size()) || cn[hms::StopCode::Hut] != hutRef ||
+        cn[hms::StopCode::Successes] != nref[0])
         okc = false;
-    for (int k = hms::kSlitHor; k <= hms::kColl; ++k) {
-        if (k == hms::kHut || k == hms::kSuccesses) continue;
+    for (int k = slot(hms::StopCode::SlitHor); k <= slot(hms::StopCode::Coll); ++k) {
+        if (k == slot(hms::StopCode::Hut) || k == slot(hms::StopCode::Successes)) continue;
         if (cn[k] != nref[k]) {
             std::printf("  counter %s = %ld, reference rows with that stop code = %ld\n", hms::counterName(k), cn[k],
                         nref[k]);
@@ -165,7 +167,7 @@ int runMc(const std::string& dir, double tol) {
         }
     }
     const auto& m = plugin.stopCounters();
-    if (m.size() != 22 || m.at("trials") != cn[hms::kTrials]) okc = false;
+    if (m.size() != 22 || m.at("trials") != cn[hms::StopCode::Trials]) okc = false;
     if (!log.str().empty()) {
         std::printf("  unexpected messages:\n%s", log.str().c_str());
         okc = false;
@@ -205,7 +207,7 @@ int runP12(const std::string& dir, double tol) {
         const double thP = std::fabs(36.594) / kDegrad;
         const double cP = std::cos(thP), sP = std::sin(thP);
         const double phiP = 3 * kPi / 2.;
-        McHmsArgs m;
+        McHmsInput m;
         m.p_spec = pP;
         m.th_spec = thP;
         m.dpp = a["hsdeltai"];
@@ -220,11 +222,12 @@ int runP12(const std::string& dir, double tol) {
         m.fry = m.x;
         m.m2 = kMp * kMp;
         m.pathlen = 0.;
-        hms.mcHms(m, rng);
-        const double v[8] = {m.dpp, m.dydz, m.dxdz, m.y, m.x_fp, m.dx_fp, m.y_fp, m.dy_fp};
+        const McHmsResult mr = hms.mcHms(m, rng);
+        const double v[8] = {mr.dpp, mr.dydz, mr.dxdz, mr.y, mr.x_fp, mr.dx_fp, mr.y_fp, mr.dy_fp};
         const bool okh = std::lround(o["ok_hms"]) == 1;
-        if (m.ok_spec != okh) {
-            std::printf("  event %ld mode %ld: ok_hms C++ %d, Fortran %d\n", ev, std::lround(o["mode"]), m.ok_spec, okh);
+        if (mr.ok_spec != okh) {
+            std::printf("  event %ld mode %ld: ok_hms C++ %d, Fortran %d\n", ev, std::lround(o["mode"]), mr.ok_spec,
+                okh);
             ++fail;
         }
         for (int k = 0; k < 8; ++k) {
@@ -269,7 +272,7 @@ int runDist(const std::string& refdir, const std::string& cfg, long nray, std::u
         const double b0 = ay * (2. * rng.uniform() - 1.);
         const double x0 = xw * (2. * rng.uniform() - 1.);
         const double y0 = yw * (2. * rng.uniform() - 1.);
-        McHmsArgs a;
+        McHmsInput a;
         a.p_spec = p_spec;
         a.th_spec = th;
         a.dpp = d0;
@@ -282,23 +285,23 @@ int runDist(const std::string& refdir, const std::string& cfg, long nray, std::u
         a.m2 = m2;
         a.ms_flag = a.wcs_flag = smear;
         a.pathlen = 0.;
-        const McHmsDetail det = hms.mcHms(a, rng);
-        ++ncode[{det.stop_code, -1}];
-        if (!a.ok_spec) continue;
-        v["x_fp"].push_back(a.x_fp);
-        v["dx_fp"].push_back(a.dx_fp);
-        v["y_fp"].push_back(a.y_fp);
-        v["dy_fp"].push_back(a.dy_fp);
-        v["dpp_rec"].push_back(a.dpp);
-        v["dxdz_rec"].push_back(a.dxdz);
-        v["dydz_rec"].push_back(a.dydz);
-        v["y_rec"].push_back(a.y);
-        v["pathlen"].push_back(a.pathlen);
-        v["resmult"].push_back(a.resmult);
-        v["res_dpp"].push_back(a.dpp - d0);
-        v["res_dxdz"].push_back(a.dxdz - a0);
-        v["res_dydz"].push_back(a.dydz - b0);
-        v["res_y"].push_back(a.y - y0);
+        const McHmsResult det = hms.mcHms(a, rng);
+        ++ncode[{slot(det.stop), -1}];
+        if (!det.ok_spec) continue;
+        v["x_fp"].push_back(det.x_fp);
+        v["dx_fp"].push_back(det.dx_fp);
+        v["y_fp"].push_back(det.y_fp);
+        v["dy_fp"].push_back(det.dy_fp);
+        v["dpp_rec"].push_back(det.dpp);
+        v["dxdz_rec"].push_back(det.dxdz);
+        v["dydz_rec"].push_back(det.dydz);
+        v["y_rec"].push_back(det.y);
+        v["pathlen"].push_back(det.pathlen);
+        v["resmult"].push_back(det.resmult);
+        v["res_dpp"].push_back(det.dpp - d0);
+        v["res_dxdz"].push_back(det.dxdz - a0);
+        v["res_dydz"].push_back(det.dydz - b0);
+        v["res_y"].push_back(det.y - y0);
     }
     std::printf("  Mt64 seed %llu\n", static_cast<unsigned long long>(seed));
     const int f = simcl1::dist::compare(
@@ -380,7 +383,7 @@ int runSelftest() {
         const double mpi2 = 139.57018 * 139.57018;
         long ok = 0, coll = 0;
         for (int i = 0; i < 20000; ++i) {
-            McHmsArgs a;
+            McHmsInput a;
             a.p_spec = 2000.;
             a.dpp = -8 + 16 * rng.uniform();
             a.dxdz = 0.09 * (2 * rng.uniform() - 1);
@@ -388,13 +391,12 @@ int runSelftest() {
             a.m2 = mpi2;
             a.fry = 0;
             a.using_HMScoll = true;
-            h.mcHms(a, rng);
-            ok += a.ok_spec;
+            ok += h.mcHms(a, rng).ok_spec;
         }
-        coll = h.counters()[hms::kColl];
+        coll = h.counters()[hms::StopCode::Coll];
         std::printf("    coll run: successes %ld, coll stops %ld, slit_hor %ld (per-step counts)\n", ok, coll,
-                    h.counters()[hms::kSlitHor]);
-        expect(ok > 0 && coll > 0 && h.counters()[hms::kSlitHor] > 0, "collimator stepping runs (pions)");
+                    h.counters()[hms::StopCode::SlitHor]);
+        expect(ok > 0 && coll > 0 && h.counters()[hms::StopCode::SlitHor] > 0, "collimator stepping runs (pions)");
     }
     {   // decay: pions with a short ctau decay (optics::project decay branch) and change m2
         McHms h;
@@ -403,14 +405,13 @@ int runSelftest() {
         const double mpi2 = 139.57018 * 139.57018;
         long decayed = 0;
         for (int i = 0; i < 2000; ++i) {
-            McHmsArgs a;
+            McHmsInput a;
             a.p_spec = 1000.;
             a.m2 = mpi2;
             a.decay_flag = true;
             a.ctau = 780.45;
             a.Mh2_final = mpi2;
-            h.mcHms(a, rng);
-            if (a.m2 != mpi2) ++decayed;
+            if (h.mcHms(a, rng).m2 != mpi2) ++decayed;
         }
         std::printf("    decay run: %ld of 2000 central pions decayed\n", decayed);
         expect(decayed > 100 && decayed < 1900, "decay branch reachable, m2 updated");

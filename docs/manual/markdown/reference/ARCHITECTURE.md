@@ -52,8 +52,9 @@ A layer uses only the layers below it. In particular the driver uses only `core`
 `reactions/EventChain` and `io`. It includes no plug-in header and casts no stage to a concrete class.
 
 **Kernel visibility rule.** Fortran-mirror state lives in headers under a `kernel/` directory
-(`include/simc/radiation/kernel/`, `include/simc/spectrometers/{hms,shms}/kernel/`): COMMON-block structs
-(`RadcState`, `HmsCounters`, `ShmsCounters`, `/track/`), argument-list mirrors (`McHmsArgs`, `McShmsArgs`),
+(`include/simc/radiation/kernel/`, `include/simc/spectrometers/kernel/`, `include/simc/spectrometers/<arm>/kernel/`):
+COMMON-block structs (`RadcState`, `HmsCounters`, `ShmsCounters` = `spectrometers::StopCounterBlock<StopCode, N>`,
+`/track/`), the argument lists split into input and result structs (`McHmsInput`/`McHmsResult`, ...),
 1-based arrays and SAVEd locals. Only the module's own sources, its plug-in `.cpp` and its L1 tests include them,
 and they are not installed. A plug-in header exposes its kernel only as an opaque `kernel()` accessor (pimpl),
 for the L1 tests. The optics (COSY) engine and the set-up builder are kernel libraries shared by several plug-ins
