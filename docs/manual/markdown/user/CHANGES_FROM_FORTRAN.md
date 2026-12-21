@@ -35,12 +35,12 @@ Rows per type and release:
 |---|---|---|---|---|---|
 | fix (physics/numerics and report corrections) | 64 | 3 | 0 | 2 | 69 |
 | default (default-mode choices) | 6 | 0 | 0 | 0 | 6 |
-| input (refused or validated inputs) | 8 | 1 | 1 | 1 | 11 |
+| input (refused or validated inputs) | 8 | 1 | 1 | 2 | 12 |
 | output (output additions and changes) | 4 | 2 | 0 | 2 | 8 |
 | feature (SIMC++-native features) | 6 | 0 | 0 | 2 | 8 |
 | compat (changes of --fortran-compat) | 1 | 3 | 0 | 1 | 5 |
 | kept (Fortran behaviours kept on purpose) | 13 | 1 | 0 | 0 | 14 |
-| all rows | 102 | 10 | 1 | 8 | 121 |
+| all rows | 102 | 10 | 1 | 9 | 122 |
 <!-- END GENERATED: counts -->
 
 ## Changes, by release
@@ -160,6 +160,7 @@ Rows per type and release:
 | MSC.1 detectors | input | Detector-configuration keys: gas and pressure of the HMS Cherenkov and of the SHMS noble-gas and heavy-gas Cherenkovs, the SHMS noble-gas slot (tank, helium bag, vacuum pipe; hard-wired in the Fortran) and expert per-layer thickness and radiation-length overrides. | new | JSON `detectors` (defaults = the Fortran values; both modes) | MSC.1, 2026-12-01, `1afa38c` |
 | D-097 | compat | `--fortran-compat` reproduces only Fortran 59ccdf6 and the tree has only the 59ccdf6 layout: `--compat-target` (any value) and `--tree-layout legacy` (JSON `run.compat_target`, `output.layout` = `legacy`) were removed and are refused with exit status 2; releases v2.0/v2.1-fortran59ccdf6 still have them. | both | runs that used these options stop at start-up; outputs of every other run unchanged; to reproduce Fortran 294f662 use release v2.1-fortran59ccdf6 | STYLE.RET, 2026-12-20, `3061142` |
 | RT2.C1 pass_cuts switch | feature | The default-mode correction of the `pass_cuts` hadron-delta window can be switched off for one run: `corrections.pass_cuts_hadron_delta = false` keeps the Fortran window (the summary JSON then records `run.pass_cuts_window = "fortran"`). | new | `.hist` wtcontr only, and only when the key is set; JSON `corrections.pass_cuts_hadron_delta` | RT2.C1, 2026-12-21, `77ccd25` |
+| STYLE.R3 corrections keys | input | Every default-mode correction of the Fortran can be switched off for one run: the settings section `corrections` takes one key per correction (57 new keys beside `ytar_truth_sign_from_arm`, `hms_cherenkov_gas` and `pass_cuts_hadron_delta`; list in the user manual §4); all keys `false` reproduce `--fortran-compat`. | new | `--settings` / JSON `corrections.<key>`; an unknown key is refused (exit 2); each switched-off key is noted in the run log | STYLE.R3, 2026-12-21, `dba9a31` |
 <!-- END GENERATED: changes -->
 
 ## Known Fortran behaviours kept on purpose
