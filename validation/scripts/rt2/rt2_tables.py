@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""rt2_tables.py - task RT2.C1: tables of the RT2 benchmark from rt2_identity.sh, rt2_compare.py and rt2_plots.py.
+"""rt2_tables.py - tasks RT2.C1/RT2.C2: tables of the RT2 benchmark from rt2_identity.sh, rt2_compare.py, rt2_plots.py.
+
+Wording (D-100, RT2.C2): compat mode "identical"; default mode "consistent" (within statistics), "intended difference"
+(explained by a documented correction, size measured) or "unexplained difference"; a single test with p < 0.01 is
+"flagged", never "failed". The simc_compare PASS/FAIL verdict is translated by assess().
 
 usage: rt2_tables.py OUTROOT TABDIR [PCAL_FIGURE.pdf]
 Reads OUTROOT/identity/RESULTS.tsv, OUTROOT/compare/results.json, OUTROOT/compare/d006_exact.json.
@@ -62,8 +66,28 @@ def test(res, name, tname, method=None):
     return None
 
 
-def tree_fail(res, name):
-    """failed tree tests (p < alpha) and failed variables (any of the four tests)"""
+# corrections that explain a flagged wtcontr (documented, size measured by the ablation): the pass_cuts window acts only
+# at 5750 MeV (hadron delta upper cut 9.5 % instead of 15 %)
+PASS_CUTS_MODES = ("default", "only_pass_cuts_hadron_delta")
+
+
+def assess(res, name, mode=None, inp=""):
+    """D-100 wording of one simc_compare result: 'intended difference' (wtcontr flagged where the pass_cuts window acts),
+    else 'consistent' (verdict PASS) or 'flagged' (statistical alarm; its rate is judged against F vs F)."""
+    w = test(res, name, "wtcontr")
+    if mode in PASS_CUTS_MODES and inp.startswith("heep_5750") and w is not None and w["p"] is not None \
+            and w["p"] < ALPHA:
+        return "intended difference"
+    return "consistent" if res[name]["verdict"] == "PASS" else "flagged"
+
+
+def count_assess(labels):
+    order = ["consistent", "intended difference", "flagged"]
+    return ", ".join(f"{labels.count(k)} {k}" for k in order if labels.count(k))
+
+
+def tree_flags(res, name):
+    """flagged tree tests (p < alpha) and flagged variables (any of the four tests)"""
     n = f = 0
     vars_ = {}
     for t in res[name]["tests"]:
@@ -140,40 +164,40 @@ def main():
             k += 1
     T.write()
 
-    # ---- failure counts: D vs F next to F vs F
-    T = Out(td, "tab_failcount", ["input", "comparison", "pairs", "failed tests per pair (of N)", "mean",
-                                  "failed variables per pair", "verdicts"])
-    digest["failcount"] = {}
+    # ---- flag counts: D vs F next to F vs F
+    T = Out(td, "tab_flagcount", ["input", "comparison", "pairs", "tests flagged at p<0.01 per pair (of N)", "mean",
+                                  "variables flagged per pair", "assessment of the pairs"])
+    digest["flagcount"] = {}
     for inp in INPUTS:
-        groups = [("D vs F, 2e5, same seed", [f"F_vs_default_{inp}_s{s}" for s in SEEDS]),
-                  ("F vs F, 2e5, two seeds", [f"F_vs_F_{inp}_s{a}_s{b}" for i, a in enumerate(SEEDS) for b in SEEDS[i + 1:]]),
-                  ("D vs F, 1e6 (pool 1001-1005)", [f"F_vs_default_{inp}_pool5"]),
-                  ("D vs F, 1e6 (seed 0)", [f"F_vs_default_{inp}_s0"]),
-                  ("F vs F, 1e6 (pool vs seed 0)", [f"F_vs_F_{inp}_pool5_s0"])]
-        for g, names in groups:
+        groups = [("D vs F, 2e5, same seed", [f"F_vs_default_{inp}_s{s}" for s in SEEDS], "default"),
+                  ("F vs F, 2e5, two seeds", [f"F_vs_F_{inp}_s{a}_s{b}" for i, a in enumerate(SEEDS) for b in SEEDS[i + 1:]], None),
+                  ("D vs F, 1e6 (pool 1001-1005)", [f"F_vs_default_{inp}_pool5"], "default"),
+                  ("D vs F, 1e6 (seed 0)", [f"F_vs_default_{inp}_s0"], "default"),
+                  ("F vs F, 1e6 (pool vs seed 0)", [f"F_vs_F_{inp}_pool5_s0"], None)]
+        for g, names, gm in groups:
             fs, nv, verd = [], [], []
             N = 0
             for n in names:
-                f, N, v = tree_fail(res, n)
+                f, N, v = tree_flags(res, n)
                 fs.append(f)
                 nv.append(len(v))
-                verd.append(res[n]["verdict"])
+                verd.append(assess(res, n, gm, inp))
             T.row(SHORT[inp], g, len(names), " ".join(map(str, fs)) + f" (N={N})", f"{sum(fs) / len(fs):.1f}",
-                  " ".join(map(str, nv)), f"{verd.count('PASS')} PASS" + (f", {len(verd) - verd.count('PASS')} FAIL" if verd.count('PASS') < len(verd) else ""))
-            digest["failcount"][f"{inp}|{g}"] = {"fails": fs, "N": N, "nvars": nv, "verdicts": verd}
+                  " ".join(map(str, nv)), count_assess(verd))
+            digest["flagcount"][f"{inp}|{g}"] = {"flagged": fs, "N": N, "nvars": nv, "assessment": verd}
         T.rule()
     T.rows.pop()
     T.write()
 
-    # ---- per-variable repeated failures: in how many comparisons each variable fails
+    # ---- per-variable repeated flags: in how many comparisons each variable is flagged
     T = Out(td, "tab_repeat", ["input", "variable", "D vs F (5 seeds)", "D vs F (1e6 pool, seed 0)", "F vs F (10 pairs)",
-                               "F vs F (1e6)", "failing tests (D vs F)"])
+                               "F vs F (1e6)", "tests flagged (D vs F)"])
     digest["repeat"] = {}
     for inp in INPUTS:
         cnt = {}
         def add(key, names):
             for n in names:
-                _, _, v = tree_fail(res, n)
+                _, _, v = tree_flags(res, n)
                 for var, meth in v.items():
                     cnt.setdefault(var, {}).setdefault(key, []).append(meth)
         add("D5", [f"F_vs_default_{inp}_s{s}" for s in SEEDS])
@@ -193,7 +217,7 @@ def main():
 
     # ---- ablation: each mode against the Fortran (pool5 and seed 0)
     T = Out(td, "tab_ablation_vsF", ["input", "SIMC++ mode", "sample", "accept. pull", "wtcontr pull", "wtcontr ratio to F",
-                                     "failed tree tests", "failed variables", "verdict"])
+                                     "tree tests flagged at p<0.01", "variables flagged", "assessment"])
     digest["ablation_vsF"] = {}
     for inp in INPUTS:
         for m in MODES:
@@ -201,19 +225,20 @@ def main():
                 name = f"F_vs_{m}_{inp}_{smp}"
                 acc = test(res, name, "acceptance Ncontribute/Ntried")
                 w = test(res, name, "wtcontr")
-                f, N, v = tree_fail(res, name)
+                f, N, v = tree_flags(res, name)
                 T.row(SHORT[inp], MODE_NAME[m], "pool 1001-1005" if smp == "pool5" else "seed 0", fmtp(acc["pull"]),
                       fmtp(w["pull"]), f"{w['b'] / w['a']:.4f}", f"{f}/{N}", ", ".join(sorted(v)) or "-",
-                      res[name]["verdict"])
+                      assess(res, name, m, inp))
                 digest["ablation_vsF"][name] = {"acc": acc["pull"], "wtcontr": w["pull"], "ratio": w["b"] / w["a"],
-                                                "fails": f, "N": N, "vars": sorted(v), "verdict": res[name]["verdict"]}
+                                                "flagged": f, "N": N, "vars": sorted(v),
+                                                "assessment": assess(res, name, m, inp)}
         T.rule()
     T.rows.pop()
     T.write()
 
     # ---- effect of each correction: mode against alloff, 2e6 events each (six runs pooled)
     T = Out(td, "tab_effect", ["input", "correction on", "acceptance change [%]", "wtcontr change [%]",
-                               "failed tree tests", "variables changed (p<0.01)", "tree vs all-off"])
+                               "tree tests flagged at p<0.01", "variables flagged", "tree vs all-off"])
     digest["effect"] = {}
     tp = [l.split("\t") for l in open(os.path.join(out, "identity", "tree_pairs.tsv")).read().splitlines()[1:]]
     digest["tree_pairs"] = tp
@@ -222,7 +247,7 @@ def main():
             name = f"alloff_vs_{m}_{inp}_all"
             acc = test(res, name, "acceptance Ncontribute/Ntried")
             w = test(res, name, "wtcontr")
-            f, N, v = tree_fail(res, name)
+            f, N, v = tree_flags(res, name)
             pair = {"only_pass_cuts_hadron_delta": "alloff vs only_pass_cuts_hadron_delta",
                     "only_ytar_truth_sign_from_arm": "alloff vs only_ytar_truth_sign_from_arm"}.get(m)
             if pair:
@@ -246,7 +271,7 @@ def main():
                 ac = f"{rel(acc):+.3f} +- {relerr(acc):.3f}"
             T.row(SHORT[inp], MODE_NAME[m], ac, wt, f"{f}/{N}", ", ".join(sorted(v)) or "-",
                   ident)
-            digest["effect"][name] = {"acc": ac, "wtcontr": wt, "fails": f, "N": N, "vars": sorted(v), "identical": ident}
+            digest["effect"][name] = {"acc": ac, "wtcontr": wt, "flagged": f, "N": N, "vars": sorted(v), "identical": ident}
         T.rule()
     T.rows.pop()
     T.write()

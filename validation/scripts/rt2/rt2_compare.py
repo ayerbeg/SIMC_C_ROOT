@@ -12,7 +12,7 @@ Comparisons (simc_compare, A first), written to OUTROOT/compare/<name>/:
   alloff_vs_<mode>_<input>_all  ablation effect: all six runs pooled (2e6 events) of a mode against the same of alloff
 modes: default (D), alloff, compat_mt64, only_hms_cherenkov_gas, only_pass_cuts_hadron_delta, only_ytar_truth_sign_from_arm.
 A PDF (overlays and ratios) is made for the pool5 and s0 comparisons of default and alloff; the others use --no-pdf.
-Writes OUTROOT/compare/results.json: per comparison the verdict, counts and every test.
+Writes OUTROOT/compare/results.json: per comparison the simc_compare verdict (PASS/FAIL; the report words it with rt2_tables.py assess()), counts and every test.
 """
 import argparse
 import json
