@@ -24,25 +24,19 @@ using fortran::Record;
 using constants::degrad;
 using namespace report_detail;
 
-
-// Fortran: simc.f:report (l.644-1142)
-std::string FormatHist(const RunSetup& s, const RunReport& r) {
-    const SimcParameters& p = s.params;
-    const ReactionFlags& f = s.flags;
-    const RunTotals& t = r.totals;
-    const Normalisation& n = r.norm;
-    const reactions::Contrib& c = t.contrib;
-    const CentralEvent& central = r.central;
-    Out o;
-
-    // Run time (l.663-664)
+namespace {
+// Fortran: simc.f:report (l.663-664): run begin and end time
+void writeRunTime(Out& o, const RunSetup& /*s*/, const RunReport& r) {
     o.line("");
     // character*30 timestring (left-justified, blank-padded) written with a30
     auto t30 = [](std::string v) { v.resize(30, ' '); return v; };
     { Record x; x.x(1).lit("BEGIN Time: ").a(t30(r.begin_time), 30); o.line(x); }
     { Record x; x.x(1).lit("END Time:   ").a(t30(r.end_time), 30); o.line(x); }
+}
 
-    // Kinematics (l.667-815)
+// Fortran: simc.f:report (l.667-834): beam, raster, arm settings and the central event
+void writeKinematics(Out& o, const RunSetup& s, const RunReport& r) {
+    const CentralEvent& central = r.central;
     o.list("KINEMATICS:");
     reactionLines(o, s);
     o.line(kin1("Ebeam", s.Ebeam, "MeV"));
@@ -77,8 +71,10 @@ std::string FormatHist(const RunSetup& s, const RunReport& r) {
     o.line(cen1("recon Pm", central.Pm, "MeV/c"));
     o.line(cen1("recon  W", central.W, "MeV/c"));
     o.line(cen1("recon MM", central.MM, "MeV/c"));
+}
 
-    // Target (l.837-875)
+// Fortran: simc.f:report (l.837-875): target specs, energy loss and multiple scattering
+void writeTarget(Out& o, const RunSetup& s, const RunReport& /*r*/) {
     const TargetInfo& tg = s.targ;
     o.list("TARGET specs:");
     o.line(targ2("A", tg.A, " ", "Z", tg.Z, " "));
@@ -102,8 +98,12 @@ std::string FormatHist(const RunSetup& s, const RunReport& r) {
     o.line(targ1("musc_max_beam", tg.musc_max[0] * units::kMradPerRad, "mr"));
     o.line(targ1("musc_max_e", tg.musc_max[1] * units::kMradPerRad, "mr"));
     o.line(targ1("musc_max_p", tg.musc_max[2] * units::kMradPerRad, "mr"));
+}
 
-    // Flags (l.878-913). Values as the Fortran COMMON holds them after dbase.f.
+// Fortran: simc.f:report (l.878-913): reaction and run flags (the COMMON values after dbase.f)
+void writeFlags(Out& o, const RunSetup& s, const RunReport& /*r*/) {
+    const SimcParameters& p = s.params;
+    const ReactionFlags& f = s.flags;
     o.list("FLAGS:");
     o.line(flags({{"doing_eep", f.doing_eep}, {"doing_kaon", f.doing_kaon}, {"doing_pion", f.doing_pion}}));
     o.line(flags({{"doing_semi", f.doing_semi}, {"doing_rho", f.doing_rho}, {"doing_hplus", f.doing_hplus}}));
@@ -154,8 +154,12 @@ std::string FormatHist(const RunSetup& s, const RunReport& r) {
     }
     { Record x; x.x(7).a("ctau", 11).lit("=").f(p.ctau, 10, 3).a("cm", 4); o.line(x); }
     if (p.use_benhar_sf) { Record x; x.x(7).a("transparency", 12).lit("=").f(p.transparency, 8, 4); o.line(x); }
+}
 
-    // Counters (l.915-921)
+// Fortran: simc.f:report (l.915-921): event counters and the integrated weight
+void writeCounters(Out& o, const RunSetup& /*s*/, const RunReport& r) {
+    const RunTotals& t = r.totals;
+    const Normalisation& n = r.norm;
     o.list("COUNTERS:");
     { Record x; x.x(12).lit("Ngen (request) = ").i(r.ngen, 10); o.line(x); }
     { Record x; x.x(12).lit("Ntried         = ").i(t.ntried, 10); o.line(x); }
@@ -175,8 +179,12 @@ std::string FormatHist(const RunSetup& s, const RunReport& r) {
         x.x(1).lit("              MeV: wtcontr= ").e(n.wtcontribute / static_cast<double>(t.nevent), 16, 8);
         o.line(x);
     }
+}
 
-    // Radiative corrections (l.924-951)
+// Fortran: simc.f:report (l.924-951): radiative-correction switches and central values
+void writeRadiativeCorrections(Out& o, const RunSetup& s, const RunReport& r) {
+    const SimcParameters& p = s.params;
+    const CentralEvent& central = r.central;
     o.list("RADIATIVE CORRECTIONS:");
     if (!s.sw.using_rad) {
         Record x;
@@ -223,8 +231,14 @@ std::string FormatHist(const RunSetup& s, const RunReport& r) {
         o.line(rad4("g_ext", {cr.g_ext}));
         o.line(rad4("g(0:3)", {cr.g[0], cr.g[1], cr.g[2], cr.g[3]}));
     }
+}
 
-    // Miscellaneous (l.954-973)
+// Fortran: simc.f:report (l.954-973): central / average sigcc, luminosity, normfac, seeds
+void writeMiscellaneous(Out& o, const RunSetup& s, const RunReport& r) {
+    const ReactionFlags& f = s.flags;
+    const RunTotals& t = r.totals;
+    const Normalisation& n = r.norm;
+    const CentralEvent& central = r.central;
     o.list("MISCELLANEOUS:");
     o.list("Note that central.sigcc is for central delta,theta,phi in both spectrometers");
     o.list(" and may give non-physical kinematics, esp. for Hydrogen");
@@ -251,8 +265,11 @@ std::string FormatHist(const RunSetup& s, const RunReport& r) {
         x.lit(" Random State Save File:  ").lit(r.random_state_file.substr(0, r.random_state_file.find(' ')));
         o.line(x);
     }
+}
 
-    // Resolution summary (l.977-986)
+// Fortran: simc.f:report (l.977-986): reconstruction errors and resolutions
+void writeReconSummary(Out& o, const RunSetup& /*s*/, const RunReport& r) {
+    const Normalisation& n = r.norm;
     o.list("RECON SUMMARY:            Ave.Error   Resolution");
     const TwoArmSums& ae = n.aveerr;
     const TwoArmSums& rs = n.resol;
@@ -264,8 +281,10 @@ std::string FormatHist(const RunSetup& s, const RunReport& r) {
     o.line(recon("xptar =", units::kMradPerRad * ae.p.xptar, units::kMradPerRad * rs.p.xptar, "mr"));
     o.line(recon("yptar =", units::kMradPerRad * ae.p.yptar, units::kMradPerRad * rs.p.yptar, "mr"));
     o.line(recon("ytar  =", units::kMmPerCm * ae.p.ytar, units::kMmPerCm * rs.p.ytar, "mm"));
+}
 
-    // Input spectrometer limits (l.991-1003)
+// Fortran: simc.f:report (l.991-1003): input spectrometer limits (SPedge)
+void writeInputLimits(Out& o, const RunSetup& s, const RunReport& /*r*/) {
     o.list("Input Spectrometer Limits:");
     o.line(spedge("SPedge.e.delta.min/max", s.SPedge.e.delta, "%"));
     o.line(spedge("SPedge.e.yptar.min/max", s.SPedge.e.yptar, "rad"));
@@ -273,8 +292,12 @@ std::string FormatHist(const RunSetup& s, const RunReport& r) {
     o.line(spedge("SPedge.p.delta.min/max", s.SPedge.p.delta, "%"));
     o.line(spedge("SPedge.p.yptar.min/max", s.SPedge.p.yptar, "rad"));
     o.line(spedge("SPedge.p.xptar.min/max", s.SPedge.p.xptar, "rad"));
+}
 
-    // Generated quantities (l.1010-1050)
+// Fortran: simc.f:report (l.1010-1050): generation and VERTEXedge limits
+void writeVertexLimits(Out& o, const RunSetup& s, const RunReport& r) {
+    const ReactionFlags& f = s.flags;
+    const reactions::Contrib& c = r.totals.contrib;
     const GenLimits& g = s.gen;
     o.list("Limiting VERTEX values (vertex.e/p.*,Em,Pm,Trec)");
     o.list("   USED limits are gen.e/p.*, and VERTEXedge.Em,Pm,Trec");
@@ -293,8 +316,11 @@ std::string FormatHist(const RunSetup& s, const RunReport& r) {
     o.line(lim("Pm", V.Pm.min, V.Pm.max, c.vertex.Pm.lo, c.vertex.Pm.hi, "MeV/c"));
     if ((f.doing_deuterium || f.doing_pion || f.doing_kaon || f.doing_delta) && s.sw.using_rad)
         o.list("      *** NOTE: sumEgen.min only used in GENERATE_RAD");
+}
 
-    // True quantities (l.1053-1075)
+// Fortran: simc.f:report (l.1053-1075): limits of the original (true) quantities
+void writeOriginalLimits(Out& o, const RunSetup& s, const RunReport& r) {
+    const reactions::Contrib& c = r.totals.contrib;
     const EdgeTrue& E = s.edge;
     o.list("Limiting ORIGINAL values: orig.e/p.*,Em,Pm,Trec (no edge.* limits for Pm,Trec)");
     o.line(limHeader1());
@@ -308,8 +334,11 @@ std::string FormatHist(const RunSetup& s, const RunReport& r) {
     o.line(lim("Em", fmaxF(-999999.999e0, E.Em.min), fminF(999999.999e0, E.Em.max), c.tru.Em.lo, c.tru.Em.hi, "MeV"));
     o.line(lim("Pm", 0., 0., c.tru.Pm.lo, c.tru.Pm.hi, "MeV"));
     o.line(lim("Trec", 0., 0., c.tru.Trec.lo, c.tru.Trec.hi, "MeV"));
+}
 
-    // Spectrometer quantities (l.1078-1097)
+// Fortran: simc.f:report (l.1078-1097): spectrometer (SP) limits
+void writeSpectrometerLimits(Out& o, const RunSetup& s, const RunReport& r) {
+    const reactions::Contrib& c = r.totals.contrib;
     o.list("Limiting SPECTROMETER values");
     o.line(limHeader1());
     o.line(limHeader2());
@@ -320,8 +349,11 @@ std::string FormatHist(const RunSetup& s, const RunReport& r) {
     o.line(lim("P arm  delta", SE.p.delta.min, SE.p.delta.max, c.SP.p.delta.lo, c.SP.p.delta.hi, "%"));
     o.line(lim("P arm  yptar", SE.p.yptar.min * 1000., SE.p.yptar.max * 1000., c.SP.p.yptar.lo * 1000., c.SP.p.yptar.hi * 1000., "mr"));
     o.line(lim("P arm  xptar", SE.p.xptar.min * 1000., SE.p.xptar.max * 1000., c.SP.p.xptar.lo * 1000., c.SP.p.xptar.hi * 1000., "mr"));
+}
 
-    // Radiation (l.1100-1113)
+// Fortran: simc.f:report (l.1100-1113): radiation limits
+void writeRadiationLimits(Out& o, const RunSetup& s, const RunReport& r) {
+    const reactions::Contrib& c = r.totals.contrib;
     if (s.sw.using_rad) {
         o.list("Limiting RADIATION values CONTRIBUTING to the (Em,Pm) distributions:");
         o.line(limHeader1());
@@ -331,8 +363,11 @@ std::string FormatHist(const RunSetup& s, const RunReport& r) {
         o.line(lim("Egamma(3)", 0., s.rad.Egamma3_max, c.rad.Egamma[2].lo, c.rad.Egamma[2].hi, "MeV"));
         o.line(lim("Egamma_total", 0., s.rad.Egamma_tot_max, c.rad.Egamma_total.lo, c.rad.Egamma_total.hi, "MeV"));
     }
+}
 
-    // Slops (l.1116-1137)
+// Fortran: simc.f:report (l.1116-1137): actual and limiting slop values
+void writeSlops(Out& o, const RunSetup& /*s*/, const RunReport& r) {
+    const RunTotals& t = r.totals;
     const Slops& sl = t.slop;
     o.list("ACTUAL and LIMITING SLOP values used/obtained:");
     { Record x; x.t(25).a("__used__", 10).a("__min__", 10).a("__max__", 10); o.line(x); }
@@ -344,7 +379,26 @@ std::string FormatHist(const RunSetup& s, const RunReport& r) {
     o.line(slopLine(" ", "P arm xptar", sl.MC.p.xptar.used * 1000., sl.MC.p.xptar.lo * 1000., sl.MC.p.xptar.hi * 1000., "mr"));
     o.line(slopLine("slop.total", "Em", sl.total.Em.used, sl.total.Em.lo, sl.total.Em.hi, "MeV"));
     o.line(slopLine(" ", "Pm", 0., sl.total.Pm.lo, sl.total.Pm.hi, "MeV/c"));
+}
+}  // namespace
 
+// Fortran: simc.f:report (l.644-1142): the .hist sections in the order of the Fortran WRITE statements
+std::string FormatHist(const RunSetup& s, const RunReport& r) {
+    Out o;
+    writeRunTime(o, s, r);
+    writeKinematics(o, s, r);
+    writeTarget(o, s, r);
+    writeFlags(o, s, r);
+    writeCounters(o, s, r);
+    writeRadiativeCorrections(o, s, r);
+    writeMiscellaneous(o, s, r);
+    writeReconSummary(o, s, r);
+    writeInputLimits(o, s, r);
+    writeVertexLimits(o, s, r);
+    writeOriginalLimits(o, s, r);
+    writeSpectrometerLimits(o, s, r);
+    writeRadiationLimits(o, s, r);
+    writeSlops(o, s, r);
     // write(iun,'(/)')
     o.line("");
     o.line("");

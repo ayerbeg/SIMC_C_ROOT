@@ -337,235 +337,301 @@ Json ParseFortranGeni(const std::string& geni, std::vector<std::string>* warning
 }
 
 // ------------------------------------------------------------------ Fortran .hist
-Json ParseFortranHist(const std::string& hist, const std::string& geni, const std::string& run_name,
-                      std::vector<std::string>* warnings) {
-    auto warn = [&](const std::string& w) { if (warnings) warnings->push_back(w); };
-    Json j;
-    j["schema"] = kSummarySchemaName;
-    j["schema_version"] = kSummarySchemaVersion;
-    j["run"] = {{"tag", run_name}, {"producer", "hist2json (Fortran .hist/.geni)"}};
-    j["notes"] = Json::array();
-
-    const auto lines = splitLines(hist);
+namespace {
+// State of the line-by-line .hist parser: the summary being built, the FLAGS map and the current block.
+struct HistParseState {
+    Json& j;
+    std::vector<std::string>* warnings;
+    Json flags = Json::object();
     std::string section;
     std::string limits_table;
     std::string recon_arm;     // "e" / "p" in the RECON SUMMARY block
     std::string slop_group;    // "MC" / "total" in the slop block
-    Json flags = Json::object();
-    std::smatch m;
+    HistParseState(Json& json, std::vector<std::string>* w) : j(json), warnings(w) {}
+    void warn(const std::string& w) const { if (warnings) warnings->push_back(w); }
+};
 
-    // "label = v1 [v2] [unit]" with label possibly containing spaces/punctuation
-    const std::regex re_assign(R"(^\s*(.+?)\s*=\s*(.*)$)");
-    const std::regex re_flag(R"(([A-Za-z_][A-Za-z0-9_]*)=\s*([TF]|-?\d+)\b)");
-    const std::regex re_table4(R"(^\s*(.+?)\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s*$)");
+// "label = v1 [v2] [unit]" with label possibly containing spaces/punctuation
+const std::regex& assignRegex() {
+    static const std::regex re(R"(^\s*(.+?)\s*=\s*(.*)$)");
+    return re;
+}
 
-    for (size_t i = 0; i < lines.size(); ++i) {
-        const std::string& raw = lines[i];
-        const std::string l = collapse(raw);
-        if (l.empty()) continue;
-
-        // ---- section headers (simc.f:report)
-        if (l.rfind("BEGIN Time:", 0) == 0) { j["run"]["begin_time"] = trim(l.substr(11)); continue; }
-        if (l.rfind("END Time:", 0) == 0) { j["run"]["end_time"] = trim(l.substr(9)); continue; }
-        if (l == "KINEMATICS:") { section = "kinematics"; continue; }
-        if (l == "TARGET specs:") { section = "target"; continue; }
-        if (l == "FLAGS:") { section = "flags"; continue; }
-        if (l == "COUNTERS:") { section = "counters"; continue; }
-        if (l == "RADIATIVE CORRECTIONS:") { section = "radiative"; continue; }
-        if (l == "MISCELLANEOUS:") { section = "misc"; continue; }
-        if (l.rfind("RECON SUMMARY:", 0) == 0) { section = "recon"; continue; }
-        if (l == "Input Spectrometer Limits:") { section = "spedge"; continue; }
-        if (l.rfind("Limiting VERTEX values", 0) == 0) { section = "limits"; limits_table = "vertex"; continue; }
-        if (l.rfind("Limiting ORIGINAL values", 0) == 0) { section = "limits"; limits_table = "original"; continue; }
-        if (l.rfind("Limiting SPECTROMETER values", 0) == 0) { section = "limits"; limits_table = "spectrometer"; continue; }
-        if (l.rfind("Limiting RADIATION values", 0) == 0) { section = "limits"; limits_table = "radiation"; continue; }
-        if (l.rfind("ACTUAL and LIMITING SLOP values", 0) == 0) { section = "slop"; continue; }
-        if (l.rfind("INTEGRATED WEIGHTS", 0) == 0) { section = "weights"; continue; }
-        if (l == "VALUES FOR \"CENTRAL\" EVENT:") { section = "central"; continue; }
-        if (l.rfind("Central Values:", 0) == 0) { section = "radcentral"; continue; }
-        if (l.find("****") != std::string::npos && section == "kinematics") {
-            std::string t = l;
-            auto a = t.find_first_not_of("*- ");
-            auto b = t.find_last_not_of("*- ");
-            t = (a == std::string::npos) ? "" : t.substr(a, b - a + 1);
-            if (t.rfind("PHASE SPACE", 0) == 0) t = "PHASE SPACE";
-            if (!j["run"].contains("reaction")) j["run"]["reaction"] = t; else j["run"]["reaction_detail"] = t;
-            continue;
-        }
-        if (l.rfind("Note ", 0) == 0 || l.rfind("and may give", 0) == 0 || l.rfind("USED limits", 0) == 0 ||
-            l.find("______") != std::string::npos || l.rfind("min max", 0) == 0 || l.rfind("__used__", 0) == 0 ||
-            l.rfind("__ave__", 0) == 0 || l.rfind("____E arm____", 0) == 0)
-            continue;
-
-        auto toks = tokens(l);
-        if (section == "kinematics" || section == "central") {
-            if (!std::regex_match(l, m, re_assign)) { warn("hist: unparsed kinematics line: " + l); continue; }
-            const std::string key = m[1];
-            auto v = tokens(m[2]);
-            auto two = [&](const std::string& k) {
-                if (v.size() >= 2) {
-                    j[section == "central" ? "central" : "kinematics"]["e"][k] = numTok(v[0]);
-                    j[section == "central" ? "central" : "kinematics"]["p"][k] = numTok(v[1]);
-                }
-            };
-            if (key == "Ebeam") j["kinematics"]["Ebeam"] = numTok(v.at(0));
-            else if (key == "(dE/E)beam") j["kinematics"]["dE_over_E"] = numTok(v.at(0));
-            else if (key == "x-width") j["kinematics"]["x_width"] = numTok(v.at(0));
-            else if (key == "y-width") j["kinematics"]["y_width"] = numTok(v.at(0));
-            else if (key == "fr_pattern") j["kinematics"]["fr_pattern"] = numOrInt(v.at(0));
-            else if (key == "fr1") j["kinematics"]["fr1"] = numTok(v.at(0));
-            else if (key == "fr2") j["kinematics"]["fr2"] = numTok(v.at(0));
-            else if (key == "angle") two("angle_deg");
-            else if (key == "momentum") two("momentum");
-            else if (key == "x offset") two("offset_x");
-            else if (key == "y offset") two("offset_y");
-            else if (key == "z offset") two("offset_z");
-            else if (key == "xptar offset") two("offset_xptar_mr");
-            else if (key == "yptar offset") two("offset_yptar_mr");
-            else if (key == "delta") two("delta");
-            else if (key == "xptar") two("xptar_mr");
-            else if (key == "yptar") two("yptar_mr");
-            else if (key == "Q2") j["central"]["Q2_GeV2"] = numTok(v.at(0));
-            else if (key == "q") j["central"]["q"] = numTok(v.at(0));
-            else if (key == "nu") j["central"]["nu"] = numTok(v.at(0));
-            else if (key == "recon Em") j["central"]["Em"] = numTok(v.at(0));
-            else if (key == "recon Pm") j["central"]["Pm"] = numTok(v.at(0));
-            else if (key == "recon W") j["central"]["W"] = numTok(v.at(0));
-            else if (key == "recon MM") j["central"]["MM"] = numTok(v.at(0));
-            else warn("hist: unknown kinematics key: " + key);
-        } else if (section == "target") {
-            // format 9911 (simc.f:report): 2(5x,a10,' = ',e12.6,1x,a5) after 2x -> fixed columns
-            if (raw.find(" = ") != std::string::npos) {
-                static const std::map<std::string, std::string> names = {
-                    {"A", "A"}, {"Z", "Z"}, {"rho", "rho"}, {"thick", "thick_g_cm2"}, {"angle", "angle_deg"},
-                    {"abundancy", "abundancy"}, {"X0", "X0"}, {"X0_cm", "X0_cm"}, {"length", "length"},
-                    {"zoffset", "zoffset"}, {"xoffset", "xoffset"}, {"yoffset", "yoffset"},
-                    {"Mtar_struc", "Mtar_struck"}, {"Mrec_struc", "Mrec_struck"}};
-                for (int half = 0; half < 2; ++half) {
-                    const size_t st = 2 + 36 * half;
-                    if (raw.size() < st + 30) break;
-                    const std::string k = trim(raw.substr(st + 5, 10));
-                    const std::string val = trim(raw.substr(st + 18, 12));
-                    const std::string unit = raw.size() > st + 31 ? trim(raw.substr(st + 31, 5)) : "";
-                    std::string key;
-                    if (k == "mass") key = unit == "amu" ? "mass_amu" : "mass_MeV";
-                    else if (k == "Mrec") key = unit == "amu" ? "Mrec_amu" : "Mrec_MeV";
-                    else if (names.count(k)) key = names.at(k);
-                    else { warn("hist: unknown target key '" + k + "'"); continue; }
-                    j["target"][key] = numTok(val);
-                }
-            } else if (toks.size() >= 4 && (toks[0] == "Coulomb" || toks[0].rfind("Eloss_", 0) == 0 ||
-                                             toks[0].rfind("teff_", 0) == 0)) {
-                j["target"]["losses"][toks[0]] = arr(toks, 1, 3);
-            } else if (toks.size() >= 2 && toks[0].rfind("musc_", 0) == 0) {
-                const std::string k = toks[0] == "musc_nsig_max" ? toks[0] : toks[0] + "_mr";
-                j["target"][k] = numTok(toks[1]);
-            } else {
-                warn("hist: unparsed target line: " + l);
-            }
-        } else if (section == "flags") {
-            if (toks.size() >= 2 && toks[0] == "ctau=") { j["settings"]["ctau"] = numTok(toks[1]); continue; }
-            if (l.rfind("ctau=", 0) == 0) { j["settings"]["ctau"] = numTok(l.substr(5)); continue; }
-            if (l.rfind("transparency=", 0) == 0) { j["settings"]["transparency"] = numTok(l.substr(13)); continue; }
-            bool any = false;
-            for (auto it = std::sregex_iterator(l.begin(), l.end(), re_flag); it != std::sregex_iterator(); ++it) {
-                const std::string name = (*it)[1], val = (*it)[2];   // names as printed (a19)
-                if (val == "T" || val == "F") flags[name] = (val == "T");
-                else j["settings"][name] = std::atol(val.c_str());
-                any = true;
-            }
-            if (!any) warn("hist: unparsed flags line: " + l);
-        } else if (section == "counters") {
-            if (!std::regex_match(l, m, re_assign)) { warn("hist: unparsed counters line: " + l); continue; }
-            const std::string k = m[1];
-            const Json v = numOrInt(trim(m[2]));
-            if (k == "Ngen (request)") j["counters"]["ngen"] = v;
-            else if (k == "Ntried") j["counters"]["ntried"] = v;
-            else if (k == "Ncontribute") j["counters"]["ncontribute"] = v;
-            else if (k == "Nco_no_rad_prot") j["counters"]["nco_no_rad_prot"] = v;
-            else if (k == "-> %no_rad_prot") j["counters"]["pct_no_rad_proton"] = numTok(trim(m[2]));
-            else warn("hist: unknown counter " + k);
-        } else if (section == "weights") {
-            if (l.rfind("MeV: wtcontr=", 0) == 0) j["normalization"]["wtcontr"] = numTok(toks.back());
-            else warn("hist: unparsed weights line: " + l);
-        } else if (section == "radiative") {
-            bool any = false;
-            static const std::regex rf(R"(([A-Za-z_][A-Za-z0-9_]*)=\s*(\S+))");
-            for (auto it = std::sregex_iterator(l.begin(), l.end(), rf); it != std::sregex_iterator(); ++it) {
-                const std::string name = (*it)[1], val = (*it)[2];   // names as printed (a14)
-                if (val == "T" || val == "F") flags[name] = (val == "T");
-                else j["radiative"][name] = numOrInt(val);
-                any = true;
-            }
-            if (!any) warn("hist: unparsed radiative line: " + l);
-        } else if (section == "radcentral") {
-            if (!std::regex_match(l, m, re_assign)) { warn("hist: unparsed rad central line: " + l); continue; }
-            std::string k = m[1];
-            auto v = tokens(m[2]);
-            auto pos = k.find('(');
-            if (pos != std::string::npos) k = k.substr(0, pos);
-            j["radiative"]["central"][k] = v.size() == 1 ? numTok(v[0]) : arr(v, 0, v.size());
-        } else if (section == "misc") {
-            if (l.rfind("Random Seed =", 0) == 0) { j["run"]["random_seed"] = numOrInt(toks.back()); continue; }
-            if (l.rfind("Theory file:", 0) == 0) { j["run"]["theory_file"] = trim(l.substr(12)); continue; }
-            if (l.rfind("Random State Save File:", 0) == 0) { j["run"]["random_state_file"] = trim(l.substr(23)); continue; }
-            if (!std::regex_match(l, m, re_assign)) { warn("hist: unparsed misc line: " + l); continue; }
-            const std::string k = m[1];
-            auto v = tokens(m[2]);
-            const std::string unit = v.size() > 1 ? v[1] : "";
-            if (k == "CENTRAL.sigcc") j["normalization"]["sigcc_central"] = numTok(v.at(0));
-            else if (k == "AVERAGE.sigcc") j["normalization"]["sigcc_average"] = numTok(v.at(0));
-            else if (k == "charge") j["normalization"]["charge_mC"] = numTok(v.at(0));
-            else if (k == "targetfac") j["normalization"]["targetfac"] = numTok(v.at(0));
-            else if (k == "luminosity" && unit == "GeV^2") j["normalization"]["luminosity_GeV2"] = numTok(v.at(0));
-            else if (k == "luminosity") j["normalization"]["luminosity_ub"] = numTok(v.at(0));
-            else if (k == "genvol") j["normalization"]["genvol"] = numTok(v.at(0));
-            else if (k == "normfac") j["normalization"]["normfac"] = numTok(v.at(0));
-            else warn("hist: unknown misc key " + k);
-        } else if (section == "recon") {
-            // "Electron arm: delta = a r x10^-3" / "xptar = a r mr" ...
-            std::string& arm = recon_arm;
-            if (l.rfind("Electron arm:", 0) == 0) arm = "e";
-            if (l.rfind("Hadron arm:", 0) == 0) arm = "p";
-            if (!std::regex_match(l, m, re_assign)) { warn("hist: unparsed recon line: " + l); continue; }
-            std::string k = tokens(m[1]).back();
-            auto v = tokens(m[2]);
-            if (v.size() >= 3)
-                j["recon_summary"][arm][k] = {{"ave_error", numTok(v[0])}, {"resolution", numTok(v[1])}, {"units", v[2]}};
-        } else if (section == "spedge") {
-            static const std::regex re(R"(^SPedge\.([ep])\.(delta|yptar|xptar)\.min/max = (\S+) (\S+) ?(\S*)$)");
-            if (std::regex_match(l, m, re)) j["spedge"][m[1].str()][m[2].str()] = {numTok(m[3]), numTok(m[4])};
-            else warn("hist: unparsed SPedge line: " + l);
-        } else if (section == "limits") {
-            if (std::regex_match(l, m, re_table4)) {
-                j["limits"][limits_table].push_back({{"label", collapse(m[1])},
-                                                     {"used", {numTok(m[2]), numTok(m[3])}},
-                                                     {"found", {numTok(m[4]), numTok(m[5])}},
-                                                     {"units", m[6].str()}});
-            } else {
-                warn("hist: unparsed limits line: " + l);
-            }
-        } else if (section == "slop") {
-            // "slop.MC E arm delta used min max unit" or continuation "E arm yptar ..."
-            std::string& group = slop_group;
-            std::string rest = l;
-            if (rest.rfind("slop.MC ", 0) == 0) { group = "MC"; rest = rest.substr(8); }
-            if (rest.rfind("slop.total ", 0) == 0) { group = "total"; rest = rest.substr(11); }
-            static const std::regex re3(R"(^(.+?) (\S+) (\S+) (\S+) (\S+)$)");
-            if (std::regex_match(rest, m, re3)) {
-                j["slop"][group].push_back({{"label", collapse(m[1])},
-                                            {"used", numTok(m[2])},
-                                            {"min", numTok(m[3])},
-                                            {"max", numTok(m[4])},
-                                            {"units", m[5].str()}});
-            } else {
-                warn("hist: unparsed slop line: " + l);
-            }
-        } else {
-            warn("hist: line outside known sections: " + l);
-        }
+// Fortran: simc.f:report (l.644-1142): section headers, the reaction banner and the decoration lines. Returns true if
+// the line was consumed.
+bool parseHistHeader(HistParseState& st, const std::string& l) {
+    Json& j = st.j;
+    std::string& section = st.section;
+    std::string& limits_table = st.limits_table;
+    if (l.rfind("BEGIN Time:", 0) == 0) { j["run"]["begin_time"] = trim(l.substr(11)); return true; }
+    if (l.rfind("END Time:", 0) == 0) { j["run"]["end_time"] = trim(l.substr(9)); return true; }
+    if (l == "KINEMATICS:") { section = "kinematics"; return true; }
+    if (l == "TARGET specs:") { section = "target"; return true; }
+    if (l == "FLAGS:") { section = "flags"; return true; }
+    if (l == "COUNTERS:") { section = "counters"; return true; }
+    if (l == "RADIATIVE CORRECTIONS:") { section = "radiative"; return true; }
+    if (l == "MISCELLANEOUS:") { section = "misc"; return true; }
+    if (l.rfind("RECON SUMMARY:", 0) == 0) { section = "recon"; return true; }
+    if (l == "Input Spectrometer Limits:") { section = "spedge"; return true; }
+    if (l.rfind("Limiting VERTEX values", 0) == 0) { section = "limits"; limits_table = "vertex"; return true; }
+    if (l.rfind("Limiting ORIGINAL values", 0) == 0) { section = "limits"; limits_table = "original"; return true; }
+    if (l.rfind("Limiting SPECTROMETER values", 0) == 0) { section = "limits"; limits_table = "spectrometer"; return true; }
+    if (l.rfind("Limiting RADIATION values", 0) == 0) { section = "limits"; limits_table = "radiation"; return true; }
+    if (l.rfind("ACTUAL and LIMITING SLOP values", 0) == 0) { section = "slop"; return true; }
+    if (l.rfind("INTEGRATED WEIGHTS", 0) == 0) { section = "weights"; return true; }
+    if (l == "VALUES FOR \"CENTRAL\" EVENT:") { section = "central"; return true; }
+    if (l.rfind("Central Values:", 0) == 0) { section = "radcentral"; return true; }
+    if (l.find("****") != std::string::npos && section == "kinematics") {
+        std::string t = l;
+        auto a = t.find_first_not_of("*- ");
+        auto b = t.find_last_not_of("*- ");
+        t = (a == std::string::npos) ? "" : t.substr(a, b - a + 1);
+        if (t.rfind("PHASE SPACE", 0) == 0) t = "PHASE SPACE";
+        if (!j["run"].contains("reaction")) j["run"]["reaction"] = t; else j["run"]["reaction_detail"] = t;
+        return true;
     }
-    j["flags"] = flags;
+    if (l.rfind("Note ", 0) == 0 || l.rfind("and may give", 0) == 0 || l.rfind("USED limits", 0) == 0 ||
+        l.find("______") != std::string::npos || l.rfind("min max", 0) == 0 || l.rfind("__used__", 0) == 0 ||
+        l.rfind("__ave__", 0) == 0 || l.rfind("____E arm____", 0) == 0)
+        return true;
+    return false;
+}
+
+// Fortran: simc.f:report (l.667-834): KINEMATICS and the central-event values
+void parseKinematicsLine(HistParseState& st, const std::string& l) {
+    std::smatch m;
+    Json& j = st.j;
+    const std::string& section = st.section;
+    if (!std::regex_match(l, m, assignRegex())) { st.warn("hist: unparsed kinematics line: " + l); return; }
+    const std::string key = m[1];
+    auto v = tokens(m[2]);
+    auto two = [&](const std::string& k) {
+        if (v.size() >= 2) {
+            j[section == "central" ? "central" : "kinematics"]["e"][k] = numTok(v[0]);
+            j[section == "central" ? "central" : "kinematics"]["p"][k] = numTok(v[1]);
+        }
+    };
+    if (key == "Ebeam") j["kinematics"]["Ebeam"] = numTok(v.at(0));
+    else if (key == "(dE/E)beam") j["kinematics"]["dE_over_E"] = numTok(v.at(0));
+    else if (key == "x-width") j["kinematics"]["x_width"] = numTok(v.at(0));
+    else if (key == "y-width") j["kinematics"]["y_width"] = numTok(v.at(0));
+    else if (key == "fr_pattern") j["kinematics"]["fr_pattern"] = numOrInt(v.at(0));
+    else if (key == "fr1") j["kinematics"]["fr1"] = numTok(v.at(0));
+    else if (key == "fr2") j["kinematics"]["fr2"] = numTok(v.at(0));
+    else if (key == "angle") two("angle_deg");
+    else if (key == "momentum") two("momentum");
+    else if (key == "x offset") two("offset_x");
+    else if (key == "y offset") two("offset_y");
+    else if (key == "z offset") two("offset_z");
+    else if (key == "xptar offset") two("offset_xptar_mr");
+    else if (key == "yptar offset") two("offset_yptar_mr");
+    else if (key == "delta") two("delta");
+    else if (key == "xptar") two("xptar_mr");
+    else if (key == "yptar") two("yptar_mr");
+    else if (key == "Q2") j["central"]["Q2_GeV2"] = numTok(v.at(0));
+    else if (key == "q") j["central"]["q"] = numTok(v.at(0));
+    else if (key == "nu") j["central"]["nu"] = numTok(v.at(0));
+    else if (key == "recon Em") j["central"]["Em"] = numTok(v.at(0));
+    else if (key == "recon Pm") j["central"]["Pm"] = numTok(v.at(0));
+    else if (key == "recon W") j["central"]["W"] = numTok(v.at(0));
+    else if (key == "recon MM") j["central"]["MM"] = numTok(v.at(0));
+    else st.warn("hist: unknown kinematics key: " + key);
+}
+
+// Fortran: simc.f:report (l.837-875): TARGET specs (format 9911 and the loss / musc lines)
+void parseTargetLine(HistParseState& st, const std::string& raw, const std::string& l,
+                     const std::vector<std::string>& toks) {
+    Json& j = st.j;
+    // format 9911 (simc.f:report): 2(5x,a10,' = ',e12.6,1x,a5) after 2x -> fixed columns
+    if (raw.find(" = ") != std::string::npos) {
+        static const std::map<std::string, std::string> names = {
+            {"A", "A"}, {"Z", "Z"}, {"rho", "rho"}, {"thick", "thick_g_cm2"}, {"angle", "angle_deg"},
+            {"abundancy", "abundancy"}, {"X0", "X0"}, {"X0_cm", "X0_cm"}, {"length", "length"},
+            {"zoffset", "zoffset"}, {"xoffset", "xoffset"}, {"yoffset", "yoffset"},
+            {"Mtar_struc", "Mtar_struck"}, {"Mrec_struc", "Mrec_struck"}};
+        for (int half = 0; half < 2; ++half) {
+            const size_t c0 = 2 + 36 * half;
+            if (raw.size() < c0 + 30) break;
+            const std::string k = trim(raw.substr(c0 + 5, 10));
+            const std::string val = trim(raw.substr(c0 + 18, 12));
+            const std::string unit = raw.size() > c0 + 31 ? trim(raw.substr(c0 + 31, 5)) : "";
+            std::string key;
+            if (k == "mass") key = unit == "amu" ? "mass_amu" : "mass_MeV";
+            else if (k == "Mrec") key = unit == "amu" ? "Mrec_amu" : "Mrec_MeV";
+            else if (names.count(k)) key = names.at(k);
+            else { st.warn("hist: unknown target key '" + k + "'"); continue; }
+            j["target"][key] = numTok(val);
+        }
+    } else if (toks.size() >= 4 && (toks[0] == "Coulomb" || toks[0].rfind("Eloss_", 0) == 0 ||
+                                     toks[0].rfind("teff_", 0) == 0)) {
+        j["target"]["losses"][toks[0]] = arr(toks, 1, 3);
+    } else if (toks.size() >= 2 && toks[0].rfind("musc_", 0) == 0) {
+        const std::string k = toks[0] == "musc_nsig_max" ? toks[0] : toks[0] + "_mr";
+        j["target"][k] = numTok(toks[1]);
+    } else {
+        st.warn("hist: unparsed target line: " + l);
+    }
+}
+
+// Fortran: simc.f:report (l.878-913): FLAGS (logicals into the flags map, integers into settings)
+void parseFlagsLine(HistParseState& st, const std::string& l, const std::vector<std::string>& toks) {
+    static const std::regex re_flag(R"(([A-Za-z_][A-Za-z0-9_]*)=\s*([TF]|-?\d+)\b)");
+    Json& j = st.j;
+    if (toks.size() >= 2 && toks[0] == "ctau=") { j["settings"]["ctau"] = numTok(toks[1]); return; }
+    if (l.rfind("ctau=", 0) == 0) { j["settings"]["ctau"] = numTok(l.substr(5)); return; }
+    if (l.rfind("transparency=", 0) == 0) { j["settings"]["transparency"] = numTok(l.substr(13)); return; }
+    bool any = false;
+    for (auto it = std::sregex_iterator(l.begin(), l.end(), re_flag); it != std::sregex_iterator(); ++it) {
+        const std::string name = (*it)[1], val = (*it)[2];   // names as printed (a19)
+        if (val == "T" || val == "F") st.flags[name] = (val == "T");
+        else j["settings"][name] = std::atol(val.c_str());
+        any = true;
+    }
+    if (!any) st.warn("hist: unparsed flags line: " + l);
+}
+
+// Fortran: simc.f:report (l.915-921): COUNTERS
+void parseCountersLine(HistParseState& st, const std::string& l) {
+    std::smatch m;
+    Json& j = st.j;
+    if (!std::regex_match(l, m, assignRegex())) { st.warn("hist: unparsed counters line: " + l); return; }
+    const std::string k = m[1];
+    const Json v = numOrInt(trim(m[2]));
+    if (k == "Ngen (request)") j["counters"]["ngen"] = v;
+    else if (k == "Ntried") j["counters"]["ntried"] = v;
+    else if (k == "Ncontribute") j["counters"]["ncontribute"] = v;
+    else if (k == "Nco_no_rad_prot") j["counters"]["nco_no_rad_prot"] = v;
+    else if (k == "-> %no_rad_prot") j["counters"]["pct_no_rad_proton"] = numTok(trim(m[2]));
+    else st.warn("hist: unknown counter " + k);
+}
+
+// Fortran: simc.f:report (l.924-951): RADIATIVE CORRECTIONS switches
+void parseRadiativeLine(HistParseState& st, const std::string& l) {
+    Json& j = st.j;
+    bool any = false;
+    static const std::regex rf(R"(([A-Za-z_][A-Za-z0-9_]*)=\s*(\S+))");
+    for (auto it = std::sregex_iterator(l.begin(), l.end(), rf); it != std::sregex_iterator(); ++it) {
+        const std::string name = (*it)[1], val = (*it)[2];   // names as printed (a14)
+        if (val == "T" || val == "F") st.flags[name] = (val == "T");
+        else j["radiative"][name] = numOrInt(val);
+        any = true;
+    }
+    if (!any) st.warn("hist: unparsed radiative line: " + l);
+}
+
+// Fortran: simc.f:report (l.938-951): radiative central values
+void parseRadCentralLine(HistParseState& st, const std::string& l) {
+    std::smatch m;
+    Json& j = st.j;
+    if (!std::regex_match(l, m, assignRegex())) { st.warn("hist: unparsed rad central line: " + l); return; }
+    std::string k = m[1];
+    auto v = tokens(m[2]);
+    auto pos = k.find('(');
+    if (pos != std::string::npos) k = k.substr(0, pos);
+    j["radiative"]["central"][k] = v.size() == 1 ? numTok(v[0]) : arr(v, 0, v.size());
+}
+
+// Fortran: simc.f:report (l.954-973): MISCELLANEOUS (sigcc, luminosity, normfac, seeds)
+void parseMiscLine(HistParseState& st, const std::string& l, const std::vector<std::string>& toks) {
+    std::smatch m;
+    Json& j = st.j;
+    if (l.rfind("Random Seed =", 0) == 0) { j["run"]["random_seed"] = numOrInt(toks.back()); return; }
+    if (l.rfind("Theory file:", 0) == 0) { j["run"]["theory_file"] = trim(l.substr(12)); return; }
+    if (l.rfind("Random State Save File:", 0) == 0) { j["run"]["random_state_file"] = trim(l.substr(23)); return; }
+    if (!std::regex_match(l, m, assignRegex())) { st.warn("hist: unparsed misc line: " + l); return; }
+    const std::string k = m[1];
+    auto v = tokens(m[2]);
+    const std::string unit = v.size() > 1 ? v[1] : "";
+    if (k == "CENTRAL.sigcc") j["normalization"]["sigcc_central"] = numTok(v.at(0));
+    else if (k == "AVERAGE.sigcc") j["normalization"]["sigcc_average"] = numTok(v.at(0));
+    else if (k == "charge") j["normalization"]["charge_mC"] = numTok(v.at(0));
+    else if (k == "targetfac") j["normalization"]["targetfac"] = numTok(v.at(0));
+    else if (k == "luminosity" && unit == "GeV^2") j["normalization"]["luminosity_GeV2"] = numTok(v.at(0));
+    else if (k == "luminosity") j["normalization"]["luminosity_ub"] = numTok(v.at(0));
+    else if (k == "genvol") j["normalization"]["genvol"] = numTok(v.at(0));
+    else if (k == "normfac") j["normalization"]["normfac"] = numTok(v.at(0));
+    else st.warn("hist: unknown misc key " + k);
+}
+
+// Fortran: simc.f:report (l.977-986): RECON SUMMARY
+void parseReconLine(HistParseState& st, const std::string& l) {
+    std::smatch m;
+    Json& j = st.j;
+    // "Electron arm: delta = a r x10^-3" / "xptar = a r mr" ...
+    std::string& arm = st.recon_arm;
+    if (l.rfind("Electron arm:", 0) == 0) arm = "e";
+    if (l.rfind("Hadron arm:", 0) == 0) arm = "p";
+    if (!std::regex_match(l, m, assignRegex())) { st.warn("hist: unparsed recon line: " + l); return; }
+    std::string k = tokens(m[1]).back();
+    auto v = tokens(m[2]);
+    if (v.size() >= 3)
+        j["recon_summary"][arm][k] = {{"ave_error", numTok(v[0])}, {"resolution", numTok(v[1])}, {"units", v[2]}};
+}
+
+// Fortran: simc.f:report (l.1010-1113): the four limit tables and the SPedge block (l.991-1003)
+void parseLimitsLine(HistParseState& st, const std::string& l) {
+    static const std::regex re_table4(R"(^\s*(.+?)\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s*$)");
+    std::smatch m;
+    Json& j = st.j;
+    if (st.section == "spedge") {
+        static const std::regex re(R"(^SPedge\.([ep])\.(delta|yptar|xptar)\.min/max = (\S+) (\S+) ?(\S*)$)");
+        if (std::regex_match(l, m, re)) j["spedge"][m[1].str()][m[2].str()] = {numTok(m[3]), numTok(m[4])};
+        else st.warn("hist: unparsed SPedge line: " + l);
+        return;
+    }
+    if (std::regex_match(l, m, re_table4)) {
+        j["limits"][st.limits_table].push_back({{"label", collapse(m[1])},
+                                             {"used", {numTok(m[2]), numTok(m[3])}},
+                                             {"found", {numTok(m[4]), numTok(m[5])}},
+                                             {"units", m[6].str()}});
+    } else {
+        st.warn("hist: unparsed limits line: " + l);
+    }
+}
+
+// Fortran: simc.f:report (l.1116-1137): ACTUAL and LIMITING SLOP values
+void parseSlopLine(HistParseState& st, const std::string& l) {
+    std::smatch m;
+    Json& j = st.j;
+    // "slop.MC E arm delta used min max unit" or continuation "E arm yptar ..."
+    std::string& group = st.slop_group;
+    std::string rest = l;
+    if (rest.rfind("slop.MC ", 0) == 0) { group = "MC"; rest = rest.substr(8); }
+    if (rest.rfind("slop.total ", 0) == 0) { group = "total"; rest = rest.substr(11); }
+    static const std::regex re3(R"(^(.+?) (\S+) (\S+) (\S+) (\S+)$)");
+    if (std::regex_match(rest, m, re3)) {
+        j["slop"][group].push_back({{"label", collapse(m[1])},
+                                    {"used", numTok(m[2])},
+                                    {"min", numTok(m[3])},
+                                    {"max", numTok(m[4])},
+                                    {"units", m[5].str()}});
+    } else {
+        st.warn("hist: unparsed slop line: " + l);
+    }
+}
+
+// Fortran: simc.f:report: one line of the current block
+void parseHistLine(HistParseState& st, const std::string& raw, const std::string& l) {
+    const std::vector<std::string> toks = tokens(l);
+    const std::string& section = st.section;
+    if (section == "kinematics" || section == "central") parseKinematicsLine(st, l);
+    else if (section == "target") parseTargetLine(st, raw, l, toks);
+    else if (section == "flags") parseFlagsLine(st, l, toks);
+    else if (section == "counters") parseCountersLine(st, l);
+    else if (section == "weights") {
+        if (l.rfind("MeV: wtcontr=", 0) == 0) st.j["normalization"]["wtcontr"] = numTok(toks.back());
+        else st.warn("hist: unparsed weights line: " + l);
+    } else if (section == "radiative") parseRadiativeLine(st, l);
+    else if (section == "radcentral") parseRadCentralLine(st, l);
+    else if (section == "misc") parseMiscLine(st, l, toks);
+    else if (section == "recon") parseReconLine(st, l);
+    else if (section == "spedge" || section == "limits") parseLimitsLine(st, l);
+    else if (section == "slop") parseSlopLine(st, l);
+    else st.warn("hist: line outside known sections: " + l);
+}
+
+// Fortran: simc.f (l.462-532): the .geni stops and the role of each spectrometer from the arm codes of the FLAGS block
+void addStops(Json& j, const std::string& geni, std::vector<std::string>* warnings) {
     j["stops"] = ParseFortranGeni(geni, warnings);
     j["stop_roles"] = Json::object();
     // role of each spectrometer from the arm codes of the FLAGS block
@@ -578,6 +644,26 @@ Json ParseFortranHist(const std::string& hist, const std::string& geni, const st
     if (j["stops"].contains("shms"))
         j["notes"].push_back("shms q2_mid_dup: the Fortran .geni prints shmsSTOP_q2_mid in the Q3 mid column "
                              "(simc.f:519-520); q3_mid itself is never printed");
+}
+}  // namespace
+
+// Fortran: simc.f:report (l.644-1142) for the .hist layout, simc.f l.462-532 for the .geni
+Json ParseFortranHist(const std::string& hist, const std::string& geni, const std::string& run_name,
+                      std::vector<std::string>* warnings) {
+    Json j;
+    j["schema"] = kSummarySchemaName;
+    j["schema_version"] = kSummarySchemaVersion;
+    j["run"] = {{"tag", run_name}, {"producer", "hist2json (Fortran .hist/.geni)"}};
+    j["notes"] = Json::array();
+    HistParseState st{j, warnings};
+    for (const std::string& raw : splitLines(hist)) {
+        const std::string l = collapse(raw);
+        if (l.empty()) continue;
+        if (parseHistHeader(st, l)) continue;
+        parseHistLine(st, raw, l);
+    }
+    j["flags"] = st.flags;
+    addStops(j, geni, warnings);
     j["notes"].push_back("spedge values are as printed: after widening by slop%MC (init.f:209-216)");
     return j;
 }
