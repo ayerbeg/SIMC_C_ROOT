@@ -116,193 +116,214 @@ bool readJson(const std::string& path, Json& j) {
     return true;
 }
 
-}  // namespace
+// Exit status "carry on" of the steps of CommandLineMain (the others are the program's exit codes 0-3).
+constexpr int kContinue = -1;
 
-// The simc++ program: parse the options, read the input (.inp or JSON), run, write the outputs. Exit status 0 on
-// success, 1 for a command-line error, 2 for an unreadable or rejected input/configuration, 3 when the run stops
-// (a Fortran STOP, a refused feature or any other error during the run).
-int CommandLineMain(int argc, char** argv) {
+// The command-line options that are not RunOptions fields (or that are merged into them later).
+struct CliArgs {
     std::string input, outdir = ".", pipelineFile, runName, dataDir, infilesDir, settingsFile;
     bool quiet = false, printPipeline = false, compatFlag = false;
     bool namesFlag = false;
     TreeNames namesCli = TreeNames::Alias;
-    driver::RunOptions opt;
-    // --- 1. the options
-    for (int i = 1; i < argc; ++i) {
-        const std::string a = argv[i];
-        auto next = [&](std::string& v) {
-            if (i + 1 >= argc) { usage(); std::exit(1); }
-            v = argv[++i];
-        };
-        std::string v;
-        if (a == "-o" || a == "--output-dir") next(outdir);
-        else if (a == "--seed") { next(v); opt.override_seed = true; opt.seed = std::stol(v); }
-        else if (a == "--ngen") { next(v); opt.override_ngen = true; opt.ngen = std::stol(v); }
-        else if (a == "--pipeline") next(pipelineFile);
-        else if (a == "--settings") next(settingsFile);   // task MSC.1
-        else if (a == "--run-name") next(runName);
-        else if (a == "--data-dir") next(dataDir);
-        else if (a == "--infiles-dir") next(infilesDir);
-        else if (a == "--quiet") quiet = true;
-        else if (a == "--print-pipeline") printPipeline = true;
-        else if (a == "--fortran-compat") compatFlag = true;
-        else if (a == "--compat-target") {   // STYLE.RET (D-097): retired, refused whatever the value
-            std::cerr << RetiredCompatTarget("--compat-target") << "\n";
-            return 2;
-        }
-        else if (a == "--tree-layout") {   // STYLE.RET (D-097): only "upstream" (the one layout) is accepted
-            next(v);
-            if (v == "legacy") {
-                std::cerr << RetiredLegacyLayout("--tree-layout legacy") << "\n";
-                return 2;
-            }
-            if (v != "upstream") {
-                std::cerr << "simc++: --tree-layout: the only layout is 'upstream', got '" << v << "'\n";
-                return 1;
-            }
-        }
-        else if (a == "--tree-names") {   // task OUT.1
-            next(v);
-            if (!ParseTreeNames(v, namesCli)) {
-                std::cerr << "simc++: --tree-names: expected 'simc', 'alias' or 'branches', got '" << v << "'\n";
-                return 1;
-            }
-            namesFlag = true;
-        }
-        else if (a == "--threads") {
-            next(v);
-            char* end = nullptr;
-            const long n = std::strtol(v.c_str(), &end, 10);
-            if (end == v.c_str() || *end != '\0' || n < 1 || n > 1024) {
-                std::cerr << "simc++: --threads: expected an integer 1..1024, got '" << v << "'\n";
-                return 1;
-            }
-            opt.threads = static_cast<int>(n);
-        }
-        else if (a == "--print-data-dir") { std::cout << DataRoot() << "\n"; return 0; }
-        else if (a == "-h" || a == "--help") { usage(); return 0; }
-        else if (!a.empty() && a[0] == '-') { usage(); return 1; }
-        else if (input.empty()) input = a;
-        else { usage(); return 1; }
+};
+
+// The value of an option (argv[++i]); usage and exit status 1 if it is missing.
+void next(int argc, char** argv, int& i, std::string& v) {
+    if (i + 1 >= argc) { usage(); std::exit(1); }
+    v = argv[++i];
+}
+
+// One command-line argument (argv[i]); option values advance i. Returns kContinue or the exit status.
+int parseOneOption(int argc, char** argv, int& i, CliArgs& c, driver::RunOptions& opt) {
+    const std::string a = argv[i];
+    std::string v;
+    if (a == "-o" || a == "--output-dir") next(argc, argv, i, c.outdir);
+    else if (a == "--seed") { next(argc, argv, i, v); opt.override_seed = true; opt.seed = std::stol(v); }
+    else if (a == "--ngen") { next(argc, argv, i, v); opt.override_ngen = true; opt.ngen = std::stol(v); }
+    else if (a == "--pipeline") next(argc, argv, i, c.pipelineFile);
+    else if (a == "--settings") next(argc, argv, i, c.settingsFile);   // task MSC.1
+    else if (a == "--run-name") next(argc, argv, i, c.runName);
+    else if (a == "--data-dir") next(argc, argv, i, c.dataDir);
+    else if (a == "--infiles-dir") next(argc, argv, i, c.infilesDir);
+    else if (a == "--quiet") c.quiet = true;
+    else if (a == "--print-pipeline") c.printPipeline = true;
+    else if (a == "--fortran-compat") c.compatFlag = true;
+    else if (a == "--compat-target") {   // STYLE.RET (D-097): retired, refused whatever the value
+        std::cerr << RetiredCompatTarget("--compat-target") << "\n";
+        return 2;
     }
-    if (input.empty()) { usage(); return 1; }
-
-    // --- 2. the input: a SIMC++ JSON (parameters + optional pipeline/run sections) or a Fortran .inp
-    SimcParameters params;
-
-    std::vector<std::string> ignoredNames;   // InpReader::notRegistered()
-    Json pipeline = Json::object();
-    if (endsWith(input, ".json")) {
-        Json j;
-        if (!readJson(input, j)) { std::cerr << "simc++: cannot read " << input << "\n"; return 2; }
-        std::vector<std::string> warnings;
-        try {
-            FromJson(j.contains("parameters") ? j["parameters"] : Json::object(), params, &warnings);
-        } catch (const std::invalid_argument& e) {   // rejected input (D-032: arm code 6)
-            std::cerr << "simc++: input error: " << input << ": " << e.what() << "\n";
+    else if (a == "--tree-layout") {   // STYLE.RET (D-097): only "upstream" (the one layout) is accepted
+        next(argc, argv, i, v);
+        if (v == "legacy") {
+            std::cerr << RetiredLegacyLayout("--tree-layout legacy") << "\n";
             return 2;
         }
-        for (const auto& w : warnings) std::cerr << "simc++: warning: " << w << "\n";
-        if (j.contains("pipeline")) pipeline = j["pipeline"];
-        {   // task MSC.1: "materials", "detectors", "corrections" at the top level of the JSON input
-            std::string err;
-            if (!ParseDetectorOptions(j, opt.detectors, err)) {
-                std::cerr << "simc++: input error: " << input << ": " << err << "\n";
-                return 2;
-            }
-        }
-        if (j.contains("run")) {
-            if (runName.empty()) runName = j["run"].value("name", std::string());
-            if (outdir == ".") outdir = j["run"].value("output_dir", outdir);
-            opt.fortran_compat = j["run"].value("fortran_compat", false);
-            if (j["run"].contains("compat_target")) {   // STYLE.RET (D-097): retired key
-                std::cerr << RetiredCompatTarget(input + ": \"run\": {\"compat_target\"}") << "\n";
-                return 2;
-            }
-        }
-        if (j.contains("output")) {
-            const Json& o = j["output"];
-            if (!o.is_object()) {
-                std::cerr << "simc++: input error: " << input << ": \"output\" must be a JSON object\n";
-                return 2;
-            }
-            // STYLE.RET (D-097): "layout": "upstream" (the one layout) is accepted; "legacy" is retired
-            if (o.contains("layout")) {
-                if (o["layout"].is_string() && o["layout"].get<std::string>() == "legacy") {
-                    std::cerr << RetiredLegacyLayout(input + ": \"output\": {\"layout\": \"legacy\"}") << "\n";
-                    return 2;
-                }
-                if (!o["layout"].is_string() || o["layout"].get<std::string>() != "upstream") {
-                    std::cerr << "simc++: input error: " << input
-                              << ": \"output\": {\"layout\"}: the only layout is \"upstream\"\n";
-                    return 2;
-                }
-            }
-            // task OUT.1: "output": {"tree_names": "simc" | "alias" | "branches"}
-            if (o.contains("tree_names") && (!o["tree_names"].is_string() ||
-                                             !ParseTreeNames(o["tree_names"].get<std::string>(), opt.tree_names))) {
-                std::cerr << "simc++: input error: " << input
-                          << ": \"output\": {\"tree_names\"} must be \"simc\", \"alias\" or \"branches\"\n";
-                return 2;
-            }
-        }
-    } else {
-        InpReader::Options ro;
-        ro.infiles_dir = infilesDir;
-        InpReader rd(params, ro);
-        if (!rd.loadRun(input)) {
-            for (const auto& e : rd.errors()) std::cerr << "simc++: input error: " << input << ": " << e << "\n";
-            if (rd.errors().empty()) {
-                // Say which file failed: the main input or the extra_dbase_file it names (looked up next to the
-                // main input, or in --infiles-dir).
-                std::cerr << "simc++: cannot read " << input << "\n";
-                for (const auto& m : rd.messages()) std::cerr << "simc++:   " << m.text << "\n";
-                if (!params.extra_dbase_file.empty())
-                    std::cerr << "simc++:   the input names extra_dbase_file='" << params.extra_dbase_file
-                              << "': put that file next to the input, or give its folder with --infiles-dir DIR\n";
-            }
-            return 2;
-        }
-        for (const auto& m : rd.messages()) std::cout << m.text << "\n";   // CTP messages, like the Fortran
-        ignoredNames = rd.notRegistered();
-        if (!ignoredNames.empty()) {
-            // D-065 W1: the Fortran ignores unregistered names silently (CTP registers them as dummy ints); a run
-            // with legacy '.' names (targ.A, spec.e.P, ...) keeps the defaults of those variables. Same behaviour here,
-            // but said loudly.
-            std::cerr << "simc++: WARNING: " << ignoredNames.size()
-                      << " input variable(s) are not SIMC variables and are IGNORED (legacy SIMC behaviour; their defaults are "
-                         "used):\n  ";
-            for (std::size_t i = 0; i < ignoredNames.size(); ++i)
-                std::cerr << ignoredNames[i] << (i + 1 < ignoredNames.size() ? (i % 6 == 5 ? "\n  " : ", ") : "\n");
-            std::cerr << "  Legacy '.' names (targ.A, spec.e.P, ...) must be converted to '%' names with "
-                         "simc_gfortran/infiles/convert_inputfile.sh.\n";
+        if (v != "upstream") {
+            std::cerr << "simc++: --tree-layout: the only layout is 'upstream', got '" << v << "'\n";
+            return 1;
         }
     }
-    // --- 3. --pipeline overrides, merged key by key over the input's pipeline section
-    if (!pipelineFile.empty()) {
+    else if (a == "--tree-names") {   // task OUT.1
+        next(argc, argv, i, v);
+        if (!ParseTreeNames(v, c.namesCli)) {
+            std::cerr << "simc++: --tree-names: expected 'simc', 'alias' or 'branches', got '" << v << "'\n";
+            return 1;
+        }
+        c.namesFlag = true;
+    }
+    else if (a == "--threads") {
+        next(argc, argv, i, v);
+        char* end = nullptr;
+        const long n = std::strtol(v.c_str(), &end, 10);
+        if (end == v.c_str() || *end != '\0' || n < 1 || n > 1024) {
+            std::cerr << "simc++: --threads: expected an integer 1..1024, got '" << v << "'\n";
+            return 1;
+        }
+        opt.threads = static_cast<int>(n);
+    }
+    else if (a == "--print-data-dir") { std::cout << DataRoot() << "\n"; return 0; }
+    else if (a == "-h" || a == "--help") { usage(); return 0; }
+    else if (!a.empty() && a[0] == '-') { usage(); return 1; }
+    else if (c.input.empty()) c.input = a;
+    else { usage(); return 1; }
+    return kContinue;
+}
+
+// --- 1. the options
+int parseOptions(int argc, char** argv, CliArgs& c, driver::RunOptions& opt) {
+    for (int i = 1; i < argc; ++i)
+        if (const int rc = parseOneOption(argc, argv, i, c, opt); rc != kContinue) return rc;
+    if (c.input.empty()) { usage(); return 1; }
+    return kContinue;
+}
+
+// JSON "output" section: the retired "layout" and the task OUT.1 "tree_names".
+int readJsonOutputSection(const CliArgs& c, const Json& o, driver::RunOptions& opt) {
+    if (!o.is_object()) {
+        std::cerr << "simc++: input error: " << c.input << ": \"output\" must be a JSON object\n";
+        return 2;
+    }
+    // STYLE.RET (D-097): "layout": "upstream" (the one layout) is accepted; "legacy" is retired
+    if (o.contains("layout")) {
+        if (o["layout"].is_string() && o["layout"].get<std::string>() == "legacy") {
+            std::cerr << RetiredLegacyLayout(c.input + ": \"output\": {\"layout\": \"legacy\"}") << "\n";
+            return 2;
+        }
+        if (!o["layout"].is_string() || o["layout"].get<std::string>() != "upstream") {
+            std::cerr << "simc++: input error: " << c.input
+                      << ": \"output\": {\"layout\"}: the only layout is \"upstream\"\n";
+            return 2;
+        }
+    }
+    // task OUT.1: "output": {"tree_names": "simc" | "alias" | "branches"}
+    if (o.contains("tree_names") && (!o["tree_names"].is_string() ||
+                                     !ParseTreeNames(o["tree_names"].get<std::string>(), opt.tree_names))) {
+        std::cerr << "simc++: input error: " << c.input
+                  << ": \"output\": {\"tree_names\"} must be \"simc\", \"alias\" or \"branches\"\n";
+        return 2;
+    }
+    return kContinue;
+}
+
+// --- 2a. a SIMC++ JSON input: parameters + optional pipeline/run/output sections (and MSC.1 sections at the top level)
+int readJsonInput(CliArgs& c, SimcParameters& params, Json& pipeline, driver::RunOptions& opt) {
+    Json j;
+    if (!readJson(c.input, j)) { std::cerr << "simc++: cannot read " << c.input << "\n"; return 2; }
+    std::vector<std::string> warnings;
+    try {
+        FromJson(j.contains("parameters") ? j["parameters"] : Json::object(), params, &warnings);
+    } catch (const std::invalid_argument& e) {   // rejected input (D-032: arm code 6)
+        std::cerr << "simc++: input error: " << c.input << ": " << e.what() << "\n";
+        return 2;
+    }
+    for (const auto& w : warnings) std::cerr << "simc++: warning: " << w << "\n";
+    if (j.contains("pipeline")) pipeline = j["pipeline"];
+    {   // task MSC.1: "materials", "detectors", "corrections" at the top level of the JSON input
+        std::string err;
+        if (!ParseDetectorOptions(j, opt.detectors, err)) {
+            std::cerr << "simc++: input error: " << c.input << ": " << err << "\n";
+            return 2;
+        }
+    }
+    if (j.contains("run")) {
+        if (c.runName.empty()) c.runName = j["run"].value("name", std::string());
+        if (c.outdir == ".") c.outdir = j["run"].value("output_dir", c.outdir);
+        opt.fortran_compat = j["run"].value("fortran_compat", false);
+        if (j["run"].contains("compat_target")) {   // STYLE.RET (D-097): retired key
+            std::cerr << RetiredCompatTarget(c.input + ": \"run\": {\"compat_target\"}") << "\n";
+            return 2;
+        }
+    }
+    if (j.contains("output")) return readJsonOutputSection(c, j["output"], opt);
+    return kContinue;
+}
+
+// --- 2b. a Fortran .inp, read exactly like dbase.f (InpReader); the names it does not register are returned
+int readInpInput(const CliArgs& c, SimcParameters& params, std::vector<std::string>& ignoredNames) {
+    InpReader::Options ro;
+    ro.infiles_dir = c.infilesDir;
+    InpReader rd(params, ro);
+    if (!rd.loadRun(c.input)) {
+        for (const auto& e : rd.errors()) std::cerr << "simc++: input error: " << c.input << ": " << e << "\n";
+        if (rd.errors().empty()) {
+            // Say which file failed: the main input or the extra_dbase_file it names (looked up next to the
+            // main input, or in --infiles-dir).
+            std::cerr << "simc++: cannot read " << c.input << "\n";
+            for (const auto& m : rd.messages()) std::cerr << "simc++:   " << m.text << "\n";
+            if (!params.extra_dbase_file.empty())
+                std::cerr << "simc++:   the input names extra_dbase_file='" << params.extra_dbase_file
+                          << "': put that file next to the input, or give its folder with --infiles-dir DIR\n";
+        }
+        return 2;
+    }
+    for (const auto& m : rd.messages()) std::cout << m.text << "\n";   // CTP messages, like the Fortran
+    ignoredNames = rd.notRegistered();
+    if (!ignoredNames.empty()) {
+        // D-065 W1: the Fortran ignores unregistered names silently (CTP registers them as dummy ints); a run
+        // with legacy '.' names (targ.A, spec.e.P, ...) keeps the defaults of those variables. Same behaviour here,
+        // but said loudly.
+        std::cerr << "simc++: WARNING: " << ignoredNames.size()
+                  << " input variable(s) are not SIMC variables and are IGNORED (legacy SIMC behaviour; their defaults are "
+                     "used):\n  ";
+        for (std::size_t i = 0; i < ignoredNames.size(); ++i)
+            std::cerr << ignoredNames[i] << (i + 1 < ignoredNames.size() ? (i % 6 == 5 ? "\n  " : ", ") : "\n");
+        std::cerr << "  Legacy '.' names (targ.A, spec.e.P, ...) must be converted to '%' names with "
+                     "simc_gfortran/infiles/convert_inputfile.sh.\n";
+    }
+    return kContinue;
+}
+
+// --- 3. --pipeline overrides, merged key by key over the input's pipeline section; 3b. task MSC.1: --settings FILE
+// ("materials", "detectors", "corrections"), over the input's
+int readOverrideFiles(const CliArgs& c, Json& pipeline, driver::RunOptions& opt) {
+    if (!c.pipelineFile.empty()) {
         Json j;
-        if (!readJson(pipelineFile, j)) { std::cerr << "simc++: cannot read " << pipelineFile << "\n"; return 2; }
+        if (!readJson(c.pipelineFile, j)) { std::cerr << "simc++: cannot read " << c.pipelineFile << "\n"; return 2; }
         const Json& sec = j.contains("pipeline") ? j["pipeline"] : j;
         for (auto it = sec.begin(); it != sec.end(); ++it) pipeline[it.key()] = it.value();
     }
     // --- 3b. task MSC.1: --settings FILE ("materials", "detectors", "corrections"), over the input's
-    if (!settingsFile.empty()) {
+    if (!c.settingsFile.empty()) {
         Json j;
-        if (!readJson(settingsFile, j)) { std::cerr << "simc++: cannot read " << settingsFile << "\n"; return 2; }
+        if (!readJson(c.settingsFile, j)) { std::cerr << "simc++: cannot read " << c.settingsFile << "\n"; return 2; }
         std::string err;
         if (!j.is_object() || !ParseDetectorOptions(j, opt.detectors, err)) {
-            std::cerr << "simc++: input error: " << settingsFile << ": " << (err.empty() ? "expected a JSON object" : err)
+            std::cerr << "simc++: input error: " << c.settingsFile << ": " << (err.empty() ? "expected a JSON object" : err)
                       << "\n";
             return 2;
         }
     }
-    // --- 4. run options (the run name defaults to the input file name without extension, as the Fortran)
-    opt.run_name = runName.empty() ? stem(input) : runName;
-    opt.output_dir = outdir;
-    opt.data_dir = dataDir;
-    opt.quiet_stages = quiet;
-    if (compatFlag) opt.fortran_compat = true;   // the CLI flag wins over the JSON
-    if (namesFlag) opt.tree_names = namesCli;      // idem (task OUT.1)
+    return kContinue;
+}
+
+// --- 4. run options (the run name defaults to the input file name without extension, as the Fortran)
+int resolveRunOptions(const CliArgs& c, driver::RunOptions& opt) {
+    opt.run_name = c.runName.empty() ? stem(c.input) : c.runName;
+    opt.output_dir = c.outdir;
+    opt.data_dir = c.dataDir;
+    opt.quiet_stages = c.quiet;
+    if (c.compatFlag) opt.fortran_compat = true;   // the CLI flag wins over the JSON
+    if (c.namesFlag) opt.tree_names = c.namesCli;      // idem (task OUT.1)
     {   // task MSC.1: the material model must exist; the exact Fortran reproduction needs the SIMC model
         const std::string reg = MaterialModelRegistryName(opt.detectors.material_model);
         if (!Registry<IMaterialModel>::contains(reg)) {
@@ -322,13 +343,17 @@ int CommandLineMain(int argc, char** argv) {
                      "reproduction needs the single random stream in the Fortran order (run with --threads 1)\n";
         return 2;
     }
+    return kContinue;
+}
 
-    // --- 5. the run
+// --- 5. the run
+int executeRun(const CliArgs& c, const SimcParameters& params, const Json& pipeline, const driver::RunOptions& opt,
+               const std::vector<std::string>& ignoredNames) {
     try {
-        std::filesystem::create_directories(outdir);   // like the Fortran outfiles/, but created on demand
+        std::filesystem::create_directories(c.outdir);   // like the Fortran outfiles/, but created on demand
         driver::SimcRun run(params, pipeline, opt);
         run.initialise();
-        if (printPipeline) std::cout << run.pipeline().toJson().dump(2) << "\n";
+        if (c.printPipeline) std::cout << run.pipeline().toJson().dump(2) << "\n";
         const int nthreads = run.threadCount();
         if (nthreads > 1) {   // the parallel event loop (refused with a message for compat / ranlux)
             if (const std::string why = run.threadsRefusal(nthreads); !why.empty()) {
@@ -352,6 +377,27 @@ int CommandLineMain(int argc, char** argv) {
         return 3;
     }
     return 0;
+}
+
+}  // namespace
+
+// The simc++ program: parse the options, read the input (.inp or JSON), run, write the outputs. Exit status 0 on
+// success, 1 for a command-line error, 2 for an unreadable or rejected input/configuration, 3 when the run stops
+// (a Fortran STOP, a refused feature or any other error during the run).
+int CommandLineMain(int argc, char** argv) {
+    CliArgs c;
+    driver::RunOptions opt;
+    if (const int rc = parseOptions(argc, argv, c, opt); rc != kContinue) return rc;
+
+    SimcParameters params;
+    std::vector<std::string> ignoredNames;   // InpReader::notRegistered()
+    Json pipeline = Json::object();
+    const int rc = endsWith(c.input, ".json") ? readJsonInput(c, params, pipeline, opt)
+                                              : readInpInput(c, params, ignoredNames);
+    if (rc != kContinue) return rc;
+    if (const int r = readOverrideFiles(c, pipeline, opt); r != kContinue) return r;
+    if (const int r = resolveRunOptions(c, opt); r != kContinue) return r;
+    return executeRun(c, params, pipeline, opt, ignoredNames);
 }
 
 }  // namespace driver
