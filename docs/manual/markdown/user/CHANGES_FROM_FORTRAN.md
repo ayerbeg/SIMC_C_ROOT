@@ -38,9 +38,9 @@ Rows per type and release:
 | input (refused or validated inputs) | 8 | 1 | 1 | 1 | 11 |
 | output (output additions and changes) | 4 | 2 | 0 | 2 | 8 |
 | feature (SIMC++-native features) | 6 | 0 | 0 | 1 | 7 |
-| compat (changes of --fortran-compat) | 1 | 3 | 0 | 0 | 4 |
+| compat (changes of --fortran-compat) | 1 | 3 | 0 | 1 | 5 |
 | kept (Fortran behaviours kept on purpose) | 13 | 1 | 0 | 0 | 14 |
-| all rows | 102 | 10 | 1 | 6 | 119 |
+| all rows | 102 | 10 | 1 | 7 | 120 |
 <!-- END GENERATED: counts -->
 
 ## Changes, by release
@@ -158,6 +158,7 @@ Rows per type and release:
 | D-092 ytar sign | fix | The true y_tar columns `hsytari`/`ssytari` take their sign from the side of the arm that fills them, not from the column. | default | only when both arms are on the same side of the beam (no real configuration; every one-arm-per-side pair is unchanged); key `corrections.ytar_truth_sign_from_arm` | MSC.1, 2026-12-01, `1afa38c` |
 | D-015 F7 HMS Cherenkov | fix | HMS Cherenkov: the 35 cm of gas between the mirror and the exit are scattered and the exit foil once (the Fortran skips the gas and scatters the exit foil twice). | default | HMS runs with `mc_smear`: the random sequence and the S2 hodoscope/calorimeter acceptance edges after the drift chambers (focal plane and reconstruction unchanged per ray); key `corrections.hms_cherenkov_gas` | MSC.1, 2026-12-01, `1afa38c` |
 | MSC.1 detectors | input | Detector-configuration keys: gas and pressure of the HMS Cherenkov and of the SHMS noble-gas and heavy-gas Cherenkovs, the SHMS noble-gas slot (tank, helium bag, vacuum pipe; hard-wired in the Fortran) and expert per-layer thickness and radiation-length overrides. | new | JSON `detectors` (defaults = the Fortran values; both modes) | MSC.1, 2026-12-01, `1afa38c` |
+| D-097 | compat | `--fortran-compat` reproduces only Fortran 59ccdf6 and the tree has only the 59ccdf6 layout: `--compat-target` (any value) and `--tree-layout legacy` (JSON `run.compat_target`, `output.layout` = `legacy`) were removed and are refused with exit status 2; releases v2.0/v2.1-fortran59ccdf6 still have them. | both | runs that used these options stop at start-up; outputs of every other run unchanged; to reproduce Fortran 294f662 use release v2.1-fortran59ccdf6 | STYLE.RET, 2026-12-20, `3061142` |
 <!-- END GENERATED: changes -->
 
 ## Known Fortran behaviours kept on purpose
