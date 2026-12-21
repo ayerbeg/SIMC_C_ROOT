@@ -267,29 +267,29 @@ double lambdaDave(int itail, int plus_flag, bool doing_proton, double e1, double
     return lambda_dave;
 }
 
-// Fortran: radc.f:generate_rad (l.120-519)
-bool generateRad(const RadcRun& run, RadcState& st, MainEvent& main, Event& vertex, Event& orig, IRandom& rng,
-                 const CompleteEvFn& complete_ev, std::ostream* log) {
-    using constants::Mp;
-    int peaked_basis_flag;
-    double basicrad_weight = 0, basicrad_val_reciprocal = 0;
+namespace {
+// The basicrad outputs of the last photon draw (radc.f locals basicrad_weight, basicrad_val_reciprocal).
+struct PhotonDraw {
+    double weight{0}, val_reciprocal{0};
+};
 
-    // Initialize (l.179-194)
+// Fortran: radc.f:generate_rad (l.179-194): reset the per-event radiation state
+void initRadEvent(RadcState& st, MainEvent& main) {
     for (int i = 1; i <= 3; ++i) {
         st.lim[i] = 0;
         st.phot[i] = 0;
     }
-    double rad_weight = 1;
     for (int i = 1; i <= 3; ++i) st.Egamma_used[i] = 0.0;
     main.ntup.radphot = 0.;
     main.ntup.radarm = 0.;
-    const bool force2 = false;   // the force2 block is commented out in the Fortran (l.223-226)
+}
 
-    // Which tail has to be radiated? (l.198-216)
-    // FORTRAN-DIFF-CANDIDATE(D-019): with one_tail != 0 ntail is still drawn from frac(1:3), which includes the
-    // disabled tails; a disabled tail is then skipped (doing_tail tests at l.234/358), the event passes with no photon
-    // and gen_weight = 1/hardcorfac. Question: should frac be restricted to the enabled tails?
-    peaked_basis_flag = 1;
+// Fortran: radc.f:generate_rad (l.198-216): which tail has to be radiated (st.ntail); returns peaked_basis_flag.
+// FORTRAN-DIFF-CANDIDATE(D-019): with one_tail != 0 ntail is still drawn from frac(1:3), which includes the
+// disabled tails; a disabled tail is then skipped (doing_tail tests at l.234/358), the event passes with no photon
+// and gen_weight = 1/hardcorfac. Question: should frac be restricted to the enabled tails?
+int chooseTail(const RadcRun& run, RadcState& st, IRandom& rng) {
+    int peaked_basis_flag = 1;
     if (run.rad_flag <= 1) {
         peaked_basis_flag = 0;
         const double x = rng.uniform();
@@ -308,158 +308,123 @@ bool generateRad(const RadcRun& run, RadcState& st, MainEvent& main, Event& vert
     } else {
         throw FortranStop("Idiot! rad_flag is set stupidly");
     }
-    const int ntail = st.ntail;
+    return peaked_basis_flag;
+}
 
-    // l.229-230
-    const double max_delta_Trec =
-        fmax2((vertex.Trec - run.VERTEXedge_Trec.min), (run.VERTEXedge_Trec.max - vertex.Trec));
+// Fortran: radc.f:generate_rad (l.297-307, 383-389, 440-445): widen tail n by dE_edge_test, keep the limit and apply
+// the hardwired Egamma_gen_max (`which` is the Egamma(n) label of the warning, as printed by the Fortran)
+void finishTailLimits(const RadcRun& run, RadcState& st, int n, const char* which, std::ostream* log) {
+    st.Egamma_min[n] = st.Egamma_min[n] - run.dE_edge_test;
+    st.Egamma_max[n] = st.Egamma_max[n] + run.dE_edge_test;
+    st.lim[n] = st.Egamma_max[n];
+    if (run.hardwired_rad) {
+        st.Egamma_max[n] = run.Egamma_gen_max;
+        if (st.lim[n] > run.Egamma_gen_max && log)
+            *log << " SIMC found an " << which << " limit above your hardwired value\n";
+    }
+}
 
-    // RADIATE TAIL #1: the incident electron tail (l.234-337)
-    if (run.doing_tail[1] && (ntail == 0 || ntail == 1)) {
-        if (run.doing_heavy) {   // CASE 1 (l.249-257)
-            st.Egamma_min[1] = vertex.Em - run.VERTEXedge_Em.max - max_delta_Trec;
-            st.Egamma_max[1] = vertex.Em - run.VERTEXedge_Em.min + max_delta_Trec;
-            if (ntail != 0) st.Egamma_max[1] = fmin2(st.Egamma_max[1], vertex.Em - run.edge_Em.min + max_delta_Trec);
-        } else if (run.doing_hyd_elast) {   // CASE 2 (l.269-276)
-            double ebeam_max = Mp * run.edge_e_E.max / (Mp - run.edge_e_E.max * (1. - vertex.ue.z));
-            if (ebeam_max < 0) ebeam_max = 1.e10;
-            const double ebeam_min = Mp * run.edge_e_E.min / (Mp - run.edge_e_E.min * (1. - vertex.ue.z));
-            st.Egamma_min[1] = vertex.Ein - ebeam_max;
-            st.Egamma_max[1] = vertex.Ein - ebeam_min;
-            st.Egamma_max[1] = fmin2(st.Egamma_max[1], run.edge_Em.max);
-        } else if (run.doing_nuc_elast) {   // CASE 2b: upstream radc.f:278-286 (4df7351), A(e,e')A with targ%M
-            double ebeam_max = run.targ_M * run.edge_e_E.max / (run.targ_M - run.edge_e_E.max * (1. - vertex.ue.z));
-            if (ebeam_max < 0) ebeam_max = 1.e10;
-            const double ebeam_min = run.targ_M * run.edge_e_E.min / (run.targ_M - run.edge_e_E.min * (1. - vertex.ue.z));
-            st.Egamma_min[1] = vertex.Ein - ebeam_max;
-            st.Egamma_max[1] = vertex.Ein - ebeam_min;
-            st.Egamma_max[1] = fmin2(st.Egamma_max[1], run.edge_Em.max);
-        } else if (run.doing_deuterium) {   // CASE 3 (l.280-282)
-            st.Egamma_max[1] = fmin2(run.Egamma1_max, run.gen_sumEgen.max - vertex.e.E);
-            // FORTRAN-DIFF-CANDIDATE(D-019): radc.f:283-286, for ntail = 0 Egamma_min(1) keeps its stale COMMON value.
-            // Question: should it be set for ntail = 0 too (D(e,e'p) only)?
-            if (ntail != 0) st.Egamma_min[1] = run.gen_sumEgen.min - vertex.e.E;
-        } else if (run.doing_pion || run.doing_kaon || run.doing_rho || run.doing_semi ||   // CASE 4 (l.288-293)
-                   run.delta_tail1_case4) {
-            // FORTRAN-BUG(D-048 F2): original Fortran radc.f:288-289:
-            // `else if (doing_pion .or. doing_kaon .or. doing_rho .or. doing_semi) then` has no doing_delta, so for
-            // doing_delta Egamma_min(1)/Egamma_max(1) are never assigned (0), basicrad returns weight 0 (radc.f:61) and
-            // EVERY try with ntail = 1 fails (about 44 % of the tries at the Delta validation kinematics); corrected because
-            // doing_delta generates the electron energy in the pion sumEgen window (init.f:455-463, the "generated
-            // ELECTRON energy limits" branch, the same as pion production), so the pion limit applies.
-            // corrections.delta_tail1_limits = false keeps the Fortran.
-            st.Egamma_min[1] = 0.;
-            st.Egamma_max[1] = run.gen_sumEgen.max - vertex.e.E;
-        }
-
-        // l.297-307
-        st.Egamma_max[1] = fmin2(st.Egamma_max[1], run.Egamma1_max);
-        st.Egamma_min[1] = st.Egamma_min[1] - run.dE_edge_test;
-        st.Egamma_max[1] = st.Egamma_max[1] + run.dE_edge_test;
-        st.lim[1] = st.Egamma_max[1];
-        if (run.hardwired_rad) {
-            st.Egamma_max[1] = run.Egamma_gen_max;
-            if (st.lim[1] > run.Egamma_gen_max && log)
-                *log << " SIMC found an Egamma(1) limit above your hardwired value\n";
-        }
-
-        // ... radiate (l.312-317)
-        int it = 1 * peaked_basis_flag;
-        basicrad(st, it, st.Egamma_min[1], st.Egamma_max[1], st.Egamma_used[1], basicrad_weight,
-                 basicrad_val_reciprocal, rng);
-        if (basicrad_weight <= 0) return false;
-
-        // ... adjust kinematics and call complete_ev (l.322-328)
-        vertex.Ein = vertex.Ein - st.Egamma_used[1];
-        const bool evsuccess = complete_ev(main, vertex, rng);
-        if (!evsuccess) return false;
-        // FORTRAN-DIFF-CANDIDATE(D-019, Q5): complete_ev -> radc_init_ev has just recomputed hardcorfac, frac, g, c for
-        // the reduced Ein; they are used from here on (peaked_rad_weight, tails 2/3, the final division radc.f:512).
-        // Question: is the post-radiation hardcorfac the intended normalisation?
-        rad_weight = rad_weight * basicrad_weight;
-        if (run.rad_flag <= 1) {
-            // FORTRAN-DIFF-CANDIDATE(D-019, Q5): radc.f:330-333 overwrites rad_weight (rad_weight*basicrad_weight is
-            // discarded) instead of multiplying. Question: intended (peaked_rad_weight already contains basicrad_weight)?
-            rad_weight = peakedRadWeight(run, st, vertex, st.Egamma_used[1], st.Egamma_min[1], st.Egamma_max[1],
-                                         basicrad_val_reciprocal, basicrad_weight, log);
-        } else {
-            rad_weight = rad_weight * extradPhi(run, st, 1, vertex.Ein, vertex.e.E, st.Egamma_used[1]);
-        }
+// Fortran: radc.f:generate_rad (l.234-307): Egamma limits of tail 1 (the incident electron)
+void tail1Limits(const RadcRun& run, RadcState& st, const Event& vertex, int ntail, double max_delta_Trec,
+                 std::ostream* log) {
+    using constants::Mp;
+    if (run.doing_heavy) {   // CASE 1 (l.249-257)
+        st.Egamma_min[1] = vertex.Em - run.VERTEXedge_Em.max - max_delta_Trec;
+        st.Egamma_max[1] = vertex.Em - run.VERTEXedge_Em.min + max_delta_Trec;
+        if (ntail != 0) st.Egamma_max[1] = fmin2(st.Egamma_max[1], vertex.Em - run.edge_Em.min + max_delta_Trec);
+    } else if (run.doing_hyd_elast) {   // CASE 2 (l.269-276)
+        double ebeam_max = Mp * run.edge_e_E.max / (Mp - run.edge_e_E.max * (1. - vertex.ue.z));
+        if (ebeam_max < 0) ebeam_max = 1.e10;
+        const double ebeam_min = Mp * run.edge_e_E.min / (Mp - run.edge_e_E.min * (1. - vertex.ue.z));
+        st.Egamma_min[1] = vertex.Ein - ebeam_max;
+        st.Egamma_max[1] = vertex.Ein - ebeam_min;
+        st.Egamma_max[1] = fmin2(st.Egamma_max[1], run.edge_Em.max);
+    } else if (run.doing_nuc_elast) {   // CASE 2b: upstream radc.f:278-286 (4df7351), A(e,e')A with targ%M
+        double ebeam_max = run.targ_M * run.edge_e_E.max / (run.targ_M - run.edge_e_E.max * (1. - vertex.ue.z));
+        if (ebeam_max < 0) ebeam_max = 1.e10;
+        const double ebeam_min = run.targ_M * run.edge_e_E.min / (run.targ_M - run.edge_e_E.min * (1. - vertex.ue.z));
+        st.Egamma_min[1] = vertex.Ein - ebeam_max;
+        st.Egamma_max[1] = vertex.Ein - ebeam_min;
+        st.Egamma_max[1] = fmin2(st.Egamma_max[1], run.edge_Em.max);
+    } else if (run.doing_deuterium) {   // CASE 3 (l.280-282)
+        st.Egamma_max[1] = fmin2(run.Egamma1_max, run.gen_sumEgen.max - vertex.e.E);
+        // FORTRAN-DIFF-CANDIDATE(D-019): radc.f:283-286, for ntail = 0 Egamma_min(1) keeps its stale COMMON value.
+        // Question: should it be set for ntail = 0 too (D(e,e'p) only)?
+        if (ntail != 0) st.Egamma_min[1] = run.gen_sumEgen.min - vertex.e.E;
+    } else if (run.doing_pion || run.doing_kaon || run.doing_rho || run.doing_semi ||   // CASE 4 (l.288-293)
+               run.delta_tail1_case4) {
+        // FORTRAN-BUG(D-048 F2): original Fortran radc.f:288-289:
+        // `else if (doing_pion .or. doing_kaon .or. doing_rho .or. doing_semi) then` has no doing_delta, so for
+        // doing_delta Egamma_min(1)/Egamma_max(1) are never assigned (0), basicrad returns weight 0 (radc.f:61) and
+        // EVERY try with ntail = 1 fails (about 44 % of the tries at the Delta validation kinematics); corrected because
+        // doing_delta generates the electron energy in the pion sumEgen window (init.f:455-463, the "generated
+        // ELECTRON energy limits" branch, the same as pion production), so the pion limit applies.
+        // corrections.delta_tail1_limits = false keeps the Fortran.
+        st.Egamma_min[1] = 0.;
+        st.Egamma_max[1] = run.gen_sumEgen.max - vertex.e.E;
     }
 
-    // VERTEXedges (SF limits) (l.342-354)
-    if (run.doing_heavy) {
-        if (vertex.Em < run.VERTEXedge_Em.min || vertex.Em > run.VERTEXedge_Em.max || vertex.Pm < run.VERTEXedge_Pm.min ||
-            vertex.Pm > run.VERTEXedge_Pm.max)
-            return false;
-    }
+    // l.297-307
+    st.Egamma_max[1] = fmin2(st.Egamma_max[1], run.Egamma1_max);
+    finishTailLimits(run, st, 1, "Egamma(1)", log);
+}
 
-    // RADIATE TAIL #2: the scattered electron tail (l.358-410)
-    if (run.doing_tail[2] && (ntail == 0 || ntail == 2)) {
-        st.Egamma_min[2] = vertex.e.E - run.edge_e_E.max;
-        st.Egamma_max[2] = vertex.e.E - run.edge_e_E.min;
-        if (run.doing_eep) {
-            st.Egamma_max[2] =
-                fmin2(st.Egamma_max[2], (run.edge_Em.max - vertex.Em) - st.Egamma_used[1] + max_delta_Trec);
-            if (ntail != 0 || !st.rad_proton_this_ev)
-                st.Egamma_min[2] =
-                    fmax2(st.Egamma_min[2], (run.edge_Em.min - vertex.Em) - st.Egamma_used[1] - max_delta_Trec);
-        }
-        st.Egamma_max[2] = fmin2(st.Egamma_max[2], run.Egamma_tot_max - st.Egamma_used[1]);
-        st.Egamma_min[2] = st.Egamma_min[2] - run.dE_edge_test;
-        st.Egamma_max[2] = st.Egamma_max[2] + run.dE_edge_test;
-        st.lim[2] = st.Egamma_max[2];
-        if (run.hardwired_rad) {
-            st.Egamma_max[2] = run.Egamma_gen_max;
-            if (st.lim[2] > run.Egamma_gen_max && log)
-                *log << " SIMC found an Egamma(2) limit above your hardwired value\n";
-        }
-        int it = 2 * peaked_basis_flag;
-        basicrad(st, it, st.Egamma_min[2], st.Egamma_max[2], st.Egamma_used[2], basicrad_weight,
-                 basicrad_val_reciprocal, rng);
-        if (basicrad_weight <= 0) return false;
-        rad_weight = rad_weight * basicrad_weight;
-        if (run.rad_flag <= 1) {
-            rad_weight = peakedRadWeight(run, st, vertex, st.Egamma_used[2], st.Egamma_min[2], st.Egamma_max[2],
-                                         basicrad_val_reciprocal, basicrad_weight, log);
-        } else {
-            rad_weight = rad_weight * extradPhi(run, st, 2, vertex.Ein, vertex.e.E, st.Egamma_used[2]);
-        }
+// Fortran: radc.f:generate_rad (l.358-389): Egamma limits of tail 2 (the scattered electron)
+void tail2Limits(const RadcRun& run, RadcState& st, const Event& vertex, int ntail, double max_delta_Trec,
+                 std::ostream* log) {
+    st.Egamma_min[2] = vertex.e.E - run.edge_e_E.max;
+    st.Egamma_max[2] = vertex.e.E - run.edge_e_E.min;
+    if (run.doing_eep) {
+        st.Egamma_max[2] =
+            fmin2(st.Egamma_max[2], (run.edge_Em.max - vertex.Em) - st.Egamma_used[1] + max_delta_Trec);
+        if (ntail != 0 || !st.rad_proton_this_ev)
+            st.Egamma_min[2] =
+                fmax2(st.Egamma_min[2], (run.edge_Em.min - vertex.Em) - st.Egamma_used[1] - max_delta_Trec);
     }
+    st.Egamma_max[2] = fmin2(st.Egamma_max[2], run.Egamma_tot_max - st.Egamma_used[1]);
+    finishTailLimits(run, st, 2, "Egamma(2)", log);
+}
 
-    // RADIATE TAIL #3: the scattered proton tail (l.414-461)
-    if (st.rad_proton_this_ev && (ntail == 0 || ntail == 3)) {
-        st.Egamma_min[3] = vertex.p.E - run.edge_p_E.max;
-        st.Egamma_max[3] = vertex.p.E - run.edge_p_E.min;
-        if (run.doing_eep) {
-            st.Egamma_max[3] = fmin2(st.Egamma_max[3], (run.edge_Em.max - vertex.Em) - st.Egamma_used[1] -
-                                                           st.Egamma_used[2] + max_delta_Trec);
-            st.Egamma_min[3] = fmax2(st.Egamma_min[3], (run.edge_Em.min - vertex.Em) - st.Egamma_used[1] -
-                                                           st.Egamma_used[2] - max_delta_Trec);
-        }
-        st.Egamma_max[3] = fmin2(st.Egamma_max[3], run.Egamma_tot_max - st.Egamma_used[1] - st.Egamma_used[2]);
-        st.Egamma_min[3] = st.Egamma_min[3] - run.dE_edge_test;
-        st.Egamma_max[3] = st.Egamma_max[3] + run.dE_edge_test;
-        st.lim[3] = st.Egamma_max[3];
-        if (run.hardwired_rad) {
-            st.Egamma_max[3] = run.Egamma_gen_max;
-            if (st.lim[3] > run.Egamma_gen_max && log)
-                *log << " SIMC found an Egamma(3\t) limit above your hardwired value\n";   // TAB as in radc.f:444
-        }
-        int it = 3 * peaked_basis_flag;
-        basicrad(st, it, st.Egamma_min[3], st.Egamma_max[3], st.Egamma_used[3], basicrad_weight,
-                 basicrad_val_reciprocal, rng);
-        if (basicrad_weight <= 0) return false;
-        rad_weight = rad_weight * basicrad_weight;
-        if (run.rad_flag <= 1) {
-            rad_weight = peakedRadWeight(run, st, vertex, st.Egamma_used[3], st.Egamma_min[3], st.Egamma_max[3],
-                                         basicrad_val_reciprocal, basicrad_weight, log);
-        } else {
-            rad_weight = rad_weight * extradPhi(run, st, 3, vertex.Ein, vertex.e.E, st.Egamma_used[3]);
-        }
+// Fortran: radc.f:generate_rad (l.414-445): Egamma limits of tail 3 (the scattered proton)
+void tail3Limits(const RadcRun& run, RadcState& st, const Event& vertex, double max_delta_Trec, std::ostream* log) {
+    st.Egamma_min[3] = vertex.p.E - run.edge_p_E.max;
+    st.Egamma_max[3] = vertex.p.E - run.edge_p_E.min;
+    if (run.doing_eep) {
+        st.Egamma_max[3] = fmin2(st.Egamma_max[3], (run.edge_Em.max - vertex.Em) - st.Egamma_used[1] -
+                                                       st.Egamma_used[2] + max_delta_Trec);
+        st.Egamma_min[3] = fmax2(st.Egamma_min[3], (run.edge_Em.min - vertex.Em) - st.Egamma_used[1] -
+                                                       st.Egamma_used[2] - max_delta_Trec);
     }
+    st.Egamma_max[3] = fmin2(st.Egamma_max[3], run.Egamma_tot_max - st.Egamma_used[1] - st.Egamma_used[2]);
+    finishTailLimits(run, st, 3, "Egamma(3\t)", log);   // TAB as in radc.f:444
+}
 
-    // ORIG = vertex + radiation (l.476-500)
+// Fortran: radc.f:generate_rad (l.312-317, 393-396, 449-452): draw the photon of tail n (basicrad). False if its
+// weight is <= 0 (the event fails); a NaN weight passes, as the Fortran test `if (basicrad_weight.le.0)` lets it.
+bool drawPhoton(RadcState& st, int n, int peaked_basis_flag, PhotonDraw& d, IRandom& rng) {
+    int it = n * peaked_basis_flag;
+    basicrad(st, it, st.Egamma_min[n], st.Egamma_max[n], st.Egamma_used[n], d.weight, d.val_reciprocal, rng);
+    return !(d.weight <= 0);
+}
+
+// Fortran: radc.f:generate_rad (l.329-336, 398-406, 453-460): the radiative weight after the photon of tail n
+double tailWeight(const RadcRun& run, RadcState& st, const Event& vertex, int n, double rad_weight,
+                  const PhotonDraw& d, std::ostream* log) {
+    rad_weight = rad_weight * d.weight;
+    if (run.rad_flag <= 1) {
+        // FORTRAN-DIFF-CANDIDATE(D-019, Q5): radc.f:330-333 overwrites rad_weight (rad_weight*basicrad_weight is
+        // discarded) instead of multiplying. Question: intended (peaked_rad_weight already contains basicrad_weight)?
+        rad_weight = peakedRadWeight(run, st, vertex, st.Egamma_used[n], st.Egamma_min[n], st.Egamma_max[n],
+                                     d.val_reciprocal, d.weight, log);
+    } else {
+        rad_weight = rad_weight * extradPhi(run, st, n, vertex.Ein, vertex.e.E, st.Egamma_used[n]);
+    }
+    return rad_weight;
+}
+
+// Fortran: radc.f:generate_rad (l.476-500): ORIG = vertex + radiation. False if the original electron or hadron
+// energy is unphysical.
+bool buildOrig(const RadcRun& run, const RadcState& st, const MainEvent& main, const Event& vertex, Event& orig) {
     orig = vertex;
     orig.Ein = vertex.Ein + st.Egamma_used[1];
     orig.e.E = vertex.e.E - st.Egamma_used[2];
@@ -473,6 +438,61 @@ bool generateRad(const RadcRun& run, RadcState& st, MainEvent& main, Event& vert
     if (orig.p.E <= Mh) return false;
     orig.p.P = std::sqrt(sq(orig.p.E) - Mh2);
     orig.p.delta = (orig.p.P - run.spec_p_P) / run.spec_p_P * 100.;
+    return true;
+}
+}  // namespace
+
+// Fortran: radc.f:generate_rad (l.120-519). The steps: reset, choose the tail, radiate tail 1 (then complete_ev with
+// the reduced beam energy), the VERTEXedge (SF) test, tails 2 and 3, ORIG = vertex + photons, the weight.
+bool generateRad(const RadcRun& run, RadcState& st, MainEvent& main, Event& vertex, Event& orig, IRandom& rng,
+                 const CompleteEvFn& complete_ev, std::ostream* log) {
+    initRadEvent(st, main);
+    double rad_weight = 1;
+    const bool force2 = false;   // the force2 block is commented out in the Fortran (l.223-226)
+    const int peaked_basis_flag = chooseTail(run, st, rng);
+    const int ntail = st.ntail;
+
+    // l.229-230
+    const double max_delta_Trec =
+        fmax2((vertex.Trec - run.VERTEXedge_Trec.min), (run.VERTEXedge_Trec.max - vertex.Trec));
+    PhotonDraw d;
+
+    // RADIATE TAIL #1: the incident electron tail (l.234-337)
+    if (run.doing_tail[1] && (ntail == 0 || ntail == 1)) {
+        tail1Limits(run, st, vertex, ntail, max_delta_Trec, log);
+        if (!drawPhoton(st, 1, peaked_basis_flag, d, rng)) return false;
+        // ... adjust kinematics and call complete_ev (l.322-328)
+        vertex.Ein = vertex.Ein - st.Egamma_used[1];
+        const bool evsuccess = complete_ev(main, vertex, rng);
+        if (!evsuccess) return false;
+        // FORTRAN-DIFF-CANDIDATE(D-019, Q5): complete_ev -> radc_init_ev has just recomputed hardcorfac, frac, g, c for
+        // the reduced Ein; they are used from here on (peaked_rad_weight, tails 2/3, the final division radc.f:512).
+        // Question: is the post-radiation hardcorfac the intended normalisation?
+        rad_weight = tailWeight(run, st, vertex, 1, rad_weight, d, log);
+    }
+
+    // VERTEXedges (SF limits) (l.342-354)
+    if (run.doing_heavy) {
+        if (vertex.Em < run.VERTEXedge_Em.min || vertex.Em > run.VERTEXedge_Em.max || vertex.Pm < run.VERTEXedge_Pm.min ||
+            vertex.Pm > run.VERTEXedge_Pm.max)
+            return false;
+    }
+
+    // RADIATE TAIL #2: the scattered electron tail (l.358-410)
+    if (run.doing_tail[2] && (ntail == 0 || ntail == 2)) {
+        tail2Limits(run, st, vertex, ntail, max_delta_Trec, log);
+        if (!drawPhoton(st, 2, peaked_basis_flag, d, rng)) return false;
+        rad_weight = tailWeight(run, st, vertex, 2, rad_weight, d, log);
+    }
+
+    // RADIATE TAIL #3: the scattered proton tail (l.414-461)
+    if (st.rad_proton_this_ev && (ntail == 0 || ntail == 3)) {
+        tail3Limits(run, st, vertex, max_delta_Trec, log);
+        if (!drawPhoton(st, 3, peaked_basis_flag, d, rng)) return false;
+        rad_weight = tailWeight(run, st, vertex, 3, rad_weight, d, log);
+    }
+
+    if (!buildOrig(run, st, main, vertex, orig)) return false;
 
     // l.503-508
     st.phot[1] = st.Egamma_used[1];
