@@ -53,7 +53,8 @@ Exit codes:
 `--pool-a SPEC` / `--pool-b SPEC` (repeatable, task RT2.C1) pool more runs of the same input (other seeds) into run
 A / B: the trees are concatenated, the counters and stop counters summed, wtcontr and normfac averaged with weights
 Ntried (wtcontr_i = sum_pass W * lumi*genvol/Ntried_i), AVERAGE.sigcc with weights nevent; the deterministic scalars,
-flags, pass_cuts window and electron arm must agree and every member must have the same ngen (else exit 2). The pooled
+flags, pass_cuts window, electron arm and the sign of ngen must agree (else exit 2); members may have different ngen
+(normfac_i = lumi*genvol*nevent_i/Ntried_i, so the Ntried-weighted mean is the pooled normfac). The pooled
 run-level numbers are written to `runA.summary.json` / `runB.summary.json` (`run.pool_size`, `tree.pool_files`).
 
 `--perturb VAR:SHIFT` is a test option. It adds `SHIFT`, in branch units, to `VAR` in run B.

@@ -101,8 +101,8 @@ RunSummary loadRun(const std::string& spec, bool preferJson = true);
 // Pool independent runs of the same input (different seeds) into one run (task RT2.C1):
 //   counters and stop counters are summed (ngen keeps its sign convention);
 //   wtcontr = sum_i wtcontr_i*Ntried_i / sum_i Ntried_i  (wtcontr_i = sum_pass W * lumi*genvol / Ntried_i, simc.f:920);
-//   normfac = sum_i normfac_i*Ntried_i / sum_i Ntried_i  (normfac_i = lumi*genvol*nevent_i/Ntried_i: the pooled value is
-//             lumi*genvol*sum nevent/sum Ntried only when every nevent_i is the same, which the function requires);
+//   normfac = sum_i normfac_i*Ntried_i / sum_i Ntried_i  (normfac_i = lumi*genvol*nevent_i/Ntried_i, so this is
+//             lumi*genvol*sum nevent/sum Ntried: the normfac of the pooled run, also for members of different ngen);
 //   sigcc_average = sum_i sigcc_average_i*nevent_i / sum_i nevent_i  (sum sigcc / nevent, simc.f:248,959);
 //   deterministic scalars (sigcc_central, charge_mC, targetfac, luminosity_*, genvol), flags, the pass_cuts window,
 //   electron_arm and the stop-counter keys must agree (a mismatch throws);

@@ -539,7 +539,6 @@ RunSummary poolRuns(const std::vector<RunSummary>& runs) {
         const RunSummary& r = runs[i];
         if (!r.has_counters) fail(r, "no counters");
         if ((r.ngen < 0) != (r0.ngen < 0)) fail(r, "ngen sign differs");
-        if (r.nevent() != r0.nevent()) fail(r, "nevent differs (normfac pooling needs equal nevent)");
         if (r.fortran_compat != r0.fortran_compat) fail(r, "pass_cuts window differs");
         if (r.electron_arm != r0.electron_arm) fail(r, "electron_arm differs");
         if (r.flags != r0.flags) fail(r, "flags differ");

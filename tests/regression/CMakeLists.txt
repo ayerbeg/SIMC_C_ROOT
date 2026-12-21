@@ -288,3 +288,32 @@ add_test(NAME threads_refusal
                  ${SIMC_FORTRAN_DIR}/infiles/eep_h_elastic_rad_A.inp ${CMAKE_CURRENT_BINARY_DIR}/threads_refusal)
 set_tests_properties(threads_reproducibility_eep threads_reproducibility_poltar threads_one_is_sequential threads_refusal
                      PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900 LABELS "regression;threads")
+
+# RT2.C1: the four external HEEP benchmark inputs (SIMC++_Project/RealTests; the archived RT2 inputs of seed 1001 in
+# SIMC_REFERENCE_DIR/runs/rt2_<input>_s1001_n200000/), 20000 events, seed 4242, in both modes, against baselines of
+# commit 77ccd25 (validation/scripts/regen_baselines.sh --commit 77ccd25 --only rt2_): compat with the RANLUX generator
+# (regression_identity_rt2_*) and the default mode (regression_corrected_rt2_*). Every later change must reproduce them
+# byte for byte (as the other regression tests). regression_rt2_alloff_equals_compat_*: the default mode with every
+# "corrections" switch off reproduces the compat physics with the same generator (tree, .gen; .hist/.geni apart from
+# report-text fixes) - the completeness check of the RT2.C1 ablation.
+set(SIMC_RT2_BASELINE_COMMIT "77ccd25_glibc243" CACHE STRING "Commit whose outputs are the RT2 HEEP baselines")
+foreach(_t heep_5750_q19_hms_sos_rad heep_5750_q19_hms_sos_norad heep_10600_q4_hms_shms_rad heep_10600_q4_hms_shms_norad)
+    set(_inp ${SIMC_REFERENCE_DIR}/runs/rt2_${_t}_s1001_n200000/rt2_${_t}_s1001_n200000.inp)
+    simc_strict_require_files(${_inp} ${SIMC_BASELINE_DIR}/${SIMC_RT2_BASELINE_COMMIT}_rt2_${_t}_n20k_s4242
+                              ${SIMC_BASELINE_DIR}/${SIMC_RT2_BASELINE_COMMIT}_corrected_rt2_${_t}_n20k_s4242)
+    add_test(NAME regression_identity_rt2_${_t}
+             COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/output_identity.sh $<TARGET_FILE:simcpp> $<TARGET_FILE:simc_root_identity>
+                     ${_inp} 4242 dir_rt2_${_t}_s4242 ${SIMC_BASELINE_DIR}/${SIMC_RT2_BASELINE_COMMIT}_rt2_${_t}_n20k_s4242
+                     ${CMAKE_CURRENT_BINARY_DIR}/identity_rt2_${_t}
+                     --fortran-compat --pipeline ${CMAKE_SOURCE_DIR}/validation/scripts/rt2/ranlux.json --ngen 20000)
+    add_test(NAME regression_corrected_rt2_${_t}
+             COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/output_identity.sh $<TARGET_FILE:simcpp> $<TARGET_FILE:simc_root_identity>
+                     ${_inp} 4242 dir_rt2_${_t}_s4242
+                     ${SIMC_BASELINE_DIR}/${SIMC_RT2_BASELINE_COMMIT}_corrected_rt2_${_t}_n20k_s4242
+                     ${CMAKE_CURRENT_BINARY_DIR}/corrected_rt2_${_t} --ngen 20000)
+    add_test(NAME regression_rt2_alloff_equals_compat_${_t}
+             COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/alloff_vs_compat.sh $<TARGET_FILE:simcpp> $<TARGET_FILE:simc_root_identity>
+                     ${_inp} 4242 20000 ${CMAKE_CURRENT_BINARY_DIR}/alloff_rt2_${_t})
+    set_tests_properties(regression_identity_rt2_${_t} regression_corrected_rt2_${_t}
+                         regression_rt2_alloff_equals_compat_${_t} PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600 LABELS regression)
+endforeach()

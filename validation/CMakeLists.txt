@@ -203,6 +203,16 @@ if(EXISTS ${_RT2}_s1001_n200000/rt2_heep_10600_q4_hms_shms_norad_s1001_n200000.h
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/scripts/check_pool_summary.py
             ${T}/pool_AvsA/runA.summary.json ${_m1} ${_m2})
   set_tests_properties(compare_pool_summary PROPERTIES DEPENDS compare_pool_AvsA)
+  # members of different ngen (2e5 + 1e6): normfac is the Ntried-weighted mean (README --pool-a)
+  set(_m0 ${_RT2}_s0_n1000000/rt2_heep_10600_q4_hms_shms_norad_s0_n1000000.hist)
+  add_test(NAME compare_pool_mixed_ngen
+    COMMAND simc_compare --a ${_m1} --pool-a ${_m0} --b ${_m1} --pool-b ${_m0}
+            --out ${T}/pool_mixed --config ${CFG} --no-pdf --expect IDENTICAL)
+  add_test(NAME compare_pool_mixed_ngen_summary
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/scripts/check_pool_summary.py
+            ${T}/pool_mixed/runA.summary.json ${_m1} ${_m0})
+  set_tests_properties(compare_pool_mixed_ngen_summary PROPERTIES DEPENDS compare_pool_mixed_ngen)
+  set_tests_properties(compare_pool_mixed_ngen PROPERTIES TIMEOUT 900)
   set(_pool)
   foreach(s 1002 1003 1004 1005)
     list(APPEND _pool --pool-a ${_RT2}_s${s}_n200000/rt2_heep_10600_q4_hms_shms_norad_s${s}_n200000.hist)

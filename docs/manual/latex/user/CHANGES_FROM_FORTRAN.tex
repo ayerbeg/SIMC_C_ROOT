@@ -46,10 +46,10 @@ fix (physics/\allowbreak{}numerics and report corrections) & 64 & 3 & 0 & 2 & 69
 default (default-mode choices) & 6 & 0 & 0 & 0 & 6 \\
 input (refused or validated inputs) & 8 & 1 & 1 & 1 & 11 \\
 output (output additions and changes) & 4 & 2 & 0 & 2 & 8 \\
-feature (SIMC++-native features) & 6 & 0 & 0 & 1 & 7 \\
+feature (SIMC++-native features) & 6 & 0 & 0 & 2 & 8 \\
 compat (changes of -{}-fortran-compat) & 1 & 3 & 0 & 1 & 5 \\
 kept (Fortran behaviours kept on purpose) & 13 & 1 & 0 & 0 & 14 \\
-all rows & 102 & 10 & 1 & 7 & 120 \\
+all rows & 102 & 10 & 1 & 8 & 121 \\
 \end{simctable}
 % END GENERATED: counts
 
@@ -172,6 +172,7 @@ D-092 ytar sign & fix & The true y\_tar columns \code{hsytari}/\code{ssytari} ta
 D-015 F7 HMS Cherenkov & fix & HMS Cherenkov: the 35 cm of gas between the mirror and the exit are scattered and the exit foil once (the Fortran skips the gas and scatters the exit foil twice). & default & HMS runs with \code{mc\_\allowbreak{}smear}: the random sequence and the S2 hodoscope/\allowbreak{}calorimeter acceptance edges after the drift chambers (focal plane and reconstruction unchanged per ray); key \code{corrections.\allowbreak{}hms\_\allowbreak{}cherenkov\_\allowbreak{}gas} & MSC.1\newline 2026-12-01\newline \code{1afa38c} \\
 MSC.1 detectors & input & Detector-configuration keys: gas and pressure of the HMS Cherenkov and of the SHMS noble-gas and heavy-gas Cherenkovs, the SHMS noble-gas slot (tank, helium bag, vacuum pipe; hard-wired in the Fortran) and expert per-layer thickness and radiation-length overrides. & new & JSON \code{detectors} (defaults = the Fortran values; both modes) & MSC.1\newline 2026-12-01\newline \code{1afa38c} \\
 D-097 & compat & \code{-{}-{}fortran-{}compat} reproduces only Fortran 59ccdf6 and the tree has only the 59ccdf6 layout: \code{-{}-{}compat-{}target} (any value) and \code{-{}-{}tree-{}layout\ legacy} (JSON \code{run.\allowbreak{}compat\_\allowbreak{}target}, \code{output.\allowbreak{}layout} = \code{legacy}) were removed and are refused with exit status 2; releases v2.0/\allowbreak{}v2.1-fortran59ccdf6 still have them. & both & runs that used these options stop at start-up; outputs of every other run unchanged; to reproduce Fortran 294f662 use release v2.1-fortran59ccdf6 & STYLE.RET\newline 2026-12-20\newline \code{3061142} \\
+RT2.C1 pass\_cuts switch & feature & The default-mode correction of the \code{pass\_\allowbreak{}cuts} hadron-delta window can be switched off for one run: \code{corrections.\allowbreak{}pass\_\allowbreak{}cuts\_\allowbreak{}hadron\_\allowbreak{}delta\ =\ false} keeps the Fortran window (the summary JSON then records \code{run.\allowbreak{}pass\_\allowbreak{}cuts\_\allowbreak{}window\ =\ "fortran"}). & new & \code{.\allowbreak{}hist} wtcontr only, and only when the key is set; JSON \code{corrections.\allowbreak{}pass\_\allowbreak{}cuts\_\allowbreak{}hadron\_\allowbreak{}delta} & RT2.C1\newline 2026-12-21\newline \code{77ccd25} \\
 \end{simctable}
 % END GENERATED: changes
 

@@ -84,6 +84,14 @@ for t in excl_h_ng2; do
             "corrected_calo_${t}_n2k_s4242|$REF/runs/p14f2_${t}_A/p14f2_${t}_A.inp|--ngen 2000|dir_calo_${t}_s4242|regression_corrected_calo_${t} (new in P14.3)")
 done
 
+# RT2.C1: the four external HEEP benchmark inputs (RealTests; the archived RT2 inputs of seed 1001), 20000 events, both
+# modes; compat with the RANLUX generator (pipeline file of the source tree, @SRC@ = the worktree of the commit)
+for t in heep_5750_q19_hms_sos_rad heep_5750_q19_hms_sos_norad heep_10600_q4_hms_shms_rad heep_10600_q4_hms_shms_norad; do
+  _i=$REF/runs/rt2_${t}_s1001_n200000/rt2_${t}_s1001_n200000.inp
+  CONFIGS+=("rt2_${t}_n20k_s4242|$_i|--fortran-compat --pipeline @SRC@/validation/scripts/rt2/ranlux.json --ngen 20000|dir_rt2_${t}_s4242|regression_identity_rt2_${t} (new in RT2.C1)"
+            "corrected_rt2_${t}_n20k_s4242|$_i|--ngen 20000|dir_rt2_${t}_s4242|regression_corrected_rt2_${t} (new in RT2.C1)")
+done
+
 WT="$(mktemp -d "${TMPDIR:-/tmp}/simc_regen_wt.XXXXXX")"
 cleanup() { git -C "$SRC_DIR" worktree remove --force "$WT" >/dev/null 2>&1; git -C "$SRC_DIR" worktree prune; rm -rf "$WT.build"; }
 trap cleanup EXIT
@@ -101,6 +109,8 @@ echo "toolchain: $TOOLCHAIN"
 run_one() {
   local suffix input extra run note out
   IFS='|' read -r suffix input extra run note <<<"$1"
+  local extra_shown=${extra//@SRC@/<source tree>}
+  extra=${extra//@SRC@/$WT}
   out="$BASEDIR/${SHORT}_${TAG}_${suffix}"
   if [[ -e "$out" ]]; then echo "exists, not touched: $out"; return 1; fi
   mkdir -p "$out"
@@ -110,7 +120,7 @@ run_one() {
   fi
   rm -f "$out/.run.log"
   local shown=${input/#$FORTRAN/\$SIMC_FORTRAN}; shown=${shown/#$REF/\$SIMC_REFERENCE}   # no machine path in README.txt
-  local cmd="simc++ $shown --seed 4242 --run-name $run -o <dir> --quiet${extra:+ $extra}"
+  local cmd="simc++ $shown --seed 4242 --run-name $run -o <dir> --quiet${extra_shown:+ $extra_shown}"
   {
     echo "simc++ (commit $SHORT, task $TASK, Release build of the committed tree in a clean worktree by cpp-translator,"
     echo "validation/scripts/regen_baselines.sh) on: $cmd"
@@ -144,7 +154,7 @@ run_k2k4() {
   echo "done: $out"
 }
 export -f run_one run_k2k4
-export SIMCPP SHORT TAG BASEDIR TOOLCHAIN REF FORTRAN TASK WHY
+export SIMCPP SHORT TAG BASEDIR TOOLCHAIN REF FORTRAN TASK WHY WT
 status=0
 k2pid=""
 if [[ -z "$ONLY" || "K2K4_s4242" == *"$ONLY"* ]]; then run_k2k4 & k2pid=$!; fi

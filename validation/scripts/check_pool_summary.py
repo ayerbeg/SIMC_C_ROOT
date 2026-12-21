@@ -53,6 +53,12 @@ def main():
         ok = got is not None and abs(got - w) <= 1e-12 * max(abs(w), 1e-300)
         print(f"{sec}.{key:15s} pooled {got!r:>24} expected {w!r:>24} {'ok' if ok else 'MISMATCH'}")
         bad += not ok
+    # the pooled normfac is the normfac of the pooled run, lumi*genvol*sum(nevent)/sum(Ntried) (print precision 1e-5)
+    nf_def = ms[0]['lum_ub'] * ms[0]['genvol'] * nev / N
+    got = pooled.get('normalization', {}).get('normfac')
+    ok = got is not None and abs(got - nf_def) <= 1e-5 * nf_def
+    print(f"normfac vs lumi*genvol*nevent/Ntried {got!r} {nf_def!r} {'ok' if ok else 'MISMATCH'}")
+    bad += not ok
     nfiles = len(pooled.get('tree', {}).get('pool_files', []))
     print(f"tree.pool_files: {nfiles} (expected {len(ms) - 1})")
     bad += nfiles != len(ms) - 1
