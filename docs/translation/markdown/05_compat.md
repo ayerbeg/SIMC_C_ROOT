@@ -69,11 +69,13 @@ lists them.
    ```cpp
    // FORTRAN-BUG(D-006): original Fortran simc.f:237: `recon%p%delta .ge. (SPedge%e%delta%max-slop%MC%p%delta%used)`;
    // corrected because the hadron-arm delta must be tested against the hadron-arm limit SPedge%p%delta%max, like the
-   // other five hadron-arm tests (copy-paste of l.231). fortran_compat keeps the electron-arm limit.
+   // other five hadron-arm tests (copy-paste of l.231). fortran_compat (or, in the default mode, the key
+   // corrections.pass_cuts_hadron_delta = false, task RT2.C1) keeps the electron-arm limit.
    bool PassCuts(const RunSetup& S, const Event& r) {
        const auto& E = S.SPedge;
        const auto& M = S.slop.MC;
-       const double p_delta_max = S.fortran_compat ? E.e.delta.max : E.p.delta.max;
+       const bool fortranWindow = S.fortran_compat || !S.detectors.pass_cuts_hadron_delta;
+       const double p_delta_max = fortranWindow ? E.e.delta.max : E.p.delta.max;
    ```
 
    (`driver::PassCuts`, the first correction of the project.) The compat path must stay bitwise the
