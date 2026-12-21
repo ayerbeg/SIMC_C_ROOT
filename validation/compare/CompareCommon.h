@@ -85,6 +85,8 @@ struct TreeData {
 };
 
 TreeData loadTree(const std::string& file, const std::string& name);
+/// Append the entries of `more` to `d` (pooled runs, RT2.C1); branches missing from `more` are dropped from `d`.
+void appendTree(TreeData& d, const TreeData& more);
 // ------------------------------------------------------------------ results
 struct Test {
     std::string category;  // "norm", "stop", "det", "info", "tree"

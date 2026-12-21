@@ -6,6 +6,7 @@
 //                [--label-a NAME] [--label-b NAME] [--perturb VAR:SHIFT]... [--empty-tree-b]
 //                [--skip v1,v2] [--nbins N] [--prefer-hist] [--no-pdf]
 //                [--expect PASS|FAIL|IDENTICAL] [--expect-flagged v1,v2]
+//                [--pool-a SPEC]... [--pool-b SPEC]...   (pool more runs of the same input into A / B; RT2.C1)
 //   simc_compare --dump-summary SPEC OUT.json
 // SPEC: <run>.summary.json | <run>.hist | <run>.root | directory (see RunSummary.h)
 // Exit: 0 = PASS (or expectation met), 1 = FAIL (or expectation not met), 2 = error.
@@ -20,7 +21,7 @@ using namespace simccmp;
 int main(int argc, char** argv) {
     std::string specA, specB, outDir, cfgFile, labelA = "A", labelB = "B", expect, dumpSpec, dumpOut;
     std::vector<std::pair<std::string, double>> perturb;
-    std::vector<std::string> expectFlagged, extraSkip;
+    std::vector<std::string> expectFlagged, extraSkip, poolA, poolB;
     int nbinsCli = 0;
     bool preferHist = false, noPdf = false, emptyTreeB = false;
     int modeA = -2, modeB = -2;   // --mode-a/--mode-b: 1 compat, 0 corrected, -2 = from the run summary
@@ -41,6 +42,8 @@ int main(int argc, char** argv) {
             else if (a == "--expect-flagged") expectFlagged = splitComma(next());
             else if (a == "--skip") extraSkip = splitComma(next());
             else if (a == "--nbins") nbinsCli = std::stoi(next());
+            else if (a == "--pool-a") poolA.push_back(next());
+            else if (a == "--pool-b") poolB.push_back(next());
             else if (a == "--prefer-hist") preferHist = true;
             else if (a == "--no-pdf") noPdf = true;
             else if (a == "--empty-tree-b") emptyTreeB = true;
@@ -99,6 +102,15 @@ int main(int argc, char** argv) {
         fs::create_directories(outDir);
         RA = loadRun(specA, !preferHist);
         RB = loadRun(specB, !preferHist);
+        // task RT2.C1: --pool-a/--pool-b add independent runs of the same input to A/B (RunSummary.h poolRuns)
+        auto pool = [&](RunSummary& R, const std::vector<std::string>& more) {
+            if (more.empty()) return;
+            std::vector<RunSummary> all{R};
+            for (const auto& m : more) all.push_back(loadRun(m, !preferHist));
+            R = poolRuns(all);
+        };
+        pool(RA, poolA);
+        pool(RB, poolB);
         // The run summaries carry run.fortran_compat (a Fortran .hist is compat); an explicit --mode-a/-b
         // overrides it, with a warning when the two disagree
         auto applyMode = [&](RunSummary& R, int mode, const char* which) {
@@ -117,6 +129,8 @@ int main(int argc, char** argv) {
         if (RA.treeFile.empty() || RB.treeFile.empty()) throw std::runtime_error("tree file not found for a run");
         TA = loadTree(RA.treeFile, RA.treeName);
         TB = loadTree(RB.treeFile, RB.treeName);
+        for (const auto& f : RA.poolTreeFiles) appendTree(TA, loadTree(f, RA.treeName));
+        for (const auto& f : RB.poolTreeFiles) appendTree(TB, loadTree(f, RB.treeName));
     } catch (const std::exception& e) {
         std::cerr << "simc_compare: " << e.what() << "\n";
         return 2;

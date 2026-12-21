@@ -440,6 +440,10 @@ void parseSummaryJson(const std::string& path, RunSummary& s) {
         s.fortran_compat = j["run"]["fortran_compat"].get<bool>() ? 1 : 0;
     else if (fromText)
         s.fortran_compat = 1;   // converted from a Fortran .hist
+    // task RT2.C1: a default-mode run with corrections.pass_cuts_hadron_delta = false used the Fortran window
+    if (j.contains("run") && j["run"].is_object() && j["run"].contains("pass_cuts_window") &&
+        j["run"]["pass_cuts_window"] == "fortran")
+        s.fortran_compat = 1;
 
     if (const json* t = findKey(j, {"tree"}); t && t->is_object()) {
         if (t->contains("file") && (*t)["file"].is_string()) s.treeFile = (*t)["file"];
@@ -515,6 +519,74 @@ RunSummary loadRun(const std::string& spec, bool preferJson) {
 }
 
 // ---------------------------------------------------------------------------
+RunSummary poolRuns(const std::vector<RunSummary>& runs) {
+    if (runs.empty()) throw std::runtime_error("poolRuns: no run");
+    if (runs.size() == 1) return runs.front();
+    RunSummary p = runs.front();
+    const RunSummary& r0 = runs.front();
+    auto fail = [&](const RunSummary& r, const std::string& what) {
+        throw std::runtime_error("cannot pool " + r.source + " with " + r0.source + ": " + what);
+    };
+    static const char* kDet[] = {"sigcc_central", "charge_mC", "targetfac", "luminosity_ub", "luminosity_GeV2", "genvol"};
+    double sumN = 0, sumNev = 0, sumWt = 0, sumWtU = 0, sumNf = 0, sumNfU = 0, sumAv = 0, sumAvU = 0;
+    p.tag = "pool(";
+    p.ngen = p.ntried = p.ncontribute = p.nco_no_rad_prot = 0;
+    p.has_seed = false;
+    p.poolTreeFiles.clear();
+    for (auto& [spec, keys] : p.stops)
+        for (auto& [k, v] : keys) v = 0;
+    for (size_t i = 0; i < runs.size(); ++i) {
+        const RunSummary& r = runs[i];
+        if (!r.has_counters) fail(r, "no counters");
+        if ((r.ngen < 0) != (r0.ngen < 0)) fail(r, "ngen sign differs");
+        if (r.nevent() != r0.nevent()) fail(r, "nevent differs (normfac pooling needs equal nevent)");
+        if (r.fortran_compat != r0.fortran_compat) fail(r, "pass_cuts window differs");
+        if (r.electron_arm != r0.electron_arm) fail(r, "electron_arm differs");
+        if (r.flags != r0.flags) fail(r, "flags differ");
+        if (r.stopOrder != r0.stopOrder) fail(r, "stop counters differ in their keys");
+        for (const char* k : kDet) {
+            const Scalar *a = r0.scalar(k), *b = r.scalar(k);
+            if ((a == nullptr) != (b == nullptr)) fail(r, std::string("scalar ") + k + " present in one run only");
+            if (a && std::fabs(a->value - b->value) > 1e-6 * std::max(std::fabs(a->value), std::fabs(b->value)) +
+                                                          a->halfulp + b->halfulp)
+                fail(r, std::string("deterministic scalar ") + k + " differs");
+        }
+        p.tag += (i ? "," : "") + r.tag;
+        p.ngen += r.ngen;
+        p.ntried += r.ntried;
+        p.ncontribute += r.ncontribute;
+        p.nco_no_rad_prot += r.nco_no_rad_prot;
+        for (const auto& [spec, keys] : r.stops)
+            for (const auto& [k, v] : keys) p.stops[spec][k] += v;
+        const double N = double(r.ntried), nev = double(r.nevent());
+        sumN += N;
+        sumNev += nev;
+        if (const Scalar* w = r.scalar("wtcontr")) sumWt += w->value * N, sumWtU += w->halfulp * N;
+        if (const Scalar* w = r.scalar("normfac")) sumNf += w->value * N, sumNfU += w->halfulp * N;
+        if (const Scalar* w = r.scalar("sigcc_average")) sumAv += w->value * nev, sumAvU += w->halfulp * nev;
+        if (i > 0) {
+            if (r.treeFile.empty()) fail(r, "no tree file");
+            p.poolTreeFiles.push_back(r.treeFile);
+            for (const auto& f : r.poolTreeFiles) p.poolTreeFiles.push_back(f);
+        }
+        for (const auto& w : r.warnings) p.warnings.push_back("pool member " + r.tag + ": " + w);
+    }
+    p.tag += ")";
+    auto set = [&](const char* k, double v, double u) {
+        if (!r0.scalar(k)) return;
+        Scalar& s = p.scalars[k];
+        s.value = v;
+        s.halfulp = u;
+        s.present = true;
+    };
+    set("wtcontr", sumWt / sumN, sumWtU / sumN);
+    set("normfac", sumNf / sumN, sumNfU / sumN);
+    set("sigcc_average", sumAv / sumNev, sumAvU / sumNev);
+    p.poolSize = static_cast<int>(runs.size());
+    p.source = "pool of " + std::to_string(runs.size()) + " runs (first: " + r0.source + ")";
+    return p;
+}
+
 void writeSummaryJson(const RunSummary& s, const std::string& path) {
     json j;
     j["schema"] = "simc_run_summary";
@@ -539,6 +611,12 @@ void writeSummaryJson(const RunSummary& s, const std::string& path) {
     j["stops"] = st;
     j["tree"] = {{"file", fs::path(s.treeFile).filename().string()}, {"name", s.treeName},
                  {"weight_branch", s.weightBranch}};
+    if (s.poolSize > 1) {   // task RT2.C1: a pooled summary (poolRuns)
+        j["run"]["pool_size"] = s.poolSize;
+        json pf = json::array();
+        for (const auto& f : s.poolTreeFiles) pf.push_back(f);
+        j["tree"]["pool_files"] = pf;
+    }
     std::ofstream o(path);
     if (!o) throw std::runtime_error("cannot write " + path);
     o << j.dump(2) << "\n";

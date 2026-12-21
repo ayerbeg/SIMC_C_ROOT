@@ -159,7 +159,7 @@ the Fortran SIMC.
     "layers": {"hms.aerogel_radiator": {"thickness_cm": 0.0},
                "hms.cherenkov_mirror": {"thickness_cm": 1.0, "radlen_cm": 400.0}}
   },
-  "corrections": {"ytar_truth_sign_from_arm": true, "hms_cherenkov_gas": true}
+  "corrections": {"ytar_truth_sign_from_arm": true, "hms_cherenkov_gas": true, "pass_cuts_hadron_delta": true}
 }
 ```
 
@@ -199,6 +199,7 @@ log lists every value that was set (` SIMC++: detectors...`).
 |---|---|---|---|
 | `ytar_truth_sign_from_arm` | `true` | the Fortran | the true y_tar columns (`hsytari`, `ssytari`) take their sign (+z sinθ beam right, −z sinθ beam left) from the side of the arm that fills them; the Fortran ties the sign to the column (results_write.f). The values are the same for every pair with one arm on each side of the beam (all real configurations); they differ only when both arms are on the same side. |
 | `hms_cherenkov_gas` | `true` | the Fortran | HMS Cherenkov: the 35 cm of gas between the mirror and the exit window are scattered (musc_ext with the Cherenkov gas radiation length) and the exit foil once. The Fortran (mc_hms_hut.f:523-529) skips the gas and scatters the exit foil twice. After the drift chambers: only the S2 hodoscope / calorimeter acceptance edges change. |
+| `pass_cuts_hadron_delta` | `true` | the Fortran | the `.hist` wtcontr window (pass_cuts): the upper cut of the hadron-arm delta uses the hadron-arm limit `SPedge%p%delta%max`; the Fortran (simc.f:237) uses the electron-arm limit `SPedge%e%delta%max`. Only the `.hist` wtcontr and the resolutions of the `.hist` change; the events, the tree and the other outputs do not. |
 
 ## 4.3 The `pipeline` section: choosing plug-ins
 

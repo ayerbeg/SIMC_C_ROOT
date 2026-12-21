@@ -184,3 +184,32 @@ if(EXISTS ${R}/eep_h_K2_norad_A/eep_h_K2_norad_A.hist)
             ${T}/nan_AvsA/summary.txt)
   set_tests_properties(compare_nan_event_reported PROPERTIES DEPENDS compare_nan_event_AvsA)
 endif()
+# RT2.C1: pooled runs (--pool-a/--pool-b). The Fortran RT2 runs of heep_10600_q4_hms_shms_norad (59ccdf6):
+#  1. pool(s1001, s1002) vs itself -> IDENTICAL;
+#  2. the pooled run-level numbers (runA.summary.json) = the members' .hist recombined (check_pool_summary.py);
+#  3. pool of the five 2e5 seeds (1001-1005) vs the 1e6 run of the default seed: two independent Fortran samples of
+#     1e6 events -> PASS.
+set(_RT2 ${R}/rt2_heep_10600_q4_hms_shms_norad)
+simc_strict_require_files(${_RT2}_s1001_n200000/rt2_heep_10600_q4_hms_shms_norad_s1001_n200000.hist
+                          ${_RT2}_s0_n1000000/rt2_heep_10600_q4_hms_shms_norad_s0_n1000000.hist)
+if(EXISTS ${_RT2}_s1001_n200000/rt2_heep_10600_q4_hms_shms_norad_s1001_n200000.hist)
+  find_package(Python3 COMPONENTS Interpreter REQUIRED)
+  set(_m1 ${_RT2}_s1001_n200000/rt2_heep_10600_q4_hms_shms_norad_s1001_n200000.hist)
+  set(_m2 ${_RT2}_s1002_n200000/rt2_heep_10600_q4_hms_shms_norad_s1002_n200000.hist)
+  add_test(NAME compare_pool_AvsA
+    COMMAND simc_compare --a ${_m1} --pool-a ${_m2} --b ${_m1} --pool-b ${_m2}
+            --out ${T}/pool_AvsA --config ${CFG} --no-pdf --expect IDENTICAL)
+  add_test(NAME compare_pool_summary
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/scripts/check_pool_summary.py
+            ${T}/pool_AvsA/runA.summary.json ${_m1} ${_m2})
+  set_tests_properties(compare_pool_summary PROPERTIES DEPENDS compare_pool_AvsA)
+  set(_pool)
+  foreach(s 1002 1003 1004 1005)
+    list(APPEND _pool --pool-a ${_RT2}_s${s}_n200000/rt2_heep_10600_q4_hms_shms_norad_s${s}_n200000.hist)
+  endforeach()
+  add_test(NAME compare_pool_FvsF_5x2e5_vs_1e6
+    COMMAND simc_compare --a ${_m1} ${_pool}
+            --b ${_RT2}_s0_n1000000/rt2_heep_10600_q4_hms_shms_norad_s0_n1000000.hist
+            --label-a F_pool5 --label-b F_s0 --out ${T}/pool_FvsF --config ${CFG} --no-pdf --expect PASS)
+  set_tests_properties(compare_pool_FvsF_5x2e5_vs_1e6 PROPERTIES TIMEOUT 900)
+endif()

@@ -51,8 +51,11 @@ struct RunSummary {
     std::map<std::string, std::map<std::string, int64_t>> stops;
     std::map<std::string, std::vector<std::string>> stopOrder;
 
-    // Event tree
+    // Event tree. A pooled run (poolRuns) lists the trees of its other members in poolTreeFiles; their entries are
+    // appended to the tree of treeFile, in order.
     std::string treeFile;
+    std::vector<std::string> poolTreeFiles;
+    int poolSize = 1;   ///< number of runs pooled into this summary (1 = a single run)
     std::string treeName = "h10";
     std::string weightBranch = "Weight";
 
@@ -94,6 +97,18 @@ void parseSummaryJson(const std::string& path, RunSummary& s);
 //   <directory>                        -> the single *.summary.json, else *.hist in it
 // preferJson: if both a summary JSON and a .hist exist, use the JSON.
 RunSummary loadRun(const std::string& spec, bool preferJson = true);
+
+// Pool independent runs of the same input (different seeds) into one run (task RT2.C1):
+//   counters and stop counters are summed (ngen keeps its sign convention);
+//   wtcontr = sum_i wtcontr_i*Ntried_i / sum_i Ntried_i  (wtcontr_i = sum_pass W * lumi*genvol / Ntried_i, simc.f:920);
+//   normfac = sum_i normfac_i*Ntried_i / sum_i Ntried_i  (normfac_i = lumi*genvol*nevent_i/Ntried_i: the pooled value is
+//             lumi*genvol*sum nevent/sum Ntried only when every nevent_i is the same, which the function requires);
+//   sigcc_average = sum_i sigcc_average_i*nevent_i / sum_i nevent_i  (sum sigcc / nevent, simc.f:248,959);
+//   deterministic scalars (sigcc_central, charge_mC, targetfac, luminosity_*, genvol), flags, the pass_cuts window,
+//   electron_arm and the stop-counter keys must agree (a mismatch throws);
+//   the trees are concatenated (treeFile, then poolTreeFiles).
+// halfulp of a pooled print-precision scalar is the same weighted mean of the members' halfulp.
+RunSummary poolRuns(const std::vector<RunSummary>& runs);
 
 // Write a RunSummary as summary JSON (used to produce examples for the C++ writer).
 void writeSummaryJson(const RunSummary& s, const std::string& path);

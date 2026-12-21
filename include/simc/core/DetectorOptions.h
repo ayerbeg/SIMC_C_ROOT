@@ -52,6 +52,10 @@ struct DetectorOptions {
     /// "corrections": {"hms_cherenkov_gas": bool} (MSC.1c ii; default mode only, D-092): HMS Cherenkov mirror -> exit
     /// scattered as gas (musc_ext, hcer_radlen) and the exit foil once (mc_hms_hut.f:523-529).
     bool hms_cherenkov_gas{true};
+    /// "corrections": {"pass_cuts_hadron_delta": bool} (task RT2.C1; default mode only, D-006): pass_cuts (simc.f:237)
+    /// tests the hadron-arm delta maximum against SPedge%p%delta%max; false keeps the Fortran SPedge%e%delta%max.
+    /// Changes only the .hist wtcontr (and the resolutions of the pass_cuts events), never the events.
+    bool pass_cuts_hadron_delta{true};
     /// Lines for the run log (what was set), empty when nothing was set.
     std::vector<std::string> notes;
     /// @return true if any detector key changes a Fortran value (layers or the SHMS NGC slot).

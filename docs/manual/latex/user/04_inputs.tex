@@ -160,7 +160,7 @@ the Fortran SIMC.
     "layers": {"hms.aerogel_radiator": {"thickness_cm": 0.0},
                "hms.cherenkov_mirror": {"thickness_cm": 1.0, "radlen_cm": 400.0}}
   },
-  "corrections": {"ytar_truth_sign_from_arm": true, "hms_cherenkov_gas": true}
+  "corrections": {"ytar_truth_sign_from_arm": true, "hms_cherenkov_gas": true, "pass_cuts_hadron_delta": true}
 }
 \end{simccode}
 \textbf{\code{materials}}
@@ -216,6 +216,7 @@ log lists every value that was set (\code{\ SIMC++:\ detectors.\allowbreak{}.\al
 \bottomrule\endlastfoot
 \code{ytar\_\allowbreak{}truth\_\allowbreak{}sign\_\allowbreak{}from\_\allowbreak{}arm} & \code{true} & the Fortran & the true y\_tar columns (\code{hsytari}, \code{ssytari}) take their sign (+z sinθ beam right, −z sinθ beam left) from the side of the arm that fills them; the Fortran ties the sign to the column (results\_\allowbreak{}write.\allowbreak{}f). The values are the same for every pair with one arm on each side of the beam (all real configurations); they differ only when both arms are on the same side. \\
 \code{hms\_\allowbreak{}cherenkov\_\allowbreak{}gas} & \code{true} & the Fortran & HMS Cherenkov: the 35 cm of gas between the mirror and the exit window are scattered (musc\_ext with the Cherenkov gas radiation length) and the exit foil once. The Fortran (mc\_\allowbreak{}hms\_\allowbreak{}hut.\allowbreak{}f:\allowbreak{}523-529) skips the gas and scatters the exit foil twice. After the drift chambers: only the S2 hodoscope / calorimeter acceptance edges change. \\
+\code{pass\_\allowbreak{}cuts\_\allowbreak{}hadron\_\allowbreak{}delta} & \code{true} & the Fortran & the \code{.hist} wtcontr window (pass\_cuts): the upper cut of the hadron-arm delta uses the hadron-arm limit \code{SPedge\%p\%delta\%max}; the Fortran (simc.\allowbreak{}f:\allowbreak{}237) uses the electron-arm limit \code{SPedge\%e\%delta\%max}. Only the \code{.hist} wtcontr and the resolutions of the \code{.hist} change; the events, the tree and the other outputs do not. \\
 \end{simctable}
 \end{landscape}
 \section{\texorpdfstring{The \code{pipeline} section: choosing plug-ins}{The pipeline section: choosing plug-ins}}\label{user_manual-04u5finputs:43-the-pipeline-section-choosing-plug-ins}

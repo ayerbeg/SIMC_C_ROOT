@@ -77,6 +77,23 @@ TreeData loadTree(const std::string& file, const std::string& name) {
     return d;
 }
 
+void appendTree(TreeData& d, const TreeData& more) {
+    std::vector<std::string> keep;
+    for (const auto& nm : d.names) {
+        const std::vector<double>* m = more.col(nm);
+        if (!m) {
+            d.cols.erase(nm);
+            continue;
+        }
+        auto& c = d.cols[nm];
+        c.insert(c.end(), m->begin(), m->end());
+        keep.push_back(nm);
+    }
+    d.names = keep;
+    d.n += more.n;
+    d.file += "+" + more.file;
+}
+
 std::string fmt(double v, int prec) {
     if (std::isnan(v)) return "-";
     std::ostringstream o;
@@ -156,6 +173,7 @@ void usage() {
                  "                    [--skip v1,v2] [--nbins N] [--prefer-hist] [--no-pdf]\n"
                  "                    [--expect PASS|FAIL|IDENTICAL] [--expect-flagged v1,v2]\n"
                  "                    [--mode-a compat|corrected] [--mode-b compat|corrected]\n"
+                 "                    [--pool-a SPEC]... [--pool-b SPEC]...\n"
                  "       simc_compare --dump-summary SPEC OUT.json\n";
 }
 

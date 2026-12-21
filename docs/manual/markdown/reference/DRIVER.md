@@ -15,8 +15,9 @@ simc++ <file.inp | file.json> [-o OUTDIR] [--seed N] [--ngen N] [--pipeline over
 
 * `--settings FILE` (task MSC.1): a JSON file with the sections `materials` (`{"model": "simc"}`: the material model of
   the target and the spectrometers), `detectors` (Cherenkov gases and pressures, the SHMS NGC slot, per-layer
-  thickness/X0 overrides) and `corrections` (the MSC.1 default-mode switches `ytar_truth_sign_from_arm`,
-  `hms_cherenkov_gas`). A JSON input may carry the same sections at the top level; the file's sections are read after
+  thickness/X0 overrides) and `corrections` (the default-mode switches `ytar_truth_sign_from_arm`,
+  `hms_cherenkov_gas` (MSC.1) and `pass_cuts_hadron_delta` (RT2.C1, D-006; with `false` the summary JSON records
+  `run.pass_cuts_window = "fortran"`)). A JSON input may carry the same sections at the top level; the file's sections are read after
   them. Parsed by `driver::ParseDetectorOptions` into `RunOptions::detectors` → `RunSetup::detectors`. Bad keys, gases,
   layer ids or an unknown model: exit 2; a model other than `simc` with `--fortran-compat`: exit 2. User manual §4.2.4.
 

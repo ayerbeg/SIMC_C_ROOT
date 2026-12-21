@@ -258,10 +258,12 @@ bool ParseDetectorOptions(const Json& root, DetectorOptions& out, std::string& e
             }
         }
     }
-    // "corrections": {"ytar_truth_sign_from_arm": bool, "hms_cherenkov_gas": bool}
+    // "corrections": {"ytar_truth_sign_from_arm": bool, "hms_cherenkov_gas": bool, "pass_cuts_hadron_delta": bool}
     if (root.contains("corrections")) {
         const Json& c = root.at("corrections");
-        if (!checkKeys(c, "corrections", {"ytar_truth_sign_from_arm", "hms_cherenkov_gas"}, err)) return false;
+        if (!checkKeys(c, "corrections", {"ytar_truth_sign_from_arm", "hms_cherenkov_gas", "pass_cuts_hadron_delta"},
+                       err))
+            return false;
         if (c.contains("ytar_truth_sign_from_arm") &&
             !boolean(c.at("ytar_truth_sign_from_arm"), "corrections.ytar_truth_sign_from_arm",
                      out.ytar_truth_sign_from_arm, err))
@@ -269,8 +271,13 @@ bool ParseDetectorOptions(const Json& root, DetectorOptions& out, std::string& e
         if (c.contains("hms_cherenkov_gas") &&
             !boolean(c.at("hms_cherenkov_gas"), "corrections.hms_cherenkov_gas", out.hms_cherenkov_gas, err))
             return false;
+        if (c.contains("pass_cuts_hadron_delta") &&
+            !boolean(c.at("pass_cuts_hadron_delta"), "corrections.pass_cuts_hadron_delta", out.pass_cuts_hadron_delta,
+                     err))
+            return false;
         if (!out.ytar_truth_sign_from_arm) out.notes.push_back("corrections.ytar_truth_sign_from_arm = false");
         if (!out.hms_cherenkov_gas) out.notes.push_back("corrections.hms_cherenkov_gas = false");
+        if (!out.pass_cuts_hadron_delta) out.notes.push_back("corrections.pass_cuts_hadron_delta = false");
     }
     return true;
 }

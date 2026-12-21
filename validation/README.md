@@ -20,6 +20,7 @@ simc_compare --a SPEC --b SPEC --out DIR [--config CFG.json]
              [--skip v1,v2] [--nbins N] [--prefer-hist] [--no-pdf]
              [--expect PASS|FAIL|IDENTICAL] [--expect-flagged v1,v2]
              [--mode-a compat|corrected] [--mode-b compat|corrected]
+             [--pool-a SPEC]... [--pool-b SPEC]...
 simc_compare --dump-summary SPEC OUT.json
 ```
 
@@ -48,6 +49,12 @@ Exit codes:
 * 0: PASS, or the `--expect` expectation was met.
 * 1: FAIL, or the expectation was not met.
 * 2: usage or I/O error.
+
+`--pool-a SPEC` / `--pool-b SPEC` (repeatable, task RT2.C1) pool more runs of the same input (other seeds) into run
+A / B: the trees are concatenated, the counters and stop counters summed, wtcontr and normfac averaged with weights
+Ntried (wtcontr_i = sum_pass W * lumi*genvol/Ntried_i), AVERAGE.sigcc with weights nevent; the deterministic scalars,
+flags, pass_cuts window and electron arm must agree and every member must have the same ngen (else exit 2). The pooled
+run-level numbers are written to `runA.summary.json` / `runB.summary.json` (`run.pool_size`, `tree.pool_files`).
 
 `--perturb VAR:SHIFT` is a test option. It adds `SHIFT`, in branch units, to `VAR` in run B.
 For example, `hsdelta:0.1` is +0.1 % in HMS delta. `--empty-tree-b` (test option) drops every entry of
