@@ -9,8 +9,9 @@ target_compile_options(test_l1_hrs PRIVATE -O2)
 add_test(NAME hrs_selftest COMMAND test_l1_hrs selftest)
 set_tests_properties(hrs_selftest PROPERTIES LABELS "l1;unit")
 foreach(_s hrsr hrsl)
-    # STYLE.RET: l1_mc_hrsr_decay, l1_mc_hrsl_decay removed (D-006: the 294f662 reference gives a K -> pi pi product of a first-half decay the mass Mk; SIMC++ follows
-    # upstream 59ccdf6 (Mpi) and no longer has a 294f662 target, STYLE.RET / D-097; no 59ccdf6 table exists yet)
+    # RET.C1: l1_mc_<s>_decay (removed by STYLE.RET) restored against <s>/mc_<s>_decay_u59 (59ccdf6)
+    add_test(NAME l1_mc_${_s}_decay COMMAND test_l1_hrs mc ${SIMC_REFERENCE_DIR}/functions/${_s}/mc_${_s}_decay_u59 0)
+    set_tests_properties(l1_mc_${_s}_decay PROPERTIES LABELS l1 SKIP_RETURN_CODE 77)
     foreach(_t "mc;mc_${_s}" "mc;mc_${_s}_smear" "transp;transp_${_s}" "chain;transp_${_s}_chain"
             "recon;recon_${_s}" "hut;hut_${_s}")
         list(GET _t 0 _mode)

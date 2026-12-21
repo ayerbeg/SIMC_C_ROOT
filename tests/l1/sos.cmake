@@ -13,8 +13,9 @@ target_compile_options(test_l1_sos PRIVATE -O2)
 set(_fns ${SIMC_REFERENCE_DIR}/functions/sos)
 add_test(NAME sos_selftest COMMAND test_l1_sos selftest)
 # P14.F1 tables, all compared BITWISE (tolerance 0): every column, stop reasons row by row, counters, RNG consumption
-# STYLE.RET: l1_mc_sos_decay removed (D-006: the 294f662 reference gives a K -> pi pi product of a first-half decay the mass Mk; SIMC++ follows
-# upstream 59ccdf6 (Mpi) and no longer has a 294f662 target, STYLE.RET / D-097; no 59ccdf6 table exists yet)
+# RET.C1: l1_mc_sos_decay (removed by STYLE.RET) restored against sos/mc_sos_decay_u59 (59ccdf6)
+add_test(NAME l1_mc_sos_decay COMMAND test_l1_sos mc ${_fns}/mc_sos_decay_u59 0)
+list(APPEND _sos_l1 l1_mc_sos_decay)
 foreach(_t "mc;mc_sos" "mc;mc_sos_smear" "transp;transp_sos" "chain;transp_sos_chain" "recon;recon_sos"
         "hut;hut_sos")
     list(GET _t 0 _mode)

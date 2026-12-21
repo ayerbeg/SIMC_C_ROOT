@@ -5,7 +5,7 @@
 // bitwise). One "process" (set-up + stages) per configuration, rows in table order, as the Fortran drivers.
 //
 //   pion_state <dir> <inp dir> <data/spectral> <data/pion> <tol>   start-up state + calculate_central per cfg 1-15,
-//                                                                  and the 8 STOP configurations (stops.txt)
+//                                                                  and the STOP configurations (stops.txt; pion: 7 in pion_state_u59)
 //   generate <dir> <inp dir> <data/spectral> <data/pion> <tol>     event.f:generate (pion branches), scripted RNG
 //   complete_ev <dir> ...                                          event.f:complete_ev (pion branches), scripted RNG
 //   complete_recon_ev <dir> ...                                    event.f:complete_recon_ev (+ ntup%mm/mmA/t)
@@ -167,6 +167,9 @@ std::string cfgInp(const std::string& inpdir, int cfg) {
                               "l1_d_k2_pi0delta3",
                               "l1_h_k2_pi0delta2",
                               "l1_h_k2_pi0n"};
+    // RET.C1: cfg 105 (H, which_pion = 3, charged pi- Delta++) STOPs in 294f662 and runs in 59ccdf6
+    // (dbase.f:832 also requires doing_pizero); it is a regular row of reference/functions/pion_state_u59
+    if (cfg == 105) return inpdir + "/l1s_h_delta3.inp";
     if (cfg < 1 || cfg > 15) throw std::runtime_error("bad cfg " + std::to_string(cfg));
     return inpdir + "/" + f[cfg] + ".inp";
 }
@@ -1154,7 +1157,7 @@ int runPionState(const std::string& dir, const std::string& inpdir, double tol) 
         if (!eq) ++badstop;
     }
     std::printf("  STOP configurations: %d, %d differ\n", nstop, badstop);
-    ok = ok && nstop == (isCalo() ? 0 : (isDelta() ? 3 : (isKaon() ? 4 : 8))) && badstop == 0;   // calo: no STOP configuration
+    ok = ok && nstop == (isCalo() ? 0 : (isDelta() ? 3 : (isKaon() ? 4 : 7))) && badstop == 0;   // pion: 7 since 59ccdf6 (cfg 105 runs)   // calo: no STOP configuration
     std::printf("pion_state: %s\n", ok ? "PASS" : "FAIL");
     return ok ? 0 : 1;
 }

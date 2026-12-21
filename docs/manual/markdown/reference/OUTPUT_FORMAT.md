@@ -150,12 +150,14 @@ Columns 1-53 are those of the pion layout (§1b), with the kaon meanings below, 
 | 45 | `sigcm` | `main.ntup.sigcm` (= sig_factorized) | model units | results_write.f:147 |
 | 46 | `Weight` | `main.weight` (× survival probability when doing_decay = 0) |  | results_write.f:148 |
 | 47 | `decdist` | `main.ntup.decdist`: the decay distance [cm] with decay ON; the **survival probability** with decay OFF (physics_kaon.f:164) | cm or 1 | results_write.f:149 |
-| 48 | `Mhadron` | `sqrt(main.ntup.Mh2_final)` (μ or π mass after a K decay; a first-half K→ππ decay in transp keeps Mk in fortran_compat, D-006) | MeV | results_write.f:150 |
+| 48 | `Mhadron` | `sqrt(main.ntup.Mh2_final)` (μ or π mass after a K decay; a first-half K→ππ decay in transp gives Mπ, as SIMC (October 2026) transp.f:158, D-006) | MeV | results_write.f:150 |
 | 54 | `saghai` | `main.ntup.sigcm1` (Saghai model; 0 for every event in fortran_compat, D-043 F1) | model units | results_write.f:164 |
 | 55 | `factor` | `main.ntup.sigcm2` (factorized model, = `sigcm`) | model units | results_write.f:165 |
 
 With `using_tgt_field` the two kaon columns move to 62/63 (§1g). The kaon captures proved the 55 columns bit for
-bit (`l1_simcrun_replay_kaon_*`, removed with the 294f662 target, D-097).
+bit (`l1_simcrun_replay_kaon_*`, removed with the 294f662 target, D-097; no 59ccdf6 reference possible: 59ccdf6 stops on
+the first kaon event with an ntuple, results_write.f:317-319, see reference/functions/event_capture_kaon_u59/README.txt).
+The kaon decay kernels are checked against the 59ccdf6 tables `decay_kaon_fixedrng_u59` and `mc_decay_kaon_fixedrng_u59` (RET.C1).
 
 ### 1d. Removed 294f662 layout: Delta layout (doing_delta; NtupleInit.f:101-158, results_write.f:131-155)
 

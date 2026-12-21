@@ -53,8 +53,11 @@ endforeach()
 set_tests_properties(${_kaon_ev} PROPERTIES SKIP_RETURN_CODE 77 LABELS l1 TIMEOUT 900)
 set_tests_properties(l1_replay_event_capture_kaon_kl_h l1_replay_event_capture_kaon_ksm_d PROPERTIES LABELS "l1;replay")
 # the kaon project/transp decay calls and mc_hms/mc_shms with kaon decay (same runner as the P9.F1 pion tables)
-# STYLE.RET: l1_decay_kaon_fixedrng and l1_mc_decay_kaon_fixedrng removed (D-006: the 294f662 reference gives a K -> pi pi product of a first-half decay the mass Mk; SIMC++ follows
-# upstream 59ccdf6 (Mpi) and no longer has a 294f662 target, STYLE.RET / D-097; no 59ccdf6 table exists yet)
+# RET.C1: restored against the 59ccdf6 tables (RET.F1). decay_kaon_fixedrng_u59 keeps 446 input rows with the 294f662-only
+# post-decay state (dflag = 1, m2 = Mk^2); they draw no random numbers and must still pass.
+add_test(NAME l1_decay_kaon_fixedrng COMMAND test_l1_coll_decay pdecay ${_kfn}/decay_kaon_fixedrng_u59)
+add_test(NAME l1_mc_decay_kaon_fixedrng COMMAND test_l1_coll_decay mcdecay ${_kfn}/mc_decay_kaon_fixedrng_u59)
+set_tests_properties(l1_decay_kaon_fixedrng l1_mc_decay_kaon_fixedrng PROPERTIES SKIP_RETURN_CODE 77 LABELS l1)
 # (kaon decay in flight against 59ccdf6: l1_simcrun_ranlux_up_upf1_kaon_h_k1_rad_dec1_nontu, .hist/.geni/.gen)
 
 # task P10.2: the full-run replay of the two P10.F1 kaon captures (K+ Lambda H and K+ Sigma- D, K1, rad, decay ON in the
@@ -63,7 +66,8 @@ set_tests_properties(l1_replay_event_capture_kaon_kl_h l1_replay_event_capture_k
 # STYLE.RET: l1_simcrun_replay_kaon_{kl_h,ksm_d} and l1_montecarlo_replay_kaon_{kl_h,ksm_d} were removed: the captures
 # were made by 294f662, whose first-half K -> pi pi product has the mass Mk (D-006); SIMC++ follows upstream 59ccdf6
 # (Mpi) and no longer has a 294f662 target (D-097), so the replayed stream diverges at the first such decay. No 59ccdf6
-# capture exists. The per-routine replays l1_replay_event_capture_kaon_* above (no spectrometer decay) are kept.
+# capture is possible: 59ccdf6 stops on the first kaon event with an ntuple (A2, results_write.f:317-319), see
+# reference/functions/event_capture_kaon_u59/README.txt (RET.C1: no 59ccdf6 reference possible). The per-routine replays l1_replay_event_capture_kaon_* above (no spectrometer decay) are kept.
 # P15.1 (D-058): the same-seed full run of kaon_h_k1_norad_dec0_A (RANLUX + --fortran-compat) is, since STYLE.RET (D-097),
 # regression_upstream_u59_kaon_h_k1_norad_dec0_A (tests/regression/CMakeLists.txt): .hist/.geni/.gen against the upstream
 # 59ccdf6 run and the tree against the archived run of the same input, in the common columns (decay off).

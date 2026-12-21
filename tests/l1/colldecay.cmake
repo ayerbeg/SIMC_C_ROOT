@@ -13,19 +13,23 @@ if(NOT DEFINED SIMC_HARNESS_DIR)
 endif()
 set(_fcd ${SIMC_REFERENCE_DIR}/functions)
 set(_cap ${SIMC_HARNESS_DIR}/spectrometers_coll_decay/work)
-# STYLE.RET: l1_mc_hms_decay, l1_mc_shms_decay, l1_transp_decay_hms and l1_transp_decay_shms were removed
-# (D-006: the 294f662 reference gives a K -> pi pi product of a first-half decay the mass Mk; SIMC++ follows
-# upstream 59ccdf6 (Mpi) and no longer has a 294f662 target, STYLE.RET / D-097; no 59ccdf6 table exists yet)
+# STYLE.RET removed l1_mc_hms_decay, l1_mc_shms_decay, l1_transp_decay_hms and l1_transp_decay_shms (294f662 tables, D-006 Mk);
+# RET.C1: restored against the SIMC (October 2026) = 59ccdf6 tables <table>_u59 (RET.F1; same runner and tolerance)
 add_test(NAME l1_mc_hms_coll COMMAND test_l1_coll_decay mc ${_fcd}/mc_hms_coll hms)
+add_test(NAME l1_mc_hms_decay COMMAND test_l1_coll_decay mc ${_fcd}/mc_hms_decay_u59 hms)
 add_test(NAME l1_mc_shms_coll COMMAND test_l1_coll_decay mc ${_fcd}/mc_shms_coll shms)
+add_test(NAME l1_mc_shms_decay COMMAND test_l1_coll_decay mc ${_fcd}/mc_shms_decay_u59 shms)
+add_test(NAME l1_transp_decay_hms COMMAND test_l1_coll_decay tp ${_fcd}/transp_decay_hms_u59)
+add_test(NAME l1_transp_decay_shms COMMAND test_l1_coll_decay tp ${_fcd}/transp_decay_shms_u59)
 add_test(NAME l1_project_decay COMMAND test_l1_coll_decay tp ${_fcd}/project_decay)
 add_test(NAME l1_pion_coll_absorb COMMAND test_l1_coll_decay pca ${_fcd}/pion_coll_absorb)
 add_test(NAME l1_replay_p6f2_pi_hms_cap COMMAND test_l1_coll_decay replay ${_cap}/p6f2_pi_hms_cap/cap_calls.txt)
 add_test(NAME l1_replay_p6f2_pi_shms_cap COMMAND test_l1_coll_decay replay ${_cap}/p6f2_pi_shms_cap/cap_calls.txt)
-set_tests_properties(l1_mc_hms_coll l1_mc_shms_coll l1_project_decay l1_pion_coll_absorb l1_replay_p6f2_pi_hms_cap l1_replay_p6f2_pi_shms_cap
+set_tests_properties(l1_mc_hms_coll l1_mc_hms_decay l1_mc_shms_coll l1_mc_shms_decay l1_transp_decay_hms
+    l1_transp_decay_shms l1_project_decay l1_pion_coll_absorb l1_replay_p6f2_pi_hms_cap l1_replay_p6f2_pi_shms_cap
     PROPERTIES SKIP_RETURN_CODE 77)
 # task P9.2: the P9.F1 decay tables (pion production path): one project/transp call, and mc_hms/mc_shms with decay
-# STYLE.RET: l1_decay_fixedrng removed (D-006: the 294f662 reference gives a K -> pi pi product of a first-half decay the mass Mk; SIMC++ follows
-# upstream 59ccdf6 (Mpi) and no longer has a 294f662 target, STYLE.RET / D-097; no 59ccdf6 table exists yet)
+# RET.C1: l1_decay_fixedrng (removed by STYLE.RET) restored against decay_fixedrng_u59
+add_test(NAME l1_decay_fixedrng COMMAND test_l1_coll_decay pdecay ${_fcd}/decay_fixedrng_u59)
 add_test(NAME l1_mc_decay_fixedrng COMMAND test_l1_coll_decay mcdecay ${_fcd}/mc_decay_fixedrng)
-set_tests_properties(l1_mc_decay_fixedrng PROPERTIES SKIP_RETURN_CODE 77)
+set_tests_properties(l1_decay_fixedrng l1_mc_decay_fixedrng PROPERTIES SKIP_RETURN_CODE 77)
