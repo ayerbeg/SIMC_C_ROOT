@@ -19,7 +19,7 @@ it.
 | 4df7351, 60c2047 | A(e,e')A nuclear elastic (`doing_nuc_elast`, nuclear_elastic.f); new `.hist` line `doing_nuc_elast= F` | `.hist` line only | ported as at 20d46fc (U.1; findings U-A1, U-B2, U-DEV1) |
 | 7f252d6, 4fa5ae1, ddbbb3e, e3f70c5 | CTP portability, .gitignore | none | nothing to port |
 | 20d46fc | the STOP for H which_pion = 3 also tests `doing_pizero` (dbase.f:832) | H(e,e'π−)Δ++ runs | already corrected (D-038 F1); compat follows it (U.R) |
-| e4dd175, d693325 | one ntuple layout for exclusive, SIDIS and rho; vertex z/pt² always computed; pfermi guard | layout of every tree | upstream layout = default, `--tree-layout legacy` (U.2); z/pt², pfermi (U.1) |
+| e4dd175, d693325 | one ntuple layout for exclusive, SIDIS and rho; vertex z/pt² always computed; pfermi guard | layout of every tree | upstream layout = default, `--tree-layout legacy` (U.2; the only layout since D-097); z/pt², pfermi (U.1) |
 | 4446170, 3df944d | STOP if `worksim/` is missing | none (SIMC++ creates the output directory) | nothing to port |
 | a85dc6b, 40e2867, e189bda | Benhar spectral function for Cu-64 (`benharsf_64.dat`) | A = 64 runs that use the SF table | ported (U.1) |
 | 39d7de0, 73f5134 | which_pion 2/3: Z/N factors; `tgtweight` only for which_pion 0/10 and 1/11 | A ≥ 3 which_pion 2/3: weight × 1/Z | not followed (U-A3, issue #75) |
@@ -36,22 +36,31 @@ it.
   `"run": {"compat_target": "294f662"}`) keeps the old behaviour of the two findings that upstream fixed, so the
   references of the frozen tree can still be reproduced bit for bit. The test harnesses choose the target from the
   reference: a `.hist` with the line `doing_nuc_elast=` is a 59ccdf6 reference, otherwise 294f662
-  (`tests/l1/ranlux_fullrun.sh`, `validation/scripts/p15_shipped_regression.sh`); the compat regression baselines are
-  in the 294f662 behaviour (`tests/regression/output_identity.sh` adds `--compat-target 294f662`).
+  (`tests/l1/ranlux_fullrun.sh`, `validation/scripts/p15_shipped_regression.sh`); the compat regression baselines were
+  in the 294f662 behaviour (`tests/regression/output_identity.sh` added `--compat-target 294f662`).
 * **U.3**: the whole 294f662 reference set re-run with 59ccdf6 (`reference/runs/u59_*`) is reproduced by
   `--fortran-compat` (`validation/scripts/u3_upstream_identity.sh`, CTest label `regression_upstream`); the exceptions are
   the U-A2 kaon STOP (SIMC++ runs, compared with the `Nntu = 0` copies) and the U-A4/A5 π0 + field run (compared with the
   `.bin`, columns 1-80). Corrected-mode L2 against the same set: `validation/scripts/u3_l2_corrected.sh`.
+* **Retirement of 294f662 (D-097)**: SIMC++ keeps one compat target, 59ccdf6, and one tree layout, the upstream one.
+  `--compat-target` (any value), `--tree-layout legacy` and their JSON keys were removed and are refused (exit 2, the
+  message names the releases v2.0-fortran59ccdf6 and v2.1-fortran59ccdf6 that still have them). The code paths that
+  existed only for 294f662 (the kaon decay mass `Mk` of D-006, the Δ++ STOP of D-038 F1) or only for its layout
+  (the legacy fillers, D-067 T14) were deleted. The tests against 294f662 full runs were pointed at the `u59_*`
+  equivalent of the same input (`regression_upstream`, `l1_simcrun_ranlux_u59_*`), or removed where none exists; the
+  regression baselines were regenerated in the 59ccdf6 behaviour (the outputs of the default mode and of
+  `--fortran-compat` without `--compat-target` did not change). `ranlux_fullrun.sh` refuses a 294f662 reference. The
+  routine-level tables of `reference/functions` stay in use: they test routines that are identical in 59ccdf6.
 
 ### Findings fixed upstream
 
 Three findings of the translation were fixed by upstream itself (D-081). The catalogue marks them "fixed upstream in
 &lt;commit&gt;" (chapter 6, §6.5).
 
-| finding | 294f662 | fixed in | SIMC++ default | `--fortran-compat` (59ccdf6) | `--compat-target 294f662` |
+| finding | 294f662 | fixed in | SIMC++ default | `--fortran-compat` (59ccdf6) | `--compat-target 294f662` (retired, D-097) |
 |---|---|---|---|---|---|
-| D-006 kaon decay mass | transp.f:158 `m_final = Mk` | 1fae2d7 | Mpi | Mpi | Mk |
-| D-038 F1 Δ++ STOP | dbase.f:823-826 STOP without `doing_pizero` | 20d46fc | runs | runs | STOP |
+| D-006 kaon decay mass | transp.f:158 `m_final = Mk` | 1fae2d7 | Mpi | Mpi | Mk (releases v2.0/v2.1 only) |
+| D-038 F1 Δ++ STOP | dbase.f:823-826 STOP without `doing_pizero` | 20d46fc | runs | runs | STOP (releases v2.0/v2.1 only) |
 | D-051 F3 SIDIS pfermi NaN | results_write.f:208-209 0/0 | e4dd175 | 0 | 0 | 0 (since U.1) |
 
 ### New findings in the upstream code
@@ -84,8 +93,8 @@ decision (U-A3) waits for the answer there; the user decides when it comes.
 RANLUX + `--fortran-compat` full runs against the 59ccdf6 runs (`l1_simcrun_ranlux_up_*`, label `upstream_layout`):
 `.hist` (except the time lines), `.geni`, `.gen` text-identical and the whole tree bitwise identical. U.R added
 `up_upf1_pion_h_wp3_A` (H(e,e'π−)Δ++, which 294f662 STOPs) and `up_upf1_kaon_h_k1_rad_dec1_nontu` (kaon decay in
-flight, Nntu = 0 because of U-A2: `.hist`/`.geni`/`.gen` only). The 294f662 references keep passing with
-`--compat-target 294f662`.
+flight, Nntu = 0 because of U-A2: `.hist`/`.geni`/`.gen` only). Until D-097 the 294f662 references kept passing with
+`--compat-target 294f662`; that target is retired, and the tests of those references were pointed at the `u59_*` runs.
 
 ## 7.2 How to follow the next upstream changes
 
@@ -97,7 +106,8 @@ flight, Nntu = 0 because of U-A2: `.hist`/`.geni`/`.gen` only). The 294f662 refe
    `reference/U.F1_report.md`.
 3. **Port** (one coherent group per task): follow the new Fortran; keep the corrections of the catalogue. Upstream fixes
    of known findings: mark the finding "fixed upstream in &lt;commit&gt;" (D-081) and make `--fortran-compat` follow the fix,
-   keeping the old behaviour behind `--compat-target` when old references need it. New upstream bugs: new findings in
+   without keeping the old behaviour behind a switch (one compat target, D-097: the old behaviour stays in the release
+   of the older commit; point the old-reference tests at the new references). New upstream bugs: new findings in
    FORTRAN_DIFFERENCES.md (`U-*`), reported upstream.
 4. **Validate**: RANLUX full-run identity against the new references, L1 tables, the regression baselines (regenerate
    them only when the change is proved), `ctest -L docs`, `tools/check_all.sh`.

@@ -6,9 +6,9 @@
 #      the 46 ignored names and points to convert_inputfile.sh.
 #   2. test_eep_fe, test_eep_fe_bh, test_hms_shms_validation (legacy names only in the extra file): the Fortran runs with
 #      20 ignored names; simc++ runs too (exit 0) and warns loudly with the 20 names (short runs here; the full-run
-#      identity is in the regression_shipped tests).
-#   3. fpi12_deltapp (H(e,e'pi-)Delta++): --fortran-compat STOPs as the Fortran (dbase.f:823-826, `Can't do Delta+
-#      production from neutron for pi0`); the corrected mode runs it (D-038 F1, Category A).
+#      identity is in the regression_upstream tests).
+#   3. fpi12_deltapp (H(e,e'pi-)Delta++): runs in both modes (D-038 F1; fixed upstream in 20d46fc, dbase.f:832, which
+#      --fortran-compat reproduces since the compat target 294f662 was retired in STYLE.RET, D-097).
 #   4. spect_mode = 2 (not 0/1/-1/-2): the Fortran runs with both arms on, no message (dbase.f:531-532). simc++ runs
 #      (exit 0); the corrected mode prints a warning, --fortran-compat does not; and the outputs equal those of
 #      spect_mode = 0 (same seed).
@@ -54,11 +54,7 @@ for f in test_eep_fe test_eep_fe_bh test_hms_shms_validation; do
         "convert_inputfile.sh" && echo "ok   $f: runs, 20 ignored names listed"
 done
 # 3. fpi12_deltapp
-# U.R: D-038 F1 fixed upstream in 20d46fc: --fortran-compat (target 59ccdf6) runs; target 294f662 keeps the STOP
-log=$WORK/deltapp_compat294.log
-"$SIMCPP" "$INF/fpi12_deltapp.inp" -o "$WORK/deltapp_compat294" --quiet --fortran-compat --compat-target 294f662 > "$log" 2>&1; rc=$?
-check "fpi12_deltapp (compat 294f662)" 3 $rc "$log" "STOP Can't do Delta+ production from neutron for pi0" \
-    && echo "ok   fpi12_deltapp --fortran-compat --compat-target 294f662: Fortran STOP (294f662 dbase.f:823-826)"
+# D-038 F1 fixed upstream in 20d46fc: --fortran-compat (59ccdf6) runs
 log=$WORK/deltapp_compat.log
 "$SIMCPP" "$INF/fpi12_deltapp.inp" -o "$WORK/deltapp_compat" --quiet --ngen 20 --seed 4242 --fortran-compat > "$log" 2>&1; rc=$?
 check "fpi12_deltapp (compat 59ccdf6)" 0 $rc "$log" \

@@ -1,6 +1,6 @@
 // tests/unit/test_output_sinks.cpp
 //   test_output_sinks <reference h10 .root> <docs/manual/markdown/reference/summary.schema.json>
-// 1. The h10 branch list/order/types equal the Fortran make_root_tree tree.
+// 1. The h10 branch list/order/types equal the Fortran make_root_tree tree (upstream SIMC 59ccdf6, (e,e'p): 53).
 // 2. Synthetic events through RootTreeSink / RunSummarySink / GenHistSink (created by name
 //    from the Registry): column mapping (both arm sides), Float_t storage, summary JSON valid
 //    against the schema, Fortran inc() binning.
@@ -75,19 +75,18 @@ int main(int argc, char** argv) {
             }
         }
     }
-    const auto& cols = EepNtupleColumns();
-    check(ref_names.size() == cols.size() && cols.size() == 46, "46 columns in reference and layout");
-    for (size_t i = 0; i < std::min(ref_names.size(), cols.size()); ++i)
-        check(ref_names[i] == cols[i].name, "column " + std::to_string(i + 1) + ": layout " + cols[i].name + " vs Fortran " + ref_names[i]);
-
-    // ---- 2. synthetic run
-    std::system("mkdir -p output_sinks_tmp");
     SimcParameters par;
     par.electron_arm = 5; par.hadron_arm = 1; par.targ.A = 1; par.targ.Z = 1;
     par.Ebeam = 10600; par.spec.e.theta = 12.5; par.spec.p.theta = 36.0;
     par.SPedge.e.delta = {-10, 22}; par.SPedge.p.delta = {-10, 10};
     RunSetup setup = RunSetup::FromParameters(par, "synthetic");
-    setup.tree_layout = TreeLayout::Legacy;   // U.2: this test checks the 46-column 294f662 layout of the reference
+    const auto& cols = NtupleColumnsFor(setup);
+    check(ref_names.size() == cols.size() && cols.size() == 53, "53 columns in reference and layout");
+    for (size_t i = 0; i < std::min(ref_names.size(), cols.size()); ++i)
+        check(ref_names[i] == cols[i].name, "column " + std::to_string(i + 1) + ": layout " + cols[i].name + " vs Fortran " + ref_names[i]);
+
+    // ---- 2. synthetic run
+    std::system("mkdir -p output_sinks_tmp");
     setup.output_dir = "output_sinks_tmp";
     setup.hist.e.delta = {-10, 0.5}; setup.hist.e.yptar = {-0.05, 0.002}; setup.hist.e.xptar = {-0.05, 0.002};
     setup.hist.p.delta = {-10, 0.5}; setup.hist.p.yptar = {-0.05, 0.002}; setup.hist.p.xptar = {-0.05, 0.002};
@@ -150,7 +149,7 @@ int main(int argc, char** argv) {
                       std::string("written ") + b->GetName() + " is Float_t");
                 ++k;
             }
-            float val[46];
+            float val[53];
             for (size_t c = 0; c < cols.size(); ++c) t->SetBranchAddress(cols[c].name, &val[c]);
             t->GetEntry(1);   // second success = synthetic(2)
             synthetic(2, m, v, o, r);
@@ -165,14 +164,14 @@ int main(int argc, char** argv) {
             check(near(val[24], r.q / 1000.), "q in GeV");
             check(near(val[26], r.Q2 / 1e6), "Q2 in GeV^2");
             const double poft = 938.27231 * 10600. / (2 * 10600. * (std::sin(r.e.theta / 2) * std::sin(r.e.theta / 2)) + 938.27231);
-            check(near(val[33], (r.e.P - poft) / 1000., 1e-5), "corrsing");
-            check(near(val[34], -r.Pmx / 1000.), "Pmx = -recon.Pmx");
-            check(near(val[35], (r.Pmz * r.uq.y - r.Pmy * r.uq.z) / 1.0 / 1000.), "Pmy (Heep)");
-            check(near(val[36], -(r.Pmy * r.uq.y + r.Pmz * r.uq.z) / 1.0 / 1000.), "Pmz (Heep)");
-            check(near(val[40], -m.target.rastery), "fry = -rastery");
-            check(near(val[41], m.ntup.radphot / 1000.), "radphot GeV");
-            check(near(val[43], m.weight), "Weight");
-            check(near(val[44], r.e.theta) && near(val[45], r.p.theta), "theta_e, theta_p");
+            check(near(val[40], (r.e.P - poft) / 1000., 1e-5), "corrsing");
+            check(near(val[41], -r.Pmx / 1000.), "Pmx = -recon.Pmx");
+            check(near(val[42], (r.Pmz * r.uq.y - r.Pmy * r.uq.z) / 1.0 / 1000.), "Pmy (Heep)");
+            check(near(val[43], -(r.Pmy * r.uq.y + r.Pmz * r.uq.z) / 1.0 / 1000.), "Pmz (Heep)");
+            check(near(val[47], -m.target.rastery), "fry = -rastery");
+            check(near(val[48], m.ntup.radphot / 1000.), "radphot GeV");
+            check(near(val[50], m.weight), "Weight");
+            check(near(val[51], r.e.theta) && near(val[52], r.p.theta), "theta_e, theta_p");
         }
     }
     // Opposite arm assignment (electron_arm = 1: electron on the right)
@@ -181,15 +180,15 @@ int main(int argc, char** argv) {
         s2.params.electron_arm = 1;
         s2.params.hadron_arm = 5;   // a real pair (one arm on each side; MSC.1c (i): the same-side HMS/HMS pair takes
                                     // the arm's own sign in the default mode, fortran_diff_D092_ytar_truth_sign)
-        std::array<double, kEepNtupleSize> ntu{};
+        std::vector<double> ntu(NtupleColumnsFor(s2).size(), 0.0);
         synthetic(3, m, v, o, r);
-        FillEepNtuple(s2, m, v, o, r, ntu);
+        FillNtuple(s2, m, v, o, r, ntu);
         check(near(ntu[0], r.e.delta) && near(ntu[12], r.p.delta), "electron_arm=1: hs* = electron, ss* = hadron");
         check(near(ntu[11], m.target.z * s2.e_sin_th) && near(ntu[23], -m.target.z * s2.p_sin_th), "ytari signs, electron right");
         s2.params.electron_arm = 9;   // unknown: columns 1-24 keep previous content (static array)
-        std::array<double, kEepNtupleSize> keep = ntu;
+        const std::vector<double> keep = ntu;
         synthetic(4, m, v, o, r);
-        check(!FillEepNtuple(s2, m, v, o, r, ntu), "unknown electron_arm reported");
+        check(!FillNtuple(s2, m, v, o, r, ntu), "unknown electron_arm reported");
         check(ntu[0] == keep[0] && ntu[23] == keep[23], "unknown arm leaves columns 1-24 untouched");
     }
 

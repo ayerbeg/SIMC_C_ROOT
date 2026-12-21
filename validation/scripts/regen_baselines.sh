@@ -6,8 +6,10 @@
 #   --tag TAG      toolchain tag in the folder names; default glibc<major><minor> of this machine (e.g. glibc243)
 #   --jobs N       simc++ runs in parallel (default 4)
 #   --only SUBSTR  only the baselines whose folder suffix contains SUBSTR
+#   --task ID      task named in README.txt (default P10.4); --why TEXT  the reason written to README.txt
 # Writes NEW folders $SIMC_BASELINES (default <project>/baselines)/<rev>_<tag>_<suffix>/ (refuses to overwrite an existing one) with the
-# U.2 (D-082): every baseline is written with --tree-layout legacy (the 294f662 layout; output_identity.sh adds the same).
+# STYLE.RET (D-097): the baselines are written in the one tree layout (upstream SIMC 59ccdf6) and, with --fortran-compat,
+# the one compat target (59ccdf6); the earlier --tree-layout legacy / --compat-target 294f662 folders are kept on disk.
 # outputs of exactly the command the regression test runs (tests/regression/CMakeLists.txt, output_identity.sh), plus
 # README.txt (commit, command, toolchain line read by tests/toolchain_guard.sh) and MD5SUMS. Old folders are untouched.
 set -uo pipefail
@@ -20,14 +22,17 @@ REF=$SIMC_REFERENCE
 FORTRAN=$SIMC_FORTRAN
 ROOT_DIR="$ROOTSYS"
 FP="$SRC_DIR/tools/toolchain_fingerprint.sh"
-REV=HEAD; TAG=""; JOBS=4; ONLY=""
+REV=HEAD; TAG=""; JOBS=4; ONLY=""; TASK=P10.4
+WHY="Regenerated because the bitwise C++ baselines are tied to the toolchain (D-044, glibc 2.43 / gcc 16.2.1)."
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --commit) REV="$2"; shift ;;
     --tag) TAG="$2"; shift ;;
     --jobs) JOBS="$2"; shift ;;
     --only) ONLY="$2"; shift ;;
-    -h|--help) sed -n '2,12p' "$0"; exit 0 ;;
+    --task) TASK="$2"; shift ;;
+    --why) WHY="$2"; shift ;;
+    -h|--help) sed -n '2,14p' "$0"; exit 0 ;;
   esac; shift
 done
 [[ -n "$TAG" ]] || TAG="glibc$("$FP" --field glibc | tr -d .)"
@@ -96,7 +101,6 @@ echo "toolchain: $TOOLCHAIN"
 run_one() {
   local suffix input extra run note out
   IFS='|' read -r suffix input extra run note <<<"$1"
-  extra="${extra:+$extra }--tree-layout legacy --compat-target 294f662"   # U.2/U.R: the baselines keep the 294f662 layout and compat behaviour
   out="$BASEDIR/${SHORT}_${TAG}_${suffix}"
   if [[ -e "$out" ]]; then echo "exists, not touched: $out"; return 1; fi
   mkdir -p "$out"
@@ -108,10 +112,10 @@ run_one() {
   local shown=${input/#$FORTRAN/\$SIMC_FORTRAN}; shown=${shown/#$REF/\$SIMC_REFERENCE}   # no machine path in README.txt
   local cmd="simc++ $shown --seed 4242 --run-name $run -o <dir> --quiet${extra:+ $extra}"
   {
-    echo "simc++ (commit $SHORT, task P10.4, Release build of the committed tree in a clean worktree by cpp-translator,"
+    echo "simc++ (commit $SHORT, task $TASK, Release build of the committed tree in a clean worktree by cpp-translator,"
     echo "validation/scripts/regen_baselines.sh) on: $cmd"
     echo "Produced $(date -Iseconds) for the output-identity test $note."
-    echo "Regenerated because the bitwise C++ baselines are tied to the toolchain (D-044, glibc 2.43 / gcc 16.2.1)."
+    echo "$WHY"
     echo "toolchain: $TOOLCHAIN"
   } > "$out/README.txt"
   (cd "$out" && md5sum $(ls | grep -v -E '^(README\.txt|MD5SUMS)$') > MD5SUMS)
@@ -124,23 +128,23 @@ run_k2k4() {
   if [[ -e "$out" ]]; then echo "exists, not touched: $out"; return 1; fi
   mkdir -p "$out"
   for t in acc_phsp_K2_A eep_h_K4_norad_A eep_h_K2_norad_A eep_h_K3_norad_A eep_h_K2_rad_A eep_h_K4_rad_A eep_h_K3_rad_A; do
-    if ! "$SIMCPP" "$REF/runs/$t/$t.inp" --seed 4242 --run-name "cpp_$t" -o "$out" --fortran-compat --compat-target 294f662 --tree-layout legacy > "$out/cpp_$t.log" 2>&1; then
+    if ! "$SIMCPP" "$REF/runs/$t/$t.inp" --seed 4242 --run-name "cpp_$t" -o "$out" --fortran-compat > "$out/cpp_$t.log" 2>&1; then
       echo "FAILED: K2K4 $t"; return 1
     fi
   done
   {
-    echo "simc++ (commit $SHORT, task P10.4, Release build of the committed tree in a clean worktree by cpp-translator,"
+    echo "simc++ (commit $SHORT, task $TASK, Release build of the committed tree in a clean worktree by cpp-translator,"
     echo "validation/scripts/regen_baselines.sh) on: simc++ reference/runs/<tag>/<tag>.inp --seed 4242 --run-name cpp_<tag> -o <dir>"
     echo "--fortran-compat > cpp_<tag>.log, for <tag> = acc_phsp_K2_A eep_h_K{2,3,4}_{norad,rad}_A."
     echo "Produced $(date -Iseconds); replaces f9cea51_K2K4_s4242 (P7.3 L2 runs) for the validation test compare_both_trees_empty."
-    echo "Regenerated because the C++ baselines are tied to the toolchain (D-044, glibc 2.43 / gcc 16.2.1)."
+    echo "$WHY"
     echo "toolchain: $TOOLCHAIN"
   } > "$out/README.txt"
   (cd "$out" && md5sum $(ls | grep -v -E '^(README\.txt|MD5SUMS)$') > MD5SUMS)
   echo "done: $out"
 }
 export -f run_one run_k2k4
-export SIMCPP SHORT TAG BASEDIR TOOLCHAIN REF
+export SIMCPP SHORT TAG BASEDIR TOOLCHAIN REF FORTRAN TASK WHY
 status=0
 k2pid=""
 if [[ -z "$ONLY" || "K2K4_s4242" == *"$ONLY"* ]]; then run_k2k4 & k2pid=$!; fi

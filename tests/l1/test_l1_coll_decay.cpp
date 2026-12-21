@@ -73,7 +73,6 @@ public:
             h_ = std::make_unique<hms::McHms>();
             h_->setEngine(eng);
             h_->setFortranCompat(compat);
-            h_->setCompat294f662(compat);   // U.R: 294f662 tables (D-006 Mk)
             h_->setLog(&log_);
             h_->setTransportTrace(&tt_);
             h_->setCollTrace(&ct_);
@@ -81,7 +80,6 @@ public:
             s_ = std::make_unique<shms::McShms>();
             s_->setEngine(eng);
             s_->setFortranCompat(compat);
-            s_->setCompat294f662(compat);   // U.R: 294f662 tables (D-006 Mk)
             s_->setLog(&log_);
             s_->setTransportTrace(&tt_);
             s_->setCollTrace(&ct_);
@@ -545,7 +543,6 @@ int runTp(const std::string& dir) {
     std::ostringstream log;
     eng->setLog(&log);
     eng->setFortranCompat(true);
-    eng->setCompat294f662(true);   // U.R: 294f662 reference (D-006 kaon decay mass Mk)
     const std::string mdir = hms::McHms::defaultMatrixDir();
     eng->initForward(1, mdir);
     eng->initForward(5, mdir);
@@ -626,7 +623,6 @@ int runPionDecayStep(const std::string& dir) {
     std::ostringstream log;
     eng->setLog(&log);
     eng->setFortranCompat(true);
-    eng->setCompat294f662(true);   // U.R: 294f662 reference (D-006 kaon decay mass Mk)
     const std::string mdir = hms::McHms::defaultMatrixDir();
     eng->initForward(1, mdir);
     eng->initForward(5, mdir);

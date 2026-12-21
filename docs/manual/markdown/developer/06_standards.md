@@ -105,12 +105,14 @@ report, chapter 7.
    run old and new on the same inputs, classify each commit, produce `reference/runs/up_*` and L1 tables.
 3. Port one coherent group per task on a branch (not `main`). Keep the code markers: an upstream fix of a catalogue
    finding becomes "fixed upstream in &lt;commit&gt;" in FORTRAN_DIFFERENCES.md (D-081), and `--fortran-compat` follows
-   it; if older references need the old behaviour, gate it on `RunSetup::compat294f662()` (or a new `CompatTarget`
-   value, `--compat-target`). New upstream bugs become `U-*` findings.
-4. Tests: add the new references to the RANLUX full-run list (`tests/l1/eep.cmake`, `ranlux_fullrun.sh` chooses the
-   tree layout and the compat target from the reference `.hist`); keep the old references passing; regenerate the
-   regression baselines only with a proof that they differ just by the ported change
-   (`validation/scripts/compare_baseline_sets.sh`).
+   it. SIMC++ keeps one compat target (the followed upstream commit) and one tree layout: the old behaviour is not kept
+   behind a switch; it stays reproducible with the release that followed the older commit (the `--compat-target` switch
+   of the 294f662 → 59ccdf6 update was removed for this reason, D-097). Mark the retired findings "retired" in
+   FORTRAN_DIFFERENCES.md, do not delete them. New upstream bugs become `U-*` findings.
+4. Tests: add the new references to the RANLUX full-run list (`tests/l1/eep.cmake`, `ranlux_fullrun.sh`, which refuses
+   a reference `.hist` of an older Fortran); point the tests of the old references at the new ones, or remove them when
+   no equivalent exists; regenerate the regression baselines only with a proof that they differ just by the ported
+   change (`validation/scripts/compare_baseline_sets.sh`).
 5. Update `UPSTREAM_SIMC` (full sha, date, exceptions) so that the check script reports 0 newer commits, then the
    documentation in both editions (`tools/md2latex.py --write-sources --chapter ...`, catalogue generator) and the
    PDFs.

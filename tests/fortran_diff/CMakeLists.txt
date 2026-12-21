@@ -47,7 +47,6 @@ set(SIMC_FORTRAN_DIFF_ITEMS
     D062_G3_pi0_path_length
     D067_T1_field_opposite_side
     D067_T2_field_parm_sign
-    D067_T14_field_ntuple_columns
     U_DEV1_nuc_elast_combination
     U_A2_A4_upstream_layout_kaon_pi0_field
 )

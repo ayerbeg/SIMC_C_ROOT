@@ -9,11 +9,11 @@ the polarized-target field of the Fortran are ported. Clear Fortran bugs are cor
 restores the exact Fortran behaviour, and with the RANLUX generator SIMC++ then reproduces Fortran runs file for file.
 
 **Which Fortran SIMC.** SIMC++ reproduces the official Fortran SIMC ([JeffersonLab/simc_gfortran](https://github.com/JeffersonLab/simc_gfortran))
-at master commit **59ccdf6** (2026-10-01), as recorded in [UPSTREAM_SIMC](UPSTREAM_SIMC). The default column layout of the
-`h10` tree follows 59ccdf6; `--tree-layout legacy` writes the layout of the older version 294f662, and
-`--fortran-compat --compat-target 294f662` reproduces the behaviour of 294f662. The release that reproduced 294f662 is
-the git tag `v1.0-fortran294f662` (`git checkout v1.0-fortran294f662`); the release that reproduces 59ccdf6 is the tag
-`v2.0-fortran59ccdf6`.
+at master commit **59ccdf6** (2026-10-01), as recorded in [UPSTREAM_SIMC](UPSTREAM_SIMC). The `h10` tree has the
+column layout of 59ccdf6, and `--fortran-compat` reproduces 59ccdf6. The older version 294f662 (2026-01-16) is no longer
+reproduced by the current code: the options `--compat-target 294f662` and `--tree-layout legacy` were removed and are
+refused (exit 2). They are still in the releases `v2.0-fortran59ccdf6` and `v2.1-fortran59ccdf6`
+(`git checkout v2.1-fortran59ccdf6`); the release that reproduced only 294f662 is the tag `v1.0-fortran294f662`.
 
 ## Features
 

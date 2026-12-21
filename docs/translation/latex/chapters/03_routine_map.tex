@@ -30,7 +30,7 @@ historical record and is superseded by the generated table.
 The main entry points (file → C++ function or class). Line numbers are those of the \code{/\allowbreak{}/\ Fortran:} comment at the
 C++ definition.
 
-\begin{simctable}{small}{2}{>{\raggedright\arraybackslash}p{\dimexpr 0.368\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.586\linewidth-2\tabcolsep\relax}}
+\begin{simctable}{small}{2}{>{\raggedright\arraybackslash}p{\dimexpr 0.369\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.585\linewidth-2\tabcolsep\relax}}
 \caption{Curated map by subsystem}\\%
 \toprule\rowcolor{simchead}\simcth{Fortran} & \simcth{C++} \\\midrule\endfirsthead
 \multicolumn{2}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{Fortran} & \simcth{C++} \\\midrule\endhead
@@ -79,7 +79,7 @@ calo/\allowbreak{}mc\_\allowbreak{}calo.\allowbreak{}f,\allowbreak{} mc\_\allowb
 trg\_\allowbreak{}track.\allowbreak{}f & \code{optics::\allowbreak{}Target\allowbreak{}Field}\simcidx{Classes and interfaces!TargetField@\code{TargetField}} (\code{init}, \code{field}, \code{deriv}, \code{rk4}, \code{trackToPlane}, \code{trackFromTgt}, \code{trackToTgt}) \\
 call\_\allowbreak{}ranlux.\allowbreak{}f,\allowbreak{} cern/\allowbreak{}ranlux.\allowbreak{}f & \code{RanluxRandom}\simcidx{Classes and interfaces!RanluxRandom@\code{RanluxRandom}} (\code{seed} = RLUXGO, \code{uniform} = grnd with the skip of every 1000th number) \\
 gauss1.f & \code{gauss1Polar} / \code{Gauss1} (core/\allowbreak{}random/\allowbreak{}Gauss1.h) \\
-results\_\allowbreak{}write.\allowbreak{}f,\allowbreak{} NtupleInit.\allowbreak{}f,\allowbreak{} util/\allowbreak{}root\_\allowbreak{}tree & \code{NtupleLayout} (\code{FillNtuple}, \code{FillEepNtuple}, \code{FillPionNtuple}, \code{FillSemiNtuple}, \code{FillRhoNtuple}), \code{RootTreeSink}\simcidx{Classes and interfaces!RootTreeSink@\code{RootTreeSink}} \\
+results\_\allowbreak{}write.\allowbreak{}f,\allowbreak{} NtupleInit.\allowbreak{}f,\allowbreak{} util/\allowbreak{}root\_\allowbreak{}tree & \code{NtupleLayout} (\code{NtupleColumnsFor}, \code{FillNtuple}, \code{Fill\allowbreak{}Upstream\allowbreak{}Ntuple}), \code{RootTreeSink}\simcidx{Classes and interfaces!RootTreeSink@\code{RootTreeSink}} \\
 histograms.\allowbreak{}inc + simc.\allowbreak{}f:\allowbreak{}250-287 & \code{FortranHistSink}\simcidx{Classes and interfaces!FortranHistSink@\code{FortranHistSink}} (text \code{.\allowbreak{}gen}), \code{GenHistSink}\simcidx{Classes and interfaces!GenHistSink@\code{GenHistSink}} (\code{.\allowbreak{}gen.\allowbreak{}root}) \\
 \end{simctable}
 \section{\texorpdfstring{COMMON blocks and SAVEd locals}{COMMON blocks and SAVEd locals}}\label{translation_report-03u5froutineu5fmap:33-common-blocks-and-saved-locals}

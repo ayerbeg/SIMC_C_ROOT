@@ -16,6 +16,11 @@
 # flag doing_nuc_elast, rho zi/pt2i now computed, pfermi 0 instead of NaN in compat); compare_baseline_sets.sh with
 # u1_baseline_map.txt (ALLOWED_KEYS='fortran_compat|rng|doing_nuc_elast' ALLOWED_LEAVES='pfermi|zi|pt2i') proves that the 27
 # folders 1aad1f0_glibc243_* differ from 55cf7a0_glibc243_* only there (rho: zi, pt2i, compat pfermi; compat SIDIS: pfermi).
+# STYLE.RET (D-097): every family (both modes, and K2K4) regenerated ONCE by commit 5f6bb73, the last commit with the
+# options --tree-layout legacy / --compat-target 294f662, run WITHOUT them (validation/scripts/regen_baselines.sh
+# --commit 5f6bb73): the one tree layout (upstream 59ccdf6) and, in compat mode, the one compat target (59ccdf6). The code
+# of STYLE.RET reproduces these folders bitwise, which proves that removing the retired options changed no output of the
+# default and compat modes. The 1aad1f0 / 1afa38c folders (legacy layout, compat target 294f662) are kept on disk.
 # On a failure, output_identity.sh prints the baseline toolchain (README.txt "toolchain:") next to this machine's.
 # P10.5: the baselines were made with ROOT 6.30.06; under ROOT 6.40.04 (C++20) every regression test passes unchanged
 # (contents identical; only ROOT metadata in the .root bytes differ, which simc_root_identity ignores), so they stay.
@@ -29,7 +34,7 @@ simc_strict_require_dirs(SIMC_BASELINE_DIR)   # STYLE.R0: tools/check_all.sh: mi
 if(NOT SIMC_BASELINE_DIR)   # empty: a non-existent placeholder, the identity tests skip (77)
     set(SIMC_BASELINE_DIR "${CMAKE_BINARY_DIR}/not_configured_SIMC_BASELINE_DIR")
 endif()
-set(SIMC_BASELINE_COMMIT "1aad1f0_glibc243" CACHE STRING "Commit whose outputs are the identity baseline")
+set(SIMC_BASELINE_COMMIT "5f6bb73_glibc243" CACHE STRING "Commit whose outputs are the identity baseline")
 
 foreach(_p "rad;eep_h_elastic_rad_A" "norad;eep_h_elastic_norad_A" "phsp;acc_phsp_hms_shms_A")
     list(GET _p 0 _tag)
@@ -50,7 +55,7 @@ endforeach()
 # Proof that they differ from 1aad1f0_glibc243_corrected_* only by that correction: the 13 regression_corrected_*
 # commands with --settings {"corrections": {"hms_cherenkov_gas": false}} reproduce the 1aad1f0 folders bitwise
 # (simc_runs/20261201_040225_MSC.1c_baseline_proof). The compat (identity) baselines are unchanged.
-set(SIMC_CORRECTED_BASELINE_COMMIT "1afa38c_glibc243" CACHE STRING "Commit whose corrected-mode outputs are the identity baseline")
+set(SIMC_CORRECTED_BASELINE_COMMIT "5f6bb73_glibc243" CACHE STRING "Commit whose corrected-mode outputs are the identity baseline")
 foreach(_p "rad;eep_h_elastic_rad_A" "norad;eep_h_elastic_norad_A" "phsp;acc_phsp_hms_shms_A")
     list(GET _p 0 _tag)
     list(GET _p 1 _inp)
@@ -65,7 +70,7 @@ endforeach()
 
 # P8.2: D(e,e'p) and Fe-56(e,e'p) (rad, seed 4242, 20000 events) against the baselines of commit 508633a, in both modes
 # (SIMC_BASELINE_DIR/508633a_[corrected_]eep_<tag>_n20k_s4242/). Inputs: the P8.F1 L2 inputs in reference/runs.
-set(SIMC_EEP_BASELINE_COMMIT "1aad1f0_glibc243" CACHE STRING "Commit whose D/A(e,e'p) outputs are the identity baseline")
+set(SIMC_EEP_BASELINE_COMMIT "5f6bb73_glibc243" CACHE STRING "Commit whose D/A(e,e'p) outputs are the identity baseline")
 foreach(_tag d_rad fe56_rad)
     set(_inp ${SIMC_REFERENCE_DIR}/runs/eep_${_tag}_A/eep_${_tag}_A.inp)
     add_test(NAME regression_identity_eep_${_tag}
@@ -85,7 +90,7 @@ endforeach()
 # P9.2: exclusive pion production (pi+ H with decay in flight, pi- D; K1, rad, seed 4242, 20000 events) against the
 # baselines of commit 3b27d5c, in both modes (SIMC_BASELINE_DIR/3b27d5c_[corrected_]pion_<tag>_n20k_s4242/). Inputs: the
 # P9.F1 L2 inputs in reference/runs.
-set(SIMC_PION_BASELINE_COMMIT "1aad1f0_glibc243" CACHE STRING "Commit whose pion outputs are the identity baseline")
+set(SIMC_PION_BASELINE_COMMIT "5f6bb73_glibc243" CACHE STRING "Commit whose pion outputs are the identity baseline")
 foreach(_tag h_k1_rad_dec1 d_k1_pim_rad_dec1)
     set(_inp ${SIMC_REFERENCE_DIR}/runs/pion_${_tag}_A/pion_${_tag}_A.inp)
     add_test(NAME regression_identity_pion_${_tag}
@@ -105,7 +110,7 @@ endforeach()
 # P10.2: kaon production (K+ Lambda H with decay in flight, K+ Sigma- D; K1, rad, seed 4242, 20000 events) against the
 # baselines of commit 1275770, in both modes (SIMC_BASELINE_DIR/1275770_[corrected_]kaon_<tag>_n20k_s4242/). Inputs: the
 # P10.F1 L2 inputs in reference/runs.
-set(SIMC_KAON_BASELINE_COMMIT "1aad1f0_glibc243" CACHE STRING "Commit whose kaon outputs are the identity baseline")
+set(SIMC_KAON_BASELINE_COMMIT "5f6bb73_glibc243" CACHE STRING "Commit whose kaon outputs are the identity baseline")
 foreach(_tag h_k1_rad_dec1 d_k1_sigm_rad_dec1)
     set(_inp ${SIMC_REFERENCE_DIR}/runs/kaon_${_tag}_A/kaon_${_tag}_A.inp)
     add_test(NAME regression_identity_kaon_${_tag}
@@ -126,7 +131,7 @@ endforeach()
 # (glibc 2.43 / gcc 16.2.1 / ROOT 6.40.04), in both modes (SIMC_BASELINE_DIR/51e86c2_glibc243_[corrected_]delta_h_d1_rad_n20k_s4242/ since P14.2: the 074cced compat
 # baseline differs only in the sign of 9 sigcm NaNs, now the Fortran sign (sig_blok operand order, commit 51e86c2);
 # validation/scripts/regen_baselines.sh --only delta). Input: the P11.F1 L2 input in reference/runs.
-set(SIMC_DELTA_BASELINE_COMMIT "1aad1f0_glibc243" CACHE STRING "Commit whose Delta outputs are the identity baseline")
+set(SIMC_DELTA_BASELINE_COMMIT "5f6bb73_glibc243" CACHE STRING "Commit whose Delta outputs are the identity baseline")
 foreach(_tag h_d1_rad)
     set(_inp ${SIMC_REFERENCE_DIR}/runs/delta_${_tag}_A/delta_${_tag}_A.inp)
     add_test(NAME regression_identity_delta_${_tag}
@@ -146,7 +151,7 @@ endforeach()
 # P12.2: SIDIS H(e,e'pi+)X (K1: HMS e-, SHMS pi+; rad, seed 4242, 20000 events) against the baselines of commit 31b4232
 # (glibc 2.43 / gcc 16.2.1 / ROOT 6.40.04), in both modes (SIMC_BASELINE_DIR/31b4232_glibc243_[corrected_]sidis_h_k1_pip_rad_n20k_s4242/,
 # validation/scripts/regen_baselines.sh --only sidis). Input: the P12.F1 L2 input in reference/runs.
-set(SIMC_SIDIS_BASELINE_COMMIT "1aad1f0_glibc243" CACHE STRING "Commit whose SIDIS outputs are the identity baseline")
+set(SIMC_SIDIS_BASELINE_COMMIT "5f6bb73_glibc243" CACHE STRING "Commit whose SIDIS outputs are the identity baseline")
 foreach(_tag h_k1_pip_rad)
     set(_inp ${SIMC_REFERENCE_DIR}/runs/sidis_${_tag}_A/sidis_${_tag}_A.inp)
     add_test(NAME regression_identity_sidis_${_tag}
@@ -166,7 +171,7 @@ endforeach()
 # P13.2: exclusive rho H(e,e'pi+)[rho] (K1: HMS e-, SHMS pi; rad, seed 4242, 1000 events: ~2.9e6 tries) against the
 # baselines of commit e6feaf0 (glibc 2.43 / gcc 16.2.1 / ROOT 6.40.04), in both modes
 # (SIMC_BASELINE_DIR/e6feaf0_glibc243_[corrected_]rho_h_k1_rad_n1k_s4242/, validation/scripts/regen_baselines.sh --only rho).
-set(SIMC_RHO_BASELINE_COMMIT "1aad1f0_glibc243" CACHE STRING "Commit whose rho outputs are the identity baseline")
+set(SIMC_RHO_BASELINE_COMMIT "5f6bb73_glibc243" CACHE STRING "Commit whose rho outputs are the identity baseline")
 foreach(_tag h_k1_rad)
     set(_inp ${SIMC_REFERENCE_DIR}/runs/rho_${_tag}_A/rho_${_tag}_A.inp)
     add_test(NAME regression_identity_rho_${_tag}
@@ -186,7 +191,7 @@ endforeach()
 # P14.3: exclusive H(e,e'pi0)p with the calorimeter (HMS e-, NPS-like arm 8, pizero_ngamma 2; seed 4242, 2000 events) against
 # the baselines of commit 17310b4 (glibc 2.43 / gcc 16.2.1 / ROOT 6.40.04), in both modes
 # (SIMC_BASELINE_DIR/17310b4_glibc243_[corrected_]calo_excl_h_ng2_n2k_s4242/, validation/scripts/regen_baselines.sh --only calo).
-set(SIMC_CALO_BASELINE_COMMIT "1aad1f0_glibc243" CACHE STRING "Commit whose calorimeter outputs are the identity baseline")
+set(SIMC_CALO_BASELINE_COMMIT "5f6bb73_glibc243" CACHE STRING "Commit whose calorimeter outputs are the identity baseline")
 foreach(_tag excl_h_ng2)
     set(_inp ${SIMC_REFERENCE_DIR}/runs/p14f2_${_tag}_A/p14f2_${_tag}_A.inp)
     add_test(NAME regression_identity_calo_${_tag}
@@ -203,48 +208,16 @@ foreach(_tag excl_h_ng2)
                          SKIP_RETURN_CODE 77 TIMEOUT 1200 LABELS regression)
 endforeach()
 
-# P15.2 (D-064/D-065): label "regression_shipped" — full-run identity of every runnable shipped input of simc_gfortran/infiles
-# (and the P15.F1 spect_mode / pi0-in-HMS/SHMS runs) against the Fortran archives in reference/runs: simc++ with the RANLUX
-# port (seeded from the .inp, as the Fortran) and --fortran-compat; .hist except the time lines, .geni, .gen text-identical,
-# h10 tree bitwise (validation/scripts/p15_shipped_regression.sh, one folder per test). Every run here takes < 10 min in
-# simc++ (longest p15f1_pi0_shms_A ~2 min), so all are full runs, no short captures. Folders that cover a shipped input:
-#   shipped_<name>[_pct]     the P15.F1 sweep (as shipped, or the convert_inputfile.sh renamed copy of a legacy input)
-#   nps_* (5), hms_shms_validation (test_hms_shms_validation), eep_h_test_pctnames (test_eep_h renamed).
-# Not repeated here to keep check_all short (the reaction families are covered by the shipped_*_pct SOS runs above); their
-# full-run identity is on disk (simc_runs/20261114_142803_P15.2_shipped_identity_other): p14f1_{sidis,delta,kaon,pion}_sos_A
-# (mc_neg_h_z85_zbin, test_delta_h, test_kaon_h, test_pion_h renamed, 1e5 events, 71-498 s). rhotest (p14f1_rho_sos_A) and
-# p14f1_eep_sos_A are the slow l1_simcrun_ranlux_* tests (kaon.cmake, hrs.cmake).
-# P15.2b: shipped_poltar_exclusivepion_example and shipped_inputfile_protoype_pct (using_tgt_field, trg_track.f) are full
-# 50000-event runs (~615 s each in simc++: the only ones above 10 min; the 1000-event capture p15f2_poltar_cap of the same
-# input and the 5 P15.F2 probes p15f2_poltar_* are the short ones). Labels "regression_shipped;slow"; skipped (77) without
-# reference.
-set(SIMC_SHIPPED_FOLDERS
-    p15f1_eep_sm1_A p15f1_eep_smm1_A p15f1_eep_smm2_A p15f1_phsp_sm1_A p15f1_pion_sm1_A
-    p15f1_pi0_shms_A p15f1_pi0_hms_A p15f1_pi0_shms_cap
-    shipped_eep_hydrogen_q8 shipped_fpi12_test shipped_mc_neg_h_z37_ptbin shipped_test_eep_fe shipped_test_eep_fe_bh
-    shipped_poltar_exclusivepion_example shipped_inputfile_protoype_pct shipped_mc_neg_d_z85_zbin_pct
-    shipped_test_delta_pct shipped_test_delta2_pct shipped_test_delta_h2_pct shipped_test_eep_d_pct shipped_test_eep_fe_pct
-    shipped_test_eep_fe_bh_pct shipped_test_kaon_c12_pct shipped_test_kaon_d_pct shipped_test_kaon_he3_pct
-    shipped_test_kaon_he4_pct shipped_test_pion_d_pct shipped_test_pion_he_pct
-    nps_excl_pi0_test nps_excl_pi0_ld2_proton_test nps_excl_pi0_ld2_neutron_test nps_delta_pi0_test nps_sidis_pi0_test
-    hms_shms_validation eep_h_test_pctnames
-    p15f2_poltar_cap p15f2_poltar_pol0 p15f2_poltar_bphi90 p15f2_poltar_bangle5 p15f2_poltar_pi0 p15f2_poltar_bphi0)
-foreach(_f ${SIMC_SHIPPED_FOLDERS})
-    add_test(NAME regression_shipped_${_f}
-             COMMAND ${CMAKE_SOURCE_DIR}/validation/scripts/p15_shipped_regression.sh $<TARGET_FILE:simcpp>
-                     $<TARGET_FILE:simc_root_identity> ${CMAKE_CURRENT_BINARY_DIR}/shipped_${_f} ${_f})
-    set_tests_properties(regression_shipped_${_f} PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1800
-                         ENVIRONMENT "REF=${SIMC_REFERENCE_DIR}/runs;JOBS=1" LABELS "regression_shipped;slow")
-endforeach()
-
 # U.3: label "regression_upstream" — full-run identity against the upstream SIMC 59ccdf6 reference set reference/runs/u59_*
-# (U.F2: the 294f662 reference inputs re-run with simc_gfortran 59ccdf6): simc++ RANLUX + --fortran-compat (compat target
-# 59ccdf6) + --tree-layout upstream, one u59 folder per test through validation/scripts/u3_upstream_identity.sh (which
-# decides from the reference what is compared: FULL .hist/.geni/.gen/tree, NONTU, A5 tree vs .bin, STOP_A2, STOP, SWEEP).
-# A representative subset (one per reaction / spectrometer / feature, ~15 min in total); the sweep over all 132 folders is
+# (U.F2: the inputs of the earlier reference runs re-run with simc_gfortran 59ccdf6): simc++ RANLUX + --fortran-compat,
+# one u59 folder per test through validation/scripts/u3_upstream_identity.sh (which decides from the reference what is
+# compared: FULL .hist/.geni/.gen/tree, NONTU, A5 tree vs .bin, STOP_A2, STOP, SWEEP). The sweep over all 132 folders is
 # the script itself, its result is on disk (simc_runs/*_U.3_upstream_identity/summary.tsv). The rho runs take ~2 h each,
 # so rho is checked as a prefix: --ngen 2000 and the first 2000 entries of the 100000-entry reference tree (NGEN_PREFIX).
-# The 294f662 tests above (regression_shipped, compat target 294f662 chosen from the reference .hist) are unchanged.
+# STYLE.RET (D-097): the P15.2 label "regression_shipped" compared the same inputs with the SIMC (January 2026) runs
+# (compat target 294f662, legacy tree layout); those tests are re-pointed here to the u59 run of the same input (second
+# group below). Not re-pointed (no u59 run): the 1000-event captures p15f1_pi0_shms_cap and p15f2_poltar_cap, whose
+# inputs are covered by u59_p15f1_pi0_shms_A and u59_shipped_poltar_exclusivepion_example.
 # Labels "regression_upstream;slow"; skipped (77) without reference.
 set(SIMC_U59_FOLDERS
     u59_p14f1_eep_sos_A                    # SOS (eep)
@@ -263,7 +236,22 @@ set(SIMC_U59_FOLDERS
     u59_shipped_test_delta_h2_pct          # Delta
     u59_sidis_d_k1_pip_fermi_rad_A         # STOP as before (Ctq5Pdf), partial tree of 182 events
     u59_delta_d_d1_rad_A                   # STOP as before (dbase)
-    u59_shipped_sweep)                     # 18 legacy inputs: same STOP and not-registered list; temp
+    u59_shipped_sweep                      # 18 legacy inputs: same STOP and not-registered list; temp
+    # STYLE.RET: the former regression_shipped_<x> (P15.2), now against u59_<x> (the duplicates of the list above are
+    # not repeated: p15f1_eep_sm1_A, p15f1_pion_sm1_A, p15f1_pi0_{shms,hms}_A, shipped_mc_neg_h_z37_ptbin,
+    # shipped_test_delta_h2_pct, shipped_test_kaon_d_pct, shipped_test_pion_d_pct, eep_h_test_pctnames,
+    # p15f2_poltar_pi0, p15f2_poltar_bphi0)
+    u59_p15f1_eep_smm1_A u59_p15f1_eep_smm2_A u59_p15f1_phsp_sm1_A
+    u59_shipped_eep_hydrogen_q8 u59_shipped_fpi12_test u59_shipped_test_eep_fe u59_shipped_test_eep_fe_bh
+    u59_shipped_poltar_exclusivepion_example u59_shipped_inputfile_protoype_pct u59_shipped_mc_neg_d_z85_zbin_pct
+    u59_shipped_test_delta_pct u59_shipped_test_delta2_pct u59_shipped_test_eep_d_pct u59_shipped_test_eep_fe_pct
+    u59_shipped_test_eep_fe_bh_pct u59_shipped_test_kaon_c12_pct u59_shipped_test_kaon_he3_pct
+    u59_shipped_test_kaon_he4_pct u59_shipped_test_pion_he_pct
+    u59_nps_excl_pi0_test u59_nps_excl_pi0_ld2_proton_test u59_nps_excl_pi0_ld2_neutron_test u59_nps_delta_pi0_test
+    u59_nps_sidis_pi0_test u59_hms_shms_validation
+    u59_p15f2_poltar_pol0 u59_p15f2_poltar_bphi90 u59_p15f2_poltar_bangle5
+    u59_kaon_h_k1_norad_dec0_A             # STYLE.RET: was l1_simcrun_ranlux_kaon_h_k1_norad_dec0_A (P15.1, D-058)
+    )
 foreach(_f ${SIMC_U59_FOLDERS})
     add_test(NAME regression_upstream_${_f}
              COMMAND ${CMAKE_SOURCE_DIR}/validation/scripts/u3_upstream_identity.sh $<TARGET_FILE:simcpp>

@@ -404,14 +404,13 @@ int testHmsCollSlitCounters() {
 }
 
 // ------------------------------------------------------------------------------------------------ D-006 transp.f:158
-// K -> pi pi decay in the first half of a transp element: m_final = Mk (Fortran 294f662) vs Mpi (corrected, and upstream
-// 59ccdf6 after 1fae2d7). U.R: mode 0 corrected, 1 compat target 294f662, 2 compat target 59ccdf6 (default).
+// K -> pi pi decay in the first half of a transp element: m_final = Mpi in both modes (upstream 59ccdf6 after 1fae2d7;
+// SIMC (January 2026), 294f662, had Mk, reproduced only by the compat target retired in STYLE.RET, D-097).
 int testKaonDecayMass() {
-    double m2[3], ph[3];
-    for (int compat = 0; compat < 3; ++compat) {
+    double m2[2], ph[2];
+    for (int compat = 0; compat < 2; ++compat) {
         optics::CosyEngine eng;
         eng.setFortranCompat(compat != 0);
-        eng.setCompat294f662(compat == 1);
         std::ostringstream log;
         eng.setLog(&log);
         eng.initForward(1, hms::McHms::defaultMatrixDir());
@@ -433,12 +432,9 @@ int testKaonDecayMass() {
         expect(d.dflag && rng.uniformsLeft() == 0, std::string("decay in the first half, 2-pion mode, compat=") +
                                                        (compat ? "1" : "0"));
     }
-    expect(sameBits(m2[1], constants::Mk * constants::Mk),
-           "compat 294f662: the decay product gets the kaon mass (294f662 transp.f:158)");
-    expect(sameBits(m2[2], constants::Mpi * constants::Mpi) && sameBits(ph[2], ph[0]),
-           "compat 59ccdf6: the decay product is a pion, as corrected (fixed upstream in 1fae2d7)");
+    expect(sameBits(m2[1], constants::Mpi * constants::Mpi) && sameBits(ph[1], ph[0]),
+           "compat (59ccdf6): the decay product is a pion, as corrected (fixed upstream in 1fae2d7)");
     expect(sameBits(m2[0], constants::Mpi * constants::Mpi), "corrected: the decay product is a pion (Mpi^2)");
-    expect(ph[0] != ph[1], "the decay momenta differ (" + std::to_string(ph[1]) + " vs " + std::to_string(ph[0]) + " MeV/c)");
     return 0;
 }
 
@@ -1093,26 +1089,22 @@ bool loadPionInp(const std::string& name, SimcParameters& p) {
 }
 std::string specDir() { return std::string(SIMC_SOURCE_DIR) + "/data/spectral"; }
 
-// D-038 F1: dbase.f:823-826 stops charged H(e,e'pi-)Delta++ (which_pion = 3 without doing_pizero) too.
+// D-038 F1: 294f662 dbase.f:823-826 stopped charged H(e,e'pi-)Delta++ (which_pion = 3 without doing_pizero) too; fixed
+// upstream in 20d46fc (dbase.f:832 tests doing_pizero), so both modes set it up (the 294f662 compat target was retired).
 int testDeltaPPStop() {
     SimcParameters p, q;
     if (!loadPionInp("l1s_h_delta3", p) || !loadPionInp("l1s_h_pi0delta3", q)) return 77;
-    // U.R: mode 0 corrected, 1 compat target 294f662 (STOP), 2 compat target 59ccdf6 (fixed upstream in 20d46fc: runs)
-    for (int compat = 0; compat < 3; ++compat) {
+    for (int compat = 0; compat < 2; ++compat) {   // 0 corrected, 1 compat (59ccdf6)
         SetupOptions so;
         so.fortran_compat = compat != 0;
-        so.compat_target = compat == 1 ? CompatTarget::U294f662 : CompatTarget::U59ccdf6;
         so.data_dir = specDir();
         const RunSetup s = BuildRunSetup(p, so);
         const RunSetup s0 = BuildRunSetup(q, so);
         const bool stopped = !s.ok() && s.stops.front() == "STOP Can't do Delta+ production from neutron for pi0";
         const bool stopped0 = !s0.ok() && s0.stops.front() == "STOP Can't do Delta+ production from neutron for pi0";
-        if (compat == 1)
-            expect(stopped, "compat 294f662: charged H(e,e'pi-)Delta++ (which_pion = 3) STOPs as the Fortran (dbase.f:823-826)");
-        else
-            expect(!stopped && s.ok() && s.targ.Mtar_struck == constants::Mp && s.targ.Mrec_struck == constants::MDelta,
-                   std::string(compat ? "compat 59ccdf6" : "corrected") +
-                       ": charged H(e,e'pi-)Delta++ is set up (Mtar_struck = Mp, Mrec_struck = MDelta)");
+        expect(!stopped && s.ok() && s.targ.Mtar_struck == constants::Mp && s.targ.Mrec_struck == constants::MDelta,
+               std::string(compat ? "compat 59ccdf6" : "corrected") +
+                   ": charged H(e,e'pi-)Delta++ is set up (Mtar_struck = Mp, Mrec_struck = MDelta)");
         expect(stopped0, std::string("pi0 Delta0 from the neutron on H STOPs in every mode, mode=") +
                              std::to_string(compat));
     }
@@ -1543,7 +1535,7 @@ bool loadSidisInp(const std::string& name, SimcParameters& p) {
     return rd.loadRun(inp);
 }
 
-/// Sink: the SIDIS ntuple of every contributing event (FillSemiNtuple of the run's mode) and the vertex PmPer test.
+/// Sink: the SIDIS ntuple of every contributing event (FillNtuple of the run's mode) and the vertex PmPer test.
 struct SemiSink : IOutputSink {
     const RunSetup* s{nullptr};
     long n{0}, pfermiNan{0}, pfermiZero{0}, pmperCurrent{0};
@@ -1554,10 +1546,14 @@ struct SemiSink : IOutputSink {
     void fill(const MainEvent& m, const Event& v, const Event& o, const Event& r, bool success) override {
         if (!success) return;
         ++n;
-        std::vector<double> ntu(kSemiNtupleSize, 0.0);
-        FillSemiNtuple(*s, m, v, o, r, ntu);
-        if (std::isnan(ntu[53])) ++pfermiNan;
-        if (ntu[53] == 0.0) ++pfermiZero;
+        const auto& cols = NtupleColumnsFor(*s);
+        std::size_t ip = 0;
+        while (ip < cols.size() && std::string(cols[ip].name) != "pfermi") ++ip;
+        std::vector<double> ntu(cols.size(), 0.0);
+        FillNtuple(*s, m, v, o, r, ntu);
+        if (ip == cols.size()) return;   // (no pfermi column: counted as neither, the test then fails on the counts)
+        if (std::isnan(ntu[ip])) ++pfermiNan;
+        if (ntu[ip] == 0.0) ++pfermiZero;
         const double pp = std::sqrt(std::max(0.e0, v.Pm * v.Pm - v.PmPar * v.PmPar - v.PmOop * v.PmOop));
         if (sameBits(pp, v.PmPer)) ++pmperCurrent;
     }
@@ -1966,61 +1962,6 @@ int testFieldArmAngles(bool t1) {
 int testFieldOppositeSide() { return testFieldArmAngles(true); }
 int testFieldPArmSign() { return testFieldArmAngles(false); }
 
-// T14: the ntuple columns of pi0 + field (pion layout) and rho + field (mmnuc), in both modes
-int testFieldNtupleColumns() {
-    RunSetup s;
-    s.tree_layout = TreeLayout::Legacy;   // U.2: T14 is a bug of the legacy (294f662) layout
-    s.params.electron_arm = 1;
-    s.params.hadron_arm = 5;
-    s.flags.doing_pion = true;
-    s.flags.doing_pizero = true;
-    s.flags.using_tgt_field = true;
-    s.params.using_tgt_field = true;
-    MainEvent main;
-    Event vertex, orig, recon;
-    recon.theta_tarq = 0.11, recon.phi_targ = 0.12, recon.beta = 0.13, recon.phi_s = 0.14, recon.phi_c = 0.15;
-    main.beta = 0.16, vertex.phi_s = 0.17, vertex.phi_c = 0.18;
-    main.ntup.xcal_gamma1 = 1.1, main.ntup.ycal_gamma1 = 1.2, main.ntup.xcal_gamma2 = 2.1, main.ntup.ycal_gamma2 = 2.2;
-    for (std::size_t i = 0; i < 4; ++i) main.ntup.gamma1[i] = 10. + i, main.ntup.gamma2[i] = 20. + i;
-    const auto& cols = NtupleColumnsFor(s);
-    expect(cols.size() == 73 && std::string(cols[53].name) == "th_tarq" && std::string(cols[61].name) == "xcal_gamma1" &&
-               std::string(cols[72].name) == "Pgamma2z",
-           "pi0 + field: 73 tags, th_tarq = 54, xcal_gamma1 = 62, Pgamma2z = 73 (NtupleInit.f:142-191)");
-    for (bool compat : {true, false}) {
-        s.fortran_compat = compat;
-        std::vector<double> ntu(cols.size(), 0.0);
-        FillPionNtuple(s, main, vertex, orig, recon, ntu);
-        if (compat) {
-            expect(ntu[53] == 1.1 && ntu[54] == 1.2 && ntu[55] == 10. && ntu[64] == 23. && ntu[65] == 0. && ntu[72] == 0.,
-                   "compat (Fortran): photons in ntu(54..65) over the angles, tags 66-73 stay 0");
-        } else {
-            expect(ntu[53] == 0.11 && ntu[60] == 0.18 && ntu[61] == 1.1 && ntu[63] == 10. && ntu[72] == 23.,
-                   "corrected: angles in 54-61, photons in their tags 62-73");
-        }
-    }
-    RunSetup r;
-    r.tree_layout = TreeLayout::Legacy;
-    r.params.electron_arm = 1;
-    r.params.hadron_arm = 5;
-    r.flags.doing_rho = true;
-    r.flags.using_tgt_field = true;
-    r.params.using_tgt_field = true;
-    MainEvent mr = main;
-    mr.ntup.rhomass = 770., mr.ntup.rhotheta = 0.5, mr.ntup.mmA = 1234.;
-    const auto& rc = NtupleColumnsFor(r);
-    expect(rc.size() == 67 && std::string(rc[56].name) == "th_tarq" && std::string(rc[66].name) == "mmnuc",
-           "rho + field: 67 tags, th_tarq = 57, mmnuc = 67");
-    for (bool compat : {true, false}) {
-        r.fortran_compat = compat;
-        std::vector<double> ntu(rc.size(), 0.0);
-        FillRhoNtuple(r, mr, vertex, orig, recon, ntu);
-        expect(ntu[56] == 0.11 && ntu[64] == 770. && ntu[65] == 0.5, "rho + field: angles 57-64, Mrho 65, Thrho 66");
-        expect(compat ? ntu[66] == 0.0 : ntu[66] == 1.234,
-               compat ? "compat (Fortran): mmnuc (67) never written: 0" : "corrected: mmnuc = ntup%mmA/1000");
-    }
-    return 0;
-}
-
 // U-A2 / U-A4 (task U.2): the upstream 59ccdf6 layout. Kaon: upstream NtupleInit.f:155-163 declares saghai, factor but
 // results_write.f:222-227 writes sigcm, sigcm1, sigcm2 (the Fortran STOPs, results_write.f:316-320); SIMC++ declares all
 // three (66 columns). pi0 + using_tgt_field: 84 values overflow the Fortran ntu(80) (results_write.f:10); SIMC++ sizes the
@@ -2133,9 +2074,8 @@ int testYtarTruthSign() {
     Event vertex, orig, recon;
     main.target.z = 2.0;
     for (const auto& pair : std::vector<std::pair<int, int>>{{1, 5}, {5, 1}, {1, 2}, {3, 4}, {4, 3}, {1, 8}, {1, 1}, {5, 2}}) {
-        for (TreeLayout layout : {TreeLayout::Upstream, TreeLayout::Legacy}) {
+        {
             RunSetup s;
-            s.tree_layout = layout;
             s.flags.doing_hyd_elast = true;
             s.params.electron_arm = pair.first;
             s.params.hadron_arm = pair.second;
@@ -2156,8 +2096,7 @@ int testYtarTruthSign() {
             const bool hRight = IsBeamRight(*SpectrometerFromCode(pair.second));
             const double eTrue = (eRight ? 1. : -1.) * 2.0 * 0.25, hTrue = (hRight ? 1. : -1.) * 2.0 * 0.5;
             const double hs = eRight ? eTrue : hTrue, ss = eRight ? hTrue : eTrue;   // corrected: own side
-            const std::string what = "e" + std::to_string(pair.first) + "/h" + std::to_string(pair.second) +
-                                     (layout == TreeLayout::Upstream ? " upstream" : " legacy");
+            const std::string what = "e" + std::to_string(pair.first) + "/h" + std::to_string(pair.second);
             expect(v[1][0] == hs && v[1][1] == ss, what + ": corrected sign from the arm's side");
             expect(v[2][0] == v[0][0] && v[2][1] == v[0][1], what + ": key off = the Fortran");
             expect(v[0][0] == std::fabs(v[0][0]) && v[0][1] == -std::fabs(v[0][1]), what + ": Fortran + in hs, - in ss");
@@ -2211,7 +2150,6 @@ const std::map<std::string, std::function<int()>>& items() {
         {"D051_F12_F14_semi_hist_titles", testSemiHistTitles},
         {"D067_T1_field_opposite_side", testFieldOppositeSide},
         {"D067_T2_field_parm_sign", testFieldPArmSign},
-        {"D067_T14_field_ntuple_columns", testFieldNtupleColumns},
         {"U_DEV1_nuc_elast_combination", testNucElastCombination},
         {"U_A2_A4_upstream_layout_kaon_pi0_field", testUpstreamLayoutKaonPi0Field},
     };

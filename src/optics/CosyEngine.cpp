@@ -77,8 +77,8 @@ std::string listReal(double v) {
 }
 
 // Decay kinematics shared by transp (both halves) and project. Fortran: transp.f:146-184 / 238-274,
-// project.f:72-109. m_final_kk: mass given to the 2-pion kaon mode (FORTRAN-BUG D-006: Mk in the first half
-// of transp, transp.f:158, kept with fortran_compat; Mpi elsewhere, transp.f:251, project.f:84).
+// project.f:72-109. m_final_kk: mass given to the 2-pion kaon mode (Mpi everywhere in upstream 59ccdf6:
+// transp.f:158 and :251, project.f:84; the Mk of 294f662 transp.f:158, D-006, is no longer reproduced).
 // `rec` (optional) receives the loren inputs and outputs.
 struct DecayOut {
     double pxf, pyf, pzf, pf;
@@ -653,12 +653,10 @@ double CosyEngine::transp(int spectr, int cls, Track& t, double zd, double& path
             d.dflag = true;
             d.decdist = d.decdist + z_decay;
             recordAt(rec, t, d, pathlen, z_decay);
-            // FORTRAN-BUG(D-006): original Fortran shared/transp.f:158: `m_final = Mk` for the K -> pi pi mode of a decay
-            // in the first half of an element; corrected because the decay product is a pion (pr uses Mpi, and the
-            // second half transp.f:251 and project.f:84 set m_final = Mpi). Fixed upstream in 1fae2d7 (transp.f:158
-            // m_final = Mpi, D-081): fortran_compat follows 59ccdf6; only the compat target 294f662 keeps Mk.
-            DecayOut o = decayProducts(d, (fortranCompat_ && kaonDecayMk_) ? constants::Mk : constants::Mpi, beta, gamma, t.dxdzs, t.dydzs,
-                                       false, rec);
+            // Fortran shared/transp.f:158 (upstream 59ccdf6): m_final = Mpi for the K -> pi pi mode of a decay in the
+            // first half of an element, in both modes. (SIMC (January 2026), 294f662, had Mk there, D-006; fixed
+            // upstream in 1fae2d7, D-081; the 294f662 compat target was retired in STYLE.RET, D-097.)
+            DecayOut o = decayProducts(d, constants::Mpi, beta, gamma, t.dxdzs, t.dydzs, false, rec);
             t.dxdzs = o.pxf / o.pzf;
             t.dydzs = o.pyf / o.pzf;
             t.dpps = 100. * (o.pf / p_spec - 1.);

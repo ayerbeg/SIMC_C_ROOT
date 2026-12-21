@@ -70,7 +70,7 @@ C++ definition.
 | trg_track.f | `optics::TargetField` (`init`, `field`, `deriv`, `rk4`, `trackToPlane`, `trackFromTgt`, `trackToTgt`) |
 | call_ranlux.f, cern/ranlux.f | `RanluxRandom` (`seed` = RLUXGO, `uniform` = grnd with the skip of every 1000th number) |
 | gauss1.f | `gauss1Polar` / `Gauss1` (core/random/Gauss1.h) |
-| results_write.f, NtupleInit.f, util/root_tree | `NtupleLayout` (`FillNtuple`, `FillEepNtuple`, `FillPionNtuple`, `FillSemiNtuple`, `FillRhoNtuple`), `RootTreeSink` |
+| results_write.f, NtupleInit.f, util/root_tree | `NtupleLayout` (`NtupleColumnsFor`, `FillNtuple`, `FillUpstreamNtuple`), `RootTreeSink` |
 | histograms.inc + simc.f:250-287 | `FortranHistSink` (text `.gen`), `GenHistSink` (`.gen.root`) |
 
 ## 3.3 COMMON blocks and SAVEd locals

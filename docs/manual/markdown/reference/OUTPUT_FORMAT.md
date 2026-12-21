@@ -21,19 +21,17 @@ Each sink accepts an optional JSON config `{"file": "..."}`.
   util/root_tree/make_root_tree.f + froot.c (tree `h10`, one `Float_t` leaf per tag, branch title = name).
 - Only successful events are written (results_write.f:34).
 - Each value is computed in double precision and stored as `Float_t`, like make_root_tree's `real*4 ntup_out`.
-- **Two layouts (task U.2, D-082)**, chosen with `--tree-layout upstream|legacy` or the JSON `"output": {"layout": ...}`
-  (`RunSetup::tree_layout`): `upstream` (**default**) = the NtupleInit.f/results_write.f of upstream SIMC 59ccdf6 (rewritten
-  by e4dd175), §1u; `legacy` = SIMC 294f662, described in the rest of this section (§1, §1b-§1g). Events, weights, the
-  `.hist`/`.geni`/`.gen` and the summary do not depend on the layout. The C++ regression baselines (tests/regression) are
-  stored in the legacy layout (output_identity.sh adds `--tree-layout legacy`); the upstream layout is proved against the
-  Fortran 59ccdf6 runs (tests/l1/eep.cmake, `l1_simcrun_ranlux_up_*`).
-- Legacy implemented layouts: the (e,e'p) family (`doing_hyd_elast`, `doing_deuterium`, `doing_heavy`, and `doing_nuc_elast`
-  as at upstream 20d46fc, with corrsing and Pmx/y/z = 0), 46 columns. This includes
-  `doing_phsp`, which keeps `doing_hyd_elast`, so the acceptance runs also have these 46 columns. Exclusive pion production
-  (`doing_pion`, P9.2): 53 columns, 65 with `doing_pizero` (§1b). Kaon production (`doing_kaon`, P10.2): 55 columns (§1c).
-  Delta region (`doing_delta`, P11.1): the 53 pion columns (§1d). SIDIS (`doing_semi`, P12.2): 56 columns (§1e), 68 with `doing_pizero` (the 12 photon columns of §1b appended, P14.3). Rho
-  (`doing_rho`, P13.2): 59 columns (§1f). With `using_tgt_field` (P15.2b) 8 polarized-target columns follow `phipqi` (§1g). The layout is chosen from the run
-  flags (`NtupleColumnsFor(setup)`, `FillNtuple`).
+- **One layout**: the NtupleInit.f/results_write.f of upstream SIMC 59ccdf6 (rewritten by e4dd175), §1u
+  (`NtupleColumnsFor(setup)`, `FillNtuple`, src/output/NtupleLayout.cpp). The layout of SIMC 294f662, selected before by
+  `--tree-layout legacy` / `"output": {"layout": "legacy"}`, was removed (task STYLE.RET, D-097): both are refused with
+  exit 2, and `--tree-layout upstream` / `"layout": "upstream"` are accepted and change nothing. The column table below
+  (columns 1-46) and §1b-§1g describe that **removed** 294f662 layout. They are kept because §1u refers to them for the
+  formulas (columns 1-24, the (e,e'p) values, the π0 photon and field columns, which are computed the same way) and as
+  the column map of the releases that still write it (v1.0-fortran294f662, v2.0/v2.1-fortran59ccdf6 with
+  `--tree-layout legacy`). Their column numbers are not those of the current tree.
+- Column counts (§1u): (e,e'p) family (`doing_hyd_elast`, `doing_deuterium`, `doing_heavy`, `doing_nuc_elast`, and
+  `doing_phsp`, which keeps `doing_hyd_elast`) 53; pion and Delta 64 (76 with `doing_pizero`); kaon 66; SIDIS 64 (76);
+  rho 67; `using_tgt_field` +8 for every meson reaction. The layout is chosen from the run flags.
 - **Arm assignment** (results_write.f:64 and 89; upstream 59ccdf6 l.43 and 93): `hs*` = the spectrometer on the beam
   **right** (HMS, HRSR) and `ss*` = the one on the **left** (SOS, HRSL, SHMS). The test is made on `electron_arm` only, so
   this holds when the two arms are on opposite sides of the beam; which spectrometer each side holds in a run is written in
@@ -53,6 +51,8 @@ Each sink accepts an optional JSON config `{"file": "..."}`.
   on" (dbase.f:531-532); the corrected mode warns about values outside {0, 1, −1, −2} (D-065 S2).
 - Units are those of the Fortran ntuple. The `!mr` comments in results_write.f are wrong: the stored values are slopes
   (rad), as the reference tree shows (hsyptar is about ±0.03).
+
+Removed 294f662 (e,e'p) layout, 46 columns (columns 1-24 are also those of §1u):
 
 | # | branch | C++ source | units | Fortran |
 |---|---|---|---|---|
@@ -109,7 +109,7 @@ Signs:
 - `Pmx/Pmy/Pmz` are the "Heepcheck" components (results_write.f:57-61).
 - `corrsing` uses the nominal `Ebeam` and Mp = 938.27231.
 
-### 1b. Pion layout (doing_pion; NtupleInit.f:101-190, results_write.f:131-186)
+### 1b. Removed 294f662 layout: Pion layout (doing_pion; NtupleInit.f:101-190, results_write.f:131-186)
 
 Columns 1-33 are those of the table above (same arm assignment). Then:
 
@@ -140,7 +140,7 @@ Columns 1-33 are those of the table above (same arm assignment). Then:
 `pfer`, `pferx..z` are COMMON /pfermi/ (`MainEvent::pfermi`) of the event. The validation captures prove the 53 columns
 bit for bit (`l1_simcrun_replay_pion_*`).
 
-### 1c. Kaon layout (doing_kaon; NtupleInit.f:101-166, results_write.f:131-166)
+### 1c. Removed 294f662 layout: Kaon layout (doing_kaon; NtupleInit.f:101-166, results_write.f:131-166)
 
 Columns 1-53 are those of the pion layout (§1b), with the kaon meanings below, then two kaon columns:
 
@@ -154,10 +154,10 @@ Columns 1-53 are those of the pion layout (§1b), with the kaon meanings below, 
 | 54 | `saghai` | `main.ntup.sigcm1` (Saghai model; 0 for every event in fortran_compat, D-043 F1) | model units | results_write.f:164 |
 | 55 | `factor` | `main.ntup.sigcm2` (factorized model, = `sigcm`) | model units | results_write.f:165 |
 
-With `using_tgt_field` the two kaon columns move to 62/63 (§1g). The kaon captures prove the 55 columns bit for
-bit (`l1_simcrun_replay_kaon_*`).
+With `using_tgt_field` the two kaon columns move to 62/63 (§1g). The kaon captures proved the 55 columns bit for
+bit (`l1_simcrun_replay_kaon_*`, removed with the 294f662 target, D-097).
 
-### 1d. Delta layout (doing_delta; NtupleInit.f:101-158, results_write.f:131-155)
+### 1d. Removed 294f662 layout: Delta layout (doing_delta; NtupleInit.f:101-158, results_write.f:131-155)
 
 The 53 columns of the pion layout (§1b), with these meanings for H/D/A(e,e'p)π (the proton is detected, the pion missing):
 
@@ -174,7 +174,7 @@ The 53 columns of the pion layout (§1b), with these meanings for H/D/A(e,e'p)π
 The arm prefixes follow `electron_arm` as for every layout (D1: SHMS e⁻, HMS p → `hs*` = proton). The Delta captures prove the
 53 columns bit for bit (`l1_simcrun_replay_delta_*`).
 
-### 1e. SIDIS layout (doing_semi; NtupleInit.f:192-237, results_write.f:187-215)
+### 1e. Removed 294f662 layout: SIDIS layout (doing_semi; NtupleInit.f:192-237, results_write.f:187-215)
 
 Columns 1-33 as the (e,e'p) layout, then:
 
@@ -203,7 +203,7 @@ Columns 1-33 as the (e,e'p) layout, then:
 
 The two SIDIS captures prove the 56 columns bit for bit (`l1_simcrun_replay_semi_{h,d}`).
 
-### 1f. Rho layout (doing_rho; NtupleInit.f:192-264, results_write.f:187-229; task P13.2)
+### 1f. Removed 294f662 layout: Rho layout (doing_rho; NtupleInit.f:192-264, results_write.f:187-229; task P13.2)
 
 The 56 SIDIS columns (§1e, same code: results_write.f:187-215 is shared by doing_semi and doing_rho) with the rho meaning
 below, then 3 more (D-057 F14):
@@ -227,7 +227,7 @@ below, then 3 more (D-057 F14):
 With `using_tgt_field` the 8 columns of §1g come before Mrho (Mrho, Thrho, mmnuc = 65-67). The two rho captures (and the full-run
 RANLUX replays) prove the 59 columns bit for bit (`l1_simcrun_replay_rho_{h,d}`).
 
-### 1g. Polarized-target field columns (`using_tgt_field`; NtupleInit.f:142-159, 239-256, results_write.f:154-162, 212-220; task P15.2b)
+### 1g. Removed 294f662 layout: Polarized-target field columns (`using_tgt_field`; NtupleInit.f:142-159, 239-256, results_write.f:154-162, 212-220; task P15.2b)
 
 Eight columns follow `phipqi`: pion/kaon/delta 54-61 (kaon `saghai`/`factor` then 62/63, π0 photons 62-73), semi/rho
 57-64 (rho `Mrho`, `Thrho`, `mmnuc` then 65-67, π0 photons 65-76). All in radians, [0, 2π) except `th_tarq` in [0, π].
@@ -251,7 +251,7 @@ start at the angles (pion 54-65, semi 57-68), overwriting them, and leaves the l
 never writes `mmnuc` (0). The default mode writes every value to its own tag; `--fortran-compat` reproduces the Fortran
 columns.
 
-### 1u. Upstream layout (default; upstream NtupleInit.f:84-247, results_write.f:145-320 at 59ccdf6; task U.2)
+### 1u. Upstream layout (the tree layout; upstream NtupleInit.f:84-247, results_write.f:145-320 at 59ccdf6; task U.2)
 
 `UpstreamNtupleColumns(setup)`, `FillUpstreamNtuple` (src/output/NtupleLayout.cpp). Columns 1-24 as §1. Then for every
 reaction:
@@ -271,7 +271,7 @@ reaction:
 `corrsing Pmx Pmy Pmz PmPar PmPer PmOop fry radphot sigcc Weight theta_e theta_p`, the sources of §1 columns 34-46.
 Total **53**. `doing_nuc_elast`: upstream 59ccdf6 has no branch for it and writes only columns 1-40 (e4dd175 dropped the
 4df7351 code, U-A1); SIMC++ gives it the 53 (e,e'p) columns with `corrsing`, `Pmx`, `Pmy`, `Pmz` = 0 (as at 20d46fc, U-B2).
-Its legacy layout is the 46-column one of 20d46fc.
+(Its removed 294f662 layout was the 46-column one of 20d46fc.)
 
 Meson production (`doing_pion`, `doing_kaon`, `doing_delta`, `doing_semi`, `doing_rho`), results_write.f:178-286:
 
@@ -295,7 +295,7 @@ Meson production (`doing_pion`, `doing_kaon`, `doing_delta`, `doing_semi`, `doin
 | 62-64 (kaon 64-66) | `Weight decdist Mhadron` | `main.weight`, `main.ntup.decdist`, `sqrt(main.ntup.Mh2_final)` | , cm, MeV |
 | rho +3 | `Mrho Thrho mmnuc` | `main.ntup.rhomass`, `main.ntup.rhotheta`, `main.ntup.mmA/1000` (a second branch named `mmnuc`, as upstream NtupleInit.f:180) | MeV, rad, GeV |
 | π0 +12 | `xcal_gamma1` ... `Pgamma2z` | as §1b 54-65 | |
-| field +8 | `th_tarq phitarq beta phis phic betai phisi phici` | as §1g, always the LAST columns (no T14 overwrite in this layout) | rad |
+| field +8 | `th_tarq phitarq beta phis phic betai phisi phici` | as §1g, always the LAST columns (the T14 overwrite of the removed 294f662 layout does not exist here) | rad |
 
 Totals: pion/Delta **64** (π0 76), kaon **66**, SIDIS **64** (π0 76), rho **67**; `using_tgt_field` +8 (pion + π0 + field 84).
 
@@ -319,7 +319,7 @@ therefore adds, **without changing the SIMC columns** (names, order, values; the
 
 1. **The object `simc_info`** (`TObjString`, JSON text) next to the tree in `<run>.root`, and the same JSON as the key
    `output_info` of `<run>.summary.json` (and `<run>.summary.txt`): `simcxx_version` (git describe of the build),
-   `fortran_reference` (`JeffersonLab/simc_gfortran 59ccdf6`, or `294f662` with `--compat-target 294f662` in compat mode),
+   `fortran_reference` (`JeffersonLab/simc_gfortran 59ccdf6`),
    `mode` (`default`/`compat`), `tree` {`name`, `layout`, `names`}, `hs` and `ss` {`arm_code`, `spectrometer`, `key`,
    `particle` (electron/hadron), `beam_right`, `prefix`, `analyzer` (hcana/podd/none)}, `names` {name: {`expr`, `units`}}
    and `notes`. Read it with `((TObjString*)f.Get("simc_info"))->GetString()` or, in Python, `json.loads(file["simc_info"])`.

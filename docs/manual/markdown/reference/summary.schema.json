@@ -1152,7 +1152,7 @@
           "type": "object",
           "properties": {
             "name": {"type": "string"},
-            "layout": {"type": "string", "enum": ["upstream", "legacy"]},
+            "layout": {"type": "string", "enum": ["upstream"]},
             "names": {"type": "string", "enum": ["simc", "alias", "branches"]}
           }
         },

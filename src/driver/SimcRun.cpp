@@ -93,9 +93,7 @@ void SimcRun::initialise() {
         so.run_name = opt_.run_name;
         so.data_dir = opt_.data_dir.empty() ? DataDir("spectral") : opt_.data_dir;   // (data tree: core/DataPath.h)
         so.fortran_compat = opt_.fortran_compat;
-        so.tree_layout = opt_.tree_layout;   // task U.2
         so.tree_names = opt_.tree_names;     // task OUT.1
-        so.compat_target = opt_.compat_target;   // task U.R
         so.detectors = opt_.detectors;           // task MSC.1
         // D/A(e,e'p): a spectral function named in the JSON (D-033 F1) reaches the set-up, which reads the
         // theory file / chooses the Benhar file: "theory"/"benhar" set use_benhar_sf, "file" the file.
@@ -120,8 +118,8 @@ void SimcRun::initialise() {
     setup_.run_name = opt_.run_name;
     setup_.output_dir = opt_.output_dir;
     log(" Use random seed = " + std::to_string(params_.random_seed));
-    log(setup_.fortran_compat ? std::string(" SIMC++: fortran_compat = true (exact Fortran behaviour of upstream ") +
-                                    (setup_.compat294f662() ? "294f662" : "59ccdf6") + ", known Fortran bugs kept)"
+    log(setup_.fortran_compat ? std::string(" SIMC++: fortran_compat = true (exact Fortran behaviour of upstream "
+                                            "59ccdf6, known Fortran bugs kept)")
                               : " SIMC++: fortran_compat = false (clear legacy-SIMC bugs corrected, docs/translation/markdown/06_catalogue.md)");
     for (const auto& n : setup_.detectors.notes) log(" SIMC++: " + n);   // task MSC.1 ("materials", ...)
     if (!params_.random_state_file.empty() && params_.random_state_file.find_first_not_of(' ') != std::string::npos)

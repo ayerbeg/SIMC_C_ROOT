@@ -1,11 +1,10 @@
 % docs/physics/latex/frag_eep_columns.tex - the (e,e'p)-type tree layout, \input by the notes 01, 02 and 03.
-% C++: output/NtupleLayout.cpp (UpstreamEepColumns, FillUpstreamNtuple; legacy layout EepNtupleColumns, FillEepNtuple).
+% C++: output/NtupleLayout.cpp (UpstreamEepColumns, FillUpstreamNtuple; the layout of SIMC January 2026 was removed).
 % Fortran: results_write.f:28-313 (SIMC October 2026). One column per row. No displayed equations here.
 % Version names: \simcF and \simcFold of simcnote.cls (docs/common/STYLE_GUIDE.md, rule R1); no commit hashes here.
-The output writer \code{root\_tree} writes one entry of the tree \code{h10} per success. By default the tree has the 53
-columns of \tabr{tab:eepcolumns}, the layout of \simcF. The run option \code{-{}-tree-layout legacy} gives instead the 46
-columns of \simcFold: it lacks \code{xbj} and the vertex columns 33--40, and it has \code{thetapq} and \code{phipq}
-after \code{Pm}. The first twelve columns, with the prefix \code{hs}, describe the arm on the beam right: the
+The output writer \code{root\_tree} writes one entry of the tree \code{h10} per success. The tree has the 53
+columns of \tabr{tab:eepcolumns}, the layout of \simcF. The 46-column layout of \simcFold{} (without \code{xbj} and the
+vertex columns 33--40, with \code{thetapq} and \code{phipq} after \code{Pm}) is no longer written. The first twelve columns, with the prefix \code{hs}, describe the arm on the beam right: the
 \emph{electron} arm when it is on the beam right (HMS, HRS-R, calorimeter 7), the \emph{hadron} arm otherwise. Columns
 13--24, with the prefix \code{ss}, describe the other arm. With the usual Hall C set-ups, HMS on the beam right and SHMS
 or SOS on the beam left, \code{hs} is therefore the HMS and \code{ss} the SHMS or the SOS. Reconstructed quantities are

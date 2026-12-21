@@ -9,8 +9,8 @@ numerics. Code: `include/simc/driver/`, `src/driver/`, CLI `src/driver/CommandLi
 ```
 simc++ <file.inp | file.json> [-o OUTDIR] [--seed N] [--ngen N] [--pipeline overrides.json]
        [--run-name NAME] [--data-dir DIR] [--infiles-dir DIR] [--quiet] [--print-pipeline]
-       [--fortran-compat] [--compat-target 59ccdf6|294f662] [--threads N] [--print-data-dir]
-       [--tree-layout upstream|legacy] [--tree-names simc|alias|branches] [--settings FILE]
+       [--fortran-compat] [--threads N] [--print-data-dir]
+       [--tree-layout upstream] [--tree-names simc|alias|branches] [--settings FILE]
 ```
 
 * `--settings FILE` (task MSC.1): a JSON file with the sections `materials` (`{"model": "simc"}`: the material model of
@@ -20,15 +20,17 @@ simc++ <file.inp | file.json> [-o OUTDIR] [--seed N] [--ngen N] [--pipeline over
   them. Parsed by `driver::ParseDetectorOptions` into `RunOptions::detectors` → `RunSetup::detectors`. Bad keys, gases,
   layer ids or an unknown model: exit 2; a model other than `simc` with `--fortran-compat`: exit 2. User manual §4.2.4.
 
-* `--compat-target 59ccdf6|294f662` (task U.R, D-080; JSON `"run": {"compat_target": ...}`, the option wins): the
-  upstream Fortran commit that `--fortran-compat` reproduces (`RunSetup::compat_target`). `59ccdf6` (default, the
-  commit in `UPSTREAM_SIMC`) follows the upstream fixes of D-006 (kaon decay mass, 1fae2d7) and D-038 F1 (Δ++ STOP,
-  20d46fc); `294f662` keeps the frozen-tree behaviour for the old references. No effect without `--fortran-compat`.
-  A bad value: exit 1 (option) or 2 (JSON).
+* `--fortran-compat` reproduces upstream SIMC 59ccdf6 (the commit in `UPSTREAM_SIMC`), including its fixes of D-006
+  (kaon decay mass, 1fae2d7) and D-038 F1 (Δ++ STOP, 20d46fc).
 
-* `--tree-layout upstream|legacy` (task U.2, D-082; JSON `"output": {"layout": ...}`, the option wins): the column layout
-  of the tree h10. `upstream` (default) = upstream SIMC 59ccdf6 (NtupleInit.f/results_write.f after e4dd175), `legacy` =
-  SIMC 294f662 (OUTPUT_FORMAT.md §1). The events and every other output are the same in both layouts.
+* **Removed options (task STYLE.RET, D-097).** `--compat-target` (any value; it selected 294f662 or 59ccdf6 for
+  `--fortran-compat`, task U.R) and `--tree-layout legacy` (the 294f662 tree layout, task U.2) are refused with exit 2
+  and a message on stderr naming the releases that still have them (v2.0-fortran59ccdf6, v2.1-fortran59ccdf6;
+  v1.0-fortran294f662 for 294f662 alone). Their JSON forms `"run": {"compat_target": ...}` and
+  `"output": {"layout": "legacy"}` are refused the same way (exit 2). `--tree-layout upstream` and
+  `"output": {"layout": "upstream"}` are still accepted and change nothing (the tree has one layout, OUTPUT_FORMAT.md
+  §1u); any other `--tree-layout` value is a usage error (exit 1), any other JSON `layout` value exit 2. The parsing is
+  in src/driver/CommandLine.cpp (`RetiredCompatTarget`, `RetiredLegacyLayout`).
 
 * `--tree-names simc|alias|branches` (task OUT.1; JSON `"output": {"tree_names": ...}`, the option wins): the hcana/Podd
   names of the arm columns `hs*`/`ss*` (`H.gtr.dp`, `P.dc.x_fp`, `L.gold.dp`, ...; `RunSetup::tree_names`,

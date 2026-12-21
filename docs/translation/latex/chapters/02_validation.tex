@@ -11,7 +11,7 @@
 \simcabstract{SIMC++ is validated at four levels against the Fortran, plus C++-against-C++ identity for refactors. Every result is
 recorded in the project's \code{project\_\allowbreak{}control/\allowbreak{}VALIDATION\_\allowbreak{}LEDGER.\allowbreak{}md} (date, task, Fortran reference, C++ run,
 commit, metrics, tolerance, verdict).}
-\begin{simctable}{footnotesize}{4}{>{\raggedright\arraybackslash}p{\dimexpr 0.131\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.321\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.253\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.214\linewidth-2\tabcolsep\relax}}
+\begin{simctable}{footnotesize}{4}{>{\raggedright\arraybackslash}p{\dimexpr 0.131\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.321\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.253\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.215\linewidth-2\tabcolsep\relax}}
 %
 \toprule\rowcolor{simchead}\simcth{level} & \simcth{question} & \simcth{Fortran side} & \simcth{C++ side} \\\midrule\endfirsthead
 \multicolumn{4}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{level} & \simcth{question} & \simcth{Fortran side} & \simcth{C++ side} \\\midrule\endhead
@@ -19,7 +19,7 @@ commit, metrics, tolerance, verdict).}
 \bottomrule\endlastfoot
 L1 tables & does one routine give the same numbers on fixed inputs? & harness drivers → \code{reference/\allowbreak{}functions/\allowbreak{}<routine>\allowbreak{}/} & \code{tests/\allowbreak{}l1/\allowbreak{}test\_\allowbreak{}l1\_\allowbreak{}*.\allowbreak{}cpp} (label \code{l1}) \\
 replays & does the whole chain give the same numbers on the Fortran's own random stream? & capture programs (\code{ld\ -{}-{}wrap} recorders) → \code{reference/\allowbreak{}functions/\allowbreak{}event\_\allowbreak{}capture*}, \code{reference/\allowbreak{}runs/\allowbreak{}*\_\allowbreak{}cap} & \code{l1\_\allowbreak{}*\_\allowbreak{}replay\_\allowbreak{}*} (labels \code{l1;replay}) \\
-RANLUX full runs & is a complete run identical to the Fortran run of the same seed? & \code{reference/\allowbreak{}runs/\allowbreak{}<tag>\allowbreak{}/} (.inp .hist .geni .gen .root) & \code{l1\_\allowbreak{}simcrun\_\allowbreak{}ranlux\_\allowbreak{}*}, \code{regression\_\allowbreak{}shipped\_\allowbreak{}*} \\
+RANLUX full runs & is a complete run identical to the Fortran run of the same seed? & \code{reference/\allowbreak{}runs/\allowbreak{}<tag>\allowbreak{}/} (.inp .hist .geni .gen .root) & \code{l1\_\allowbreak{}simcrun\_\allowbreak{}ranlux\_\allowbreak{}*}, \code{regression\_\allowbreak{}upstream\_\allowbreak{}*} \\
 L2 & is the run statistically the same (the acceptance test, D-002)? & \code{reference/\allowbreak{}runs/\allowbreak{}<tag>\allowbreak{}\_\allowbreak{}A}, \code{\_\allowbreak{}B} & \code{simc\_\allowbreak{}compare} \\
 identity & did a refactor change any output? & — & \code{regression\_\allowbreak{}*}, \code{p153\_\allowbreak{}golden.\allowbreak{}sh} \\
 \end{simctable}
@@ -87,19 +87,19 @@ With the bit-for-bit RANLUX port (\code{"rng":\ \{"type":\ "ranlux"\}}, seeded f
 lines, \code{.\allowbreak{}geni} and \code{.\allowbreak{}gen} identical, the \code{h10} tree bitwise identical (\code{simc\_\allowbreak{}root\_\allowbreak{}identity}); then the corrected mode
 must run and its \code{.\allowbreak{}geni} must agree with its own summary JSON. CTests \code{l1\_\allowbreak{}simcrun\_\allowbreak{}ranlux\_\allowbreak{}*}.
 
-The shipped-input suite (P15.2) applies the same to every Fortran reference of the shipped \code{infiles/} and of P15.F1:
-\code{validation/\allowbreak{}scripts/\allowbreak{}p15\_\allowbreak{}shipped\_\allowbreak{}regression.\allowbreak{}sh} (one CTest \code{regression\_\allowbreak{}shipped\_\allowbreak{}<folder>} per \code{reference/\allowbreak{}runs/\allowbreak{}shipped\_\allowbreak{}*}
-and \code{p15f1\_\allowbreak{}*} folder, labels \code{regression\_\allowbreak{}shipped;slow}), plus \code{tests/\allowbreak{}fortran\_\allowbreak{}diff/\allowbreak{}cli\_\allowbreak{}shipped\_\allowbreak{}inputs.\allowbreak{}sh} for the inputs
-the Fortran itself does not run as shipped (legacy dotted names → the same STOP, spect\_mode = 2, rho on A = 4, ...).
+The shipped-input suite (P15.2) applied the same to every 294f662 reference of the shipped \code{infiles/} and of P15.F1
+(CTest label \code{regression\_\allowbreak{}shipped}); it was retired with the 294f662 compat target (D-097) and its inputs are now
+compared with their 59ccdf6 runs in the upstream suite below. \code{tests/\allowbreak{}fortran\_\allowbreak{}diff/\allowbreak{}cli\_\allowbreak{}shipped\_\allowbreak{}inputs.\allowbreak{}sh} covers the
+inputs the Fortran itself does not run as shipped (legacy dotted names → the same STOP, spect\_mode = 2, rho on A = 4,
+...).
 
 The upstream suite (U.3) does the same against the 59ccdf6 reference set \code{reference/\allowbreak{}runs/\allowbreak{}u59\_\allowbreak{}*} (the 294f662 reference
-inputs re-run with upstream SIMC 59ccdf6): \code{validation/\allowbreak{}scripts/\allowbreak{}u3\_\allowbreak{}upstream\_\allowbreak{}identity.\allowbreak{}sh} (compat target 59ccdf6, upstream
-tree layout) decides from each reference what can be compared --- a full run (\code{.\allowbreak{}hist}, \code{.\allowbreak{}geni}, \code{.\allowbreak{}gen}, every tree column),
+inputs re-run with upstream SIMC 59ccdf6): \code{validation/\allowbreak{}scripts/\allowbreak{}u3\_\allowbreak{}upstream\_\allowbreak{}identity.\allowbreak{}sh} decides from each reference what can be compared — a full run (\code{.\allowbreak{}hist}, \code{.\allowbreak{}geni}, \code{.\allowbreak{}gen}, every tree column),
 an \code{Nntu\ =\ 0} copy (no tree), the π0 + target-field run whose 84 columns overflow upstream's arrays of 80 (U-A4/A5: the
 tree is compared with the \code{.\allowbreak{}bin} itself, \code{simc\_\allowbreak{}root\_\allowbreak{}identity\ -{}-{}bin}, columns 1-80), the kaon \code{Nntu\ =\ 1} runs that STOP
-upstream (U-A2: SIMC++ runs; its \code{.\allowbreak{}hist/\allowbreak{}.geni/\allowbreak{}.gen} equal the \code{Nntu\ =\ 0} copy), the STOPs that SIMC++ reproduces (with the
-partial tree of a STOP compared through \code{-{}-{}ngen}), and the legacy-name sweep. The CTest label \code{regression\_\allowbreak{}upstream}
-(also \code{slow}) runs a representative subset; the 2-hour rho runs are checked as a prefix (\code{-{}-{}ngen\ 2000},
+upstream (U-A2: SIMC++ runs; its \code{.\allowbreak{}hist/\allowbreak{}.\allowbreak{}geni/\allowbreak{}.\allowbreak{}gen} equal the \code{Nntu\ =\ 0} copy), the STOPs that SIMC++ reproduces (with the
+partial tree of a STOP compared through \code{-{}-{}ngen}\simcidx{Command-line options!ngen@\code{-{}-{}ngen}}), and the legacy-name sweep. The CTest label \code{regression\_\allowbreak{}upstream}
+(also \code{slow}) runs a representative subset and every shipped input; the 2-hour rho runs are checked as a prefix (\code{-{}-{}ngen\ 2000}\simcidx{Command-line options!ngen@\code{-{}-{}ngen}},
 \code{simc\_\allowbreak{}root\_\allowbreak{}identity\ -{}-{}first\ 2000}). The L2 of the corrected mode against the same references is
 \code{validation/\allowbreak{}scripts/\allowbreak{}u3\_\allowbreak{}l2\_\allowbreak{}corrected.\allowbreak{}sh}.
 Policy (D-058): when an L2 comparison in compat mode flags something, the first check is a RANLUX same-seed run;
@@ -172,7 +172,7 @@ parameters, seed, ngen, A and B runs for L2. Never fabricate a reference with th
 \code{reference/\allowbreak{}P<phase>\allowbreak{}.\allowbreak{}F<n>\allowbreak{}\_\allowbreak{}report.\allowbreak{}md} with its findings.
 \item \textbf{C++ test}: an adapter in the module's \code{tests/\allowbreak{}l1/\allowbreak{}test\_\allowbreak{}l1\_\allowbreak{}<module>\allowbreak{}.\allowbreak{}cpp} with the L1 runner, a CTest in
 \code{tests/\allowbreak{}l1/\allowbreak{}<module>\allowbreak{}.\allowbreak{}cmake} with \code{SKIP\_\allowbreak{}RETURN\_\allowbreak{}CODE\ 77} and the tolerance; for runs a RANLUX full-run test
-(\code{ranlux\_\allowbreak{}fullrun.\allowbreak{}sh}) or a regression\_\allowbreak{}shipped folder; for L2 a script in \code{validation/\allowbreak{}scripts/}.
+(\code{ranlux\_\allowbreak{}fullrun.\allowbreak{}sh}) or a regression\_\allowbreak{}upstream folder; for L2 a script in \code{validation/\allowbreak{}scripts/}.
 \item \textbf{Evidence}: the run folder (\code{SIMC++\_\allowbreak{}Project/\allowbreak{}tools/\allowbreak{}run\_\allowbreak{}simc.\allowbreak{}sh\ .\allowbreak{}.\allowbreak{}.\ -{}-{}label\ <task>} or \code{tools/\allowbreak{}check\_\allowbreak{}all.\allowbreak{}sh}), the metrics, and a line in
 VALIDATION\_\allowbreak{}LEDGER.md (by the director). Findings go to DECISIONS.md and FORTRAN\_\allowbreak{}DIFFERENCES.md (chapter 5); the catalogue of chapter 6 is regenerated from it.
 \end{enumerate}

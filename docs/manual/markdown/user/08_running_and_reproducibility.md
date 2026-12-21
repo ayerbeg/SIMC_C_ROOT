@@ -38,11 +38,26 @@ In a JSON input: `"run": {"fortran_compat": true}`. The log says which mode is a
 (` SIMC++: fortran_compat = true (exact Fortran behaviour of upstream 59ccdf6, known Fortran bugs kept)`).
 
 **Which legacy SIMC.** The legacy-compatible mode reproduces the official Fortran SIMC at commit 59ccdf6 (2026-10-01;
-the file `UPSTREAM_SIMC`). That version fixed two of the known bugs itself (the kaon decay-product mass and the
-H(e,e'π−)Δ++ stop), so the mode follows the fix. To reproduce a run of the older version 294f662 (2026-01-16) exactly,
-add `--compat-target 294f662` (JSON `"run": {"compat_target": "294f662"}`; it has no effect without
-`--fortran-compat`). A few 59ccdf6 problems are not reproduced in either target (the nuclear-elastic code removed by
-mistake, the kaon ntuple stop, the pion 1/Z weight for A ≥ 3): see the translation report, chapter 7.
+the file `UPSTREAM_SIMC`), called SIMC (October 2026) in this manual. That version fixed two of the known bugs itself
+(the kaon decay-product mass and the H(e,e'π−)Δ++ stop), so the mode follows the fix. A few problems of SIMC
+(October 2026) are not reproduced (the nuclear-elastic code removed by mistake, the kaon ntuple stop, the pion 1/Z
+weight for A ≥ 3): see the translation report, chapter 7.
+
+**SIMC (January 2026).** The older Fortran version 294f662 (2026-01-16) is no longer reproduced by this release. Its
+two behaviours that SIMC (October 2026) changed (the kaon mass given to the K → ππ decay product, and the stop of
+charged H(e,e'π−)Δ++ runs) and its older column layout of the tree `h10` were removed with the options that selected
+them. `--compat-target` (any value), the JSON key `"run": {"compat_target"}`, `--tree-layout legacy` and
+`"output": {"layout": "legacy"}` are refused with exit status 2 and a message that names the releases that still have
+them. To reproduce a run of SIMC (January 2026), build one of those releases:
+
+```bash
+git -C $SIMCPP_SRC checkout v2.1-fortran59ccdf6   # or v2.0-fortran59ccdf6
+# build as in chapter 2, then:
+simc++ run.inp --fortran-compat --compat-target 294f662 --tree-layout legacy --pipeline ranlux.json
+```
+
+The release `v1.0-fortran294f662` reproduces only SIMC (January 2026), with its tree layout and without these options.
+`--tree-layout upstream` and `"output": {"layout": "upstream"}` are still accepted; they select the only layout.
 
 > **Legacy SIMC:** what each correction changes in the results, and which run types are affected, is listed in
 > `docs/translation/markdown/user_differences.md`; how to compare SIMC++ with legacy SIMC runs statistically is in
@@ -54,11 +69,12 @@ mistake, the kaon ntuple stop, the pion 1/Z weight for A ≥ 3): see the transla
 
 Run the same `.inp` with `ranlux`, `--fortran-compat` and one thread. The `.hist` (apart from its two time lines), the
 `.geni`, the `.gen` and every entry of the tree are then identical to those of the legacy program. Example with a stored
-legacy run (`$SIMC_REFERENCE/runs/...` are the project's reference runs; 1000 events, with an `extra_dbase_file`):
+run of SIMC (October 2026) (`$SIMC_REFERENCE/runs/...` are the project's reference runs; 1000 events, with an
+`extra_dbase_file`):
 
 ```bash
 echo '{"pipeline": {"rng": {"type": "ranlux"}}}' > ranlux.json
-R=$SIMC_REFERENCE/runs/eep_h_test_pctnames            # the legacy run: .inp, extra file, .hist, .geni, .gen, .root
+R=$SIMC_REFERENCE/runs/u59_eep_h_test_pctnames        # the legacy run: .inp, extra file, .hist, .geni, .gen, .root
 simc++ $R/eep_h_test_pctnames.inp -o exact --fortran-compat --pipeline ranlux.json > exact.log
 diff <(sed 2,3d exact/eep_h_test_pctnames.hist) <(sed 2,3d $R/eep_h_test_pctnames.hist) && echo ".hist: identical apart from the time lines"
 cmp exact/eep_h_test_pctnames.geni $R/eep_h_test_pctnames.geni && cmp exact/eep_h_test_pctnames.gen $R/eep_h_test_pctnames.gen && echo ".geni, .gen: identical"
@@ -70,7 +86,7 @@ Output:
 ```
 .hist: identical apart from the time lines
 .geni, .gen: identical
-exact/eep_h_test_pctnames.root vs .../reference/runs/eep_h_test_pctnames/eep_h_test_pctnames.root: IDENTICAL
+exact/eep_h_test_pctnames.root vs .../reference/runs/u59_eep_h_test_pctnames/eep_h_test_pctnames.root: IDENTICAL
 ```
 
 Notes:
@@ -80,7 +96,7 @@ Notes:
 * Without `--fortran-compat`, the `.hist` differs in the corrected lines (here two lines where the legacy program writes
   integers as `T`/`F`).
 * This holds for every example input distributed with SIMC that the legacy program can run (CTest label
-  `regression_shipped`).
+  `regression_upstream`).
 
 ## 8.5 Threads: `--threads N`
 

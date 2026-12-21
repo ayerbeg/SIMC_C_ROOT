@@ -113,7 +113,7 @@ A new module: add \code{src/\allowbreak{}<module>\allowbreak{}/\allowbreak{}CMak
 \section{\texorpdfstring{Tests and CTest labels}{Tests and CTest labels}}\label{developer_manual-02u5fbuild:25-tests-and-ctest-labels}
 Tests are grouped by directory and labelled:
 
-\begin{simctable}{small}{4}{>{\raggedright\arraybackslash}p{\dimexpr 0.148\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.190\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.459\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.114\linewidth-2\tabcolsep\relax}}
+\begin{simctable}{small}{4}{>{\raggedright\arraybackslash}p{\dimexpr 0.148\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.191\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.458\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.114\linewidth-2\tabcolsep\relax}}
 \caption{Tests and CTest labels}\\%
 \toprule\rowcolor{simchead}\simcth{label} & \simcth{where} & \simcth{what} & \simcth{count at P15.D1} \\\midrule\endfirsthead
 \multicolumn{4}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{label} & \simcth{where} & \simcth{what} & \simcth{count at P15.D1} \\\midrule\endhead
@@ -125,8 +125,7 @@ Tests are grouped by directory and labelled:
 \code{cli} & tests/l1, tests/\allowbreak{}fortran\_\allowbreak{}diff,\allowbreak{} examples & the \code{simc++} command line (.inp vs JSON, refusals, \code{-{}-{}pipeline}\simcidx{Command-line options!pipeline@\code{-{}-{}pipeline}}) & 10 \\
 \code{fortran\_\allowbreak{}diff} & tests/\allowbreak{}fortran\_\allowbreak{}diff & one test per behaviour that differs between the default and the \code{fortran\_\allowbreak{}compat} mode, both modes; input refusals & 47 \\
 \code{regression} & tests/\allowbreak{}regression & before/\allowbreak{}after output identity against the C++ baselines (both modes, every family) & 30 \\
-\code{regression\_\allowbreak{}shipped} & tests/\allowbreak{}regression & full-run identity of \code{simc++} (\code{ranlux}, \code{-{}-{}fortran-{}compat}\simcidx{Command-line options!fortran-compat@\code{-{}-{}fortran-{}compat}}) against the reference run of every shipped input (also \code{slow}) & 41 \\
-\code{regression\_\allowbreak{}upstream} & tests/\allowbreak{}regression & full-run identity against the upstream 59ccdf6 references \code{reference/\allowbreak{}runs/\allowbreak{}u59\_\allowbreak{}*} (\code{validation/\allowbreak{}scripts/\allowbreak{}u3\_\allowbreak{}upstream\_\allowbreak{}identity.\allowbreak{}sh}, a representative subset; also \code{slow}) & 20 \\
+\code{regression\_\allowbreak{}upstream} & tests/\allowbreak{}regression & full-run identity against the upstream 59ccdf6 references \code{reference/\allowbreak{}runs/\allowbreak{}u59\_\allowbreak{}*} (\code{validation/\allowbreak{}scripts/\allowbreak{}u3\_\allowbreak{}upstream\_\allowbreak{}identity.\allowbreak{}sh}: every shipped input and the upstream validation runs; also \code{slow}) & 49 \\
 \code{threads} & tests/\allowbreak{}regression & \code{-{}-{}threads\ N}\simcidx{Command-line options!threads@\code{-{}-{}threads}} reproducibility,\allowbreak{} \code{-{}-{}threads\ 1}\simcidx{Command-line options!threads@\code{-{}-{}threads}} = sequential, refusals & 4 \\
 \code{examples} & examples & the example plug-ins through the complete driver & 5 \\
 \code{package} & examples & install into a temporary prefix, out-of-tree plug-in build with \code{find\_\allowbreak{}package(\allowbreak{}SIMC)}, run & 1 \\

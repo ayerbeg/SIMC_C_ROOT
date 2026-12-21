@@ -34,7 +34,10 @@ target_link_libraries(test_l1_pion_event PRIVATE simcfw_l1runner ${SIMC_DRIVER_L
 target_compile_options(test_l1_pion_event PRIVATE -O2)
 set(_pinp ${_pfn}/pion_state/inp)
 set(_psp ${CMAKE_SOURCE_DIR}/data/spectral)
-add_test(NAME l1_pion_state COMMAND test_l1_pion_event pion_state ${_pfn}/pion_state ${_pinp} ${_psp} ${_pdata} 0)
+# STYLE.RET: l1_pion_state was removed: its STOP configuration 105 (charged H(e,e'pi-)Delta++, which_pion = 3 without
+# doing_pizero) STOPs in the 294f662 reference (D-038 F1) and runs in upstream 59ccdf6 (fixed in 20d46fc), the only
+# target since D-097; no 59ccdf6 table exists. The 59ccdf6 behaviour: fortran_diff_D038_F1_delta_pp_stop and
+# l1_simcrun_ranlux_up_upf1_pion_h_wp3_A.
 add_test(NAME l1_generate_pion_fixedrng
          COMMAND test_l1_pion_event generate ${_pfn}/generate_pion_fixedrng ${_pinp} ${_psp} ${_pdata} 0)
 add_test(NAME l1_complete_ev_pion COMMAND test_l1_pion_event complete_ev ${_pfn}/complete_ev_pion ${_pinp} ${_psp} ${_pdata} 0)
@@ -42,7 +45,7 @@ add_test(NAME l1_complete_recon_ev_pion
          COMMAND test_l1_pion_event complete_recon_ev ${_pfn}/complete_recon_ev_pion ${_pinp} ${_psp} ${_pdata} 0)
 add_test(NAME l1_complete_main_pion
          COMMAND test_l1_pion_event complete_main ${_pfn}/complete_main_pion ${_pinp} ${_psp} ${_pdata} 0)
-set(_pion_ev l1_pion_state l1_generate_pion_fixedrng l1_complete_ev_pion l1_complete_recon_ev_pion l1_complete_main_pion)
+set(_pion_ev l1_generate_pion_fixedrng l1_complete_ev_pion l1_complete_recon_ev_pion l1_complete_main_pion)
 foreach(_c "pip_h;p9f1_pip_h_dec1_cap" "pim_d;p9f1_pim_d_dec1_cap")
     list(GET _c 0 _tag)
     list(GET _c 1 _run)

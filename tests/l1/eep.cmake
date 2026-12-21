@@ -44,7 +44,8 @@ set_tests_properties(l1_nuc_elastic PROPERTIES SKIP_RETURN_CODE 77 LABELS l1)
 
 # U.1: full-run identity (RANLUX + --fortran-compat) against the upstream-SIMC references of task U.F1.
 # A(e,e')A nuclear elastic (doing_nuc_elast): the 20d46fc build (last upstream commit with the complete path, finding U-A1);
-# its ntuple is the 46-column (e,e'p) layout, i.e. the SIMC++ legacy layout (LAYOUT=legacy), compared bitwise in full.
+# its ntuple is the 46-column (e,e'p) layout of that commit; SIMC++ writes the 53-column upstream 59ccdf6 layout
+# (U-B2), so the tree is compared bitwise in the 46 common columns (COMMON_LEAVES=1; STYLE.RET retired the legacy layout).
 foreach(_r "up_ee_calcium48_cap1000_20d46fc;upf1_ca48_cap" "up_ee_calcium48_20d46fc;ee_calcium48")
     list(GET _r 0 _dir)
     list(GET _r 1 _run)
@@ -52,11 +53,11 @@ foreach(_r "up_ee_calcium48_cap1000_20d46fc;upf1_ca48_cap" "up_ee_calcium48_20d4
              COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/ranlux_fullrun.sh $<TARGET_FILE:simcpp> $<TARGET_FILE:simc_root_identity>
                      ${SIMC_REFERENCE_DIR}/runs/${_dir} ${_run} ${CMAKE_CURRENT_BINARY_DIR}/ranlux_${_dir})
     set_tests_properties(l1_simcrun_ranlux_${_dir} PROPERTIES LABELS "l1;replay" SKIP_RETURN_CODE 77 TIMEOUT 600
-                         ENVIRONMENT "LAYOUT=legacy")
+                         ENVIRONMENT "COMMON_LEAVES=1")
 endforeach()
 # U.2 (D-082): the upstream 59ccdf6 tree layout (the default) against the 59ccdf6 runs of task U.F1, the WHOLE h10 tree
-# bitwise (every column), .hist/.geni/.gen text-identical; RANLUX + --fortran-compat. ranlux_fullrun.sh selects
-# --tree-layout upstream from the reference .hist. Short runs (< 1 min) in the default set, the others "slow".
+# bitwise (every column), .hist/.geni/.gen text-identical; RANLUX + --fortran-compat. Short runs (< 1 min) in the
+# default set, the others "slow".
 # U.R: H which_pion 3 (20d46fc: runs in compat mode now) and the kaon decay with Nntu = 0 (1fae2d7 transp.f:158 Mpi;
 # .hist/.geni/.gen only, the kaon tree STOPs at 59ccdf6, U-A2). Not here: pion C-12 which_pion 2/3 (39d7de0 1/Z, U-A3,
 # old weight kept pending JeffersonLab/simc_gfortran#75).

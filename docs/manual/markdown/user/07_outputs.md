@@ -19,22 +19,19 @@ A run writes into the output directory (`-o DIR`, default `.`), with `<run>` = t
 * One entry per **accepted** event.
 * Every branch is a `Float_t` (computed in double precision, stored as float). The branch names and order are those of
   the classic SIMC ntuple, so existing analysis scripts work unchanged.
-* Two column layouts exist (option `--tree-layout`, JSON `"output": {"layout": ...}`,
-  [4.2.3](04_inputs.md#423-output)); the events, weights and every other output file are the same in both:
-  * `upstream` (**default**): the layout of current upstream SIMC (commit 59ccdf6, where every reaction shares columns
-    1-40 and the vertex quantities have an `i` suffix), [7.1.3](#713-upstream-layout-default);
-  * `legacy`: the layout of SIMC 294f662 used before, [7.1.4](#714-legacy-eep-layout-46-columns) to
-    [7.1.7](#717-legacy-rho-layout-59-columns).
+* The columns follow the layout of SIMC (October 2026), called `upstream`: every reaction shares columns 1-40 and the
+  vertex quantities have an `i` suffix, [7.1.3](#713-column-layout). It is the only layout; the older layout of SIMC
+  (January 2026) was removed ([7.1.4](#714-the-removed-layout-of-simc-january-2026)).
 * The number of columns depends on the reaction (`NtupleColumnsFor`):
 
-| run | upstream | legacy |
-|---|---|---|
-| H/D/A(e,e'p), `doing_phsp`, A(e,e')A (`doing_nuc_elast`) | 53 | 46 |
-| pion (`doing_pion`), Delta (`doing_delta`) | 64; π0: 76 | 53; π0: 65 |
-| kaon (`doing_kaon`) | 66 | 55 |
-| SIDIS (`doing_semi`) | 64; π0: 76 | 56; π0: 68 |
-| rho (`doing_rho`) | 67 | 59 |
-| any of the above except (e,e'p), with `using_tgt_field` | + 8 | + 8 |
+| run | columns |
+|---|---|
+| H/D/A(e,e'p), `doing_phsp`, A(e,e')A (`doing_nuc_elast`) | 53 |
+| pion (`doing_pion`), Delta (`doing_delta`) | 64; π0: 76 |
+| kaon (`doing_kaon`) | 66 |
+| SIDIS (`doing_semi`) | 64; π0: 76 |
+| rho (`doing_rho`) | 67 |
+| any of the above except (e,e'p), with `using_tgt_field` | + 8 |
 
 ### 7.1.1 Weights and normalisation
 
@@ -57,12 +54,20 @@ made from `electron_arm` alone:
 
 Slopes (`*yptar`, `*xptar`, `*xpfp`, `*ypfp`) are in radians (dx/dz); deltas are in %. The column names do not say
 which spectrometer a side is (SOS or SHMS for `ss*`, for example): the file says it in `simc_info`, and the tree also
-has the hcana/Podd names of the arm columns (`H.gtr.dp`, `P.dc.x_fp`, ...), [7.1.10](#7110-spectrometer-names-hcana-podd-and-simc_info).
+has the hcana/Podd names of the arm columns (`H.gtr.dp`, `P.dc.x_fp`, ...), [7.1.7](#717-spectrometer-names-hcana-podd-and-simc_info).
 
-### 7.1.3 Upstream layout (default)
+### 7.1.3 Column layout
 
-Columns 1-24 are the arm columns of [7.1.2](#712-arm-prefixes-hs-and-ss) (`hsdelta` ... `ssytari`, as in 7.1.4). Then, for
-every reaction:
+Columns 1-24 are the arm columns of [7.1.2](#712-arm-prefixes-hs-and-ss):
+
+| # | branches | content | units |
+|---|---|---|---|
+| 1-4 | `hsdelta hsyptar hsxptar hsytar` | right arm, reconstructed | %, rad, rad, cm |
+| 5-8 | `hsxfp hsxpfp hsyfp hsypfp` | right arm focal plane | cm, rad, cm, rad |
+| 9-12 | `hsdeltai hsyptari hsxptari hsytari` | right arm, generated (at the vertex, before the spectrometer) | %, rad, rad, cm |
+| 13-24 | `ssdelta ... ssytari` | the same for the left arm | |
+
+Then, for every reaction:
 
 | # | branches | content | units |
 |---|---|---|---|
@@ -72,8 +77,18 @@ every reaction:
 `Wi` and `epsiloni` are always 0 for (e,e'p) (upstream SIMC fills them only for meson production; kept, finding U-B1).
 For rho, `Wi` and `ti` are in GeV/1000 and GeV²/1000 (the ρ physics stores W and t in GeV; D-056 R5).
 
-(e,e'p), `doing_phsp` and A(e,e')A then have 41-53: `corrsing Pmx Pmy Pmz PmPar PmPer PmOop fry radphot sigcc Weight
-theta_e theta_p` (as columns 34-46 of 7.1.4; for A(e,e')A `corrsing` and `Pmx Pmy Pmz` are 0).
+(e,e'p), `doing_phsp` and A(e,e')A then have 41-53 (for A(e,e')A `corrsing` and `Pmx Pmy Pmz` are 0):
+
+| # | branch | content | units |
+|---|---|---|---|
+| 41 | `corrsing` | e' momentum minus the elastic value | GeV |
+| 42-44 | `Pmx Pmy Pmz` | missing-momentum components ("Heepcheck" frame) | GeV/c |
+| 45-47 | `PmPar PmPer PmOop` | missing momentum parallel, perpendicular, out of plane | GeV/c |
+| 48 | `fry` | −(raster vertical position) | cm |
+| 49 | `radphot` | radiated photon energy | GeV |
+| 50 | `sigcc` | cross section (µb/sr for H, µb/MeV/sr² for D/A) | |
+| 51 | `Weight` | event weight | |
+| 52-53 | `theta_e theta_p` | reconstructed scattering angles | rad |
 
 Meson production (pion, kaon, Delta, SIDIS, rho) has 41-64:
 
@@ -93,91 +108,40 @@ Meson production (pion, kaon, Delta, SIDIS, rho) has 41-64:
 | 62-64 | `Weight decdist Mhadron` | event weight, decay distance (cm), detected-particle mass (MeV) | |
 
 Then rho adds `Mrho Thrho mmnuc` (the tree has two branches named `mmnuc`, as upstream SIMC; both hold the same value),
-π0 runs add the 12 photon columns (`xcal_gamma1` ... `Pgamma2z`, see 7.1.5), and `using_tgt_field` adds its 8 columns
-last ([7.1.8](#718-polarized-target-columns-using_tgt_field)).
+π0 runs add the 12 photon columns `xcal_gamma1 ycal_gamma1 Egamma1 Pgamma1x Pgamma1y Pgamma1z` and the same for photon
+2 (photon positions on the calorimeter in cm, −1e10 = missed, 0 with HMS/SHMS; lab photon energy and momentum in MeV),
+and `using_tgt_field` adds its 8 columns last ([7.1.5](#715-polarized-target-columns-using_tgt_field)).
+Kaon runs with decay OFF write the survival probability in `decdist`. Delta runs: `missmass` is the missing pion mass,
+`phad` the proton momentum, `siglab` and `Weight` contain **no cross section**
+([5.5](05_reactions.md#55-eepπ-in-the-delta-region-doing_delta)), and `decdist`, `Mhadron` are 0 and Mp.
 
 Two upstream SIMC bugs are corrected in this layout: for kaons upstream SIMC declares `saghai factor` but writes three
 values and stops at the first event (finding U-A2): SIMC++ declares `sigcm saghai factor` (66 columns). π0 with
 `using_tgt_field` (84 columns) overflows the upstream 80-column arrays (U-A4); SIMC++ writes all 84.
 
-### 7.1.4 Legacy (e,e'p) layout (46 columns)
+### 7.1.4 The removed layout of SIMC (January 2026)
 
-| # | branches | content | units |
-|---|---|---|---|
-| 1-4 | `hsdelta hsyptar hsxptar hsytar` | right arm, reconstructed | %, rad, rad, cm |
-| 5-8 | `hsxfp hsxpfp hsyfp hsypfp` | right arm focal plane | cm, rad, cm, rad |
-| 9-12 | `hsdeltai hsyptari hsxptari hsytari` | right arm, generated (at the vertex, before the spectrometer) | %, rad, rad, cm |
-| 13-24 | `ssdelta ... ssytari` | the same for the left arm | |
-| 25-29 | `q nu Q2 W epsilon` | reconstructed kinematics | GeV/c, GeV, GeV², GeV, — |
-| 30-31 | `Em Pm` | missing energy and momentum | GeV, GeV/c |
-| 32-33 | `thetapq phipq` | angles of the proton w.r.t. q | rad |
-| 34 | `corrsing` | e' momentum minus the elastic value | GeV |
-| 35-37 | `Pmx Pmy Pmz` | missing-momentum components ("Heepcheck" frame) | GeV/c |
-| 38-40 | `PmPar PmPer PmOop` | missing momentum parallel, perpendicular, out of plane | GeV/c |
-| 41 | `fry` | −(raster vertical position) | cm |
-| 42 | `radphot` | radiated photon energy | GeV |
-| 43 | `sigcc` | cross section (µb/sr for H, µb/MeV/sr² for D/A) | |
-| 44 | `Weight` | event weight | |
-| 45-46 | `theta_e theta_p` | reconstructed scattering angles | rad |
+Before this release the option `--tree-layout legacy` (JSON `"output": {"layout": "legacy"}`) wrote the column layout of
+SIMC (January 2026): 46 columns for (e,e'p), 53 for pion and Delta (65 with π0), 55 for kaon, 56 for SIDIS (68 with π0)
+and 59 for rho. That layout was removed: both forms are now refused with exit status 2. The events and every other
+output file did not depend on the layout, and most of its columns are in [7.1.3](#713-column-layout) under the same
+names. A few of its columns have no counterpart here (for example `pdotqhat`, the SIDIS `jacobian`, `xfermi` and the
+always-zero `sigcent`, `centjac`). To get the old layout, run a release that still has the option
+([8.3](08_running_and_reproducibility.md#83-default-and-legacy-compatible-mode)).
 
-### 7.1.5 Legacy pion, kaon and Delta layouts
+### 7.1.5 Polarized-target columns (`using_tgt_field`)
 
-Columns 1-33 as above, then:
-
-| # | branch | content | units |
-|---|---|---|---|
-| 34 | `missmass` | missing mass (on the struck nucleon) | GeV |
-| 35 | `mmnuc` | missing mass on the nucleus | GeV |
-| 36 | `phad` | hadron momentum | GeV/c |
-| 37 | `t` | −t (SIMC sign), reconstructed | GeV² |
-| 38-40 | `pmpar pmper pmoop` | missing-momentum components | GeV/c |
-| 41 | `fry` | −(raster vertical position) | cm |
-| 42 | `radphot` | radiated photon energy | GeV |
-| 43 | `pfermi` | Fermi momentum along q (signed) | GeV/c |
-| 44 | `siglab` | lab cross section | µb/MeV/sr² |
-| 45 | `sigcm` | CM cross section | model units |
-| 46 | `Weight` | event weight | |
-| 47 | `decdist` | decay distance (cm); for kaons with decay OFF the survival probability | |
-| 48 | `Mhadron` | mass of the detected particle (μ or π after a decay) | MeV |
-| 49 | `pdotqhat` | Fermi momentum · q̂ | GeV/c |
-| 50-53 | `Q2i Wi ti phipqi` | vertex (generated) Q², W, t, φpq | GeV², GeV, GeV², rad |
-| 54-65 | `xcal_gamma1 ycal_gamma1 Egamma1 Pgamma1x Pgamma1y Pgamma1z` and the same for photon 2 | π0 runs only: photon positions on the calorimeter (cm; −1e10 = missed, 0 with HMS/SHMS) and lab photon energy and momentum (MeV) | |
-
-Kaon runs add 54 `saghai` (Saghai-model cross section) and 55 `factor`
-(factorized model, = `sigcm`). Delta runs use the 53 pion columns: `missmass` is the missing pion mass, `phad` the proton
-momentum, `siglab` and `Weight` contain **no cross section** ([5.5](05_reactions.md#55-eepπ-in-the-delta-region-doing_delta)),
-and `decdist`, `Mhadron` are 0 and Mp.
-
-### 7.1.6 Legacy SIDIS layout (56 columns)
-
-Columns 1-33 as (e,e'p), then: 34 `missmass` (GeV), 35 `ppi` (hadron momentum, GeV/c), 36 `t` (GeV²), 37 `fry`, 38
-`radphot`, 39 `siglab` (µb/MeV²/sr²), 40 `sigcent` (always 0), 41 `Weight`, 42 `decdist` (cm, or the survival probability
-with decay OFF), 43 `Mhadron` (MeV), 44-45 `z zi`, 46-47 `pt2 pt2i` (GeV²), 48-49 `xbj xbji`, 50 `thqi` (rad), 51 `sighad`
-(GeV⁻²), 52 `jacobian`, 53 `centjac` (always 0), 54 `pfermi` (GeV/c), 55 `xfermi`, 56 `phipqi` (rad). π0 SIDIS appends the 12 photon columns (57-68). The `i`
-suffix means vertex (generated) values.
-
-### 7.1.7 Legacy rho layout (59 columns)
-
-The 56 SIDIS columns with the rho meanings, then 57 `Mrho` (Breit-Wigner ρ mass of the event, MeV), 58 `Thrho` (decay
-angle in the ρ rest frame w.r.t. the lab z axis, rad) and 59 `mmnuc` (GeV). The hadron-arm columns describe the detected
-decay pion; `t` is the pion t; `siglab` (µb/MeV/sr) is the ρ cross section; `sigcent` and `xfermi` are 0.
-
-### 7.1.8 Polarized-target columns (`using_tgt_field`)
-
-Upstream layout: the eight columns are the last ones. Legacy layout: they follow `phipqi` (pion/kaon/Delta: 54-61;
-SIDIS/rho: 57-64). In radians: `th_tarq` (angle between q and the
+The eight columns are the last ones. In radians: `th_tarq` (angle between q and the
 polarization, NaN when `targ_pol = 0`), `phitarq`, `beta`, `phis` (Sivers angle φpq − φtarg), `phic` (Collins angle φpq
-+ φtarg), and the vertex values `betai`, `phisi`, `phici`. The kaon columns `saghai`/`factor` and the rho columns
-`Mrho`/`Thrho`/`mmnuc` move after them (legacy). The shipped polarized-target pion example has 72 columns (upstream)
-or 61 (legacy).
++ φtarg), and the vertex values `betai`, `phisi`, `phici`. The shipped polarized-target pion example has 72 columns.
 
-### 7.1.9 Values that are not measurements
+### 7.1.6 Values that are not measurements
 
 * With an arm switched off (`spect_mode` ≠ 0), that arm's focal-plane columns and `*ytar` are 0.0 in every event
   ([6.4](06_spectrometers.md#64-spect_mode-switching-the-spectrometer-monte-carlo-off)).
 * Other constant or NaN columns: [10](10_faq.md#nan-or-constant-columns-in-the-tree).
 
-### 7.1.10 Spectrometer names (hcana, Podd) and `simc_info`
+### 7.1.7 Spectrometer names (hcana, Podd) and `simc_info`
 
 **Metadata.** `<run>.root` holds, next to the tree, the object `simc_info` (a `TObjString` with JSON text); the same JSON
 is the key `output_info` of `<run>.summary.json`. It records the SIMC++ version, the Fortran SIMC version reproduced
@@ -250,7 +214,7 @@ A JSON document (`"schema": "simc_run_summary"`, version 1, `docs/manual/markdow
 counters, the normalisation, all FLAGS, the stop counters, the kinematics, the central event, the limits and the tree
 location. `.summary.txt` is the same in readable form. the comparison tool `simc_compare` reads it;
 `hist2json` converts a `.hist`/`.geni` into the same format. A threaded run adds `"run": {"threads": N}`. The key
-`output_info` holds the run metadata of [7.1.10](#7110-spectrometer-names-hcana-podd-and-simc_info) (version, mode,
+`output_info` holds the run metadata of [7.1.7](#717-spectrometer-names-hcana-podd-and-simc_info) (version, mode,
 spectrometer of `hs*` and `ss*`).
 
 ## 7.5 Exit status

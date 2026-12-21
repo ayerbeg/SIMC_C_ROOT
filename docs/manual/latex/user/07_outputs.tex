@@ -30,29 +30,23 @@
 \item One entry per \textbf{accepted} event.
 \item Every branch is a \code{Float\_\allowbreak{}t} (computed in double precision, stored as float). The branch names and order are those of
 the classic SIMC ntuple, so existing analysis scripts work unchanged.
-\item Two column layouts exist (option \code{-{}-{}tree-{}layout}\simcidx{Command-line options!tree-layout@\code{-{}-{}tree-{}layout}}, JSON \code{"output":\ \{"layout":\ .\allowbreak{}.\allowbreak{}.\allowbreak{}\}},
-\hyperref[user_manual-04u5finputs:423-output]{4.2.3}); the events, weights and every other output file are the same in both:
-
-\begin{itemize}
-\item \code{upstream} (\textbf{default}): the layout of current upstream SIMC (commit 59ccdf6, where every reaction shares columns
-1-40 and the vertex quantities have an \code{i} suffix), \hyperref[user_manual-07u5foutputs:713-upstream-layout-default]{7.1.3};
-\item \code{legacy}: the layout of SIMC 294f662 used before, \hyperref[user_manual-07u5foutputs:714-legacy-eep-layout-46-columns]{7.1.4} to
-\hyperref[user_manual-07u5foutputs:717-legacy-rho-layout-59-columns]{7.1.7}.
-\end{itemize}
+\item The columns follow the layout of SIMC (October 2026), called \code{upstream}: every reaction shares columns 1-40 and the
+vertex quantities have an \code{i} suffix, \hyperref[user_manual-07u5foutputs:713-column-layout]{7.1.3}. It is the only layout; the older layout of SIMC
+(January 2026) was removed (\hyperref[user_manual-07u5foutputs:714-the-removed-layout-of-simc-january-2026]{7.1.4}).
 \item The number of columns depends on the reaction (\code{NtupleColumnsFor}):
 \end{itemize}
-\begin{simctable}{small}{3}{>{\raggedright\arraybackslash}p{\dimexpr 0.660\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.136\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.136\linewidth-2\tabcolsep\relax}}
+\begin{simctable}{small}{2}{>{\raggedright\arraybackslash}p{\dimexpr 0.660\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.136\linewidth-2\tabcolsep\relax}}
 %
-\toprule\rowcolor{simchead}\simcth{run} & \simcth{upstream} & \simcth{legacy} \\\midrule\endfirsthead
-\multicolumn{3}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{run} & \simcth{upstream} & \simcth{legacy} \\\midrule\endhead
-\midrule\multicolumn{3}{r@{}}{\simccontinues}\\\endfoot
+\toprule\rowcolor{simchead}\simcth{run} & \simcth{columns} \\\midrule\endfirsthead
+\multicolumn{2}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{run} & \simcth{columns} \\\midrule\endhead
+\midrule\multicolumn{2}{r@{}}{\simccontinues}\\\endfoot
 \bottomrule\endlastfoot
-H/\allowbreak{}D/\allowbreak{}A(e,\allowbreak{}e'p),\allowbreak{} \hyperref[param:doingu5fphsp]{\code{doing\_\allowbreak{}phsp}}\simcidx{Parameters!doing_phsp@\code{doing\_phsp}}, A(e,e')A (\hyperref[param:doingu5fnucu5felast]{\code{doing\_\allowbreak{}nuc\_\allowbreak{}elast}}\simcidx{Parameters!doing_nuc_elast@\code{doing\_nuc\_elast}}) & 53 & 46 \\
-pion (\hyperref[param:doingu5fpion]{\code{doing\_\allowbreak{}pion}}\simcidx{Parameters!doing_pion@\code{doing\_pion}}), Delta (\hyperref[param:doingu5fdelta]{\code{doing\_\allowbreak{}delta}}\simcidx{Parameters!doing_delta@\code{doing\_delta}}) & 64; π0: 76 & 53; π0: 65 \\
-kaon (\hyperref[param:doingu5fkaon]{\code{doing\_\allowbreak{}kaon}}\simcidx{Parameters!doing_kaon@\code{doing\_kaon}}) & 66 & 55 \\
-SIDIS (\hyperref[param:doingu5fsemi]{\code{doing\_\allowbreak{}semi}}\simcidx{Parameters!doing_semi@\code{doing\_semi}}) & 64; π0: 76 & 56; π0: 68 \\
-rho (\hyperref[param:doingu5frho]{\code{doing\_\allowbreak{}rho}}\simcidx{Parameters!doing_rho@\code{doing\_rho}}) & 67 & 59 \\
-any of the above except (e,e'p), with \hyperref[param:usingu5ftgtu5ffield]{\code{using\_\allowbreak{}tgt\_\allowbreak{}field}}\simcidx{Parameters!using_tgt_field@\code{using\_tgt\_field}} & + 8 & + 8 \\
+H/\allowbreak{}D/\allowbreak{}A(e,\allowbreak{}e'p),\allowbreak{} \hyperref[param:doingu5fphsp]{\code{doing\_\allowbreak{}phsp}}\simcidx{Parameters!doing_phsp@\code{doing\_phsp}}, A(e,e')A (\hyperref[param:doingu5fnucu5felast]{\code{doing\_\allowbreak{}nuc\_\allowbreak{}elast}}\simcidx{Parameters!doing_nuc_elast@\code{doing\_nuc\_elast}}) & 53 \\
+pion (\hyperref[param:doingu5fpion]{\code{doing\_\allowbreak{}pion}}\simcidx{Parameters!doing_pion@\code{doing\_pion}}), Delta (\hyperref[param:doingu5fdelta]{\code{doing\_\allowbreak{}delta}}\simcidx{Parameters!doing_delta@\code{doing\_delta}}) & 64; π0: 76 \\
+kaon (\hyperref[param:doingu5fkaon]{\code{doing\_\allowbreak{}kaon}}\simcidx{Parameters!doing_kaon@\code{doing\_kaon}}) & 66 \\
+SIDIS (\hyperref[param:doingu5fsemi]{\code{doing\_\allowbreak{}semi}}\simcidx{Parameters!doing_semi@\code{doing\_semi}}) & 64; π0: 76 \\
+rho (\hyperref[param:doingu5frho]{\code{doing\_\allowbreak{}rho}}\simcidx{Parameters!doing_rho@\code{doing\_rho}}) & 67 \\
+any of the above except (e,e'p), with \hyperref[param:usingu5ftgtu5ffield]{\code{using\_\allowbreak{}tgt\_\allowbreak{}field}}\simcidx{Parameters!using_tgt_field@\code{using\_tgt\_field}} & + 8 \\
 \end{simctable}
 \subsection{\texorpdfstring{Weights and normalisation}{Weights and normalisation}}\label{user_manual-07u5foutputs:711-weights-and-normalisation}
 \begin{itemize}
@@ -75,11 +69,23 @@ made from \hyperref[param:electronu5farm]{\code{electron\_\allowbreak{}arm}}\sim
 \end{itemize}
 Slopes (\code{*yptar}, \code{*xptar}, \code{*xpfp}, \code{*ypfp}) are in radians (dx/dz); deltas are in \%. The column names do not say
 which spectrometer a side is (SOS or SHMS for \code{ss*}, for example): the file says it in \code{simc\_\allowbreak{}info}, and the tree also
-has the hcana/Podd names of the arm columns (\code{H.\allowbreak{}gtr.\allowbreak{}dp}, \code{P.\allowbreak{}dc.\allowbreak{}x\_\allowbreak{}fp}, ...), \hyperref[user_manual-07u5foutputs:7110-spectrometer-names-hcana-podd-and-simcu5finfo]{7.1.10}.
+has the hcana/Podd names of the arm columns (\code{H.\allowbreak{}gtr.\allowbreak{}dp}, \code{P.\allowbreak{}dc.\allowbreak{}x\_\allowbreak{}fp}, ...), \hyperref[user_manual-07u5foutputs:717-spectrometer-names-hcana-podd-and-simcu5finfo]{7.1.7}.
 
-\subsection{\texorpdfstring{Upstream layout (default)}{Upstream layout (default)}}\label{user_manual-07u5foutputs:713-upstream-layout-default}
-Columns 1-24 are the arm columns of \hyperref[user_manual-07u5foutputs:712-arm-prefixes-hs-and-ss]{7.1.2} (\code{hsdelta} ... \code{ssytari}, as in 7.1.4). Then, for
-every reaction:
+\subsection{\texorpdfstring{Column layout}{Column layout}}\label{user_manual-07u5foutputs:713-column-layout}
+Columns 1-24 are the arm columns of \hyperref[user_manual-07u5foutputs:712-arm-prefixes-hs-and-ss]{7.1.2}:
+
+\begin{simctable}{small}{4}{>{\raggedright\arraybackslash}p{\dimexpr 0.073\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.307\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.361\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.170\linewidth-2\tabcolsep\relax}}
+%
+\toprule\rowcolor{simchead}\simcth{\#} & \simcth{branches} & \simcth{content} & \simcth{units} \\\midrule\endfirsthead
+\multicolumn{4}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{\#} & \simcth{branches} & \simcth{content} & \simcth{units} \\\midrule\endhead
+\midrule\multicolumn{4}{r@{}}{\simccontinues}\\\endfoot
+\bottomrule\endlastfoot
+1-4 & \code{hsdelta\ hsyptar\ hsxptar\ hsytar} & right arm, reconstructed & \%, rad, rad, cm \\
+5-8 & \code{hsxfp\ hsxpfp\ hsyfp\ hsypfp} & right arm focal plane & cm, rad, cm, rad \\
+9-12 & \code{hsdeltai\ hsyptari\ hsxptari\ hsytari} & right arm, generated (at the vertex, before the spectrometer) & \%, rad, rad, cm \\
+13-24 & \code{ssdelta\ .\allowbreak{}.\allowbreak{}.\ ssytari} & the same for the left arm &  \\
+\end{simctable}
+Then, for every reaction:
 
 \begin{simctable}{small}{4}{>{\raggedright\arraybackslash}p{\dimexpr 0.073\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.274\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.364\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.200\linewidth-2\tabcolsep\relax}}
 %
@@ -93,12 +99,27 @@ every reaction:
 \code{Wi} and \code{epsiloni} are always 0 for (e,e'p) (upstream SIMC fills them only for meson production; kept, finding U-B1).
 For rho, \code{Wi} and \code{ti} are in GeV/1000 and GeV²/1000 (the ρ physics stores W and t in GeV; D-056 R5).
 
-(e,e'p), \hyperref[param:doingu5fphsp]{\code{doing\_\allowbreak{}phsp}}\simcidx{Parameters!doing_phsp@\code{doing\_phsp}} and A(e,e')A then have 41-53: \code{corrsing\ Pmx\ Pmy\ Pmz\ Pm\allowbreak{}Par\ Pm\allowbreak{}Per\ Pm\allowbreak{}Oop\ fry\ radphot\ sigcc\ Weight\ theta\_\allowbreak{}e\ theta\_\allowbreak{}p} (as columns 34-46 of 7.1.4; for A(e,e')A \code{corrsing} and \code{Pmx\ Pmy\ Pmz} are 0).
+(e,e'p), \hyperref[param:doingu5fphsp]{\code{doing\_\allowbreak{}phsp}}\simcidx{Parameters!doing_phsp@\code{doing\_phsp}} and A(e,e')A then have 41-53 (for A(e,e')A \code{corrsing} and \code{Pmx\ Pmy\ Pmz} are 0):
 
+\begin{simctable}{small}{4}{>{\raggedright\arraybackslash}p{\dimexpr 0.073\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.205\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.560\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.073\linewidth-2\tabcolsep\relax}}
+\caption{Column layout}\\%
+\toprule\rowcolor{simchead}\simcth{\#} & \simcth{branch} & \simcth{content} & \simcth{units} \\\midrule\endfirsthead
+\multicolumn{4}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{\#} & \simcth{branch} & \simcth{content} & \simcth{units} \\\midrule\endhead
+\midrule\multicolumn{4}{r@{}}{\simccontinues}\\\endfoot
+\bottomrule\endlastfoot
+41 & \code{corrsing} & e' momentum minus the elastic value & GeV \\
+42-44 & \code{Pmx\ Pmy\ Pmz} & missing-momentum components ("Heepcheck" frame) & GeV/c \\
+45-47 & \code{PmPar\ PmPer\ PmOop} & missing momentum parallel, perpendicular,\allowbreak{} out of plane & GeV/c \\
+48 & \code{fry} & −(raster vertical position) & cm \\
+49 & \code{radphot} & radiated photon energy & GeV \\
+50 & \code{sigcc} & cross section (µb/sr for H, µb/MeV/sr² for D/A) &  \\
+51 & \code{Weight} & event weight &  \\
+52-53 & \code{theta\_\allowbreak{}e\ theta\_\allowbreak{}p} & reconstructed scattering angles & rad \\
+\end{simctable}
 Meson production (pion, kaon, Delta, SIDIS, rho) has 41-64:
 
 \begin{simctable}{small}{4}{>{\raggedright\arraybackslash}p{\dimexpr 0.073\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.227\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.517\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.094\linewidth-2\tabcolsep\relax}}
-\caption{Upstream layout (default)}\\%
+\caption{Column layout}\\%
 \toprule\rowcolor{simchead}\simcth{\#} & \simcth{branch} & \simcth{content} & \simcth{units} \\\midrule\endfirsthead
 \multicolumn{4}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{\#} & \simcth{branch} & \simcth{content} & \simcth{units} \\\midrule\endhead
 \midrule\multicolumn{4}{r@{}}{\simccontinues}\\\endfoot
@@ -117,96 +138,40 @@ Meson production (pion, kaon, Delta, SIDIS, rho) has 41-64:
 62-64 & \code{Weight\ decdist\ Mhadron} & event weight, decay distance (cm), detected-particle mass (MeV) &  \\
 \end{simctable}
 Then rho adds \code{Mrho\ Thrho\ mmnuc} (the tree has two branches named \code{mmnuc}, as upstream SIMC; both hold the same value),
-π0 runs add the 12 photon columns (\code{xcal\_\allowbreak{}gamma1} ... \code{Pgamma2z}, see 7.1.5), and \hyperref[param:usingu5ftgtu5ffield]{\code{using\_\allowbreak{}tgt\_\allowbreak{}field}}\simcidx{Parameters!using_tgt_field@\code{using\_tgt\_field}} adds its 8 columns
-last (\hyperref[user_manual-07u5foutputs:718-polarized-target-columns-usingu5ftgtu5ffield]{7.1.8}).
+π0 runs add the 12 photon columns \code{xcal\_\allowbreak{}gamma1\ ycal\_\allowbreak{}gamma1\ Egamma1\ Pgamma1x\ Pgamma1y\ Pgamma1z} and the same for photon
+2 (photon positions on the calorimeter in cm, −1e10 = missed, 0 with HMS/SHMS; lab photon energy and momentum in MeV),
+and \hyperref[param:usingu5ftgtu5ffield]{\code{using\_\allowbreak{}tgt\_\allowbreak{}field}}\simcidx{Parameters!using_tgt_field@\code{using\_tgt\_field}} adds its 8 columns last (\hyperref[user_manual-07u5foutputs:715-polarized-target-columns-usingu5ftgtu5ffield]{7.1.5}).
+Kaon runs with decay OFF write the survival probability in \code{decdist}. Delta runs: \code{missmass} is the missing pion mass,
+\code{phad} the proton momentum, \code{siglab} and \code{Weight} contain \textbf{no cross section}
+(\hyperref[user_manual-05u5freactions:55-eepu3c0-in-the-delta-region-doingu5fdelta]{5.5}), and \code{decdist}, \code{Mhadron} are 0 and Mp.
 
 Two upstream SIMC bugs are corrected in this layout: for kaons upstream SIMC declares \code{saghai\ factor} but writes three
 values and stops at the first event (finding U-A2): SIMC++ declares \code{sigcm\ saghai\ factor} (66 columns). π0 with
 \hyperref[param:usingu5ftgtu5ffield]{\code{using\_\allowbreak{}tgt\_\allowbreak{}field}}\simcidx{Parameters!using_tgt_field@\code{using\_tgt\_field}} (84 columns) overflows the upstream 80-column arrays (U-A4); SIMC++ writes all 84.
 
-\subsection{\texorpdfstring{Legacy (e,e'p) layout (46 columns)}{Legacy (e,e'p) layout (46 columns)}}\label{user_manual-07u5foutputs:714-legacy-eep-layout-46-columns}
-\begin{simctable}{small}{4}{>{\raggedright\arraybackslash}p{\dimexpr 0.073\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.247\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.443\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.148\linewidth-2\tabcolsep\relax}}
-\caption{Legacy (e,e'p) layout (46 columns)}\\%
-\toprule\rowcolor{simchead}\simcth{\#} & \simcth{branches} & \simcth{content} & \simcth{units} \\\midrule\endfirsthead
-\multicolumn{4}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{\#} & \simcth{branches} & \simcth{content} & \simcth{units} \\\midrule\endhead
-\midrule\multicolumn{4}{r@{}}{\simccontinues}\\\endfoot
-\bottomrule\endlastfoot
-1-4 & \code{hsdelta\ hsyptar\ hsxptar\ hsytar} & right arm, reconstructed & \%, rad, rad, cm \\
-5-8 & \code{hsxfp\ hsxpfp\ hsyfp\ hsypfp} & right arm focal plane & cm, rad, cm, rad \\
-9-12 & \code{hsdeltai\ hsyptari\ hsxptari\ hsytari} & right arm, generated (at the vertex, before the spectrometer) & \%, rad, rad, cm \\
-13-24 & \code{ssdelta\ .\allowbreak{}.\allowbreak{}.\ ssytari} & the same for the left arm &  \\
-25-29 & \code{q\ nu\ Q2\ W\ epsilon} & reconstructed kinematics & GeV/c, GeV, GeV², GeV, — \\
-30-31 & \code{Em\ Pm} & missing energy and momentum & GeV, GeV/c \\
-32-33 & \code{thetapq\ phipq} & angles of the proton w.r.t. q & rad \\
-34 & \code{corrsing} & e' momentum minus the elastic value & GeV \\
-35-37 & \code{Pmx\ Pmy\ Pmz} & missing-momentum components ("Heepcheck" frame) & GeV/c \\
-38-40 & \code{PmPar\ PmPer\ PmOop} & missing momentum parallel, perpendicular,\allowbreak{} out of plane & GeV/c \\
-41 & \code{fry} & −(raster vertical position) & cm \\
-42 & \code{radphot} & radiated photon energy & GeV \\
-43 & \code{sigcc} & cross section (µb/sr for H, µb/MeV/sr² for D/A) &  \\
-44 & \code{Weight} & event weight &  \\
-45-46 & \code{theta\_\allowbreak{}e\ theta\_\allowbreak{}p} & reconstructed scattering angles & rad \\
-\end{simctable}
-\subsection{\texorpdfstring{Legacy pion, kaon and Delta layouts}{Legacy pion, kaon and Delta layouts}}\label{user_manual-07u5foutputs:715-legacy-pion-kaon-and-delta-layouts}
-Columns 1-33 as above, then:
+\subsection{\texorpdfstring{The removed layout of SIMC (January 2026)}{The removed layout of SIMC (January 2026)}}\label{user_manual-07u5foutputs:714-the-removed-layout-of-simc-january-2026}
+Before this release the option \code{-{}-{}tree-{}layout\ legacy}\simcidx{Command-line options!tree-layout@\code{-{}-{}tree-{}layout}} (JSON \code{"output":\ \{"layout":\ "legacy"\}}) wrote the column layout of
+SIMC (January 2026): 46 columns for (e,e'p), 53 for pion and Delta (65 with π0), 55 for kaon, 56 for SIDIS (68 with π0)
+and 59 for rho. That layout was removed: both forms are now refused with exit status 2. The events and every other
+output file did not depend on the layout, and most of its columns are in \hyperref[user_manual-07u5foutputs:713-column-layout]{7.1.3} under the same
+names. A few of its columns have no counterpart here (for example \code{pdotqhat}, the SIDIS \code{jacobian}, \code{xfermi} and the
+always-zero \code{sigcent}, \code{centjac}). To get the old layout, run a release that still has the option
+(\hyperref[user_manual-08u5frunningu5fandu5freproducibility:83-default-and-legacy-compatible-mode]{8.3}).
 
-\begin{simctable}{small}{4}{>{\raggedright\arraybackslash}p{\dimexpr 0.073\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.227\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.430\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.181\linewidth-2\tabcolsep\relax}}
-\caption{Legacy pion, kaon and Delta layouts}\\%
-\toprule\rowcolor{simchead}\simcth{\#} & \simcth{branch} & \simcth{content} & \simcth{units} \\\midrule\endfirsthead
-\multicolumn{4}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{\#} & \simcth{branch} & \simcth{content} & \simcth{units} \\\midrule\endhead
-\midrule\multicolumn{4}{r@{}}{\simccontinues}\\\endfoot
-\bottomrule\endlastfoot
-34 & \code{missmass} & missing mass (on the struck nucleon) & GeV \\
-35 & \code{mmnuc} & missing mass on the nucleus & GeV \\
-36 & \code{phad} & hadron momentum & GeV/c \\
-37 & \code{t} & −t (SIMC sign), reconstructed & GeV² \\
-38-40 & \code{pmpar\ pmper\ pmoop} & missing-momentum components & GeV/c \\
-41 & \code{fry} & −(raster vertical position) & cm \\
-42 & \code{radphot} & radiated photon energy & GeV \\
-43 & \code{pfermi} & Fermi momentum along q (signed) & GeV/c \\
-44 & \code{siglab} & lab cross section & µb/MeV/sr² \\
-45 & \code{sigcm} & CM cross section & model units \\
-46 & \code{Weight} & event weight &  \\
-47 & \code{decdist} & decay distance (cm); for kaons with decay OFF the survival probability &  \\
-48 & \code{Mhadron} & mass of the detected particle (μ or π after a decay) & MeV \\
-49 & \code{pdotqhat} & Fermi momentum · q̂ & GeV/c \\
-50-53 & \code{Q2i\ Wi\ ti\ phipqi} & vertex (generated) Q², W, t, φpq & GeV², GeV, GeV², rad \\
-54-65 & \code{xcal\_\allowbreak{}gamma1\ ycal\_\allowbreak{}gamma1\ Egamma1\ Pgamma1x\ Pgamma1y\ Pgamma1z} and the same for photon 2 & π0 runs only: photon positions on the calorimeter (cm; −1e10 = missed, 0 with HMS/SHMS) and lab photon energy and momentum (MeV) &  \\
-\end{simctable}
-Kaon runs add 54 \code{saghai} (Saghai-model cross section) and 55 \code{factor}
-(factorized model, = \code{sigcm}). Delta runs use the 53 pion columns: \code{missmass} is the missing pion mass, \code{phad} the proton
-momentum, \code{siglab} and \code{Weight} contain \textbf{no cross section} (\hyperref[user_manual-05u5freactions:55-eepu3c0-in-the-delta-region-doingu5fdelta]{5.5}),
-and \code{decdist}, \code{Mhadron} are 0 and Mp.
-
-\subsection{\texorpdfstring{Legacy SIDIS layout (56 columns)}{Legacy SIDIS layout (56 columns)}}\label{user_manual-07u5foutputs:716-legacy-sidis-layout-56-columns}
-Columns 1-33 as (e,e'p), then: 34 \code{missmass} (GeV), 35 \code{ppi} (hadron momentum, GeV/c), 36 \code{t} (GeV²), 37 \code{fry}, 38
-\code{radphot}, 39 \code{siglab} (µb/\allowbreak{}MeV²/\allowbreak{}sr²),\allowbreak{} 40 \code{sigcent} (always 0), 41 \code{Weight}, 42 \code{decdist} (cm, or the survival probability
-with decay OFF), 43 \code{Mhadron} (MeV), 44-45 \code{z\ zi}, 46-47 \code{pt2\ pt2i} (GeV²), 48-49 \code{xbj\ xbji}, 50 \code{thqi} (rad), 51 \code{sighad}
-(GeV\textsuperscript{−}²),\allowbreak{} 52 \code{jacobian}, 53 \code{centjac} (always 0), 54 \code{pfermi} (GeV/c), 55 \code{xfermi}, 56 \code{phipqi} (rad). π0 SIDIS appends the 12 photon columns (57-68). The \code{i}
-suffix means vertex (generated) values.
-
-\subsection{\texorpdfstring{Legacy rho layout (59 columns)}{Legacy rho layout (59 columns)}}\label{user_manual-07u5foutputs:717-legacy-rho-layout-59-columns}
-The 56 SIDIS columns with the rho meanings, then 57 \code{Mrho} (Breit-Wigner ρ mass of the event, MeV), 58 \code{Thrho} (decay
-angle in the ρ rest frame w.r.t. the lab z axis, rad) and 59 \code{mmnuc} (GeV). The hadron-arm columns describe the detected
-decay pion; \code{t} is the pion t; \code{siglab} (µb/MeV/sr) is the ρ cross section; \code{sigcent} and \code{xfermi} are 0.
-
-\subsection{\texorpdfstring{Polarized-target columns (\code{using\_\allowbreak{}tgt\_\allowbreak{}field})}{Polarized-target columns (using\_\allowbreak{}tgt\_\allowbreak{}field)}}\label{user_manual-07u5foutputs:718-polarized-target-columns-usingu5ftgtu5ffield}
-Upstream layout: the eight columns are the last ones. Legacy layout: they follow \code{phipqi} (pion/\allowbreak{}kaon/\allowbreak{}Delta: 54-61;
-SIDIS/rho: 57-64). In radians: \code{th\_\allowbreak{}tarq} (angle between q and the
+\subsection{\texorpdfstring{Polarized-target columns (\code{using\_\allowbreak{}tgt\_\allowbreak{}field})}{Polarized-target columns (using\_\allowbreak{}tgt\_\allowbreak{}field)}}\label{user_manual-07u5foutputs:715-polarized-target-columns-usingu5ftgtu5ffield}
+The eight columns are the last ones. In radians: \code{th\_\allowbreak{}tarq} (angle between q and the
 polarization,\allowbreak{} NaN when \code{targ\_\allowbreak{}pol\ =\ 0}), \code{phitarq}, \code{beta}, \code{phis} (Sivers angle φpq − φtarg), \code{phic} (Collins angle φpq
 
 \begin{itemize}
-\item φtarg), and the vertex values \code{betai}, \code{phisi}, \code{phici}. The kaon columns \code{saghai}/\code{factor} and the rho columns
-\code{Mrho}/\code{Thrho}/\code{mmnuc} move after them (legacy). The shipped polarized-target pion example has 72 columns (upstream)
-or 61 (legacy).
+\item φtarg), and the vertex values \code{betai}, \code{phisi}, \code{phici}. The shipped polarized-target pion example has 72 columns.
 \end{itemize}
-\subsection{\texorpdfstring{Values that are not measurements}{Values that are not measurements}}\label{user_manual-07u5foutputs:719-values-that-are-not-measurements}
+\subsection{\texorpdfstring{Values that are not measurements}{Values that are not measurements}}\label{user_manual-07u5foutputs:716-values-that-are-not-measurements}
 \begin{itemize}
 \item With an arm switched off (\hyperref[param:spectu5fmode]{\code{spect\_\allowbreak{}mode}}\simcidx{Parameters!spect_mode@\code{spect\_mode}} ≠ 0), that arm's focal-plane columns and \code{*ytar} are 0.0 in every event
 (\hyperref[user_manual-06u5fspectrometers:64-spectu5fmode-switching-the-spectrometer-monte-carlo-off]{6.4}).
 \item Other constant or NaN columns: \hyperref[user_manual-10u5ffaq:nan-or-constant-columns-in-the-tree]{10}.
 \end{itemize}
-\subsection{\texorpdfstring{Spectrometer names (hcana, Podd) and \code{simc\_\allowbreak{}info}}{Spectrometer names (hcana, Podd) and simc\_info}}\label{user_manual-07u5foutputs:7110-spectrometer-names-hcana-podd-and-simcu5finfo}
+\subsection{\texorpdfstring{Spectrometer names (hcana, Podd) and \code{simc\_\allowbreak{}info}}{Spectrometer names (hcana, Podd) and simc\_info}}\label{user_manual-07u5foutputs:717-spectrometer-names-hcana-podd-and-simcu5finfo}
 \textbf{Metadata.} \code{<run>\allowbreak{}.\allowbreak{}root} holds, next to the tree, the object \code{simc\_\allowbreak{}info} (a \code{TObjString} with JSON text); the same JSON
 is the key \code{output\_\allowbreak{}info} of \code{<run>\allowbreak{}.\allowbreak{}summary.\allowbreak{}json}. It records the SIMC++ version, the Fortran SIMC version reproduced
 (\code{Jefferson\allowbreak{}Lab/\allowbreak{}simc\_\allowbreak{}gfortran\ 59ccdf6}), the mode (\code{default} or \code{compat}), the tree layout and names mode, and for each side
@@ -283,7 +248,7 @@ A JSON document (\code{"schema":\ "simc\_\allowbreak{}run\_\allowbreak{}summary"
 counters, the normalisation,\allowbreak{} all FLAGS, the stop counters, the kinematics, the central event, the limits and the tree
 location. \code{.\allowbreak{}summary.\allowbreak{}txt} is the same in readable form. the comparison tool \code{simc\_\allowbreak{}compare} reads it;
 \code{hist2json} converts a \code{.\allowbreak{}hist}/\code{.\allowbreak{}geni} into the same format. A threaded run adds \code{"run":\ \{"threads":\ N\}}. The key
-\code{output\_\allowbreak{}info} holds the run metadata of \hyperref[user_manual-07u5foutputs:7110-spectrometer-names-hcana-podd-and-simcu5finfo]{7.1.10} (version, mode,
+\code{output\_\allowbreak{}info} holds the run metadata of \hyperref[user_manual-07u5foutputs:717-spectrometer-names-hcana-podd-and-simcu5finfo]{7.1.7} (version, mode,
 spectrometer of \code{hs*} and \code{ss*}).
 
 \section{\texorpdfstring{Exit status}{Exit status}}\label{user_manual-07u5foutputs:75-exit-status}

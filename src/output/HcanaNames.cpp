@@ -226,12 +226,12 @@ Json OutputInfoJson(const RunSetup& s) {
     };
     Json names = Json::object();
     for (const auto& x : n.names) names[x.name] = {{"expr", x.expr}, {"units", x.units}};
-    const std::string fortran = s.compat294f662() ? std::string("294f662") : std::string(UpstreamFortranCommit());
+    const std::string fortran = UpstreamFortranCommit();
     Json j = {{"simcxx_version", SimcVersion()},
               {"fortran_reference", "JeffersonLab/simc_gfortran " + fortran},
               {"mode", s.fortran_compat ? "compat" : "default"},
               {"tree", {{"name", "h10"},
-                        {"layout", s.tree_layout == TreeLayout::Legacy ? "legacy" : "upstream"},
+                        {"layout", "upstream"},   // STYLE.RET (D-097): the one layout
                         {"names", TreeNamesKey(s.tree_names)}}},
               {"hs", side(n.hs)},
               {"ss", side(n.ss)},

@@ -53,29 +53,17 @@ endforeach()
 set_tests_properties(${_kaon_ev} PROPERTIES SKIP_RETURN_CODE 77 LABELS l1 TIMEOUT 900)
 set_tests_properties(l1_replay_event_capture_kaon_kl_h l1_replay_event_capture_kaon_ksm_d PROPERTIES LABELS "l1;replay")
 # the kaon project/transp decay calls and mc_hms/mc_shms with kaon decay (same runner as the P9.F1 pion tables)
-add_test(NAME l1_decay_kaon_fixedrng COMMAND test_l1_coll_decay pdecay ${_kfn}/decay_kaon_fixedrng)
-add_test(NAME l1_mc_decay_kaon_fixedrng COMMAND test_l1_coll_decay mcdecay ${_kfn}/mc_decay_kaon_fixedrng)
-set_tests_properties(l1_decay_kaon_fixedrng l1_mc_decay_kaon_fixedrng PROPERTIES SKIP_RETURN_CODE 77 LABELS l1)
+# STYLE.RET: l1_decay_kaon_fixedrng and l1_mc_decay_kaon_fixedrng removed (D-006: the 294f662 reference gives a K -> pi pi product of a first-half decay the mass Mk; SIMC++ follows
+# upstream 59ccdf6 (Mpi) and no longer has a 294f662 target, STYLE.RET / D-097; no 59ccdf6 table exists yet)
+# (kaon decay in flight against 59ccdf6: l1_simcrun_ranlux_up_upf1_kaon_h_k1_rad_dec1_nontu, .hist/.geni/.gen)
 
 # task P10.2: the full-run replay of the two P10.F1 kaon captures (K+ Lambda H and K+ Sigma- D, K1, rad, decay ON in the
 # SHMS; reference/functions/event_capture_kaon/cap_{kl_h,ksm_d}, reference/runs/p10f1_{kl_h,ksm_d}_dec1_cap): 55-column
 # tree, .bin, bookkeeping, normalisation, .hist/.geni/.gen text; and every montecarlo call (kaon decay draws).
-foreach(_c "kl_h;p10f1_kl_h_dec1_cap" "ksm_d;p10f1_ksm_d_dec1_cap")
-    list(GET _c 0 _tag)
-    list(GET _c 1 _run)
-    set(_out ${CMAKE_CURRENT_BINARY_DIR}/simcrun_replay_kaon_${_tag})
-    file(MAKE_DIRECTORY ${_out})
-    add_test(NAME l1_simcrun_replay_kaon_${_tag} COMMAND test_l1_simcrun replay
-        ${_kfn}/event_capture_kaon/cap_${_tag} ${SIMC_REFERENCE_DIR}/runs/${_run} ${_tag} ${_out} ${_run})
-    add_test(NAME l1_montecarlo_replay_kaon_${_tag} COMMAND test_l1_driver replay
-        ${_kfn}/event_capture_kaon/cap_${_tag} ${SIMC_REFERENCE_DIR}/runs/${_run} ${_tag} ${_ksp} ${_run})
-    set_tests_properties(l1_simcrun_replay_kaon_${_tag} l1_montecarlo_replay_kaon_${_tag}
-        PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 900 LABELS "l1;replay")
-endforeach()
-# P15.1 (D-058): the P10 L2 flag on kaon_h_k1_norad_dec0_A closed by a same-seed run: RANLUX + --fortran-compat reproduce the
-# 200000-event Fortran run exactly (.hist except the time lines, .geni, .gen, h10 tree)
-add_test(NAME l1_simcrun_ranlux_kaon_h_k1_norad_dec0_A
-         COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/ranlux_fullrun.sh $<TARGET_FILE:simcpp> $<TARGET_FILE:simc_root_identity>
-                 ${SIMC_REFERENCE_DIR}/runs/kaon_h_k1_norad_dec0_A kaon_h_k1_norad_dec0_A
-                 ${CMAKE_CURRENT_BINARY_DIR}/ranlux_kaon_h_k1_norad_dec0_A)
-set_tests_properties(l1_simcrun_ranlux_kaon_h_k1_norad_dec0_A PROPERTIES LABELS "l1;replay;slow" SKIP_RETURN_CODE 77 TIMEOUT 1800)
+# STYLE.RET: l1_simcrun_replay_kaon_{kl_h,ksm_d} and l1_montecarlo_replay_kaon_{kl_h,ksm_d} were removed: the captures
+# were made by 294f662, whose first-half K -> pi pi product has the mass Mk (D-006); SIMC++ follows upstream 59ccdf6
+# (Mpi) and no longer has a 294f662 target (D-097), so the replayed stream diverges at the first such decay. No 59ccdf6
+# capture exists. The per-routine replays l1_replay_event_capture_kaon_* above (no spectrometer decay) are kept.
+# P15.1 (D-058): the same-seed full run of kaon_h_k1_norad_dec0_A (RANLUX + --fortran-compat) is, since STYLE.RET (D-097),
+# regression_upstream_u59_kaon_h_k1_norad_dec0_A (tests/regression/CMakeLists.txt): .hist/.geni/.gen against the upstream
+# 59ccdf6 run and the tree against the archived run of the same input, in the common columns (decay off).

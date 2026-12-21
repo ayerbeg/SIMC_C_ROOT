@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # validation/scripts/u3_upstream_identity.sh — task U.3: full-run identity of simc++ against the upstream SIMC 59ccdf6
 # reference set reference/runs/u59_* (U.F2: the 294f662 reference inputs re-run with simc_gfortran 59ccdf6).
-# Every run: simc++ <inp> --fortran-compat (compat target 59ccdf6, the default) with the RANLUX port seeded from the .inp,
-# --tree-layout upstream. What is compared depends on what the Fortran produced (U.F2_report.md §1-§3):
+# Every run: simc++ <inp> --fortran-compat (which reproduces 59ccdf6) with the RANLUX port seeded from the .inp, in the
+# one tree layout (upstream 59ccdf6). What is compared depends on what the Fortran produced (U.F2_report.md §1-§3):
 #   FULL     .hist + .root     .hist without BEGIN/END Time (diff), .geni and .gen (cmp), every h10 column bitwise
 #                              (simc_root_identity, upstream layout: same columns in the same order)
 #   NONTU    .hist, no .root   (Nntu = 0 copies) .hist/.geni/.gen as above; simc++ must not write a .root either
@@ -49,7 +49,7 @@ echo '{"pipeline": {"rng": {"type": "ranlux"}}}' > "$OUT/ranlux.json"
 one() {   # folder
   local f=$1 d="$REF/$1" w="$OUT/$1" run="" inp b t0 rc v cls note=""
   rm -rf "$w"; mkdir -p "$w"; t0=$(date +%s)
-  local base=(--fortran-compat --pipeline "$OUT/ranlux.json" --tree-layout upstream --quiet)
+  local base=(--fortran-compat --pipeline "$OUT/ranlux.json" --quiet)
   hist_same() {   # simc++ dir, ref dir, run name in the simc++ dir, ref run name -> prints 3 lines
     local x
     diff <(sed 2,3d "$1/$3.hist") <(sed 2,3d "$2/$4.hist") > "$w/hist.diff" 2>&1 && echo "hist: identical" || echo "hist: DIFFERENT"
@@ -95,14 +95,14 @@ one() {   # folder
     if [[ $cls == FULL && -n ${NGEN_PREFIX-} ]]; then
       cls=PREFIX
       "$SIMC" "$d/$run.inp" -o "$w" "${base[@]}" --ngen "$NGEN_PREFIX" > "$w/run.log" 2>&1; rc=$?
-      echo "== $f ($run, $cls): simc++ RANLUX --fortran-compat (59ccdf6) --tree-layout upstream --ngen $NGEN_PREFIX, exit $rc"
+      echo "== $f ($run, $cls): simc++ RANLUX --fortran-compat (59ccdf6) --ngen $NGEN_PREFIX, exit $rc"
       [[ $rc -ne 0 ]] && { echo "run: ERROR"; tail -3 "$w/run.log"; }
       [[ $rc -eq 0 ]] && { "$IDENT" --first "$NGEN_PREFIX" "$w/$run.root" "$d/$run.root" > "$w/tree.txt" 2>&1 \
         && echo "tree: first $NGEN_PREFIX entries identical ($(grep -o '[0-9]* entries x [0-9]* leaves' "$w/tree.txt" | head -1))" \
         || { echo "tree: DIFFERENT"; head -8 "$w/tree.txt"; }; }
     else
     "$SIMC" "$d/$run.inp" -o "$w" "${base[@]}" > "$w/run.log" 2>&1; rc=$?
-    echo "== $f ($run, $cls): simc++ RANLUX --fortran-compat (59ccdf6) --tree-layout upstream, exit $rc"
+    echo "== $f ($run, $cls): simc++ RANLUX --fortran-compat (59ccdf6), exit $rc"
     [[ $rc -ne 0 ]] && { echo "run: ERROR"; tail -3 "$w/run.log"; }
     if [[ $rc -eq 0 ]]; then
       hist_same "$w" "$d" "$run" "$run"

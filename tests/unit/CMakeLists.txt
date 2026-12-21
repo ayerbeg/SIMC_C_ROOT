@@ -49,7 +49,7 @@ add_executable(test_hist2json test_hist2json.cpp)
 target_link_libraries(test_hist2json PRIVATE simcfw)
 
 add_test(NAME output_sinks COMMAND test_output_sinks
-         ${_runs}/eep_h_elastic_rad_A/eep_h_elastic_rad_A.root ${CMAKE_SOURCE_DIR}/docs/manual/markdown/reference/summary.schema.json)
+         ${_runs}/up_eep_h_elastic_rad_A/eep_h_elastic_rad_A.root ${CMAKE_SOURCE_DIR}/docs/manual/markdown/reference/summary.schema.json)
 set(_hist_runs eep_h_elastic_norad_A eep_h_elastic_norad_B eep_h_elastic_rad_A eep_h_elastic_rad_B
                acc_phsp_hms_shms_A acc_phsp_hms_shms_B)
 foreach(r ${_hist_runs})
@@ -74,11 +74,12 @@ add_test(NAME lint_build_flags COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/lint_build_fl
 # include/simc/material/DetectorMaterials.h; nothing re-typed elsewhere
 add_test(NAME lint_geometry COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/lint_geometry.sh ${CMAKE_SOURCE_DIR})
 
-# U.2 (D-082): the tree-layout switch (--tree-layout, JSON "output": {"layout"}), label "cli"
-add_test(NAME cli_tree_layout
-         COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/cli_tree_layout.sh $<TARGET_FILE:simcpp> $<TARGET_FILE:simc_root_identity>
-                 $<TARGET_FILE:inp2json> ${SIMC_FORTRAN_DIR}/infiles/eep_h_elastic_rad_A.inp ${CMAKE_CURRENT_BINARY_DIR}/cli_tree_layout)
-set_tests_properties(cli_tree_layout PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
+# STYLE.RET (D-097): the retired options (--compat-target, JSON run.compat_target, --tree-layout legacy, JSON
+# output.layout legacy) are refused with exit 2 and a message naming the releases that have them; label "cli"
+add_test(NAME cli_retired_options
+         COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/cli_retired_options.sh $<TARGET_FILE:simcpp> $<TARGET_FILE:simc_root_identity>
+                 $<TARGET_FILE:inp2json> ${SIMC_FORTRAN_DIR}/infiles/eep_h_elastic_rad_A.inp ${CMAKE_CURRENT_BINARY_DIR}/cli_retired_options)
+set_tests_properties(cli_retired_options PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 300)
 
 # OUT.1: the hcana/Podd names of the hs*/ss* columns (--tree-names, aliases/branches) and the metadata simc_info, for
 # every arm combination with a reference input: HMS e + SOS p, HMS e + SHMS p (pion: phad cross-check), SHMS e + HMS p
@@ -121,7 +122,7 @@ endforeach()
 get_property(_unit_tests DIRECTORY PROPERTY TESTS)
 set_property(TEST ${_unit_tests} APPEND PROPERTY LABELS unit)
 set_property(TEST inp2json_cli APPEND PROPERTY LABELS cli)
-set_property(TEST cli_tree_layout APPEND PROPERTY LABELS cli)
+set_property(TEST cli_retired_options APPEND PROPERTY LABELS cli)
 
 # ---- MSC.1d: the scattering-layer tables (material/Layer.h, <Arm>Layers.cpp) against the MSC.0 catalogue: X/X0 per row,
 # per-arm totals to the last wire and to the last detector, LayerStack overrides

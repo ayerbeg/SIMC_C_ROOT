@@ -36,8 +36,6 @@ RunSetup BuildRunSetup(const SimcParameters& p, const SetupOptions& opt, ITarget
     RunSetup s = RunSetup::FromParameters(p, opt.run_name);
     s.built = true;
     s.fortran_compat = opt.fortran_compat;
-    s.compat_target = opt.compat_target;   // task U.R
-    s.tree_layout = opt.tree_layout;   // task U.2   // D-031 run option (docs/translation/markdown/FORTRAN_DIFFERENCES.md)
     s.tree_names = opt.tree_names;     // task OUT.1
     s.detectors = opt.detectors;       // task MSC.1
     auto stop = [&](const std::string& why) { s.stops.push_back("STOP " + why); };
@@ -118,9 +116,8 @@ RunSetup BuildRunSetup(const SimcParameters& p, const SetupOptions& opt, ITarget
         // doing_pizero, so charged H(e,e'pi-)Delta++ (set up at dbase.f:361-364, weighted 0.55 at event.f:1479-1484;
         // infiles/fpi12_deltapp.inp) can never run; corrected because the message and the physics only exclude the pi0
         // (gamma* n -> pi0 Delta0 needs a neutron): the STOP is limited to doing_pizero. Fixed upstream in 20d46fc
-        // (dbase.f:832 tests doing_pizero, D-081): fortran_compat follows 59ccdf6 (no STOP for the charged pion); only
-        // the compat target 294f662 (--compat-target 294f662) keeps the old STOP.
-        if (p.which_pion == 3 && ff.doing_hydpi && (s.compat294f662() || ff.doing_pizero)) {
+        // (dbase.f:832 tests doing_pizero, D-081): fortran_compat follows 59ccdf6 (no STOP for the charged pion).
+        if (p.which_pion == 3 && ff.doing_hydpi && ff.doing_pizero) {
             stop("Can't do Delta+ production from neutron for pi0");
             return s;
         }

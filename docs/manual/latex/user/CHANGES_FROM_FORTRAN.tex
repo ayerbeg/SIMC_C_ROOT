@@ -18,8 +18,8 @@ file and line, the measured effect and the test that covers it. The ids below ar
 \begin{itemize}
 \item \textbf{\code{-{}-{}fortran-{}compat}}\simcidx{Command-line options!fortran-compat@\code{-{}-{}fortran-{}compat}} (JSON \code{"run":\ \{"fortran\_\allowbreak{}compat":\ true\}}) reproduces the Fortran bit for bit. Together with the
 RANLUX generator (\code{"rng":\ \{"type":\ "ranlux"\}}) a run gives the same events as a Fortran run from the same seed
-(\hyperref[user_manual-08u5frunningu5fandu5freproducibility]{chapter 8}). Since v2.0 the reproduced Fortran is the JLab commit 59ccdf6; \code{-{}-{}compat-{}target\ 294f662}\simcidx{Command-line options!compat-target@\code{-{}-{}compat-{}target}} selects the
-older 294f662 where the two differ.
+(\hyperref[user_manual-08u5frunningu5fandu5freproducibility]{chapter 8}). Since v2.0 the reproduced Fortran is the JLab commit 59ccdf6. In v2.0 and v2.1 \code{-{}-{}compat-{}target\ 294f662}\simcidx{Command-line options!compat-target@\code{-{}-{}compat-{}target}}
+selected the older 294f662 where the two differ; that option was removed after v2.1.
 \item \textbf{The default mode} corrects the clear Fortran bugs. Rows with modes = \code{default} change only the default mode;
 \code{-{}-{}fortran-{}compat} keeps the Fortran behaviour for them.
 \item \textbf{SIMC++-native features} have no Fortran counterpart (decision D-091): modes = \code{new}. Rows with modes = \code{both} are

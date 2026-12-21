@@ -300,11 +300,6 @@ struct RadSetup {
     double Egamma1_max{0} /**< @copydoc Egamma3_max */, Egamma2_max{0} /**< @copydoc Egamma3_max */, Egamma3_max{0};   ///< init.f:419-421 (0 if tail off)
 };
 
-/// Layout of the diagnostic ntuple (tree "h10"), task U.2 (D-082).
-/// Upstream: the layout of upstream SIMC 59ccdf6 (NtupleInit.f / results_write.f after e4dd175), the DEFAULT;
-/// Legacy: the layout of SIMC 294f662 (and 20d46fc for doing_nuc_elast). CLI --tree-layout, JSON "output": {"layout"}.
-enum class TreeLayout { Upstream /**< upstream 59ccdf6 (default) */, Legacy /**< 294f662 */ };
-
 /// Task OUT.1: the analyzer-style (hcana / Podd) names added to the tree h10 next to the SIMC hs*/ss* columns
 /// (output/HcanaNames.h, docs/manual/markdown/reference/OUTPUT_FORMAT.md). CLI --tree-names simc|alias|branches, JSON
 /// "output": {"tree_names": ...}. The SIMC columns, their order and values are the same in every mode.
@@ -313,12 +308,6 @@ enum class TreeNames {
     Alias,     ///< DEFAULT: + TTree aliases \<prefix\>.gtr.dp, ... (TTree::Draw/Scan/TTreeFormula; no new branch)
     Branches,  ///< + real Double_t branches with those names, after the SIMC columns (uproot, RDataFrame); no alias
 };
-
-/// Task U.R (D-080): the upstream Fortran SIMC commit that `fortran_compat` reproduces. U59ccdf6 (default) = JeffersonLab
-/// master 59ccdf6, where upstream fixed D-006 (transp.f:158, 1fae2d7) and D-038 F1 (dbase.f:832, 20d46fc); U294f662 = the
-/// frozen 294f662 behaviour (kaon K->pi pi daughter mass Mk in the first half of an element; the H which_pion = 3 STOP
-/// without doing_pizero), for the references of the frozen tree. No effect without fortran_compat.
-enum class CompatTarget { U59ccdf6 /**< upstream 59ccdf6 (default) */, U294f662 /**< frozen 294f662 */ };
 
 /**
  * @brief Every constant of a run, derived from the input before the event loop (see the file description).
@@ -333,22 +322,15 @@ struct RunSetup {
     std::string output_dir{"."};    ///< Fortran 'outfiles/' and 'worksim/'
     /// Run option `fortran_compat` (D-031, task P7.5). false (default) = the clear Fortran bugs listed in
     /// docs/translation/markdown/FORTRAN_DIFFERENCES.md are CORRECTED (code marked `FORTRAN-BUG(D-xxx)`); true = the exact Fortran
-    /// behaviour, used by the bitwise L1/replay/regression tests. Set once from SetupOptions::fortran_compat by
-    /// BuildRunSetup and read by every stage through StageContext::setup (no global).
+    /// behaviour of upstream SIMC 59ccdf6 (the one compat target since STYLE.RET, D-097), used by the bitwise
+    /// L1/replay/regression tests. Set once from SetupOptions::fortran_compat by BuildRunSetup and read by every stage
+    /// through StageContext::setup (no global). The tree h10 has one layout, upstream 59ccdf6 (NtupleLayout.h).
     bool fortran_compat{false};
-    /// Ntuple layout of the tree h10 (task U.2): upstream 59ccdf6 (default) or legacy 294f662. Set from
-    /// SetupOptions::tree_layout by BuildRunSetup.
-    TreeLayout tree_layout{TreeLayout::Upstream};
     /// Task OUT.1: hcana-style names in the tree (alias by default). Set from SetupOptions::tree_names.
     TreeNames tree_names{TreeNames::Alias};
-    /// Task U.R: upstream commit reproduced by fortran_compat (CompatTarget). Set from SetupOptions::compat_target.
-    CompatTarget compat_target{CompatTarget::U59ccdf6};
     /// Task MSC.1: material model (JSON "materials"), detector configuration ("detectors") and the MSC.1 default-mode
     /// corrections ("corrections"). Set from SetupOptions::detectors; defaults = the Fortran.
     DetectorOptions detectors;
-    /// True for fortran_compat with compat_target = U294f662 (the frozen-tree behaviour of D-006 and D-038 F1).
-    /// @return fortran_compat && compat_target == CompatTarget::U294f662.
-    bool compat294f662() const { return fortran_compat && compat_target == CompatTarget::U294f662; }
 
     // dbase.f:239-244 (kept for the P1.4 sinks; identical to spec.e/p.theta, sin_th, cos_th)
     double e_theta{0} /**< @copydoc e_cos_th */, e_sin_th{0} /**< @copydoc e_cos_th */, e_cos_th{0};   ///< rad

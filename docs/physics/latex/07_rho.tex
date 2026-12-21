@@ -256,7 +256,7 @@ J = \bigl(1+x_e'^2+y_e'^2\bigr)^{-3/2}.
 \lbl{eq:jac}
 \end{feq}
 The model also computes the full jacobian from the centre of mass to the laboratory and its collinear approximation.
-They are tree columns of the legacy layout only, and neither enters the weight.
+They were tree columns of the layout of \simcFold{} only, which is no longer written, and neither enters the weight.
 
 % =====================================================================================================================
 \section{Cross-section model}\lbl{sec:xsec}
@@ -397,7 +397,7 @@ The inputs \code{transparency}, \code{pt\_b\_param} and \code{sigc\_*} are read 
 
 \subsection{Outputs}
 The sink \code{root\_tree} writes one entry of \code{h10} per success, with the 67 columns of \tabr{tab:columns}. This is
-the layout of \simcF; the run option \code{-{}-tree-layout legacy} gives the 59 columns of \simcFold. The hadron columns
+the layout of \simcF{} (the 59-column layout of \simcFold{} is no longer written). The hadron columns
 describe the decay pion; the vertex columns, whose names end in \code{i}, describe the $\rho$. Column 67 repeats column
 42 under the same name, as the Fortran declares it, so the tree has two branches \code{mmnuc}.
 
@@ -579,7 +579,7 @@ a tail-1 photon draws a new $\rho$ & as the Fortran & as the Fortran & \finding{
 the model writes $W$ and $t$ in GeV units into the event & as the Fortran & as the Fortran & \finding{D-057 F7b}\\
 the decay routine never sets the success flag itself & as the Fortran & as the Fortran & \finding{D-057 F2b}\\
 no hadron jacobian, a volume of $4\pi$, no factor for the truncation of the mass & as the Fortran & as the Fortran & \finding{D-057 F13}\\
-the content of the tree in the legacy layout & as the Fortran & as the Fortran & \finding{D-057 F14}\\
+the content of the tree in the layout of \simcFold{} (no longer written) & as the Fortran & as the Fortran & \finding{D-057 F14}\\
 \code{CENTRAL.sigcc} is computed for a $\rho$ of nominal mass with $\varphi_{pq}=0$ & as the Fortran & as the Fortran & \finding{D-057 F17}\\
 an unused decay length; an unreachable test for a pion ``going backwards'' & as the Fortran & as the Fortran & \finding{D-057 F22}\\
 the diagnostics go to the Fortran unit 222 & printed with \code{verbose} & printed with \code{verbose} & \finding{D-057 diag222}\\

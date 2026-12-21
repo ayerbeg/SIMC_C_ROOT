@@ -9,8 +9,13 @@
 //     bitwise / text-identical:
 //       * random stream consumed exactly (no queue error, nothing left over);
 //       * per try (cap_loop): success, pass_cuts, npasscuts, ncontribute, nc_no_rad_prot, wtcontribute, sum_sigcc;
-//       * every written event: the 46 ntuple values in double precision (FillEepNtuple) == the capture .bin records;
-//       * the C++ tree <out>/<run>.root (h10, Float_t) == the Fortran <run>.root event by event, all 46 branches;
+//       * every written event: the ntuple values in double precision (FillNtuple) == the capture .bin records, matched
+//         by column name (the .bin tags) in the columns common to the two layouts;
+//       * the C++ tree <out>/<run>.root (h10, Float_t) == the Fortran <run>.root event by event, every common branch;
+//     STYLE.RET (D-097): the captures were made by SIMC (January 2026), 294f662, whose ntuple layout SIMC++ no longer
+//     writes; SIMC++ writes the one layout of upstream 59ccdf6. The ntuple and the tree are therefore compared by name
+//     on the columns present in both (the others are listed); the values of a column present in both are defined
+//     identically, apart from the upstream changes accepted by Upstream294.h (z/pt2 never assigned, pfermi NaN).
 //       * the normalisation (cap_final): ntried, nevent, ncontribute, npasscuts, targetfac, luminosity, genvol, normfac,
 //         wtcontribute*normfac;
 //       * <run>.hist (except the two BEGIN/END Time lines), <run>.geni and <run>.gen text == the Fortran files;
@@ -176,7 +181,7 @@ public:
     void init(const StageContext&) override {}
     void beginRun(const RunSetup& s) override {
         setup_ = s;
-        ntu_.assign(NtupleColumnsFor(s).size(), 0.0);   // the layout of the run ((e,e'p) 46, pion 53, P9.2)
+        ntu_.assign(NtupleColumnsFor(s).size(), 0.0);   // the layout of the run (upstream 59ccdf6)
     }
     void fill(const MainEvent& m, const Event& v, const Event& o, const Event& r, bool success) override {
         if (!success) return;
@@ -244,15 +249,6 @@ int replay(const std::string& capdir, const std::string& rundir, const std::stri
     }
     driver::RunOptions opt;
     opt.fortran_compat = true;   // D-031: replay of a Fortran capture -> exact Fortran behaviour
-    opt.compat_target = CompatTarget::U294f662;   // U.R: 294f662 references (frozen tree)
-    // U.2: the tree layout of the reference: upstream 59ccdf6 if its .hist has the upstream line `doing_nuc_elast=`,
-    // else the legacy 294f662 layout (env LAYOUT=legacy|upstream overrides, as tests/l1/ranlux_fullrun.sh)
-    {
-        const bool up = slurp(rundir + "/" + run + ".hist").find("doing_nuc_elast=") != std::string::npos;
-        const char* env = std::getenv("LAYOUT");
-        const std::string l = env ? env : (up ? "upstream" : "legacy");
-        opt.tree_layout = l == "upstream" ? TreeLayout::Upstream : TreeLayout::Legacy;
-    }
     opt.run_name = run;
     opt.output_dir = outdir;
     opt.quiet_stages = true;
@@ -406,20 +402,40 @@ int replay(const std::string& capdir, const std::string& rundir, const std::stri
             const std::size_t first = 1 + static_cast<std::size_t>(nsz);
             const std::size_t nev = (recs.size() - first) / static_cast<std::size_t>(nsz);
             const auto& cols = NtupleColumnsFor(sr.setup());
-            const int ncol = static_cast<int>(cols.size());
-            if (nev != cap->rows.size() || nsz != ncol) {
+            // STYLE.RET: match the Fortran columns (the 16-character tags of records 2..n+1) to the C++ columns by name
+            std::vector<int> map(static_cast<std::size_t>(nsz), -1);
+            std::string onlyF, onlyC;
+            std::vector<bool> used(cols.size(), false);
+            for (int i = 0; i < nsz; ++i) {
+                std::string tag = recs[1 + static_cast<std::size_t>(i)];
+                tag.erase(tag.find_last_not_of(" \0") + 1);
+                for (std::size_t c = 0; c < cols.size() && map[static_cast<std::size_t>(i)] < 0; ++c)
+                    if (tag == cols[c].name) { map[static_cast<std::size_t>(i)] = static_cast<int>(c); used[c] = true; }
+                if (map[static_cast<std::size_t>(i)] < 0) onlyF += " " + tag;
+            }
+            for (std::size_t c = 0; c < cols.size(); ++c)
+                if (!used[c]) onlyC += std::string(" ") + cols[c].name;
+            int ncommon = 0;
+            for (int m : map) ncommon += m >= 0;
+            std::printf("  .bin: %d Fortran columns, %zu C++ columns, %d compared by name\n", static_cast<int>(nsz),
+                        cols.size(), ncommon);
+            if (!onlyF.empty()) std::printf("    only in the Fortran (294f662 layout):%s\n", onlyF.c_str());
+            if (!onlyC.empty()) std::printf("    only in SIMC++ (59ccdf6 layout):%s\n", onlyC.c_str());
+            if (nev != cap->rows.size() || ncommon < 24) {
                 std::printf("  .bin: %zu events x %d columns, C++ %zu events\n", nev, nsz, cap->rows.size());
                 ok = false;
             }
             for (std::size_t k = 0; k < std::min(nev, cap->rows.size()); ++k)
-                for (int i = 0; i < std::min(ncol, static_cast<int>(nsz)); ++i) {
+                for (int i = 0; i < nsz; ++i) {
+                    const int c = map[static_cast<std::size_t>(i)];
+                    if (c < 0) continue;
                     double v;
                     std::memcpy(&v, recs[first + k * static_cast<std::size_t>(nsz) + static_cast<std::size_t>(i)].data(), 8);
-                    check(cb, cols[static_cast<std::size_t>(i)].name, cap->rows[k][static_cast<std::size_t>(i)], v,
+                    check(cb, cols[static_cast<std::size_t>(c)].name, cap->rows[k][static_cast<std::size_t>(c)], v,
                           static_cast<long>(k));
                 }
-            ok = report(("ntuple (double) vs the Fortran .bin, " + std::to_string(ncol) + " columns (bitwise)").c_str(),
-                        cb) && ok;
+            ok = report(("ntuple (double) vs the Fortran .bin, " + std::to_string(ncommon) +
+                         " common columns (bitwise)").c_str(), cb) && ok;
         }
     }
 
@@ -434,11 +450,25 @@ int replay(const std::string& capdir, const std::string& rundir, const std::stri
             std::printf("  cannot read the h10 trees\n");
             ok = false;
         } else {
-            const auto& cols = NtupleColumnsFor(sr.setup());
+            // STYLE.RET: the branches present in both trees (by name; the first of a repeated name)
+            std::vector<std::string> cols;
+            for (TObject* o : *ta->GetListOfBranches()) {
+                const std::string n = o->GetName();
+                bool dup = false;
+                for (const auto& c : cols) dup = dup || c == n;
+                if (!dup && tb->GetBranch(n.c_str())) cols.push_back(n);
+            }
+            std::printf("  h10: %d C++ branches, %d Fortran branches, %zu compared by name\n",
+                        ta->GetListOfBranches()->GetEntries(), tb->GetListOfBranches()->GetEntries(), cols.size());
+            if (cols.size() < 24) ok = false;
             std::vector<float> va(cols.size()), vb(cols.size());
+            ta->SetBranchStatus("*", false);
+            tb->SetBranchStatus("*", false);
             for (std::size_t i = 0; i < cols.size(); ++i) {
-                ta->SetBranchAddress(cols[i].name, &va[i]);
-                tb->SetBranchAddress(cols[i].name, &vb[i]);
+                ta->SetBranchStatus(cols[i].c_str(), true);
+                tb->SetBranchStatus(cols[i].c_str(), true);
+                ta->SetBranchAddress(cols[i].c_str(), &va[i]);
+                tb->SetBranchAddress(cols[i].c_str(), &vb[i]);
             }
             if (ta->GetEntries() != tb->GetEntries()) {
                 std::printf("  h10 entries: C++ %lld, Fortran %lld\n", ta->GetEntries(), tb->GetEntries());
@@ -449,8 +479,8 @@ int replay(const std::string& capdir, const std::string& rundir, const std::stri
                 tb->GetEntry(k);
                 for (std::size_t i = 0; i < cols.size(); ++i) {
                     const bool eq = (std::isnan(va[i]) && std::isnan(vb[i])) || std::memcmp(&va[i], &vb[i], 4) == 0 ||
-                                    simcl1::u1UpstreamChange(cols[i].name, vb[i], va[i]);   // U.1 (Upstream294.h)
-                    check(ct, cols[i].name, eq ? 0. : static_cast<double>(va[i]), eq ? 0. : static_cast<double>(vb[i]),
+                                    simcl1::u1UpstreamChange(cols[i], vb[i], va[i]);   // U.1 (Upstream294.h)
+                    check(ct, cols[i], eq ? 0. : static_cast<double>(va[i]), eq ? 0. : static_cast<double>(vb[i]),
                           static_cast<long>(k));
                 }
             }

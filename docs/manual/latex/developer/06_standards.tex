@@ -112,12 +112,14 @@ report, chapter 7.
 run old and new on the same inputs, classify each commit, produce \code{reference/\allowbreak{}runs/\allowbreak{}up\_\allowbreak{}*} and L1 tables.
 \item Port one coherent group per task on a branch (not \code{main}). Keep the code markers: an upstream fix of a catalogue
 finding becomes "fixed upstream in \&lt;commit\&gt;" in FORTRAN\_\allowbreak{}DIFFERENCES.md (D-081), and \code{-{}-{}fortran-{}compat}\simcidx{Command-line options!fortran-compat@\code{-{}-{}fortran-{}compat}} follows
-it; if older references need the old behaviour, gate it on \code{Run\allowbreak{}Setup::\allowbreak{}compat294f662(\allowbreak{})}\simcidx{Classes and interfaces!RunSetup@\code{RunSetup}} (or a new \code{CompatTarget}
-value, \code{-{}-{}compat-{}target}\simcidx{Command-line options!compat-target@\code{-{}-{}compat-{}target}}). New upstream bugs become \code{U-{}*} findings.
-\item Tests: add the new references to the RANLUX full-run list (\code{tests/\allowbreak{}l1/\allowbreak{}eep.\allowbreak{}cmake}, \code{ranlux\_\allowbreak{}fullrun.\allowbreak{}sh} chooses the
-tree layout and the compat target from the reference \code{.\allowbreak{}hist}); keep the old references passing; regenerate the
-regression baselines only with a proof that they differ just by the ported change
-(\code{validation/\allowbreak{}scripts/\allowbreak{}compare\_\allowbreak{}baseline\_\allowbreak{}sets.\allowbreak{}sh}).
+it. SIMC++ keeps one compat target (the followed upstream commit) and one tree layout: the old behaviour is not kept
+behind a switch; it stays reproducible with the release that followed the older commit (the \code{-{}-{}compat-{}target}\simcidx{Command-line options!compat-target@\code{-{}-{}compat-{}target}} switch
+of the 294f662 → 59ccdf6 update was removed for this reason, D-097). Mark the retired findings "retired" in
+FORTRAN\_\allowbreak{}DIFFERENCES.md,\allowbreak{} do not delete them. New upstream bugs become \code{U-{}*} findings.
+\item Tests: add the new references to the RANLUX full-run list (\code{tests/\allowbreak{}l1/\allowbreak{}eep.\allowbreak{}cmake}, \code{ranlux\_\allowbreak{}fullrun.\allowbreak{}sh}, which refuses
+a reference \code{.\allowbreak{}hist} of an older Fortran); point the tests of the old references at the new ones, or remove them when
+no equivalent exists; regenerate the regression baselines only with a proof that they differ just by the ported
+change (\code{validation/\allowbreak{}scripts/\allowbreak{}compare\_\allowbreak{}baseline\_\allowbreak{}sets.\allowbreak{}sh}).
 \item Update \code{UPSTREAM\_\allowbreak{}SIMC} (full sha, date, exceptions) so that the check script reports 0 newer commits, then the
 documentation in both editions (\code{tools/\allowbreak{}md2latex.\allowbreak{}py\ -{}-{}write-{}sources\ -{}-{}chapter\ .\allowbreak{}.\allowbreak{}.}, catalogue generator) and the
 PDFs.

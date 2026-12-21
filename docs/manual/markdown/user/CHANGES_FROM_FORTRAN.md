@@ -13,8 +13,8 @@ file and line, the measured effect and the test that covers it. The ids below ar
 
 * **`--fortran-compat`** (JSON `"run": {"fortran_compat": true}`) reproduces the Fortran bit for bit. Together with the
   RANLUX generator (`"rng": {"type": "ranlux"}`) a run gives the same events as a Fortran run from the same seed
-  (chapter 8). Since v2.0 the reproduced Fortran is the JLab commit 59ccdf6; `--compat-target 294f662` selects the
-  older 294f662 where the two differ.
+  (chapter 8). Since v2.0 the reproduced Fortran is the JLab commit 59ccdf6. In v2.0 and v2.1 `--compat-target 294f662`
+  selected the older 294f662 where the two differ; that option was removed after v2.1.
 * **The default mode** corrects the clear Fortran bugs. Rows with modes = `default` change only the default mode;
   `--fortran-compat` keeps the Fortran behaviour for them.
 * **SIMC++-native features** have no Fortran counterpart (decision D-091): modes = `new`. Rows with modes = `both` are

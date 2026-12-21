@@ -8,7 +8,7 @@ commit, metrics, tolerance, verdict).
 |---|---|---|---|
 | L1 tables | does one routine give the same numbers on fixed inputs? | harness drivers → `reference/functions/<routine>/` | `tests/l1/test_l1_*.cpp` (label `l1`) |
 | replays | does the whole chain give the same numbers on the Fortran's own random stream? | capture programs (`ld --wrap` recorders) → `reference/functions/event_capture*`, `reference/runs/*_cap` | `l1_*_replay_*` (labels `l1;replay`) |
-| RANLUX full runs | is a complete run identical to the Fortran run of the same seed? | `reference/runs/<tag>/` (.inp .hist .geni .gen .root) | `l1_simcrun_ranlux_*`, `regression_shipped_*` |
+| RANLUX full runs | is a complete run identical to the Fortran run of the same seed? | `reference/runs/<tag>/` (.inp .hist .geni .gen .root) | `l1_simcrun_ranlux_*`, `regression_upstream_*` |
 | L2 | is the run statistically the same (the acceptance test, D-002)? | `reference/runs/<tag>_A`, `_B` | `simc_compare` |
 | identity | did a refactor change any output? | — | `regression_*`, `p153_golden.sh` |
 
@@ -79,19 +79,19 @@ With the bit-for-bit RANLUX port (`"rng": {"type": "ranlux"}`, seeded from the `
 lines, `.geni` and `.gen` identical, the `h10` tree bitwise identical (`simc_root_identity`); then the corrected mode
 must run and its `.geni` must agree with its own summary JSON. CTests `l1_simcrun_ranlux_*`.
 
-The shipped-input suite (P15.2) applies the same to every Fortran reference of the shipped `infiles/` and of P15.F1:
-`validation/scripts/p15_shipped_regression.sh` (one CTest `regression_shipped_<folder>` per `reference/runs/shipped_*`
-and `p15f1_*` folder, labels `regression_shipped;slow`), plus `tests/fortran_diff/cli_shipped_inputs.sh` for the inputs
-the Fortran itself does not run as shipped (legacy dotted names → the same STOP, spect_mode = 2, rho on A = 4, ...).
+The shipped-input suite (P15.2) applied the same to every 294f662 reference of the shipped `infiles/` and of P15.F1
+(CTest label `regression_shipped`); it was retired with the 294f662 compat target (D-097) and its inputs are now
+compared with their 59ccdf6 runs in the upstream suite below. `tests/fortran_diff/cli_shipped_inputs.sh` covers the
+inputs the Fortran itself does not run as shipped (legacy dotted names → the same STOP, spect_mode = 2, rho on A = 4,
+...).
 
 The upstream suite (U.3) does the same against the 59ccdf6 reference set `reference/runs/u59_*` (the 294f662 reference
-inputs re-run with upstream SIMC 59ccdf6): `validation/scripts/u3_upstream_identity.sh` (compat target 59ccdf6, upstream
-tree layout) decides from each reference what can be compared — a full run (`.hist`, `.geni`, `.gen`, every tree column),
+inputs re-run with upstream SIMC 59ccdf6): `validation/scripts/u3_upstream_identity.sh` decides from each reference what can be compared — a full run (`.hist`, `.geni`, `.gen`, every tree column),
 an `Nntu = 0` copy (no tree), the π0 + target-field run whose 84 columns overflow upstream's arrays of 80 (U-A4/A5: the
 tree is compared with the `.bin` itself, `simc_root_identity --bin`, columns 1-80), the kaon `Nntu = 1` runs that STOP
 upstream (U-A2: SIMC++ runs; its `.hist/.geni/.gen` equal the `Nntu = 0` copy), the STOPs that SIMC++ reproduces (with the
 partial tree of a STOP compared through `--ngen`), and the legacy-name sweep. The CTest label `regression_upstream`
-(also `slow`) runs a representative subset; the 2-hour rho runs are checked as a prefix (`--ngen 2000`,
+(also `slow`) runs a representative subset and every shipped input; the 2-hour rho runs are checked as a prefix (`--ngen 2000`,
 `simc_root_identity --first 2000`). The L2 of the corrected mode against the same references is
 `validation/scripts/u3_l2_corrected.sh`.
 Policy (D-058): when an L2 comparison in compat mode flags something, the first check is a RANLUX same-seed run;
@@ -166,6 +166,6 @@ The L2 scripts of each phase are in `validation/scripts/` (`p10_kaon_l2.sh`, `p1
    `reference/P<phase>.F<n>_report.md` with its findings.
 3. **C++ test**: an adapter in the module's `tests/l1/test_l1_<module>.cpp` with the L1 runner, a CTest in
    `tests/l1/<module>.cmake` with `SKIP_RETURN_CODE 77` and the tolerance; for runs a RANLUX full-run test
-   (`ranlux_fullrun.sh`) or a regression_shipped folder; for L2 a script in `validation/scripts/`.
+   (`ranlux_fullrun.sh`) or a regression_upstream folder; for L2 a script in `validation/scripts/`.
 4. **Evidence**: the run folder (`SIMC++_Project/tools/run_simc.sh ... --label <task>` or `tools/check_all.sh`), the metrics, and a line in
    VALIDATION_LEDGER.md (by the director). Findings go to DECISIONS.md and FORTRAN_DIFFERENCES.md (chapter 5); the catalogue of chapter 6 is regenerated from it.

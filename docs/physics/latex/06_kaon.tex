@@ -22,8 +22,8 @@ notation, the glossary and the physics common to all reactions.}
 \simcsourcesfortran
 \simcsourcesolder
 \textbf{Kaon decay products.} Commit \texttt{1fae2d7} of 3 September 2026, which \simcF{} contains, gave the pion of
-a $K\to\pi\pi$ decay the pion mass (\secr{sec:decay}). The run option \code{-{}-compat-target 294f662} makes the compat
-mode follow \simcFold{} instead of \simcF{} where the two differ.\par
+a $K\to\pi\pi$ decay the pion mass (\secr{sec:decay}). The compat mode follows \simcF; the behaviour of \simcFold{} is
+no longer reproduced (the releases that still reproduce it are listed in the user manual, chapter 8).\par
 \simcsourcescpp
 \simcsourcesmodes
 \end{simcsources}
@@ -554,7 +554,7 @@ user manual, chapter 4).}\lbl{tab:inputs}\\
 
 \subsection{Outputs}
 The sink \code{root\_tree} writes one entry of \code{h10} per success, with the 66 columns of \tabr{tab:columns}. This is
-the layout of \simcF; the run option \code{-{}-tree-layout legacy} gives the 55 columns of \simcFold. \simcF{} writes 66
+the layout of \simcF{} (the 55-column layout of \simcFold{} is no longer written). \simcF{} writes 66
 values for kaon runs but declares only 65 column names, and stops at the first event. SIMC++ declares the column
 \code{sigcm} as well, in both modes. Columns 1--24 are arranged as in the (e,e\pr p) layout: \code{hs} is the arm on
 the beam right, \code{ss} the arm on the beam left.

@@ -554,7 +554,7 @@ kinematics and the multiplicity \code{sighad} under ``SIDIS: central event kinem
 The model has a second, ``central'' branch, which evaluates \eqr{eq:sigsemi} at a fixed $z$ or $p_T^2$ in bins, set by
 the inputs \code{sigc\_flag}, \code{sigc\_nbin} and \code{sigc\_kin\_min/max/ind}. Its call is commented out, so these
 inputs have no effect. SIMC++ ports the branch, never calls it, and warns when the inputs are set. The tree columns
-\code{sigcent} and \code{centjac} of the legacy layout are always 0. The input \code{pt\_b\_param} is read and not used;
+\code{sigcent} and \code{centjac} of the layout of \simcFold{} (no longer written) were always 0. The input \code{pt\_b\_param} is read and not used;
 \eqr{eq:bslope} replaces it. The routine for the dilution factor is not called either. It recomputes a $\pi^\pm$
 multiplicity with the older Binnewies parametrisation of the fragmentation functions \citer{binnewies}, and returns
 \begin{feqa}{physics/sidis/SemiDilution.cpp: semiDilution}{semi\_dilution.f:239-251}
@@ -620,8 +620,7 @@ chapter 4).}\lbl{tab:inputs}\\
 
 \subsection{Outputs}
 The default tree has the layout of \simcF: 64 columns for SIDIS, 76 with a $\pi^0$, and 8 more with the field of a
-polarised target. The run option \code{-{}-tree-layout legacy} gives the layout of \simcFold, with 56 columns, or 68 with a
-$\pi^0$. Columns 1 to 40 are those of the (e,e\pr p) layout of note 01, section Outputs: the blocks \code{hs} and
+polarised target. The layout of \simcFold, with 56 columns, or 68 with a $\pi^0$, is no longer written. Columns 1 to 40 are those of the (e,e\pr p) layout of note 01, section Outputs: the blocks \code{hs} and
 \code{ss} of the two arms and the kinematic columns. Among them, \code{Em} is that of \eqr{eq:recon}, \code{Emi} and
 \code{Pmi} those of \eqr{eq:pmiss}, and \code{Wi} and \code{epsiloni} come from the meson block. The following columns
 are specific:
@@ -657,7 +656,7 @@ are specific:
 64 & \code{Mhadron} & MeV & mass of the detected particle (the decay product after a decay)\\
 65--76 & photon columns & cm, MeV & $\pi^0$ only: calorimeter positions and four-momenta of the two photons\\
 \end{simctable}
-The legacy layout orders the columns differently and has some that the default layout does not have: \code{xbj},
+The layout of \simcFold, no longer written, ordered the columns differently and had some that this layout does not have: \code{xbj},
 \code{xbji}, \code{thqi} (the polar angle of $\vec q$ at the vertex), \code{jacobian} ($1000J_{zp_T}$), \code{sigcent}
 and \code{centjac} (always 0), and \code{xfermi} (the $x$ of the model). The reference manual lists its columns
 (\file{docs/manual/markdown/reference/OUTPUT\_FORMAT.md}, \S1e).

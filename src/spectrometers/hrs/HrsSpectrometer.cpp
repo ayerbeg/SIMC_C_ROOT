@@ -35,7 +35,6 @@ void HrsSpectrometer::configure(const Json& config, const SimcParameters& params
 
 void HrsSpectrometer::init(const StageContext& ctx) {
     k_->setFortranCompat(ctx.setup.fortran_compat);   // D-031 run option (D-061 F1, H2)
-    k_->setCompat294f662(ctx.setup.compat294f662());   // task U.R (D-006)
     // task MSC.1: the material model of the hut/collimator scattering ("materials": {"model"}; default: the kernel's
     // own SimcMaterial)
     if (auto m = material::MakeSpectrometerMaterialModel(ctx.setup)) k_->setMaterialModel(std::move(m));

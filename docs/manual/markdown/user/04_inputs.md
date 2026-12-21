@@ -128,7 +128,7 @@ Example configurations come with SIMC++ in `data/config/` (installed in `$SIMCPP
 | `name` | `--run-name NAME` | the input file name without its extension | stem of the output files `<name>.root`, `<name>.hist`, ... |
 | `output_dir` | `-o DIR`, `--output-dir DIR` | `.` | output directory (created if needed) |
 | `fortran_compat` | `--fortran-compat` | `false` | `true`: the legacy-compatible mode ([8.3](08_running_and_reproducibility.md#83-default-and-legacy-compatible-mode)) |
-| `compat_target` | `--compat-target 59ccdf6\|294f662` | `"59ccdf6"` | which legacy SIMC version the legacy-compatible mode reproduces ([8.3](08_running_and_reproducibility.md#83-default-and-legacy-compatible-mode)) |
+| `compat_target` | `--compat-target` | none | **removed**: refused with exit status 2. The legacy-compatible mode always reproduces SIMC (October 2026); the releases that still reproduce SIMC (January 2026) are listed in [8.3](08_running_and_reproducibility.md#83-default-and-legacy-compatible-mode) |
 
 A command-line option wins over the JSON value. A `.inp` input runs in the default mode unless you give `--fortran-compat`.
 
@@ -136,11 +136,11 @@ A command-line option wins over the JSON value. A `.inp` input runs in the defau
 
 | key | command-line equivalent | default | meaning |
 |---|---|---|---|
-| `layout` | `--tree-layout upstream\|legacy` | `upstream` | column layout of the tree `h10`: `upstream` = the layout of current upstream SIMC (commit 59ccdf6), `legacy` = the layout of SIMC 294f662 ([7.2](07_outputs.md#71-the-event-tree-h10)) |
-| `tree_names` | `--tree-names simc\|alias\|branches` | `alias` | hcana/Podd names of the arm columns (`H.gtr.dp`, `P.dc.x_fp`, ...): `alias` = TTree aliases, `branches` = extra `Double_t` branches, `simc` = none ([7.1.10](07_outputs.md#7110-spectrometer-names-hcana-podd-and-simc_info)) |
+| `layout` | `--tree-layout upstream` | `upstream` | column layout of the tree `h10`: `upstream`, the layout of SIMC (October 2026), is the only one ([7.1](07_outputs.md#71-the-event-tree-h10)). The value `legacy` (the layout of SIMC (January 2026)) was removed and is refused with exit status 2 ([8.3](08_running_and_reproducibility.md#83-default-and-legacy-compatible-mode)) |
+| `tree_names` | `--tree-names simc\|alias\|branches` | `alias` | hcana/Podd names of the arm columns (`H.gtr.dp`, `P.dc.x_fp`, ...): `alias` = TTree aliases, `branches` = extra `Double_t` branches, `simc` = none ([7.1.7](07_outputs.md#717-spectrometer-names-hcana-podd-and-simc_info)) |
 
-Example: `"output": {"layout": "legacy", "tree_names": "branches"}`. Any other value is an input error (exit 2; on the
-command line exit 1). Neither key changes the events, the weights or any other output file.
+Example: `"output": {"tree_names": "branches"}`. Any other value is an input error (exit 2; on the command line
+exit 1). Neither key changes the events, the weights or any other output file.
 
 ### 4.2.4 `materials`, `detectors`, `corrections`
 
@@ -366,7 +366,7 @@ says which runs read it: *all*, *eep* (H/D/A(e,e'p)), *D/A eep*, *pion*, *kaon*,
 |---|---|---|---|---|
 | `using_tgt_field` | flag | F | track the particles through the polarized-target magnetic field ([6.5](06_spectrometers.md#65-polarized-target-field-using_tgt_field)) | field |
 | `tgt_field_file` | path | blank | field map. `'0'` = no field; `' '` = a uniform 5 T test field; otherwise a map file looked for in `--data-dir`, the current directory, then the data directory's `field/` (`trg_field_map.dat` is included). Unset with `using_tgt_field = 1`: refused at start-up | field |
-| `targ_Bangle` | deg | 0 | angle of the target field (+ = beam left); also the polarization direction used for the polarized-target angle columns of the tree ([7.1.7](07_outputs.md#718-polarized-target-columns-using_tgt_field)) | field |
+| `targ_Bangle` | deg | 0 | angle of the target field (+ = beam left); also the polarization direction used for the polarized-target angle columns of the tree ([7.1.5](07_outputs.md#715-polarized-target-columns-using_tgt_field)) | field |
 | `targ_Bphi` | deg | 0 | side of the beam the field points to (90 = beam left, 270 = beam right) | field |
 | `targ_pol` | factor | 0 | target polarization (+ = along B); 0 makes the `th_tarq` column NaN | field |
 
@@ -455,8 +455,8 @@ These have no `.inp` counterpart:
 | setting | JSON | command line | default |
 |---|---|---|---|
 | legacy-compatible mode | `run.fortran_compat` | `--fortran-compat` | off |
-| legacy SIMC version reproduced by that mode | `run.compat_target` | `--compat-target 59ccdf6\|294f662` | `59ccdf6` |
-| tree `h10` column layout | `output.layout` | `--tree-layout upstream\|legacy` | `upstream` |
+| legacy SIMC version reproduced by that mode | none (`run.compat_target` removed) | none (`--compat-target` removed) | SIMC (October 2026) |
+| tree `h10` column layout | `output.layout` | `--tree-layout upstream` | `upstream` (the only layout) |
 | hcana/Podd names in the tree | `output.tree_names` | `--tree-names simc\|alias\|branches` | `alias` |
 | output name and directory | `run.name`, `run.output_dir` | `--run-name NAME`, `-o DIR` | input stem, `.` |
 | plug-ins, random-number generator | `pipeline` | `--pipeline FILE` | from the flags ([4.3](#43-the-pipeline-section-choosing-plug-ins)) |

@@ -2,9 +2,8 @@
 // links extra plug-ins can reuse it: tools/simc_main.cpp, examples/out_of_tree_plugin).
 //
 //   simc++ <file.inp | file.json> [-o OUTDIR] [--seed N] [--ngen N] [--pipeline overrides.json]
-//          [--run-name NAME] [--data-dir DIR] [--infiles-dir DIR] [--quiet] [--print-pipeline] [--fortran-compat] [--compat-target C]
-//          [--threads N] [--print-data-dir] [--tree-layout upstream|legacy] [--tree-names simc|alias|branches]
-//          [--settings FILE]
+//          [--run-name NAME] [--data-dir DIR] [--infiles-dir DIR] [--quiet] [--print-pipeline] [--fortran-compat]
+//          [--threads N] [--print-data-dir] [--tree-names simc|alias|branches] [--settings FILE]
 //
 // Input:
 //   * a Fortran .inp (CTP syntax, + its extra_dbase_file), read exactly like dbase.f (InpReader), or
@@ -15,9 +14,11 @@
 // --threads N (docs/manual/markdown/reference/PERFORMANCE.md): the event loop on N threads with independent mt64 streams (reproducible for a
 // given seed and N; statistically equivalent to, not bitwise equal to, the one-thread run). Default 1 (or the pipeline
 // "threads"). Refused (exit 2) with --fortran-compat and with an rng other than mt64.
-// --tree-layout upstream|legacy (or JSON "output": {"layout": "upstream"|"legacy"}; task U.2, D-082): the column layout
-// of the tree h10. upstream (default) = upstream SIMC 59ccdf6 (NtupleInit.f/results_write.f after e4dd175), legacy = SIMC
-// 294f662 (docs/manual/markdown/reference/OUTPUT_FORMAT.md). The CLI option wins over the JSON.
+// The tree h10 has one column layout, that of upstream SIMC 59ccdf6 (NtupleInit.f/results_write.f after e4dd175;
+// docs/manual/markdown/reference/OUTPUT_FORMAT.md), and --fortran-compat reproduces 59ccdf6 (STYLE.RET, D-097).
+// Retired (exit 2, the message names the releases that still have them): --compat-target and JSON "run":
+// {"compat_target"} (removed), --tree-layout legacy and JSON "output": {"layout": "legacy"}; --tree-layout upstream and
+// "layout": "upstream" (the only layout) are still accepted and change nothing.
 // --tree-names simc|alias|branches (or JSON "output": {"tree_names": ...}; task OUT.1): the hcana/Podd names of the
 // hs*/ss* columns (H.gtr.dp, P.dc.x_fp, L.gold.dp, ...; output/HcanaNames.h). alias (default) = TTree aliases,
 // branches = real Double_t branches after the SIMC columns (for uproot/RDataFrame), simc = none. The SIMC columns are
@@ -60,15 +61,13 @@ namespace {
 void usage() {
     std::cerr << "usage: simc++ <file.inp|file.json> [-o OUTDIR] [--seed N] [--ngen N] [--pipeline FILE]\n"
                  "               [--run-name NAME] [--data-dir DIR] [--infiles-dir DIR] [--quiet] [--print-pipeline]\n"
-                 "               [--fortran-compat] [--compat-target 59ccdf6|294f662] [--threads N] [--print-data-dir]\n"
-                 "               [--tree-layout upstream|legacy] [--tree-names simc|alias|branches] [--settings FILE]\n"
+                 "               [--fortran-compat] [--threads N] [--print-data-dir]\n"
+                 "               [--tree-names simc|alias|branches] [--settings FILE]\n"
                  "  --print-pipeline  print the resolved pipeline (JSON), then run\n"
-                 "  --fortran-compat  exact Fortran behaviour (known Fortran bugs kept; bitwise validation)\n"
-                 "  --compat-target C upstream Fortran commit reproduced by --fortran-compat: 59ccdf6 (default) or\n"
-                 "                    294f662 (frozen tree: kaon decay daughter mass Mk, H which_pion=3 STOP)\n"
+                 "  --fortran-compat  exact behaviour of SIMC (October 2026), upstream 59ccdf6 (known Fortran bugs kept;\n"
+                 "                    bitwise validation)\n"
                  "  --threads N       event loop on N threads (independent mt64 streams per thread; a given seed and N\n"
                  "                    always give the same output; not with --fortran-compat or rng ranlux). Default 1.\n"
-                 "  --tree-layout L   tree h10 column layout: upstream (default, upstream SIMC 59ccdf6) or legacy (SIMC 294f662)\n"
                  "  --tree-names N    hcana-style names of the hs*/ss* columns (H.gtr.dp, P.dc.x_fp, ...): alias (default,\n"
                  "                    TTree aliases), branches (real Double_t branches, for uproot/RDataFrame) or simc (none)\n"
                  "  --settings FILE   JSON with the sections \"materials\", \"detectors\", \"corrections\" (material\n"
@@ -86,18 +85,23 @@ bool endsWith(const std::string& s, const std::string& e) {
     return s.size() >= e.size() && s.compare(s.size() - e.size(), e.size(), e) == 0;
 }
 
-// task U.2: "upstream" / "legacy" -> the layout; false for anything else
-bool parseLayout(const std::string& v, TreeLayout& out) {
-    if (v == "upstream") { out = TreeLayout::Upstream; return true; }
-    if (v == "legacy") { out = TreeLayout::Legacy; return true; }
-    return false;
+// STYLE.RET (D-097): the retired compat target and tree layout. The releases that still have them are named so that a
+// user who needs the SIMC (January 2026) behaviour knows where to find it. Returns the message (no trailing newline).
+const char* const kRetiredReleases =
+    "the options --compat-target 294f662 and --tree-layout legacy are still in the releases v2.0-fortran59ccdf6 and "
+    "v2.1-fortran59ccdf6, and the release v1.0-fortran294f662 reproduces SIMC (January 2026), 294f662, with its own tree "
+    "layout";
+
+std::string RetiredCompatTarget(const std::string& where) {
+    return "simc++: " + where +
+           " was removed: --fortran-compat always reproduces SIMC (October 2026), upstream 59ccdf6, and the compat "
+           "target SIMC (January 2026), 294f662, is retired; " + kRetiredReleases;
 }
 
-// task U.R: "59ccdf6" / "294f662" -> the compat target; false for anything else
-bool parseCompatTarget(const std::string& v, CompatTarget& out) {
-    if (v == "59ccdf6") { out = CompatTarget::U59ccdf6; return true; }
-    if (v == "294f662") { out = CompatTarget::U294f662; return true; }
-    return false;
+std::string RetiredLegacyLayout(const std::string& where) {
+    return "simc++: " + where +
+           " was removed: the tree h10 has one layout, that of SIMC (October 2026), upstream 59ccdf6 (\"upstream\"); "
+           "the SIMC (January 2026) layout is retired; " + kRetiredReleases;
 }
 
 bool readJson(const std::string& path, Json& j) {
@@ -119,11 +123,9 @@ bool readJson(const std::string& path, Json& j) {
 // (a Fortran STOP, a refused feature or any other error during the run).
 int CommandLineMain(int argc, char** argv) {
     std::string input, outdir = ".", pipelineFile, runName, dataDir, infilesDir, settingsFile;
-    bool quiet = false, printPipeline = false, compatFlag = false, layoutFlag = false, targetFlag = false;
+    bool quiet = false, printPipeline = false, compatFlag = false;
     bool namesFlag = false;
     TreeNames namesCli = TreeNames::Alias;
-    CompatTarget targetCli = CompatTarget::U59ccdf6;
-    TreeLayout layoutCli = TreeLayout::Upstream;
     driver::RunOptions opt;
     // --- 1. the options
     for (int i = 1; i < argc; ++i) {
@@ -144,21 +146,20 @@ int CommandLineMain(int argc, char** argv) {
         else if (a == "--quiet") quiet = true;
         else if (a == "--print-pipeline") printPipeline = true;
         else if (a == "--fortran-compat") compatFlag = true;
-        else if (a == "--compat-target") {   // task U.R
-            next(v);
-            if (!parseCompatTarget(v, targetCli)) {
-                std::cerr << "simc++: --compat-target: expected '59ccdf6' or '294f662', got '" << v << "'\n";
-                return 1;
-            }
-            targetFlag = true;
+        else if (a == "--compat-target") {   // STYLE.RET (D-097): retired, refused whatever the value
+            std::cerr << RetiredCompatTarget("--compat-target") << "\n";
+            return 2;
         }
-        else if (a == "--tree-layout") {
+        else if (a == "--tree-layout") {   // STYLE.RET (D-097): only "upstream" (the one layout) is accepted
             next(v);
-            if (!parseLayout(v, layoutCli)) {
-                std::cerr << "simc++: --tree-layout: expected 'upstream' or 'legacy', got '" << v << "'\n";
+            if (v == "legacy") {
+                std::cerr << RetiredLegacyLayout("--tree-layout legacy") << "\n";
+                return 2;
+            }
+            if (v != "upstream") {
+                std::cerr << "simc++: --tree-layout: the only layout is 'upstream', got '" << v << "'\n";
                 return 1;
             }
-            layoutFlag = true;
         }
         else if (a == "--tree-names") {   // task OUT.1
             next(v);
@@ -214,22 +215,28 @@ int CommandLineMain(int argc, char** argv) {
             if (runName.empty()) runName = j["run"].value("name", std::string());
             if (outdir == ".") outdir = j["run"].value("output_dir", outdir);
             opt.fortran_compat = j["run"].value("fortran_compat", false);
-            if (j["run"].contains("compat_target")) {   // task U.R
-                const Json& t = j["run"]["compat_target"];
-                if (!t.is_string() || !parseCompatTarget(t.get<std::string>(), opt.compat_target)) {
-                    std::cerr << "simc++: input error: " << input
-                              << ": \"run\": {\"compat_target\"} must be \"59ccdf6\" or \"294f662\"\n";
-                    return 2;
-                }
+            if (j["run"].contains("compat_target")) {   // STYLE.RET (D-097): retired key
+                std::cerr << RetiredCompatTarget(input + ": \"run\": {\"compat_target\"}") << "\n";
+                return 2;
             }
         }
-        if (j.contains("output")) {   // task U.2: "output": {"layout": "upstream" | "legacy"}
+        if (j.contains("output")) {
             const Json& o = j["output"];
-            if (!o.is_object() || (o.contains("layout") && (!o["layout"].is_string() ||
-                                                            !parseLayout(o["layout"].get<std::string>(), opt.tree_layout)))) {
-                std::cerr << "simc++: input error: " << input
-                          << ": \"output\": {\"layout\"} must be \"upstream\" or \"legacy\"\n";
+            if (!o.is_object()) {
+                std::cerr << "simc++: input error: " << input << ": \"output\" must be a JSON object\n";
                 return 2;
+            }
+            // STYLE.RET (D-097): "layout": "upstream" (the one layout) is accepted; "legacy" is retired
+            if (o.contains("layout")) {
+                if (o["layout"].is_string() && o["layout"].get<std::string>() == "legacy") {
+                    std::cerr << RetiredLegacyLayout(input + ": \"output\": {\"layout\": \"legacy\"}") << "\n";
+                    return 2;
+                }
+                if (!o["layout"].is_string() || o["layout"].get<std::string>() != "upstream") {
+                    std::cerr << "simc++: input error: " << input
+                              << ": \"output\": {\"layout\"}: the only layout is \"upstream\"\n";
+                    return 2;
+                }
             }
             // task OUT.1: "output": {"tree_names": "simc" | "alias" | "branches"}
             if (o.contains("tree_names") && (!o["tree_names"].is_string() ||
@@ -295,8 +302,6 @@ int CommandLineMain(int argc, char** argv) {
     opt.data_dir = dataDir;
     opt.quiet_stages = quiet;
     if (compatFlag) opt.fortran_compat = true;   // the CLI flag wins over the JSON
-    if (targetFlag) opt.compat_target = targetCli;   // task U.R
-    if (layoutFlag) opt.tree_layout = layoutCli;   // idem (task U.2)
     if (namesFlag) opt.tree_names = namesCli;      // idem (task OUT.1)
     {   // task MSC.1: the material model must exist; the exact Fortran reproduction needs the SIMC model
         const std::string reg = MaterialModelRegistryName(opt.detectors.material_model);

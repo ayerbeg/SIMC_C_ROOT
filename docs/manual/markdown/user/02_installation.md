@@ -27,15 +27,16 @@ export PATH=$SIMCPP_PREFIX/bin:$PATH
 Source ROOT's `thisroot.sh` in every new shell before configuring, building or running SIMC++ (it is the usual ROOT
 set-up). Setting `ROOTSYS`, `LD_LIBRARY_PATH=$ROOTSYS/lib` and `PATH=$ROOTSYS/bin:$PATH` by hand works too.
 
-**Which version to check out.** The `main` branch reproduces the Fortran SIMC at master commit 59ccdf6 (the file
-`UPSTREAM_SIMC`; the default tree layout is that of 59ccdf6, `--tree-layout legacy` gives the 294f662 layout). The
-release that reproduces 59ccdf6 is the tag `v2.0-fortran59ccdf6`; the release that reproduced the older Fortran version
-294f662 is the tag `v1.0-fortran294f662`:
+**Which version to check out.** The `main` branch reproduces the Fortran SIMC at master commit 59ccdf6, SIMC
+(October 2026) (the file `UPSTREAM_SIMC`); its tree has the layout of that version. The releases `v2.0-fortran59ccdf6`
+and `v2.1-fortran59ccdf6` reproduce SIMC (October 2026) too, and also the older Fortran version 294f662, SIMC
+(January 2026), with `--compat-target 294f662` and `--tree-layout legacy`. These two options were removed after
+`v2.1-fortran59ccdf6`. The release `v1.0-fortran294f662` reproduces only SIMC (January 2026):
 
 ```bash
-git -C $SIMCPP_SRC checkout v2.0-fortran59ccdf6   # the release for Fortran SIMC 59ccdf6
-git -C $SIMCPP_SRC checkout v1.0-fortran294f662   # the release for Fortran SIMC 294f662
-git -C $SIMCPP_SRC checkout main                  # back to the current version (Fortran SIMC 59ccdf6)
+git -C $SIMCPP_SRC checkout v2.1-fortran59ccdf6   # SIMC (October 2026); SIMC (January 2026) with the two options
+git -C $SIMCPP_SRC checkout v1.0-fortran294f662   # the release for SIMC (January 2026) only
+git -C $SIMCPP_SRC checkout main                  # back to the current version (SIMC (October 2026))
 ```
 
 ## 2.2 Requirements
@@ -145,7 +146,7 @@ ctest -j8                      # everything
 | `fortran_diff` | each documented difference with the original code, in both modes | partly |
 | `cli` | the command line (input formats, rejected inputs) | partly |
 | `regression`, `threads` | outputs of standard runs unchanged from the stored baselines; `--threads` reproducibility | yes |
-| `regression_shipped`, `slow` | complete runs of the example inputs, identical to the original program's outputs (long) | yes |
+| `regression_upstream`, `slow` | complete runs of the example inputs, identical to the original program's outputs (long) | yes |
 
 Tests whose reference data, legacy source tree or baselines are missing report "Skipped", never "Failed": a build
 configured without them runs the remaining tests (component self-tests, checksums of the shipped data files, the `docs`

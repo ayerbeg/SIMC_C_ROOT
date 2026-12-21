@@ -12,26 +12,26 @@
 The reaction follows from the reaction flags and from \hyperref[param:targu25A]{\code{targ\%\allowbreak{}A}}\simcidx{Parameters!targ.A@\code{targ\%A}}. SIMC++ then picks the reaction and physics-model plug-ins
 (\code{Pipeline\allowbreak{}Config::\allowbreak{}Defaults}\simcidx{Classes and interfaces!PipelineConfig@\code{PipelineConfig}}, \code{src/\allowbreak{}driver/\allowbreak{}Pipeline.\allowbreak{}cpp}). The first matching row wins:
 
-\begin{simctable}{footnotesize}{5}{>{\raggedright\arraybackslash}p{\dimexpr 0.218\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.128\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.197\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.150\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.208\linewidth-2\tabcolsep\relax}}
+\begin{simctable}{footnotesize}{5}{>{\raggedright\arraybackslash}p{\dimexpr 0.216\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.138\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.197\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.150\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.200\linewidth-2\tabcolsep\relax}}
 \caption{How the reaction is chosen}\\%
 \toprule\rowcolor{simchead}\simcth{flags} & \simcth{target} & \simcth{reaction plug-in} & \simcth{physics model} & \simcth{tree layout (\hyperref[user_manual-07u5foutputs:71-the-event-tree-h10]{7.1})} \\\midrule\endfirsthead
 \multicolumn{5}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{flags} & \simcth{target} & \simcth{reaction plug-in} & \simcth{physics model} & \simcth{tree layout (\hyperref[user_manual-07u5foutputs:71-the-event-tree-h10]{7.1})} \\\midrule\endhead
 \midrule\multicolumn{5}{r@{}}{\simccontinues}\\\endfoot
 \bottomrule\endlastfoot
-\code{doing\_\allowbreak{}phsp\ =\ 1} & A = 1 only (see \hyperref[user_manual-05u5freactions:58-phase-space-and-acceptance-runs-doingu5fphsp]{5.8}) & \code{phase\_\allowbreak{}space} & none (σ = 1) & (e,e'p), 53 (legacy 46) \\
-none of the flags below & A = 1 & \code{hydrogen\_\allowbreak{}elastic} & \code{sigep} & (e,e'p), 53 columns (legacy 46) \\
-none & A = 2 & \code{deuterium\_\allowbreak{}eep} & \code{deforest} & (e,e'p), 53 (legacy 46) \\
-none & A ≥ 3 & \code{nucleus\_\allowbreak{}eep} & \code{deforest} & (e,e'p), 53 (legacy 46) \\
-\hyperref[param:doingu5fnucu5felast]{\code{doing\_\allowbreak{}nuc\_\allowbreak{}elast}}\simcidx{Parameters!doing_nuc_elast@\code{doing\_nuc\_elast}} & any & \code{nuclear\_\allowbreak{}elastic} & \code{nuc\_\allowbreak{}elastic} & (e,e'p), 53 columns (legacy 46) \\
-\hyperref[param:doingu5fpion]{\code{doing\_\allowbreak{}pion}}\simcidx{Parameters!doing_pion@\code{doing\_pion}} & any & \code{pion\_\allowbreak{}production} & \code{pion} & pion, 64 (76 with π0; legacy 53, 65) \\
-\hyperref[param:doingu5fkaon]{\code{doing\_\allowbreak{}kaon}}\simcidx{Parameters!doing_kaon@\code{doing\_kaon}} & any & \code{kaon\_\allowbreak{}production} & \code{kaon} & kaon, 66 (legacy 55) \\
-\hyperref[param:doingu5fdelta]{\code{doing\_\allowbreak{}delta}}\simcidx{Parameters!doing_delta@\code{doing\_delta}} & any & \code{delta\_\allowbreak{}production} & \code{delta} & pion layout, 64 (legacy 53) \\
-\hyperref[param:doingu5fsemi]{\code{doing\_\allowbreak{}semi}}\simcidx{Parameters!doing_semi@\code{doing\_semi}} + \hyperref[param:doingu5fpion]{\code{doing\_\allowbreak{}pion}}\simcidx{Parameters!doing_pion@\code{doing\_pion}} or \hyperref[param:doingu5fkaon]{\code{doing\_\allowbreak{}kaon}}\simcidx{Parameters!doing_kaon@\code{doing\_kaon}} & any & \code{sidis\_\allowbreak{}production} & \code{sidis} & SIDIS, 64 (76 with π0; legacy 56, 68) \\
-\hyperref[param:doingu5frho]{\code{doing\_\allowbreak{}rho}}\simcidx{Parameters!doing_rho@\code{doing\_rho}} & A = 1, 2, 3 & \code{rho\_\allowbreak{}production} & \code{rho} & rho, 67 (legacy 59) \\
+\code{doing\_\allowbreak{}phsp\ =\ 1} & A = 1 only (see \hyperref[user_manual-05u5freactions:58-phase-space-and-acceptance-runs-doingu5fphsp]{5.8}) & \code{phase\_\allowbreak{}space} & none (σ = 1) & (e,e'p), 53 \\
+none of the flags below & A = 1 & \code{hydrogen\_\allowbreak{}elastic} & \code{sigep} & (e,e'p), 53 columns \\
+none & A = 2 & \code{deuterium\_\allowbreak{}eep} & \code{deforest} & (e,e'p), 53 \\
+none & A ≥ 3 & \code{nucleus\_\allowbreak{}eep} & \code{deforest} & (e,e'p), 53 \\
+\hyperref[param:doingu5fnucu5felast]{\code{doing\_\allowbreak{}nuc\_\allowbreak{}elast}}\simcidx{Parameters!doing_nuc_elast@\code{doing\_nuc\_elast}} & any & \code{nuclear\_\allowbreak{}elastic} & \code{nuc\_\allowbreak{}elastic} & (e,e'p), 53 columns \\
+\hyperref[param:doingu5fpion]{\code{doing\_\allowbreak{}pion}}\simcidx{Parameters!doing_pion@\code{doing\_pion}} & any & \code{pion\_\allowbreak{}production} & \code{pion} & pion, 64 (76 with π0) \\
+\hyperref[param:doingu5fkaon]{\code{doing\_\allowbreak{}kaon}}\simcidx{Parameters!doing_kaon@\code{doing\_kaon}} & any & \code{kaon\_\allowbreak{}production} & \code{kaon} & kaon, 66 \\
+\hyperref[param:doingu5fdelta]{\code{doing\_\allowbreak{}delta}}\simcidx{Parameters!doing_delta@\code{doing\_delta}} & any & \code{delta\_\allowbreak{}production} & \code{delta} & pion layout, 64 \\
+\hyperref[param:doingu5fsemi]{\code{doing\_\allowbreak{}semi}}\simcidx{Parameters!doing_semi@\code{doing\_semi}} + \hyperref[param:doingu5fpion]{\code{doing\_\allowbreak{}pion}}\simcidx{Parameters!doing_pion@\code{doing\_pion}} or \hyperref[param:doingu5fkaon]{\code{doing\_\allowbreak{}kaon}}\simcidx{Parameters!doing_kaon@\code{doing\_kaon}} & any & \code{sidis\_\allowbreak{}production} & \code{sidis} & SIDIS, 64 (76 with π0) \\
+\hyperref[param:doingu5frho]{\code{doing\_\allowbreak{}rho}}\simcidx{Parameters!doing_rho@\code{doing\_rho}} & A = 1, 2, 3 & \code{rho\_\allowbreak{}production} & \code{rho} & rho, 67 \\
 \end{simctable}
-The column counts are those of the default tree layout (upstream SIMC 59ccdf6); ``legacy'' gives the count of
-\code{-{}-{}tree-{}layout\ legacy} (SIMC 294f662). \hyperref[param:doingu5fsemi]{\code{doing\_\allowbreak{}semi}}\simcidx{Parameters!doing_semi@\code{doing\_semi}} takes priority: \hyperref[param:doingu5fpion]{\code{doing\_\allowbreak{}pion}}\simcidx{Parameters!doing_pion@\code{doing\_pion}}/\hyperref[param:doingu5fkaon]{\code{doing\_\allowbreak{}kaon}}\simcidx{Parameters!doing_kaon@\code{doing\_kaon}} then only select the SIDIS hadron. With \hyperref[param:usingu5ftgtu5ffield]{\code{using\_\allowbreak{}tgt\_\allowbreak{}field}}\simcidx{Parameters!using_tgt_field@\code{using\_tgt\_field}}, 8
-polarized-target columns are added (\hyperref[user_manual-07u5foutputs:718-polarized-target-columns-usingu5ftgtu5ffield]{7.1.7}). The log shows
+The column counts are those of the tree layout of SIMC (October 2026). \hyperref[param:doingu5fsemi]{\code{doing\_\allowbreak{}semi}}\simcidx{Parameters!doing_semi@\code{doing\_semi}} takes priority: \hyperref[param:doingu5fpion]{\code{doing\_\allowbreak{}pion}}\simcidx{Parameters!doing_pion@\code{doing\_pion}}/\hyperref[param:doingu5fkaon]{\code{doing\_\allowbreak{}kaon}}\simcidx{Parameters!doing_kaon@\code{doing\_kaon}} then only select the SIDIS
+hadron. With \hyperref[param:usingu5ftgtu5ffield]{\code{using\_\allowbreak{}tgt\_\allowbreak{}field}}\simcidx{Parameters!using_tgt_field@\code{using\_tgt\_field}}, 8
+polarized-target columns are added (\hyperref[user_manual-07u5foutputs:715-polarized-target-columns-usingu5ftgtu5ffield]{7.1.5}). The log shows
 the reaction title (for example \code{\ ****-{}-{}-{}-{}-{}-{}-{}-{}\ \ H(\allowbreak{}e,\allowbreak{}e'pi+)X\ \ -{}-{}-{}-{}-{}-{}-{}-{}****}).
 
 Common to all reactions: the beam (energy spread \hyperref[param:dEbeam]{\code{dEbeam}}\simcidx{Parameters!dEbeam@\code{dEbeam}}, size \code{gen\%\allowbreak{}xwid/\allowbreak{}ywid}, raster), the target (energy loss,

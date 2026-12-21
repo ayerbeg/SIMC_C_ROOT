@@ -36,15 +36,16 @@ export PATH=$SIMCPP_PREFIX/bin:$PATH
 Source ROOT's \code{thisroot.\allowbreak{}sh} in every new shell before configuring,\allowbreak{} building or running SIMC++ (it is the usual ROOT
 set-up). Setting \code{ROOTSYS}, \code{LD\_\allowbreak{}LIBRARY\_\allowbreak{}PATH=\allowbreak{}\$ROOTSYS/\allowbreak{}lib} and \code{PATH=\allowbreak{}\$ROOTSYS/\allowbreak{}bin:\allowbreak{}\$PATH} by hand works too.
 
-\textbf{Which version to check out.} The \code{main} branch reproduces the Fortran SIMC at master commit 59ccdf6 (the file
-\code{UPSTREAM\_\allowbreak{}SIMC}; the default tree layout is that of 59ccdf6, \code{-{}-{}tree-{}layout\ legacy}\simcidx{Command-line options!tree-layout@\code{-{}-{}tree-{}layout}} gives the 294f662 layout). The
-release that reproduces 59ccdf6 is the tag \code{v2.\allowbreak{}0-{}fortran59ccdf6}; the release that reproduced the older Fortran version
-294f662 is the tag \code{v1.\allowbreak{}0-{}fortran294f662}:
+\textbf{Which version to check out.} The \code{main} branch reproduces the Fortran SIMC at master commit 59ccdf6, SIMC
+(October 2026) (the file \code{UPSTREAM\_\allowbreak{}SIMC}); its tree has the layout of that version. The releases \code{v2.\allowbreak{}0-{}fortran59ccdf6}
+and \code{v2.\allowbreak{}1-{}fortran59ccdf6} reproduce SIMC (October 2026) too, and also the older Fortran version 294f662, SIMC
+(January 2026), with \code{-{}-{}compat-{}target\ 294f662}\simcidx{Command-line options!compat-target@\code{-{}-{}compat-{}target}} and \code{-{}-{}tree-{}layout\ legacy}\simcidx{Command-line options!tree-layout@\code{-{}-{}tree-{}layout}}. These two options were removed after
+\code{v2.\allowbreak{}1-{}fortran59ccdf6}. The release \code{v1.\allowbreak{}0-{}fortran294f662} reproduces only SIMC (January 2026):
 
-\begin{simcshell}[basicstyle=\ttfamily\scriptsize]
-git -C $SIMCPP_SRC checkout v2.0-fortran59ccdf6   # the release for Fortran SIMC 59ccdf6
-git -C $SIMCPP_SRC checkout v1.0-fortran294f662   # the release for Fortran SIMC 294f662
-git -C $SIMCPP_SRC checkout main                  # back to the current version (Fortran SIMC 59ccdf6)
+\begin{simcshell}[basicstyle=\ttfamily\tiny]
+git -C $SIMCPP_SRC checkout v2.1-fortran59ccdf6   # SIMC (October 2026); SIMC (January 2026) with the two options
+git -C $SIMCPP_SRC checkout v1.0-fortran294f662   # the release for SIMC (January 2026) only
+git -C $SIMCPP_SRC checkout main                  # back to the current version (SIMC (October 2026))
 \end{simcshell}
 \section{\texorpdfstring{Requirements}{Requirements}}\label{user_manual-02u5finstallation:22-requirements}
 \begin{simctable}{small}{3}{>{\raggedright\arraybackslash}p{\dimexpr 0.154\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.393\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.385\linewidth-2\tabcolsep\relax}}
@@ -166,7 +167,7 @@ ctest -j8                      # everything
 \code{fortran\_\allowbreak{}diff} & each documented difference with the original code, in both modes & partly \\
 \code{cli} & the command line (input formats, rejected inputs) & partly \\
 \code{regression}, \code{threads} & outputs of standard runs unchanged from the stored baselines; \code{-{}-{}threads}\simcidx{Command-line options!threads@\code{-{}-{}threads}} reproducibility & yes \\
-\code{regression\_\allowbreak{}shipped}, \code{slow} & complete runs of the example inputs, identical to the original program's outputs (long) & yes \\
+\code{regression\_\allowbreak{}upstream}, \code{slow} & complete runs of the example inputs, identical to the original program's outputs (long) & yes \\
 \end{simctable}
 Tests whose reference data, legacy source tree or baselines are missing report "Skipped", never "Failed": a build
 configured without them runs the remaining tests (component self-tests, checksums of the shipped data files, the \code{docs}

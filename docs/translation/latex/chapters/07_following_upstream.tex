@@ -19,7 +19,7 @@ new version in a separate checkout (\code{simc\_\allowbreak{}gfortran\_\allowbre
 classified each commit. The frozen tree \code{simc\_\allowbreak{}gfortran} stays at 294f662: all the references of chapters 1-6 depend on
 it.
 
-\begin{simctable}{footnotesize}{4}{>{\raggedright\arraybackslash}p{\dimexpr 0.194\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.314\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.181\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.231\linewidth-2\tabcolsep\relax}}
+\begin{simctable}{footnotesize}{4}{>{\raggedright\arraybackslash}p{\dimexpr 0.193\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.311\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.180\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.236\linewidth-2\tabcolsep\relax}}
 \caption{The update 294f662 → 59ccdf6}\\%
 \toprule\rowcolor{simchead}\simcth{upstream commit(s)} & \simcth{change} & \simcth{effect on existing inputs} & \simcth{SIMC++ (task)} \\\midrule\endfirsthead
 \multicolumn{4}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{upstream commit(s)} & \simcth{change} & \simcth{effect on existing inputs} & \simcth{SIMC++ (task)} \\\midrule\endhead
@@ -29,7 +29,7 @@ a26f085, f48a112, 75b5586, 5a71480, b93f558, 805083c, e9895ec & first nuclear-el
 4df7351, 60c2047 & A(e,e')A nuclear elastic (\code{doing\_\allowbreak{}nuc\_\allowbreak{}elast}\simcidx{Parameters!doing_nuc_elast@\code{doing\_nuc\_elast}}, nuclear\_\allowbreak{}elastic.\allowbreak{}f); new \code{.\allowbreak{}hist} line \code{doing\_\allowbreak{}nuc\_\allowbreak{}elast=\ F} & \code{.\allowbreak{}hist} line only & ported as at 20d46fc (U.1; findings U-A1, U-B2, U-DEV1) \\
 7f252d6, 4fa5ae1, ddbbb3e, e3f70c5 & CTP portability,\allowbreak{} .gitignore & none & nothing to port \\
 20d46fc & the STOP for H which\_pion = 3 also tests \code{doing\_\allowbreak{}pizero}\simcidx{Parameters!doing_pizero@\code{doing\_pizero}} (dbase.\allowbreak{}f:\allowbreak{}832) & H(e,\allowbreak{}e'π−)Δ++ runs & already corrected (D-038 F1); compat follows it (U.R) \\
-e4dd175, d693325 & one ntuple layout for exclusive, SIDIS and rho; vertex z/pt² always computed; pfermi guard & layout of every tree & upstream layout = default, \code{-{}-{}tree-{}layout\ legacy}\simcidx{Command-line options!tree-layout@\code{-{}-{}tree-{}layout}} (U.2); z/pt², pfermi (U.1) \\
+e4dd175, d693325 & one ntuple layout for exclusive, SIDIS and rho; vertex z/pt² always computed; pfermi guard & layout of every tree & upstream layout = default, \code{-{}-{}tree-{}layout\ legacy}\simcidx{Command-line options!tree-layout@\code{-{}-{}tree-{}layout}} (U.2; the only layout since D-097); z/pt², pfermi (U.1) \\
 4446170, 3df944d & STOP if \code{worksim/} is missing & none (SIMC++ creates the output directory) & nothing to port \\
 a85dc6b, 40e2867, e189bda & Benhar spectral function for Cu-64 (\code{benharsf\_\allowbreak{}64.\allowbreak{}dat}) & A = 64 runs that use the SF table & ported (U.1) \\
 39d7de0, 73f5134 & which\_pion 2/3: Z/N factors; \code{tgtweight} only for which\_pion 0/10 and 1/11 & A ≥ 3 which\_pion 2/3: weight × 1/Z & not followed (U-A3, issue \#75) \\
@@ -46,25 +46,34 @@ the 294f662 layout (user manual chapter 7).
 \code{"run":\ \{"compat\_\allowbreak{}target":\ "294f662"\}}) keeps the old behaviour of the two findings that upstream fixed, so the
 references of the frozen tree can still be reproduced bit for bit. The test harnesses choose the target from the
 reference: a \code{.\allowbreak{}hist} with the line \code{doing\_\allowbreak{}nuc\_\allowbreak{}elast=} is a 59ccdf6 reference, otherwise 294f662
-(\code{tests/\allowbreak{}l1/\allowbreak{}ranlux\_\allowbreak{}fullrun.\allowbreak{}sh}, \code{validation/\allowbreak{}scripts/\allowbreak{}p15\_\allowbreak{}shipped\_\allowbreak{}regression.\allowbreak{}sh}); the compat regression baselines are
-in the 294f662 behaviour (\code{tests/\allowbreak{}regression/\allowbreak{}output\_\allowbreak{}identity.\allowbreak{}sh} adds \code{-{}-{}compat-{}target\ 294f662}\simcidx{Command-line options!compat-target@\code{-{}-{}compat-{}target}}).
+(\code{tests/\allowbreak{}l1/\allowbreak{}ranlux\_\allowbreak{}fullrun.\allowbreak{}sh}, \code{validation/\allowbreak{}scripts/\allowbreak{}p15\_\allowbreak{}shipped\_\allowbreak{}regression.\allowbreak{}sh}); the compat regression baselines were
+in the 294f662 behaviour (\code{tests/\allowbreak{}regression/\allowbreak{}output\_\allowbreak{}identity.\allowbreak{}sh} added \code{-{}-{}compat-{}target\ 294f662}\simcidx{Command-line options!compat-target@\code{-{}-{}compat-{}target}}).
 \item \textbf{U.3}: the whole 294f662 reference set re-run with 59ccdf6 (\code{reference/\allowbreak{}runs/\allowbreak{}u59\_\allowbreak{}*}) is reproduced by
 \code{-{}-{}fortran-{}compat} (\code{validation/\allowbreak{}scripts/\allowbreak{}u3\_\allowbreak{}upstream\_\allowbreak{}identity.\allowbreak{}sh}, CTest label \code{regression\_\allowbreak{}upstream}); the exceptions are
 the U-A2 kaon STOP (SIMC++ runs, compared with the \code{Nntu\ =\ 0} copies) and the U-A4/A5 π0 + field run (compared with the
 \code{.\allowbreak{}bin}, columns 1-80). Corrected-mode L2 against the same set: \code{validation/\allowbreak{}scripts/\allowbreak{}u3\_\allowbreak{}l2\_\allowbreak{}corrected.\allowbreak{}sh}.
+\item \textbf{Retirement of 294f662 (D-097)}: SIMC++ keeps one compat target, 59ccdf6, and one tree layout, the upstream one.
+\code{-{}-{}compat-{}target}\simcidx{Command-line options!compat-target@\code{-{}-{}compat-{}target}} (any value), \code{-{}-{}tree-{}layout\ legacy}\simcidx{Command-line options!tree-layout@\code{-{}-{}tree-{}layout}} and their JSON keys were removed and are refused (exit 2, the
+message names the releases v2.0-fortran59ccdf6 and v2.1-fortran59ccdf6 that still have them). The code paths that
+existed only for 294f662 (the kaon decay mass \code{Mk} of D-006, the Δ++ STOP of D-038 F1) or only for its layout
+(the legacy fillers, D-067 T14) were deleted. The tests against 294f662 full runs were pointed at the \code{u59\_\allowbreak{}*}
+equivalent of the same input (\code{regression\_\allowbreak{}upstream}, \code{l1\_\allowbreak{}simcrun\_\allowbreak{}ranlux\_\allowbreak{}u59\_\allowbreak{}*}), or removed where none exists; the
+regression baselines were regenerated in the 59ccdf6 behaviour (the outputs of the default mode and of
+\code{-{}-{}fortran-{}compat}\simcidx{Command-line options!fortran-compat@\code{-{}-{}fortran-{}compat}} without \code{-{}-{}compat-{}target}\simcidx{Command-line options!compat-target@\code{-{}-{}compat-{}target}} did not change). \code{ranlux\_\allowbreak{}fullrun.\allowbreak{}sh} refuses a 294f662 reference. The
+routine-level tables of \code{reference/\allowbreak{}functions} stay in use: they test routines that are identical in 59ccdf6.
 \end{itemize}
 \subsection*{\texorpdfstring{Findings fixed upstream}{Findings fixed upstream}}\label{translation_report-07u5ffollowingu5fupstream:findings-fixed-upstream}
 Three findings of the translation were fixed by upstream itself (D-081). The catalogue marks them "fixed upstream in
 \&lt;commit\&gt;" (chapter 6, §6.5).
 
-\begin{simctable}{footnotesize}{6}{>{\raggedright\arraybackslash}p{\dimexpr 0.111\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.123\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.094\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.106\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.229\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.220\linewidth-2\tabcolsep\relax}}
+\begin{simctable}{footnotesize}{6}{>{\raggedright\arraybackslash}p{\dimexpr 0.109\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.121\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.094\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.105\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.228\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.225\linewidth-2\tabcolsep\relax}}
 %
-\toprule\rowcolor{simchead}\simcth{finding} & \simcth{294f662} & \simcth{fixed in} & \simcth{SIMC++ default} & \simcth{\code{-{}-{}fortran-{}compat} (59ccdf6)} & \simcth{\code{-{}-{}compat-{}target\ 294f662}} \\\midrule\endfirsthead
-\multicolumn{6}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{finding} & \simcth{294f662} & \simcth{fixed in} & \simcth{SIMC++ default} & \simcth{\code{-{}-{}fortran-{}compat} (59ccdf6)} & \simcth{\code{-{}-{}compat-{}target\ 294f662}} \\\midrule\endhead
+\toprule\rowcolor{simchead}\simcth{finding} & \simcth{294f662} & \simcth{fixed in} & \simcth{SIMC++ default} & \simcth{\code{-{}-{}fortran-{}compat} (59ccdf6)} & \simcth{\code{-{}-{}compat-{}target\ 294f662} (retired, D-097)} \\\midrule\endfirsthead
+\multicolumn{6}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{finding} & \simcth{294f662} & \simcth{fixed in} & \simcth{SIMC++ default} & \simcth{\code{-{}-{}fortran-{}compat} (59ccdf6)} & \simcth{\code{-{}-{}compat-{}target\ 294f662} (retired, D-097)} \\\midrule\endhead
 \midrule\multicolumn{6}{r@{}}{\simccontinues}\\\endfoot
 \bottomrule\endlastfoot
-D-006 kaon decay mass & transp.\allowbreak{}f:\allowbreak{}158 \code{m\_\allowbreak{}final\ =\ Mk} & 1fae2d7 & Mpi & Mpi & Mk \\
-D-038 F1 Δ++ STOP & dbase.\allowbreak{}f:\allowbreak{}823-826 STOP without \code{doing\_\allowbreak{}pizero}\simcidx{Parameters!doing_pizero@\code{doing\_pizero}} & 20d46fc & runs & runs & STOP \\
+D-006 kaon decay mass & transp.\allowbreak{}f:\allowbreak{}158 \code{m\_\allowbreak{}final\ =\ Mk} & 1fae2d7 & Mpi & Mpi & Mk (releases v2.0/v2.1 only) \\
+D-038 F1 Δ++ STOP & dbase.\allowbreak{}f:\allowbreak{}823-826 STOP without \code{doing\_\allowbreak{}pizero}\simcidx{Parameters!doing_pizero@\code{doing\_pizero}} & 20d46fc & runs & runs & STOP (releases v2.0/v2.1 only) \\
 D-051 F3 SIDIS pfermi NaN & results\_\allowbreak{}write.\allowbreak{}f:\allowbreak{}208-209 0/0 & e4dd175 & 0 & 0 & 0 (since U.1) \\
 \end{simctable}
 \subsection*{\texorpdfstring{New findings in the upstream code}{New findings in the upstream code}}\label{translation_report-07u5ffollowingu5fupstream:new-findings-in-the-upstream-code}
@@ -99,8 +108,8 @@ factor 1/6 for C-12 and are not identity tests).
 RANLUX + \code{-{}-{}fortran-{}compat}\simcidx{Command-line options!fortran-compat@\code{-{}-{}fortran-{}compat}} full runs against the 59ccdf6 runs (\code{l1\_\allowbreak{}simcrun\_\allowbreak{}ranlux\_\allowbreak{}up\_\allowbreak{}*}, label \code{upstream\_\allowbreak{}layout}):
 \code{.\allowbreak{}hist} (except the time lines), \code{.\allowbreak{}geni}, \code{.\allowbreak{}gen} text-identical and the whole tree bitwise identical. U.R added
 \code{up\_\allowbreak{}upf1\_\allowbreak{}pion\_\allowbreak{}h\_\allowbreak{}wp3\_\allowbreak{}A} (H(e,\allowbreak{}e'π−)Δ++,\allowbreak{} which 294f662 STOPs) and \code{up\_\allowbreak{}upf1\_\allowbreak{}kaon\_\allowbreak{}h\_\allowbreak{}k1\_\allowbreak{}rad\_\allowbreak{}dec1\_\allowbreak{}nontu} (kaon decay in
-flight, Nntu = 0 because of U-A2: \code{.\allowbreak{}hist}/\code{.\allowbreak{}geni}/\code{.\allowbreak{}gen} only). The 294f662 references keep passing with
-\code{-{}-{}compat-{}target\ 294f662}\simcidx{Command-line options!compat-target@\code{-{}-{}compat-{}target}}.
+flight, Nntu = 0 because of U-A2: \code{.\allowbreak{}hist}/\code{.\allowbreak{}geni}/\code{.\allowbreak{}gen} only). Until D-097 the 294f662 references kept passing with
+\code{-{}-{}compat-{}target\ 294f662}\simcidx{Command-line options!compat-target@\code{-{}-{}compat-{}target}}; that target is retired, and the tests of those references were pointed at the \code{u59\_\allowbreak{}*} runs.
 
 \section{\texorpdfstring{How to follow the next upstream changes}{How to follow the next upstream changes}}\label{translation_report-07u5ffollowingu5fupstream:72-how-to-follow-the-next-upstream-changes}
 \begin{enumerate}
@@ -112,7 +121,8 @@ finding, new finding. Produce the references (\code{reference/\allowbreak{}runs/
 \code{reference/\allowbreak{}U.\allowbreak{}F1\_\allowbreak{}report.\allowbreak{}md}.
 \item \textbf{Port} (one coherent group per task): follow the new Fortran; keep the corrections of the catalogue. Upstream fixes
 of known findings: mark the finding "fixed upstream in \&lt;commit\&gt;" (D-081) and make \code{-{}-{}fortran-{}compat}\simcidx{Command-line options!fortran-compat@\code{-{}-{}fortran-{}compat}} follow the fix,
-keeping the old behaviour behind \code{-{}-{}compat-{}target}\simcidx{Command-line options!compat-target@\code{-{}-{}compat-{}target}} when old references need it. New upstream bugs: new findings in
+without keeping the old behaviour behind a switch (one compat target, D-097: the old behaviour stays in the release
+of the older commit; point the old-reference tests at the new references). New upstream bugs: new findings in
 FORTRAN\_\allowbreak{}DIFFERENCES.md (\code{U-{}*}), reported upstream.
 \item \textbf{Validate}: RANLUX full-run identity against the new references, L1 tables, the regression baselines (regenerate
 them only when the change is proved), \code{ctest\ -{}L\ docs}, \code{tools/\allowbreak{}check\_\allowbreak{}all.\allowbreak{}sh}.

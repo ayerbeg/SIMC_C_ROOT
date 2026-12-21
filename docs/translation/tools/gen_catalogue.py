@@ -94,7 +94,9 @@ def norm(cls, header, d):
         if m:   # D-081 (task U.R): the compat target 59ccdf6 has the upstream fix
             compat = "**fixed upstream** in %s: as the default (upstream 59ccdf6)" % m.group(1)
             if "--compat-target 294f662" in " ".join(d.values()):
-                compat += "; the 294f662 Fortran with `--compat-target 294f662`"
+                compat += "; the 294f662 Fortran is no longer reproduced (`--compat-target` retired, D-097)"
+        if "retired, D-097" in rid:   # STYLE.RET: the row applied only to the removed 294f662 tree layout
+            compat = "**retired** with the 294f662 tree layout (D-097)"
         return rid, loc, g("original", "bug"), g("c++ default", "c++ now"), compat, \
             g("effect", "to do"), g("test")
     if cls == "A-NP":

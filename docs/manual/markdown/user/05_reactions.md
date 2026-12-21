@@ -7,21 +7,20 @@ The reaction follows from the reaction flags and from `targ%A`. SIMC++ then pick
 
 | flags | target | reaction plug-in | physics model | tree layout ([7.1](07_outputs.md#71-the-event-tree-h10)) |
 |---|---|---|---|---|
-| `doing_phsp = 1` | A = 1 only (see [5.8](#58-phase-space-and-acceptance-runs-doing_phsp)) | `phase_space` | none (σ = 1) | (e,e'p), 53 (legacy 46) |
-| none of the flags below | A = 1 | `hydrogen_elastic` | `sigep` | (e,e'p), 53 columns (legacy 46) |
-| none | A = 2 | `deuterium_eep` | `deforest` | (e,e'p), 53 (legacy 46) |
-| none | A ≥ 3 | `nucleus_eep` | `deforest` | (e,e'p), 53 (legacy 46) |
-| `doing_nuc_elast` | any | `nuclear_elastic` | `nuc_elastic` | (e,e'p), 53 columns (legacy 46) |
-| `doing_pion` | any | `pion_production` | `pion` | pion, 64 (76 with π0; legacy 53, 65) |
-| `doing_kaon` | any | `kaon_production` | `kaon` | kaon, 66 (legacy 55) |
-| `doing_delta` | any | `delta_production` | `delta` | pion layout, 64 (legacy 53) |
-| `doing_semi` + `doing_pion` or `doing_kaon` | any | `sidis_production` | `sidis` | SIDIS, 64 (76 with π0; legacy 56, 68) |
-| `doing_rho` | A = 1, 2, 3 | `rho_production` | `rho` | rho, 67 (legacy 59) |
+| `doing_phsp = 1` | A = 1 only (see [5.8](#58-phase-space-and-acceptance-runs-doing_phsp)) | `phase_space` | none (σ = 1) | (e,e'p), 53 |
+| none of the flags below | A = 1 | `hydrogen_elastic` | `sigep` | (e,e'p), 53 columns |
+| none | A = 2 | `deuterium_eep` | `deforest` | (e,e'p), 53 |
+| none | A ≥ 3 | `nucleus_eep` | `deforest` | (e,e'p), 53 |
+| `doing_nuc_elast` | any | `nuclear_elastic` | `nuc_elastic` | (e,e'p), 53 columns |
+| `doing_pion` | any | `pion_production` | `pion` | pion, 64 (76 with π0) |
+| `doing_kaon` | any | `kaon_production` | `kaon` | kaon, 66 |
+| `doing_delta` | any | `delta_production` | `delta` | pion layout, 64 |
+| `doing_semi` + `doing_pion` or `doing_kaon` | any | `sidis_production` | `sidis` | SIDIS, 64 (76 with π0) |
+| `doing_rho` | A = 1, 2, 3 | `rho_production` | `rho` | rho, 67 |
 
-The column counts are those of the default tree layout (upstream SIMC 59ccdf6); "legacy" gives the count of
-`--tree-layout legacy` (SIMC 294f662). `doing_semi` takes priority: `doing_pion`/`doing_kaon` then only select the SIDIS
+The column counts are those of the tree layout of SIMC (October 2026). `doing_semi` takes priority: `doing_pion`/`doing_kaon` then only select the SIDIS
 hadron. With `using_tgt_field`, 8
-polarized-target columns are added ([7.1.7](07_outputs.md#718-polarized-target-columns-using_tgt_field)). The log shows
+polarized-target columns are added ([7.1.5](07_outputs.md#715-polarized-target-columns-using_tgt_field)). The log shows
 the reaction title (for example ` ****--------  H(e,e'pi+)X  --------****`).
 
 Common to all reactions: the beam (energy spread `dEbeam`, size `gen%xwid/ywid`, raster), the target (energy loss,
