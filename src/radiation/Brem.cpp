@@ -116,7 +116,7 @@ void bremElectronTerms(const BremFlags& f, const BremKin& k, BremTerms& t, std::
 
     aprod = -1.e0;
     const double adot = k.ak * k.akp * (1. - std::cos(k.eang));
-    const double alpha = 2. * kAme2 - 2. * adot;
+    double alpha = 2. * kAme2 - 2. * adot;   // brem.f local alpha (not the fine-structure constant)
     const double ar1 = 0.5 + std::sqrt(sq(adot) - kAme4) / alpha;
     const double ar2 = 0.5 - std::sqrt(sq(adot) - kAme4) / alpha;
     const Interference ee = bremInterference(f, aprod, adot, alpha, ar1, ar2, k.ak, k.akp, k.de, log);
@@ -368,7 +368,7 @@ void bremosElectronTerms(const BremFlags& f, const BremosKin& k, BremTerms& t, s
     t.dbef = aprod * (-1. / twopi) * (-1. / de);
 
     const double adot = dot4(k.k_i, k.k_f);
-    const double alpha = 2. * kAme2 - 2. * adot;
+    double alpha = 2. * kAme2 - 2. * adot;   // brem.f local alpha (not the fine-structure constant)
     const double ar1 = 0.5 + std::sqrt(4. * sq(adot) - 4. * kAme4) / (2. * alpha);
     const double ar2 = 0.5 - std::sqrt(4. * sq(adot) - 4. * kAme4) / (2. * alpha);
     const Interference ee = bremosInterference(f, -1.e0, adot, alpha, ar1, ar2, k.k_i.e, k.k_f.e, de, log);

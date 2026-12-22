@@ -113,25 +113,40 @@ protected:
 
     // ---- steps of event.f:complete_ev shared by the completeEv of every reaction (same expressions everywhere) ----
     /// event.f:504-506: the electron unit vector from vertex%e%theta, phi.
+    /// @param vertex the vertex event (updated).
     static void electronDirection(Event& vertex);
     /// event.f:507-511: the hadron unit vector from vertex%p%theta, phi.
+    /// @param vertex the vertex event (updated).
     static void hadronDirection(Event& vertex);
     /// event.f:530-539: nu, Q2, |q|, xbj and the direction of q (STOP if q is not normalised).
+    /// @param vertex the vertex event (updated).
     static void virtualPhoton(Event& vertex);
     /// event.f:914-926: Pm vector, Pmiss, Emiss, PmPar, PmOop and PmPer (PmPer from vertex%Pm on entry).
+    /// @param s the run set-up (target masses).
+    /// @param vertex the vertex event (updated).
     static void vertexMissingMomentum(const RunSetup& s, Event& vertex);
     /// event.f:1013-1016: main%jacobian / cos**3(theta-theta0) of the electron.
+    /// @param main the main event (main%jacobian updated).
+    /// @param vertex the vertex event.
     static void electronAngleJacobian(MainEvent& main, const Event& vertex);
     /// event.f:1020-1024: main%jacobian / cos**3(theta-theta0) of the hadron.
+    /// @param main the main event (main%jacobian updated).
+    /// @param vertex the vertex event.
     static void hadronAngleJacobian(MainEvent& main, const Event& vertex);
     /// event.f:1029-1040: trip_thru_target 2 and 3 (electron first: the order of the draws), Eloss zeroed without
     /// using_Eloss.
+    /// @param main the main event (main%target%Eloss, teff updated).
+    /// @param vertex the vertex event.
     /// @param hadron_mass mass of the hadron [MeV] (Mh; the Breit-Wigner mass for the rho).
+    /// @param rng the random generator (the straggling draws).
     void targetTraversals(MainEvent& main, const Event& vertex, double hadron_mass, IRandom& rng);
     /// event.f:961-968: krel of a deuterium meson production (krel_; warning for MM**2 < 0).
+    /// @param vertex the vertex event.
     /// @param Mrec_struck COMMON targ%Mrec_struck [MeV].
     void krelDeuteron(const Event& vertex, double Mrec_struck);
     /// event.f:969-977: krel of a 3He meson production (krel_, negative for Em < 6 MeV).
+    /// @param vertex the vertex event.
+    /// @param F the Fermi momentum of the event (pfer and its direction).
     void krelHelium(const Event& vertex, const simc::FermiMomentum& F);
     /// @return the run set-up (after init()).
     const RunSetup& setup() const;
