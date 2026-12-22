@@ -46,10 +46,10 @@ fix (physics/\allowbreak{}numerics and report corrections) & 64 & 3 & 0 & 2 & 69
 default (default-mode choices) & 6 & 0 & 0 & 0 & 6 \\
 input (refused or validated inputs) & 8 & 1 & 1 & 2 & 12 \\
 output (output additions and changes) & 4 & 2 & 0 & 2 & 8 \\
-feature (SIMC++-native features) & 6 & 0 & 0 & 2 & 8 \\
+feature (SIMC++-native features) & 6 & 0 & 0 & 3 & 9 \\
 compat (changes of -{}-fortran-compat) & 1 & 3 & 0 & 1 & 5 \\
 kept (Fortran behaviours kept on purpose) & 13 & 1 & 0 & 0 & 14 \\
-all rows & 102 & 10 & 1 & 9 & 122 \\
+all rows & 102 & 10 & 1 & 10 & 123 \\
 \end{simctable}
 % END GENERATED: counts
 
@@ -174,6 +174,7 @@ MSC.1 detectors & input & Detector-configuration keys: gas and pressure of the H
 D-097 & compat & \code{-{}-{}fortran-{}compat} reproduces only Fortran 59ccdf6 and the tree has only the 59ccdf6 layout: \code{-{}-{}compat-{}target} (any value) and \code{-{}-{}tree-{}layout\ legacy} (JSON \code{run.\allowbreak{}compat\_\allowbreak{}target}, \code{output.\allowbreak{}layout} = \code{legacy}) were removed and are refused with exit status 2; releases v2.0/\allowbreak{}v2.1-fortran59ccdf6 still have them. & both & runs that used these options stop at start-up; outputs of every other run unchanged; to reproduce Fortran 294f662 use release v2.1-fortran59ccdf6 & STYLE.RET\newline 2026-12-20\newline \code{3061142} \\
 RT2.C1 pass\_cuts switch & feature & The default-mode correction of the \code{pass\_\allowbreak{}cuts} hadron-delta window can be switched off for one run: \code{corrections.\allowbreak{}pass\_\allowbreak{}cuts\_\allowbreak{}hadron\_\allowbreak{}delta\ =\ false} keeps the Fortran window (the summary JSON then records \code{run.\allowbreak{}pass\_\allowbreak{}cuts\_\allowbreak{}window\ =\ "fortran"}). & new & \code{.\allowbreak{}hist} wtcontr only, and only when the key is set; JSON \code{corrections.\allowbreak{}pass\_\allowbreak{}cuts\_\allowbreak{}hadron\_\allowbreak{}delta} & RT2.C1\newline 2026-12-21\newline \code{77ccd25} \\
 STYLE.R3 corrections keys & input & Every default-mode correction of the Fortran can be switched off for one run: the settings section \code{corrections} takes one key per correction (57 new keys beside \code{ytar\_\allowbreak{}truth\_\allowbreak{}sign\_\allowbreak{}from\_\allowbreak{}arm}, \code{hms\_\allowbreak{}cherenkov\_\allowbreak{}gas} and \code{pass\_\allowbreak{}cuts\_\allowbreak{}hadron\_\allowbreak{}delta}; list in the user manual §4); all keys \code{false} reproduce \code{-{}-{}fortran-{}compat}. & new & \code{-{}-{}settings} / JSON \code{corrections.\allowbreak{}<key>}; an unknown key is refused (exit 2); each switched-off key is noted in the run log & STYLE.R3\newline 2026-12-21\newline \code{dba9a31} \\
+STYLE.R4 plug-in API & feature & Plug-in interfaces return structs instead of writing reference arguments: \code{ISpectrometer::\allowbreak{}reconstruct\allowbreak{}Last\allowbreak{}Track(\allowbreak{}fry)} returns a \code{ReconTarget}; \code{IMaterial\allowbreak{}Model::\allowbreak{}musc}/\code{muscExt} (and \code{muscLayer}/\code{muscExtLayer}) take and return \code{MuscAngles}/\code{MuscExtRay}; \code{optics::\allowbreak{}Target\allowbreak{}Field::\allowbreak{}track\allowbreak{}From\allowbreak{}Tgt}/\code{trackToTgt} take and return \code{TgtTrack}/\code{TgtTrackResult}/\code{TgtReconResult}. & new & source change for plug-in authors only (a plug-in written for v2.1 must be adapted: developer manual §4.9); no output changes & STYLE.R4\newline 2026-12-21\newline \code{20ebefd} \\
 \end{simctable}
 % END GENERATED: changes
 

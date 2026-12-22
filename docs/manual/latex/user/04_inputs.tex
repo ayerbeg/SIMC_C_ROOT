@@ -217,7 +217,8 @@ default, which means "corrected". \code{false} restores the Fortran behaviour of
 corrections on. Use it to measure the effect of one correction, or to get a Fortran number in the default mode. The
 compat mode (\code{-{}-{}fortran-{}compat}\simcidx{Command-line options!fortran-compat@\code{-{}-{}fortran-{}compat}}) turns every correction off and ignores the section. An unknown key, or a value that is
 not \code{true} or \code{false}, is an input error (exit status 2). The run log lists every key set to \code{false}
-(\code{\ SIMC++:\ corrections.\allowbreak{}<key>\ =\ false}). The three keys that change the most common runs come first:
+(\code{\ SIMC++:\ corrections.\allowbreak{}<key>\ =\ false}). In compat mode it says instead, in one line, that the section is ignored.
+The three keys that change the most common runs come first:
 
 \begin{landscape}
 \begin{simctable}{scriptsize}{4}{>{\raggedright\arraybackslash}p{\dimexpr 0.093\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.048\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.075\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.735\linewidth-2\tabcolsep\relax}}

@@ -50,8 +50,9 @@ the source tree.
 \code{\$SIMCPP\_SRC} & the git checkout of SIMC++ (the source tree)\\
 \code{\$SIMCPP\_BUILD} & the CMake build directory\\
 \code{\$SIMCPP\_PREFIX} & the installation prefix (\code{bin/}, \code{lib/}, \code{include/}, \code{share/simc/data})\\
-\code{\$SIMC\_FORTRAN} & optional: the legacy Fortran SIMC, used only by validation tests\\
-\code{\$SIMC\_REFERENCE} & optional: reference runs and tables of the legacy program, used only by validation tests\\
+\code{\$SIMC\_FORTRAN} & optional: a source tree of the Fortran SIMC, whose \code{infiles/} are test inputs; used only by the validation tests\\
+\code{\$SIMC\_REFERENCE} & optional: reference runs and tables made with the Fortran; used only by the validation tests\\
+\code{\$SIMC\_BASELINES} & optional: earlier SIMC++ outputs that the regression tests compare with; used only by the tests\\
 \code{\$EX} & the example inputs of the user manual (\code{\$SIMCPP\_PREFIX/share/simc/docs/manual/markdown/user/examples})\\
 \end{simctable}
 

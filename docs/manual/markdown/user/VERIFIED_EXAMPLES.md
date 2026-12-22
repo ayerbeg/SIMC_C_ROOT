@@ -13,7 +13,7 @@ output as before: the ignored `.` names, `data/config/h_elastic_rad.json`, the r
 the ideal-box pipeline, `arm6.json` and the edited JSON. The data-directory, comparison-tool and `ctest` blocks were not
 re-run.
 
-**Later wording change.** Three diagnostic messages were reworded afterwards ("Fortran STOP during the setup" → "STOP during setup (legacy SIMC behaviour)", "IGNORED, as by the Fortran" → "IGNORED (legacy SIMC behaviour; ...)", and the corrected-mode banner). Those lines below show the current wording; they were re-run on the final commit. No result changed.
+**Later wording change.** Three diagnostic messages were reworded afterwards ("Fortran STOP during the setup" → "STOP during setup (legacy SIMC behaviour)", "IGNORED, as by the Fortran" → "IGNORED (legacy SIMC behaviour; ...)", and the corrected-mode banner). Those lines below show the current wording; they were re-run on the final commit. No result changed. The `simc++ --help` text and the default-mode banner were reworded again on 22 December 2026 (every option listed, no repository path in the log); both blocks below were re-run then, with the same results.
 
 **Paths.** The outputs are real, but the machine-specific paths of the run were rewritten into the layout of
 [2.1](02_installation.md#21-directory-layout-used-in-this-manual): `~/src/simcpp` ($SIMCPP_SRC), `~/build/simcpp`
@@ -38,20 +38,32 @@ and `docs/translation/markdown/user_comparing_with_fortran.md`) need the optiona
 
 ```
 $ simc++ --help
-usage: simc++ <file.inp|file.json> [-o OUTDIR] [--seed N] [--ngen N] [--pipeline FILE]
-               [--run-name NAME] [--data-dir DIR] [--infiles-dir DIR] [--quiet] [--print-pipeline]
-               [--fortran-compat] [--threads N] [--print-data-dir]
-               [--tree-names simc|alias|branches] [--settings FILE]
-  --print-pipeline  print the resolved pipeline (JSON), then run
-  --fortran-compat  exact behaviour of SIMC (October 2026), upstream 59ccdf6 (known Fortran bugs kept;
-                    bitwise validation)
-  --threads N       event loop on N threads (independent mt64 streams per thread; a given seed and N
-                    always give the same output; not with --fortran-compat or rng ranlux). Default 1.
-  --tree-names N    hcana-style names of the hs*/ss* columns (H.gtr.dp, P.dc.x_fp, ...): alias (default,
-                    TTree aliases), branches (real Double_t branches, for uproot/RDataFrame) or simc (none)
-  --settings FILE   JSON with the sections "materials", "detectors", "corrections" (material
-                    model, detector configuration, MSC.1 corrections), read after the input's own
-  --print-data-dir  print the default data directory (env SIMC_DATA_DIR overrides it) and exit
+usage: simc++ <file.inp|file.json> [options]
+  -o, --output-dir DIR  write the outputs into DIR (default: the current directory)
+  --run-name NAME       base name of the output files (default: the input file name without
+                        its extension)
+  --seed N              random seed (replaces random_seed of the input)
+  --ngen N              number of events (replaces ngen of the input; N < 0: number of tries)
+  --pipeline FILE       JSON file with a "pipeline" section (plug-in choice), merged over
+                        the input's
+  --settings FILE       JSON file with the sections "materials", "detectors" and
+                        "corrections" (material model, detector configuration, the switches of
+                        the default-mode corrections of Fortran bugs); read after the same
+                        sections of the input
+  --fortran-compat      compat mode: the exact behaviour of the Fortran SIMC (October 2026),
+                        upstream 59ccdf6, known Fortran bugs kept (used for the bitwise validation)
+  --threads N           event loop on N threads, 1..1024 (independent mt64 streams; a given
+                        seed and N always give the same output; not with --fortran-compat or
+                        rng ranlux). Default 1
+  --tree-names MODE     hcana-style names of the hs*/ss* columns (H.gtr.dp, P.dc.x_fp, ...): alias
+                        (default, TTree aliases), branches (real Double_t branches, for uproot or
+                        RDataFrame) or simc (none)
+  --data-dir DIR        data directory (optics maps, model tables, spectral functions, field maps)
+  --infiles-dir DIR     directory in which the input's extra_dbase_file is looked for
+  --quiet               silence the messages of the plug-ins
+  --print-pipeline      print the resolved pipeline (JSON), then run
+  --print-data-dir      print the default data directory (env SIMC_DATA_DIR overrides it) and exit
+  -h, --help            print this help and exit
 
 $ simc++ --print-data-dir
 ~/opt/simcpp/share/simc/data
@@ -73,7 +85,7 @@ h_elastic_rad.summary.txt
 
 $ grep -E "fortran_compat|random seed" out.log
  Use random seed = 12345
- SIMC++: fortran_compat = false (clear legacy-SIMC bugs corrected, docs/translation/markdown/06_catalogue.md)
+ SIMC++: fortran_compat = false (default mode: known Fortran bugs corrected; each correction has a switch in the section "corrections", user manual chapter 4)
 
 $ grep -E "^ *(Ngen|Ntried|Ncontribute)|wtcontr|normfac" out/h_elastic_rad.hist
             Ngen (request) =       5000

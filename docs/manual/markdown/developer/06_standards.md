@@ -9,7 +9,7 @@
   their established short names (`main.SP.p.delta`, `targ.Eloss`), so that code and documents use the same words.
 * **Ownership**: `std::unique_ptr` for stages, value types for events and settings, references for collaborators that
   outlive the user, raw pointers only for optional non-owning collaborators (`StageContext`). RAII for files.
-* **No global mutable state** (chapter 4 §4.7). Constants are `constexpr` (`SimcConstants.h`, `Units.h`).
+* **No global mutable state** (chapter 4 §4.8). Constants are `constexpr` (`SimcConstants.h`, `Units.h`).
 * **One source per constant.** pi, twopi, degrad, the masses, alpha, hbarc, euler come from `simc/core/SimcConstants.h`
   (the constants.inc values); never re-type them in a source file, not even as a local `constexpr`. A Fortran routine
   that types its OWN, different literal (pi = 3.14159 or 3.1415928, the proton mass in GeV, ...) keeps that value in
@@ -30,85 +30,94 @@
   radiation length or geometry number outside these homes.
 * **Errors**: `FortranStop`, `NotPorted`, `std::invalid_argument` (configuration), `std::logic_error` (misuse); never
   `exit()` in library code.
-* **Kernels**: keep the operation order and the random-number order of a kernel exactly; do not "modernise" a kernel
-  expression, refactor around it and prove that nothing changed with the golden set (`validation/scripts/p153_golden.sh`)
-  and the replay tests. The numerical rules (no `std::pow(x, 2)`, which the unit test `lint_no_pow_square` enforces;
+* **Kernels**: keep the operation order and the random-number order of a kernel exactly. Do not "modernise" a kernel
+  expression: refactor around it and prove that nothing changed with the regression tests (chapter 2 §2.6), the golden
+  set (`validation/scripts/p153_golden.sh`) and the replay tests. A kernel follows the conventions of chapter 3 §3.6:
+  named steps with their Fortran lines, one input struct and one result struct, an `enum class` for stop codes, tables
+  for apertures, and fields of a role struct instead of copies of a routine. The numerical rules (no `std::pow(x, 2)`, which the unit test `lint_no_pow_square` enforces;
   `optics::powi` for integer powers; quad precision where required), the origin comments and the markers for
   behaviour that differs between the two modes are described in the [translation report](../../../translation/markdown/index.md),
   chapters 3-5.
 * **Floating-point flags**: the build sets `-ffp-contract=off` explicitly; `-march`, `-ffast-math`, `-Ofast`,
   `-ffp-contract=fast` and `-mfma` are forbidden in every CMake file (unit test `lint_build_flags`), because they
   change results at the last bit and the identity tests of both modes are bitwise.
-* **Interfaces** carry physics: return values instead of output arguments, `std::optional` for "written or not",
-  0-based arrays (with a comment where a kernel keeps another convention).
+* **Interfaces** carry physics: return values or result structs instead of output arguments, `std::optional` or a flag
+  for "written or not", 0-based arrays (with a comment where a kernel keeps another convention).
+* **Corrections of Fortran bugs**: each one is a field of `CompatPolicy`, read where the behaviour differs, never the
+  mode itself (chapter 3 §3.8).
 * **Tests** for every change: a driver run for a new plug-in, a test on fixed inputs for a new kernel, a both-mode test
   for a new `fortran_compat` behaviour, an identity check for a refactor, the docs tests for new public headers.
 * **Units**: internal units in all interfaces; the unit in a `///` comment on every member that has one.
 
 ## 6.2 Commits and working rules
 
-* Branch `translation` of `SIMC++_Claude`. Never force-push, never rewrite history, never discard changes you did not
-  make. Several agents may work in the same worktree: `git add <your paths>` only, never `git add -A`.
-* Commit message: `[P<phase>.<task>] (<n>) <what>` (n = the commit number within the task), with the attribution lines
-  required by the session at the end. Commit early and often.
-* At the end of a task: `tools/check_all.sh --commit <hash> --label <task>` (chapter 2 §2.6) and quote its
+* The working branch is `dev` of the SIMC++ repository; releases are tags on it, and `main` follows the releases.
+  Never force-push, never rewrite history, never discard changes you did not make. Several people or agents may work
+  in the same worktree: `git add <your paths>` only, never `git add -A`.
+* Commit message: `[<task>] (<n>) <what>`, where `<task>` names the task and `<n>` is the commit number within the
+  task, with the attribution lines required by the session at the end. Commit early and often: small commits make a
+  regression easy to find with `git bisect`.
+* At the end of a task: `tools/check_all.sh --commit <hash> --label <task>` (chapter 2 §2.7) and quote its
   `simc_runs/index.tsv` line in the report.
-* Reference data (`$SIMC_REFERENCE`) and the directory of shipped inputs are read-only; new references
+* The Fortran reference data (`$SIMC_REFERENCE`) and the directory of shipped inputs are read-only. New references
   are produced by the reference process described in the translation report.
-* Do not delete run folders in `SIMC++_Project/simc_runs/` or baselines; only reproducible build output and git-tracked
-  files may be removed.
-* Decisions are recorded in `project_control/DECISIONS.md` (append-only), evidence in `VALIDATION_LEDGER.md`.
+* Do not delete run folders in `simc_runs/` or baseline folders; only reproducible build output and git-tracked files
+  may be removed.
+* Decisions and validation evidence are recorded in the project-control notes, which are not part of this
+  repository.
 * **Every behaviour change adds a history row.** A commit that changes what SIMC++ does compared with the Fortran SIMC
-  (a corrected bug, a refused input, a new default, an output change, a native feature, a change of `--fortran-compat`)
-  adds one row to `docs/common/history.csv` (§6.6) in the same task.
+  adds one row to `docs/common/history.csv` (§6.6) in the same task: a corrected bug, a refused input, a new default,
+  an output change, a native feature, a change of `--fortran-compat`, or a change of a public interface that plug-in
+  authors must follow.
 
 ## 6.3 Known technical debt
 
-* `simc_compare` cannot skip run-level quantities (`--skip` acts on tree variables only): a `--skip-run` option is
-  proposed for comparisons where a known mode difference changes a run-level number.
-* `BuildRunSetup` has reaction-specific branches; it is split by responsibility (src/setup: SetupReaction, SetupTheory,
-  SetupLimits), not per plug-in, so a new reaction that needs new set-up quantities edits src/setup.
-* The arm codes still drive logic outside the spectrometer plug-ins (target-window materials in `hallc_cryo`, `.geni`
-  blocks, default plug-in choice).
+* Reactions are only partly plug-ins: the set-up, the tree layout, the radiation set-up and the report titles are
+  chosen from the `doing_*` flags (chapter 4 §4.1). `BuildRunSetup` is split by responsibility (src/setup:
+  SetupReaction, SetupTheory, SetupLimits), not per reaction, so a new reaction that needs new set-up quantities edits
+  src/setup.
+* The arm numbers still drive logic outside the spectrometer plug-ins: the target-window materials in `hallc_cryo`,
+  the `.geni` blocks and the default plug-in choice.
 * Plug-ins are linked, not loaded at run time: an out-of-tree plug-in needs its own executable.
-* The workers of `--threads N` are built sequentially (0.1-0.3 s each); `tgamma` remains the largest single cost of
-  radiative runs (PERFORMANCE.md §4).
-* `random_state_file` of the `.inp` is ignored (with a NOTE); the `ranlux` rng accepts a 25-integer state in JSON.
-* `SIMC_REFERENCE_DIR`, `SIMC_FORTRAN_DIR` and `SIMC_BASELINE_DIR` default to absolute paths of the development machine;
-  on another machine set them at configure time (the tests that need them are skipped otherwise, printing the reason;
-  under `tools/check_all.sh` they fail instead). After moving an
-  installation set `SIMC_DATA_DIR` or reinstall (chapter 3 §3.8).
-* 48 untracked old baseline folders (767 MB) in `SIMC++_Project/baselines` are not referenced by any test (to be
-  decided by the user).
+* `simc_compare` cannot skip run-level quantities (`--skip` acts on tree variables only). A `--skip-run` option would
+  help when a known difference between the modes changes a run-level number such as the `.hist` wtcontr.
+* The workers of `--threads N` are built one after the other (0.1-0.3 s each); `tgamma` remains the largest single
+  cost of radiative runs (PERFORMANCE.md §4).
+* `random_state_file` of the `.inp` is ignored (with a NOTE in the run log); the `ranlux` rng accepts a 25-integer
+  state in JSON.
+* Without `SIMC_REFERENCE_DIR`, `SIMC_FORTRAN_DIR` and `SIMC_BASELINE_DIR` (or the environment variables of the same
+  names without `_DIR`) the tests that need them are skipped, with the reason in their output; under
+  `tools/check_all.sh` they fail instead. After moving an installation, set `SIMC_DATA_DIR` or reinstall (chapter 3
+  §3.9).
+* Old baseline folders that no test uses any more stay in the baselines directory (67 folders, 0.9 GB in December
+  2026); deleting them is the user's decision.
 
 Open physics questions about the original program's behaviour (the expert list, the acceptance mode, the Delta weight)
 are listed in the [translation report](../../../translation/markdown/06_catalogue.md).
 
 ## 6.4 Known loose ends
 
-* The stale code texts noted while writing this manual (outdated "not ported" comments and messages, an old data-directory
-  name) were corrected; runtime messages now speak of "legacy SIMC behaviour".
-* Doxygen documentation of `include/` is partial (core and the stage interfaces); the coverage test `docs_doc_coverage`
-  is disabled until it is completed.
-* `src/physics/rho/RhoModel.cpp`: `kNotPortedTag` / `isNotPortedProblem` are dead code.
-* `simc_compare` cannot exclude run-level quantities (a `--skip-run` option would help when comparing corrected runs).
-* `inp2json` writes a `"generator"` string with an old version tag.
+* The Doxygen comments of `include/` are complete for the public entities (CTest `docs_doc_coverage`); the `src/`
+  files have origin comments but no Doxygen pages.
+* `inp2json` writes a `"generator"` string that names the task of its first version instead of the SIMC++ version.
+* The reference documents in `docs/manual/markdown/reference/` keep task identifiers in their status lines; they are
+  not part of the PDF books.
 
 ## 6.5 Porting future upstream changes
 
-SIMC++ follows the official Fortran SIMC (JeffersonLab/simc_gfortran). `UPSTREAM_SIMC` holds the followed commit (now
-59ccdf6) and the deliberate exceptions; the procedure and the first update (294f662 → 59ccdf6) are in the translation
-report, chapter 7.
+SIMC++ follows one version of the official Fortran SIMC (JeffersonLab/simc_gfortran) at a time, now SIMC (October
+2026). `UPSTREAM_SIMC` holds the followed commit and the deliberate exceptions. The procedure, and the first update from
+SIMC (January 2026) to SIMC (October 2026), are in the translation report, chapter 7.
 
 1. `tools/check_upstream_simc.sh` lists the newer upstream commits and the files they touch (needs `gh` or network git).
 2. The Fortran impact analysis is done on a separate upstream checkout (never the frozen `simc_gfortran` tree): build,
    run old and new on the same inputs, classify each commit, produce `reference/runs/up_*` and L1 tables.
-3. Port one coherent group per task on a branch (not `main`). Keep the code markers: an upstream fix of a catalogue
-   finding becomes "fixed upstream in &lt;commit&gt;" in FORTRAN_DIFFERENCES.md (D-081), and `--fortran-compat` follows
-   it. SIMC++ keeps one compat target (the followed upstream commit) and one tree layout: the old behaviour is not kept
-   behind a switch; it stays reproducible with the release that followed the older commit (the `--compat-target` switch
-   of the 294f662 → 59ccdf6 update was removed for this reason, D-097). Mark the retired findings "retired" in
-   FORTRAN_DIFFERENCES.md, do not delete them. New upstream bugs become `U-*` findings.
+3. Port one coherent group per task on a branch of its own. Keep the code markers: an upstream fix of a catalogue
+   finding becomes "fixed upstream in &lt;commit&gt;" in FORTRAN_DIFFERENCES.md, and `--fortran-compat` follows it.
+   SIMC++ keeps one compat target (the followed upstream commit) and one tree layout. The old behaviour is not kept
+   behind a switch: it stays reproducible with the release that followed the older version. (The option
+   `--compat-target` of the first update was removed for this reason.) Mark the retired findings "retired" in
+   FORTRAN_DIFFERENCES.md, do not delete them. New upstream bugs become new findings of that file.
 4. Tests: add the new references to the RANLUX full-run list (`tests/l1/eep.cmake`, `ranlux_fullrun.sh`, which refuses
    a reference `.hist` of an older Fortran); point the tests of the old references at the new ones, or remove them when
    no equivalent exists; regenerate the regression baselines only with a proof that they differ just by the ported

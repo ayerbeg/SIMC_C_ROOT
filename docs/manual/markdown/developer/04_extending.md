@@ -1,11 +1,56 @@
 # 4. Extending SIMC++
 
 The mechanics of every stage interface (signatures, configuration keys, the in-tree and out-of-tree build) are in
-[EXTENDING.md](../reference/EXTENDING.md). This chapter gives the step-by-step recipes with code that is compiled and tested:
-`examples/dev_manual/` (CTest `example_dev_manual_plugins`), `examples/ideal_box/` (`example_ideal_box_*`) and
-`examples/out_of_tree_plugin/` (`package_out_of_tree_plugin`).
+[EXTENDING.md](../reference/EXTENDING.md). This chapter says first what can be a plug-in today. It then gives the
+step-by-step recipes, with code that is compiled and tested: `examples/dev_manual/` (CTest
+`example_dev_manual_plugins`), `examples/ideal_box/` (`example_ideal_box_*`) and `examples/out_of_tree_plugin/`
+(`package_out_of_tree_plugin`).
 
-## 4.1 The three steps (every plug-in)
+## 4.1 What can be a plug-in today
+
+Every stage of the event chain is a C++ interface, and every built-in stage is a plug-in that registers a name. A new
+class of the same interface, registered under another name and selected in the `pipeline` section of the input,
+replaces it for one run without any change to the driver. How far this goes depends on the stage:
+
+| stage | interface | a new plug-in today | template to copy |
+|---|---|---|---|
+| random numbers | `IRandom` | yes; `--threads N` needs `mt64` | src/core/random/Mt64Random.cpp |
+| target | `ITarget` | yes; the window materials still follow the arm numbers of the input | src/material/HallCCryoTarget.cpp |
+| material (energy loss, multiple scattering) | `IMaterialModel` | yes, chosen with `"materials": {"model": "<name>"}`; the compat mode needs the built-in model | src/material/SimcMaterial.cpp |
+| beam | `IBeam` | yes | src/reactions/StandardBeam.cpp |
+| cross-section model | `IPhysicsModel` | yes, for an existing reaction; it returns the units that reaction expects | examples/dev_manual/FlatModel.cpp (§4.3) |
+| spectral function | `ISpectralFunction` | yes, chosen with `pipeline.reaction.spectral_function` | src/physics/nuclear/SpectralFunctions.cpp |
+| radiative corrections | `IRadiator` | yes | src/radiation/SimcRadiator.cpp |
+| spectrometer arm | `ISpectrometer` | yes, for either arm; limits below | examples/ideal_box/IdealBoxSpectrometer.cpp (in tree), examples/out_of_tree_plugin/ToyWindowSpectrometer.cpp (out of tree) (§4.5) |
+| output | `IOutputSink` | yes | examples/dev_manual/CountSink.cpp (§4.4) |
+| reaction | `IReaction` | partly; limits below | no example; the smallest built-in reaction is src/reactions/HydrogenElastic.cpp (§4.6) |
+
+**Spectrometers.** A new spectrometer replaces the single-arm Monte Carlo of one arm: the transport from the target to
+the detectors, the apertures and the reconstruction. The input must still give a known spectrometer number for that arm
+(`hadron_arm`, `electron_arm`), because the number also chooses the target windows on the way out, the default
+plug-in and the `.geni` block. The counters of a new spectrometer go to a generic `.geni` block and to the summary
+JSON.
+
+**Reactions.** A new reaction class can be registered and selected (`"pipeline": {"reaction": "my_reaction"}`), and it
+owns its event generation, its vertex completion and its weight. Everything else of the run still comes from the
+`doing_*` flags of the input, which choose one of the built-in reaction families: the particle masses, the generation
+limits and slops, the spectral function or theory files, the radiation tails, the tree columns and the report titles.
+A new reaction therefore runs inside the set-up of an existing family. A reaction that needs its own input block, its
+own masses or limits, or its own tree columns must today also edit the set-up (src/setup/SetupReaction.cpp,
+SetupLimits.cpp), the tree layout (src/output/NtupleLayout.cpp), the radiation set-up and the report code.
+
+**Planned, not done.** Three steps would make reactions full plug-ins: (1) the reaction declares its inputs, masses,
+generation limits and tree columns, and the `doing_*` flags remain only an input and report format that selects the
+built-in reactions; (2) the reactions are built from shared kinematic pieces (two-body final state, deuteron recoil,
+meson final state) instead of deriving from each other; (3) a generator creates the directory of a new reaction with
+its registration, CMake file, tests, example input and physics note, together with checks (numerical against analytic
+jacobian, four-momentum conservation, generation volume). The first two are planned changes of the code that have not
+started; the third is a proposal. None of them has a date. Until then, the recipe of §4.6 applies.
+
+**Loading.** Plug-ins are linked, not loaded at run time: an out-of-tree plug-in needs its own executable, which
+links the installed package (§4.7). There is no `--plugin lib.so` option.
+
+## 4.2 The three steps (every plug-in)
 
 1. Implement one interface from `include/simc/stages/` (§3.5 of chapter 3 gives the contracts).
 2. Register it under a name in its `.cpp`: `SIMC_REGISTER(simc::<Interface>, "<name>", <Class>)`, and compile it into an
@@ -18,13 +63,13 @@ Where to put the code:
 * **in tree** (a new built-in stage): `src/<module>/` with its own `CMakeLists.txt` (OBJECT library), added with
   `add_subdirectory` in the top-level CMakeLists.txt and appended to `SIMC_DRIVER_LIBS` in src/driver/CMakeLists.txt; the
   public header in `include/simc/<module>/`, private kernel state in `include/simc/<module>/kernel/`; then add the header
-  to the reference table of chapter 3 §3.9 (the `docs_dev_manual` test checks it).
+  to the reference table of chapter 3 §3.10 (the `docs_dev_manual` test checks it).
 * **examples**: an OBJECT library in examples/CMakeLists.txt; append it to `SIMC_EXAMPLE_PLUGINS` to make it available in
   `simc++` (like `ideal_box`), or link it only into its test (like `dev_manual`).
 * **out of tree**: compile the plug-in source into your own executable that links `SIMC::simc` from the installed
-  package and calls `simc::driver::CommandLineMain` (§4.6).
+  package and calls `simc::driver::CommandLineMain` (§4.7).
 
-## 4.2 A new physics model (`IPhysicsModel`)
+## 4.3 A new physics model (`IPhysicsModel`)
 
 The model receives the completed vertex and returns the cross section in the units the reaction expects
 (for H(e,e'p): those of the `sigep` model). Complete example:
@@ -58,7 +103,7 @@ file is a start-up error). Templates: src/physics/proton/ProtonModels.cpp, src/p
 
 Put the numerical part in a kernel function (`double peeX(const Event&, MainEvent&, const XConfig&)`) with a config
 struct for the run constants (and one named bool per correction if the model corrects a Fortran bug, copied in `init()`
-from `RunSetup::corrections`, chapter 3 §3.7), and test it on fixed inputs. A
+from `RunSetup::corrections`, chapter 3 §3.8), and test it on fixed inputs. A
 model ported from the Fortran also needs a reference table (see the
 [translation report](../../../translation/markdown/02_validation.md#27-adding-a-new-fortran-reference-end-to-end)).
 
@@ -69,7 +114,7 @@ every formula of the model, each display citing the C++ function and, for a port
 `physics_pdf` builds it, copies it into the folder and binds it into the *SIMC++ Physics Reference*; the CTests
 `docs_physics_*` check it ([docs/physics/README.md](../../../physics/README.md)).
 
-## 4.3 A new output sink (`IOutputSink`, `IParallelSink`)
+## 4.4 A new output sink (`IOutputSink`, `IParallelSink`)
 
 `fill` sees **every** try (use `success` to select contributing events, `main.weight` as their weight); `endRun` gets
 the `RunSummary`. To work with `--threads N`, also implement `IParallelSink`: `makeWorkerSink` returns a new, configured
@@ -114,7 +159,7 @@ with `SimcRun::addSink(std::make_unique<MySink>())` (no registration). A sink th
 limits) also implements `driver::IReportSink::writeReport`. Templates: src/output/RunSummarySink.cpp (simplest),
 RootTreeSink.cpp (worker temporary files), GenHistSink.cpp (histograms summed).
 
-## 4.4 A new spectrometer (`ISpectrometer`)
+## 4.5 A new spectrometer (`ISpectrometer`)
 
 The input is the track in the TRANSPORT frame at z = 0 (cm, slopes, delta %, central momentum MeV/c, mass² MeV²);
 return `SpecResult` with `ok`/`stop_reason`, the reconstructed target quantities, the focal plane, the path length,
@@ -155,12 +200,12 @@ single-arm Monte Carlo only, and its counters appear in a generic `.geni` block 
 reuse `optics::CosyEngine` (COSY maps, `transp`, `project`, `recon` returning a `ReconTarget`); put the kernel state
 (track, counters) in `include/simc/spectrometers/<name>/kernel/` behind a pimpl, as `HmsSpectrometer` does: an input
 struct and a result struct for the routine, an `enum class StopCode` with the counter slots, and a
-`spectrometers::StopCounterBlock` for the counters (§3.5, "Spectrometer kernels"). A spectrometer ported from the Fortran
+`spectrometers::StopCounterBlock` for the counters (chapter 3 §3.6). A spectrometer ported from the Fortran
 also needs reference ray tables and a full-run identity test (translation report). For the target-field tracking
 implement `reconstructLastTrack(fry)`, which returns a `ReconTarget`.
 
 **Adding an aperture to an arm.** The apertures between the target and the hut are rows of the arm's table
-(`<arm>/kernel/<Arm>ApertureSteps.h`, §3.5 "Aperture tables"). To add one:
+(`<arm>/kernel/<Arm>ApertureSteps.h`, chapter 3 §3.6.4). To add one:
 
 1. Put its numbers in the arm's geometry header (`<Arm>Geometry.h`), as the Fortran writes them. The unit test
    `lint_geometry` rejects a geometry number typed elsewhere.
@@ -176,7 +221,7 @@ implement `reconstructLastTrack(fry)`, which returns a `ReconTarget`.
 5. Run the L1 kernel tests and the identity tests. An aperture changes the acceptance, so a new aperture needs a
    Fortran reference that has it.
 
-## 4.5 A new reaction (`IReaction`)
+## 4.6 A new reaction (`IReaction`)
 
 A reaction is the largest plug-in: it owns the generation, the vertex completion and the weight. Steps:
 
@@ -213,10 +258,11 @@ A reaction is the largest plug-in: it owns the generation, the vertex completion
    false when the event cannot contribute unless `force_sigcc` (the central event).
 7. **`genVolume`**: the generated phase-space volume.
 8. Optional: `prepareCentral`, `finalTargetState`, `beginTry`.
-9. **Register and select**: `SIMC_REGISTER(IReaction, "my_reaction", MyReaction)`, `{"pipeline": {"reaction":
-   "my_reaction", "physics": "my_model"}}`. `PipelineConfig::Defaults` picks the built-in reactions from the `doing_*`
-   flags; a new reaction is selected through the JSON (or add its flag rule to `Defaults` in src/driver/Pipeline.cpp).
-   The ntuple layout follows the reaction flags (output/NtupleLayout.h); a reaction with new columns needs a layout there.
+9. **Register and select.** Register the class with `SIMC_REGISTER(IReaction, "my_reaction", MyReaction)` and select
+   it with `{"pipeline": {"reaction": "my_reaction", "physics": "my_model"}}`. `PipelineConfig::Defaults` picks the
+   built-in reactions from the `doing_*` flags. A new reaction is selected through the JSON, or you add its flag rule to
+   `Defaults` in src/driver/Pipeline.cpp. The tree layout follows the reaction flags (output/NtupleLayout.h), so a
+   reaction with new columns needs a layout there (§4.1).
 10. **Tests**: a run through the driver (like `example_dev_manual_plugins`), tests of the kernels on fixed inputs (with a
     `ScriptedRandom`), a regression baseline in both modes (`tests/regression`) and a statistical comparison with
     `simc_compare`. A reaction ported from the Fortran needs the reference tests of the translation report.
@@ -227,7 +273,7 @@ A reaction is the largest plug-in: it owns the generation, the vertex completion
     (`src/reactions/<r>/`, `src/physics/<r>/`) as copy folders, give each folder a `README.md`, and run
     `cmake --build <build> --target physics_pdf` ([docs/physics/README.md](../../../physics/README.md)).
 
-## 4.6 Out of tree
+## 4.7 Out of tree
 
 <!-- from: examples/out_of_tree_plugin/CMakeLists.txt -->
 ```cmake
@@ -248,7 +294,7 @@ int main(int argc, char** argv) { return simc::driver::CommandLineMain(argc, arg
 toy_window.json -o out`. The installed data are found without `--data-dir` (chapter 2 §2.7). Only the installed public
 headers are available (no `kernel/` headers). Plug-ins are linked, not loaded at run time (no dlopen).
 
-## 4.7 Rules: state and thread safety
+## 4.8 Rules: state and thread safety
 
 * **No global or static mutable state.** Values kept between calls become members of the object; caches
   are members too. With `--threads N` every worker builds its own instance of every stage, so a `static` cache would be
@@ -261,3 +307,37 @@ headers are available (no `kernel/` headers). Plug-ins are linked, not loaded at
 * Honour `"verbose": false` (`--quiet`) for messages; write messages to the log stream the driver gives, not to stderr.
 * ROOT objects: each worker owns its `TFile`/`TTree`/`TH1` (`SetDirectory(nullptr)`); call
   `ROOT::EnableThreadSafety()` in `makeWorkerSink`.
+
+## 4.9 Interface changes for plug-in authors
+
+The public interfaces changed after the release `v2.1-fortran59ccdf6`. A plug-in written for that release compiles
+against the current code only after these changes. The random draws and the numbers are the same; only the way the
+values travel changed. The history table of the user manual has one row for them.
+
+| function | in `v2.1-fortran59ccdf6` | now |
+|---|---|---|
+| `ISpectrometer::reconstructLastTrack` | `void reconstructLastTrack(double fry, double& delta, double& dydz, double& dxdz, double& y)` | `ReconTarget reconstructLastTrack(double fry)` |
+| `IMaterialModel::musc` | `void musc(double m2, double p, double rad_len, double& dth, double& dph, IRandom& rng)` | `MuscAngles musc(double m2, double p, double rad_len, MuscAngles s, IRandom& rng)` |
+| `IMaterialModel::muscExt` | `void muscExt(double m2, double p, double rad_len, double x_len, double& dph, double& dth, double& y, double& x, IRandom& rng)` | `MuscExtRay muscExt(double m2, double p, double rad_len, double x_len, MuscExtRay s, IRandom& rng)` |
+| `IMaterialModel::targetMusc` | (absent) | `void targetMusc(double p, double beta, double teff, double dangles[2], IRandom& rng)`, pure virtual |
+| `IMaterialModel::extremeTargetMusc` | (absent) | `void extremeTargetMusc(double p, double beta, double teff, double& dangle, double& nsig) const`, pure virtual |
+| `optics::TargetField::trackFromTgt` | `void trackFromTgt(double& x, double& y, double& z, double& dx, double& dy, double mom, double mass, int spect, bool& ok)` | `TgtTrackResult trackFromTgt(const TgtTrack& vertex, double mom, double mass, int spect)` |
+| `optics::TargetField::trackToTgt` | `void trackToTgt(double& delta, double& y, double& dx, double& dy, double frx, double fry, double& mom, double mass, double ctheta, double stheta, int spect, bool& ok, int arm, const ReconFn& recon, int* n_recon = nullptr)` | `TgtReconResult trackToTgt(const ReconTarget& start, double frx, double fry, double mom, double mass, double ctheta, double stheta, int spect, bool ok, int arm, const ReconFn& recon)` |
+| `optics::TargetField::ReconFn` | `std::function<void(double fry, double& delta, double& dy, double& dx, double& y)>` | `std::function<ReconTarget(double fry)>` |
+| `ExtremeTripArgs` (stages/ITargetLossProvider.h) | member `bool fortran_compat` | member `CompatPolicy corrections` |
+
+The structs keep the order of the old arguments: `ReconTarget {delta, dydz, dxdz, y}` (core/ReconTarget.h),
+`MuscAngles {dth, dph}` and `MuscExtRay {dph, dth, y, x}` (stages/IMaterialModel.h), `TgtTrack {x, y, z, dx, dy}`
+(optics/TargetField.h). An implementation of `musc` changes like this:
+
+```cpp
+// v2.1: the angles were in/out arguments
+void musc(double m2, double p, double rad_len, double& dth, double& dph, simc::IRandom& rng) override;
+// now: the start angles come in by value and the result is returned; draw the random numbers in the same order
+simc::MuscAngles musc(double m2, double p, double rad_len, simc::MuscAngles s, simc::IRandom& rng) override;
+```
+
+Four methods are new and have a default, so a plug-in may ignore them: `muscLayer` and `muscExtLayer` (they also pass
+the layer descriptor and call `musc`/`muscExt` by default), `lastEnergyLossClamped` and `setLog`. The other stage
+interfaces (`IStage`, `IRandom`, `ITarget`, `IBeam`, `IReaction`, `IPhysicsModel`, `ISpectralFunction`, `IRadiator`,
+`IOutputSink`, `IParallelSink`, `StageContext`) did not change.

@@ -20,6 +20,7 @@
 #include "simc/core/Registry.h"
 #include "simc/core/random/Mt64Random.h"
 #include "simc/core/random/RanluxRandom.h"
+#include "simc/driver/DetectorConfig.h"
 #include "simc/driver/FortranWriter.h"
 #include "simc/driver/ReportSink.h"
 #include "simc/material/FortranFormat.h"
@@ -124,8 +125,11 @@ void SimcRun::logRunHeader() {
     log(" Use random seed = " + std::to_string(params_.random_seed));
     log(setup_.fortran_compat ? std::string(" SIMC++: fortran_compat = true (exact Fortran behaviour of upstream "
                                             "59ccdf6, known Fortran bugs kept)")
-                              : " SIMC++: fortran_compat = false (clear legacy-SIMC bugs corrected, docs/translation/markdown/06_catalogue.md)");
+                              : " SIMC++: fortran_compat = false (default mode: known Fortran bugs corrected; each "
+                                "correction has a switch in the section \"corrections\", user manual chapter 4)");
     for (const auto& n : setup_.detectors.notes) log(" SIMC++: " + n);   // task MSC.1 ("materials", ...)
+    // the "corrections" section: one line per key set to false, or in compat mode one line saying it is ignored
+    for (const auto& n : CorrectionsLogLines(setup_.detectors, setup_.fortran_compat)) log(" SIMC++: " + n);
     if (!params_.random_state_file.empty() && params_.random_state_file.find_first_not_of(' ') != std::string::npos)
         log(" NOTE: random_state_file '" + params_.random_state_file +
             "' is not used by SIMC++ (the RANLUX state is not portable; D-002)");

@@ -12,6 +12,7 @@
 #define SIMC_DRIVER_DETECTORCONFIG_H
 
 #include <string>
+#include <vector>
 
 #include "simc/core/DetectorOptions.h"
 #include "simc/core/Json.h"
@@ -39,6 +40,14 @@ const GasInfo* Gases(int& n);
 /// @param[out] err the error message when the function returns false.
 /// @return false on a malformed or unknown key/value (the caller exits with status 2).
 bool ParseDetectorOptions(const Json& root, DetectorOptions& out, std::string& err);
+
+/// The run-log lines of the "corrections" section (without the " SIMC++: " prefix): nothing when no section was given;
+/// in the default mode one line "corrections.<key> = false" per switched-off key; in the compat mode, which ignores the
+/// section, one line saying so.
+/// @param d the parsed options (DetectorOptions::corrections_given, DetectorOptions::correction_keys).
+/// @param fortran_compat the run mode.
+/// @return the lines, in the order of CompatPolicy::Fields().
+std::vector<std::string> CorrectionsLogLines(const DetectorOptions& d, bool fortran_compat);
 
 /// @}
 

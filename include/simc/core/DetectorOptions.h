@@ -53,7 +53,11 @@ struct DetectorOptions {
     /// turns it into RunSetup::corrections (all false with --fortran-compat, which ignores this section); the code reads
     /// RunSetup::corrections, never this copy.
     CompatPolicy correction_keys;
-    /// Lines for the run log (what was set), empty when nothing was set.
+    /// true if the input or the --settings file has a "corrections" section (for the run log: the default mode lists
+    /// the keys set to false, the compat mode says in one line that the section is ignored).
+    bool corrections_given{false};
+    /// Lines for the run log (what was set in "materials" and "detectors"), empty when nothing was set. The
+    /// "corrections" lines are written by the driver from correction_keys and corrections_given.
     std::vector<std::string> notes;
     /// @return true if any detector key changes a Fortran value (layers or the SHMS NGC slot).
     bool anyDetectorChange() const { return !layers.empty() || shms_ngc_mode != ShmsNgcMode::Ngc; }

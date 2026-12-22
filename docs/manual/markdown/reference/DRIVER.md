@@ -17,7 +17,7 @@ simc++ <file.inp | file.json> [-o OUTDIR] [--seed N] [--ngen N] [--pipeline over
   the target and the spectrometers), `detectors` (Cherenkov gases and pressures, the SHMS NGC slot, per-layer
   thickness/X0 overrides) and `corrections` (one default-mode switch per field of `simc::CompatPolicy`, STYLE.R3:
   `ytar_truth_sign_from_arm`, `hms_cherenkov_gas` (MSC.1), `pass_cuts_hadron_delta` (RT2.C1, D-006; with `false` the
-  summary JSON records `run.pass_cuts_window = "fortran"`) and the 57 others of the developer manual §3.7). A JSON input
+  summary JSON records `run.pass_cuts_window = "fortran"`) and the 57 others of the developer manual §3.8). A JSON input
   may carry the same sections at the top level; the file's sections are read after them. Parsed by
   `driver::ParseDetectorOptions` into `RunOptions::detectors` → `RunSetup::detectors` (the `corrections` keys in
   `DetectorOptions::correction_keys`); `BuildRunSetup` turns them into `RunSetup::corrections` (all off with

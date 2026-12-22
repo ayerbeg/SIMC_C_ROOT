@@ -9,59 +9,104 @@
 %   Mono. The figures are built first from docs/{manual,translation}/figures/*.tex (preview.sty) into PDFs.
 \chapter{\texorpdfstring{Overview}{Overview}}\label{developer_manual-01u5foverview}
 \section{\texorpdfstring{What SIMC++ is}{What SIMC++ is}}\label{developer_manual-01u5foverview:11-what-simc-is}
-SIMC++ is a C++20 / ROOT 6 Monte Carlo for coincidence (e,e'X) experiments in Hall C (and Hall A / NPS-like
-detector configurations): it generates events for a reaction, propagates the particles through the target and the
-spectrometers,\allowbreak{} reconstructs them, weights them with a cross-section model and writes ROOT trees, histograms and text
-reports.
+SIMC++ is a C++20 / ROOT 6 Monte Carlo for coincidence (e,e'X) experiments in Hall C, and for Hall A and NPS-like
+detector configurations. It generates events for a reaction and propagates the particles through the target and the
+spectrometers. It then reconstructs them, weights them with a cross-section model and writes ROOT trees, histograms and
+text reports.
 
-SIMC++ originates from the Fortran SIMC (\code{simc\_\allowbreak{}gfortran}): its physics and its numerical results reproduce that program,
-and its text outputs keep the Fortran formats. How the translation was done and validated, the routine-by-routine map,
-the numerical rules for bitwise fidelity and the catalogue of every Fortran bug and quirk are in the separate
-\textbf{translation report\footnote{From SIMC to SIMC++, ``SIMC Fortran → SIMC++ translation report'' (\code{docs/\allowbreak{}translation/\allowbreak{}markdown/\allowbreak{}index.\allowbreak{}md})}}. This manual is about the SIMC++ framework itself.
+SIMC++ is a translation of the Fortran SIMC. Its physics and its numerical results reproduce that program, and its text
+outputs keep the Fortran formats. The separate
+\textbf{translation report\footnote{From SIMC to SIMC++, ``SIMC Fortran → SIMC++ translation report'' (\code{docs/\allowbreak{}translation/\allowbreak{}markdown/\allowbreak{}index.\allowbreak{}md})}} describes how the translation was done and validated.
+It also gives the routine-by-routine map, the numerical rules for bitwise fidelity and the catalogue of every Fortran bug
+and quirk. This manual is about the SIMC++ framework itself.
 
-\section{\texorpdfstring{The framework in one page}{The framework in one page}}\label{developer_manual-01u5foverview:12-the-framework-in-one-page}
+\section{\texorpdfstring{Sources and versions}{Sources and versions}}\label{developer_manual-01u5foverview:12-sources-and-versions}
+This table states once which programs this manual refers to. The rest of the manual uses only the short names given
+here.
+
+\begin{simctable}{footnotesize}{2}{>{\raggedright\arraybackslash}p{\dimexpr 0.144\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.813\linewidth-2\tabcolsep\relax}}
+%
+\toprule\rowcolor{simchead}\simcth{item} & \simcth{source and version} \\\midrule\endfirsthead
+\multicolumn{2}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{item} & \simcth{source and version} \\\midrule\endhead
+\midrule\multicolumn{2}{r@{}}{\simccontinues}\\\endfoot
+\bottomrule\endlastfoot
+Fortran program & SIMC of Jefferson Lab, repository \code{Jefferson\allowbreak{}Lab/\allowbreak{}simc\_\allowbreak{}gfortran}, \url{https://github.com/JeffersonLab/simc_gfortran} \\
+Fortran version followed & the commit \code{59ccdf6} of 1 October 2026 on the master branch. Short name: \textbf{SIMC (October 2026)}, or simply "the Fortran". The file \code{UPSTREAM\_\allowbreak{}SIMC} of the source tree records it, and \code{tools/\allowbreak{}check\_\allowbreak{}upstream\_\allowbreak{}simc.\allowbreak{}sh} reads it (§6.5) \\
+older Fortran version & the commit \code{294f662} of 16 January 2026. Short name: \textbf{SIMC (January 2026)}. The current code no longer reproduces it. The release \code{v1.\allowbreak{}0-{}fortran294f662} does, and so do the releases \code{v2.\allowbreak{}0-{}fortran59ccdf6} and \code{v2.\allowbreak{}1-{}fortran59ccdf6} with their option \code{-{}-{}compat-{}target\ 294f662}\simcidx{Command-line options!compat-target@\code{-{}-{}compat-{}target}} \\
+C++ program & SIMC++, development branch \code{dev}, after the release \code{v2.\allowbreak{}1-{}fortran59ccdf6}. \code{simc::\allowbreak{}Simc\allowbreak{}Version(\allowbreak{})} (core/\allowbreak{}Version.\allowbreak{}h) holds the output of \code{git\ describe} at build time; every run writes it into the object \code{simc\_\allowbreak{}info} of its ROOT file and the key \code{output\_\allowbreak{}info} of its summary JSON. The title page of the PDF edition gives the version this manual was built from \\
+run modes & the default mode and the compat mode (§1.3, chapter 3 §3.8) \\
+\end{simctable}
+\section{\texorpdfstring{Terms used in this manual}{Terms used in this manual}}\label{developer_manual-01u5foverview:13-terms-used-in-this-manual}
+The physics terms (arm, try, success, \code{ngen}\simcidx{Parameters!ngen@\code{ngen}}, \code{nevent}, \code{genvol}, \code{normfac}, \code{wtcontr}, the tree columns) are defined in
+chapter 1 of the user manual. This manual adds the terms of the code:
+
 \begin{itemize}
-\item \textbf{A run} is a \code{driver::\allowbreak{}SimcRun}\simcidx{Classes and interfaces!SimcRun@\code{SimcRun}}: it reads the input (\code{.\allowbreak{}inp} or JSON) into \code{SimcParameters}\simcidx{Classes and interfaces!SimcParameters@\code{SimcParameters}}, builds the derived run
-constants (\code{RunSetup}\simcidx{Classes and interfaces!RunSetup@\code{RunSetup}}), creates the \textbf{stages} of the run by name, computes the central event, loops over tries
-(\code{step(\allowbreak{})}), and finally normalises and writes the outputs (\code{finish(\allowbreak{})}).
+\item \textbf{Try}: one pass through the event loop: one candidate event, followed through the target, the radiation and both
+spectrometers. \textbf{Success}: a try that both spectrometers accept and that passes every check; it is one entry of the
+event tree. \textbf{Arm}: one of the two spectrometers of a run, the electron arm or the hadron arm.
+\item \textbf{Stage}: one replaceable step of the event chain (random source, target, beam, reaction, cross-section model,
+radiation, spectrometer arm, output). Each stage is an abstract C++ interface in \code{include/\allowbreak{}simc/\allowbreak{}stages/}.
+\item \textbf{Plug-in}: a class that implements a stage interface and registers itself under a name. A run creates its plug-ins
+by name from the \code{pipeline} section of the input. The built-in stages are plug-ins too.
+\item \textbf{Kernel}: a function or class that implements one physics algorithm of the Fortran with the same operations in the
+same order and the same random draws. A plug-in owns its kernel and adapts it to the interface.
+\item \textbf{Default mode}: SIMC++ with the known Fortran bugs corrected. \textbf{Compat mode} (\code{-{}-{}fortran-{}compat}\simcidx{Command-line options!fortran-compat@\code{-{}-{}fortran-{}compat}}): the exact
+Fortran behaviour, bugs included. \textbf{Correction}: one corrected bug. Each correction has a name, a switch in the input
+and a row in the table of chapter 3 §3.8.
+\item \textbf{Fortran reference}: an output of the Fortran program kept for the tests: a full run (\code{.\allowbreak{}hist}, tree) or a
+routine-level table (the \textbf{L1 table}: inputs and outputs of one routine, one row per call).
+\item \textbf{Baseline}: the outputs of an earlier SIMC++ commit for a fixed input and seed. A \textbf{regression test} (also called
+an identity test) runs the same command and requires the same files, byte for byte (§2.6).
+\item \textbf{Replay test}: a run driven by a recorded random-number stream instead of a generator, so that one Fortran event
+can be followed in the C++ step by step.
+\item \textbf{Stop counter}: the count of tries that one aperture of a spectrometer stopped. The Fortran keeps them in a COMMON
+block; their order is the order of the \code{.\allowbreak{}geni} report.
+\end{itemize}
+\section{\texorpdfstring{The framework in one page}{The framework in one page}}\label{developer_manual-01u5foverview:14-the-framework-in-one-page}
+\begin{itemize}
+\item \textbf{A run} is a \code{driver::\allowbreak{}SimcRun}\simcidx{Classes and interfaces!SimcRun@\code{SimcRun}}. It reads the input (\code{.\allowbreak{}inp} or JSON) into \code{SimcParameters}\simcidx{Classes and interfaces!SimcParameters@\code{SimcParameters}} and builds the derived run
+constants (\code{RunSetup}\simcidx{Classes and interfaces!RunSetup@\code{RunSetup}}). It creates the \textbf{stages} of the run by name and computes the central event. It then loops
+over tries (\code{step(\allowbreak{})}), and finally normalises and writes the outputs (\code{finish(\allowbreak{})}).
 \item \textbf{Stages are plug-ins.} Every replaceable piece of the event chain is an abstract interface in
 \code{include/\allowbreak{}simc/\allowbreak{}stages/}: random source (\code{IRandom}\simcidx{Classes and interfaces!IRandom@\code{IRandom}}), target (\code{ITarget}\simcidx{Classes and interfaces!ITarget@\code{ITarget}}), material (\code{IMaterialModel}\simcidx{Classes and interfaces!IMaterialModel@\code{IMaterialModel}}), beam (\code{IBeam}\simcidx{Classes and interfaces!IBeam@\code{IBeam}}),
 reaction (\code{IReaction}\simcidx{Classes and interfaces!IReaction@\code{IReaction}}), cross-section model (\code{IPhysicsModel}\simcidx{Classes and interfaces!IPhysicsModel@\code{IPhysicsModel}}), spectral function (\code{ISpectralFunction}\simcidx{Classes and interfaces!ISpectralFunction@\code{ISpectralFunction}}), radiative
 corrections (\code{IRadiator}\simcidx{Classes and interfaces!IRadiator@\code{IRadiator}}), spectrometer arm (\code{ISpectrometer}\simcidx{Classes and interfaces!ISpectrometer@\code{ISpectrometer}}) and outputs (\code{IOutputSink}\simcidx{Classes and interfaces!IOutputSink@\code{IOutputSink}}). Implementations register a
 name (\code{SIMC\_\allowbreak{}REGISTER}\simcidx{SIMC_REGISTER@\code{SIMC\_REGISTER}}) and are chosen from the JSON \code{pipeline} section. The driver depends only on the interfaces.
-\item \textbf{Dependencies are injected} at \code{init(\allowbreak{})} through a \code{StageContext}\simcidx{Classes and interfaces!StageContext@\code{StageContext}} (the run set-up and the collaborators: target,
+What a new plug-in can and cannot do today is in chapter 4 §4.1.
+\item \textbf{Dependencies are injected} at \code{init(\allowbreak{})} through a \code{StageContext}\simcidx{Classes and interfaces!StageContext@\code{StageContext}}: the run set-up and the collaborators (target,
 radiator, physics model).
-\item \textbf{Kernels and stages.} The numerical core consists of \emph{kernels}: functions and classes that implement the physics
-algorithms exactly (operation order, random-number order), some of them with internal state in \code{kernel/} headers that
-are private to their module. \emph{Stages} are the clean classes around them that implement the interfaces.
-\item \textbf{Events} are value types (\code{Event}\simcidx{Classes and interfaces!Event@\code{Event}}, \code{MainEvent}\simcidx{Classes and interfaces!MainEvent@\code{MainEvent}}) held in one \code{EventState}\simcidx{Classes and interfaces!EventState@\code{EventState}} for the whole run; fields that a try does not
-rewrite keep their previous values, which is part of the defined behaviour (chapter 3 §3.4).
+\item \textbf{Kernels and stages.} The numerical core consists of kernels. Kernels with internal state keep it in headers of a
+\code{kernel/} directory, private to their module. The stages are the classes around the kernels that implement the
+interfaces. The kernel conventions (named steps, input and result structs, stop codes, aperture tables) are in
+chapter 3 §3.6.
+\item \textbf{Events} are value types (\code{Event}\simcidx{Classes and interfaces!Event@\code{Event}}, \code{MainEvent}\simcidx{Classes and interfaces!MainEvent@\code{MainEvent}}) held in one \code{EventState}\simcidx{Classes and interfaces!EventState@\code{EventState}} for the whole run. Fields that a try does
+not rewrite keep their previous values; this is part of the defined behaviour (chapter 3 §3.4).
 \item \textbf{Outputs} are sinks: the ROOT tree, the run summary JSON, the generated histograms and the text reports.
-\item \textbf{Parallel event loop}: \code{-{}-{}threads\ N}\simcidx{Command-line options!threads@\code{-{}-{}threads}} runs N independent workers with their own stages and random streams and merges
-their results in a fixed order (chapter 5).
-\item \textbf{Validation} is part of the build: unit tests, routine-level reference tables, full-run identity tests, regression
-baselines and a statistical comparison tool (chapter 2 §2.5; methodology in the translation report).
+\item \textbf{Parallel event loop}: \code{-{}-{}threads\ N}\simcidx{Command-line options!threads@\code{-{}-{}threads}} runs N independent workers. Each has its own stages and random stream, and
+their results are merged in a fixed order (chapter 5).
+\item \textbf{Validation} is part of the build: unit tests, L1 tables, full-run comparisons with the Fortran, regression
+baselines and a statistical comparison tool (chapter 2 §2.5; the methodology is in the translation report).
 \end{itemize}
 \begin{figure}[htbp]
 \simcfigure{run_flow}
 \caption[A run of SIMC++]{A run of SIMC++: the inputs are read into SimcParameters and RunSetup, the pipeline creates the stages by name, the event loop calls them once per try, and finish() normalises and writes the outputs through the sinks}\label{fig:runu5fflow}
 \end{figure}
-\section{\texorpdfstring{Design principles}{Design principles}}\label{developer_manual-01u5foverview:13-design-principles}
+\section{\texorpdfstring{Design principles}{Design principles}}\label{developer_manual-01u5foverview:15-design-principles}
 \begin{enumerate}
-\item \textbf{Everything is a plug-in} chosen by name from the JSON pipeline; a plug-in has exactly the possibilities of a
-built-in stage, in tree or out of tree (chapter 4).
-\item \textbf{Explicit inputs and outputs, no global state}: RAII and \code{unique\_\allowbreak{}ptr} ownership, value types for events,
-const-correct interfaces, collaborators through the \code{StageContext}\simcidx{Classes and interfaces!StageContext@\code{StageContext}}; every mutable state belongs to an object (which is
-what makes the parallel event loop safe).
-\item \textbf{Faithful kernels behind clean interfaces}: the numerical code keeps its exact operation order; refactors happen
+\item \textbf{Stages are plug-ins} chosen by name from the JSON pipeline. A plug-in has the same possibilities as a built-in
+stage, in tree or out of tree (chapter 4). Some steps of a run are not plug-ins yet; chapter 4 §4.1 lists them.
+\item \textbf{Explicit inputs and outputs, no global state.} Objects are owned through RAII and \code{unique\_\allowbreak{}ptr}, events are value
+types and interfaces are const-correct. Collaborators come through the \code{StageContext}\simcidx{Classes and interfaces!StageContext@\code{StageContext}}. Every mutable state belongs
+to an object, which is what makes the parallel event loop safe.
+\item \textbf{Faithful kernels behind clean interfaces.} The numerical code keeps its exact operation order. Refactors happen
 around it and are proved by output identity (chapter 6).
-\item \textbf{One unit convention} (\code{core/\allowbreak{}Units.\allowbreak{}h}): MeV, MeV/c, MeV², cm, rad, g/cm², delta in \%, slopes; input and output
+\item \textbf{One unit convention} (\code{core/\allowbreak{}Units.\allowbreak{}h}): MeV, MeV/c, MeV², cm, rad, g/cm², delta in \%, slopes. Input and output
 units are converted once, at the borders.
 \item \textbf{Reproducibility}: a given input, seed and thread count always give the same files.
-\item \textbf{Two behaviour modes}: the default mode corrects known defects of the original program; the run option
-\code{fortran\_\allowbreak{}compat} (\code{-{}-{}fortran-{}compat}\simcidx{Command-line options!fortran-compat@\code{-{}-{}fortran-{}compat}}) restores the original behaviour exactly (chapter 3 §3.7).
+\item \textbf{Two run modes.} The default mode corrects known defects of the original program. The run option
+\code{fortran\_\allowbreak{}compat} (\code{-{}-{}fortran-{}compat}\simcidx{Command-line options!fortran-compat@\code{-{}-{}fortran-{}compat}}) restores the original behaviour exactly (chapter 3 §3.8).
 \end{enumerate}
-\section{\texorpdfstring{Where things are}{Where things are}}\label{developer_manual-01u5foverview:14-where-things-are}
+\section{\texorpdfstring{Where things are}{Where things are}}\label{developer_manual-01u5foverview:16-where-things-are}
 \begin{simcplain}[basicstyle=\ttfamily\scriptsize]
 include/simc/core/        parameters, RunSetup, events, Registry, Errors, Units, constants, random sources
 include/simc/stages/      the stage interfaces and StageContext
@@ -73,7 +118,7 @@ examples/                 ideal_box (in tree), dev_manual (this manual's example
 tests/                    unit, l1, fortran_diff, regression, user_manual, developer_manual
 validation/               simc_compare (own CMake project) and scripts
 data/                     model tables, optics maps, spectral functions, field map
-docs/                     reference documents, manual/user, manual/developer, translation
+docs/                     manual/user, manual/developer, translation, physics, doxygen, common
 \end{simcplain}
 \begin{figure}[htbp]
 \simcfigure{source_layout}

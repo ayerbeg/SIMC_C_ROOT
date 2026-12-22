@@ -10,8 +10,8 @@
 \chapter{\texorpdfstring{Parallelism and performance internals}{Parallelism and performance internals}}\label{developer_manual-05u5fparallel}
 \simcabstract{User-level description,\allowbreak{} numbers and the L2 validation of the threaded runs: PERFORMANCE.md\footnote{\code{docs/\allowbreak{}manual/\allowbreak{}markdown/\allowbreak{}reference/\allowbreak{}PERFORMANCE.\allowbreak{}md}}.
 This chapter is the implementation view.}
-\section{\texorpdfstring{The parallel event loop (\code{Simc\allowbreak{}Run::\allowbreak{}run\allowbreak{}Threaded}, src/\allowbreak{}driver/\allowbreak{}SimcRunParallel.\allowbreak{}cpp)}{The parallel event loop (SimcRun::\allowbreak{}runThreaded,\allowbreak{} src/\allowbreak{}driver/\allowbreak{}SimcRunParallel.\allowbreak{}cpp)}}\label{developer_manual-05u5fparallel:51-the-parallel-event-loop-simcrunrunthreaded-srcdriversimcrunparallelcpp}
-\code{SimcRun::\allowbreak{}run(\allowbreak{})}\simcidx{Classes and interfaces!SimcRun@\code{SimcRun}} calls \code{runThreaded(\allowbreak{}n)} when \code{threadCount(\allowbreak{})\ >\ 1} (\code{Run\allowbreak{}Options::\allowbreak{}threads}\simcidx{Classes and interfaces!RunOptions@\code{RunOptions}}, i.e.
+\section{\texorpdfstring{The parallel event loop}{The parallel event loop}}\label{developer_manual-05u5fparallel:51-the-parallel-event-loop}
+The code is \code{Simc\allowbreak{}Run::\allowbreak{}run\allowbreak{}Threaded}\simcidx{Classes and interfaces!SimcRun@\code{SimcRun}} in src/\allowbreak{}driver/\allowbreak{}SimcRunParallel.\allowbreak{}cpp. \code{SimcRun::\allowbreak{}run(\allowbreak{})}\simcidx{Classes and interfaces!SimcRun@\code{SimcRun}} calls \code{runThreaded(\allowbreak{}n)} when \code{threadCount(\allowbreak{})\ >\ 1} (\code{Run\allowbreak{}Options::\allowbreak{}threads}\simcidx{Classes and interfaces!RunOptions@\code{RunOptions}}, i.e.
 \code{-{}-{}threads\ N}\simcidx{Command-line options!threads@\code{-{}-{}threads}}, else the pipeline \code{"threads"}, else 1). Sequence:
 
 \begin{enumerate}
@@ -32,8 +32,8 @@ worker sets an abort flag; after the join the first failing worker's exception (
 npasscuts, wtcontribute,\allowbreak{} sum\_sigcc and the resolution sums added; the contrib/\allowbreak{}slop ranges combined as min/max with the
 \code{update\_\allowbreak{}range} comparisons,\allowbreak{} \code{reactions::\allowbreak{}merge\allowbreak{}Contrib/\allowbreak{}merge\allowbreak{}Slops}), the stop counters (summed per key), every sink
 (\code{mergeWorkerSink}). The end-of-run target state (\code{finalTargetState}) is the last worker's.
-\item \textbf{Master} \code{finish(\allowbreak{})}: \code{normfac\ =\ luminosity\ *\ genvol\ /\ ntried} from the merged totals, then every output exactly as
-in a one-thread run; the summary gets \code{run.\allowbreak{}threads\ =\ nw}.
+\item \textbf{Master} \code{finish(\allowbreak{})}: \code{normfac\ =\ luminosity\ /\ ntried\ *\ nevent\ *\ genvol} (chapter 3 §3.7) from the merged totals,
+then every output exactly as in a one-thread run; the summary gets \code{run.\allowbreak{}threads\ =\ nw}.
 \end{enumerate}
 \textbf{Streams}: \code{Mt64Random::\allowbreak{}seed\allowbreak{}Stream(\allowbreak{}base,\ k)} seeds \code{std::\allowbreak{}mt19937\_\allowbreak{}64} with \code{std::\allowbreak{}seed\_\allowbreak{}seq\{base\ \&\ 0xffffffff,\ base\ >\allowbreak{}>\ 32,\ k,\ 0x53494d43\}}; \code{base\ =\ Mt64Random::\allowbreak{}Base\allowbreak{}Seed(\allowbreak{}config,\ params)} is the seed the one-thread run would use. A stream
 depends only on (base, k), not on N, and differs from the one-thread stream (\code{seed(\allowbreak{}base)}).
@@ -52,10 +52,10 @@ process-wide mutable state is the Registry (read-only after static initialisatio
 thread) and the \code{NtupleLayout} column lists (guarded by a mutex). ROOT: per-worker \code{TFile}/\code{TTree}/\code{TH1D} without
 directory, \code{ROOT::\allowbreak{}Enable\allowbreak{}Thread\allowbreak{}Safety(\allowbreak{})} called in \code{makeWorkerSink}. Stage warnings go to
 \code{std::\allowbreak{}cout} from each worker and may interleave (\code{-{}-{}quiet}\simcidx{Command-line options!quiet@\code{-{}-{}quiet}} silences them). ThreadSanitizer (clang, \code{-{}fsanitize=\allowbreak{}thread})
-runs of six representative inputs report no race (P15.4).
+runs of six representative inputs reported no race (November 2026).
 
 \begin{simcwarning}
-a new stage with a \code{static} mutable cache breaks this (chapter 4 §4.7).
+a new stage with a \code{static} mutable cache breaks this (chapter 4 §4.8).
 \end{simcwarning}
 \textbf{Cost}: each worker builds its stages (0.1-0.3 s, mostly the pion MAID tables) and holds its own tables (pion: about
 +15 MB per worker).
@@ -65,12 +65,12 @@ a new stage with a \code{static} mutable cache breaks this (chapter 4 §4.7).
 \caption[The parallel event loop]{The parallel event loop: the master builds N workers with their own stages and random streams, the workers run independently,\allowbreak{} and the results are merged in a fixed order}\label{fig:parallelu5fmode}
 \end{figure}
 \section{\texorpdfstring{Single-thread hot spots}{Single-thread hot spots}}\label{developer_manual-05u5fparallel:52-single-thread-hot-spots}
-Profile (callgrind, PERFORMANCE.md §1): before P15.4 libm \code{tgamma} was 20-56 \% of radiative runs (29 calls per try in the per-event radiation set-up and the peaked radiation weight, on 12 distinct arguments), then the COSY \code{transp}
+Profile (callgrind, PERFORMANCE.md §1): before the optimisations below, libm \code{tgamma} was 20-56 \% of radiative runs (29 calls per try in the per-event radiation set-up and the peaked radiation weight, on 12 distinct arguments), then the COSY \code{transp}
 maps, \code{trip\_\allowbreak{}thru\_\allowbreak{}target} (energy loss: log/pow), \code{generate\_\allowbreak{}rad}, the target-field Runge-Kutta (\code{TargetField::\allowbreak{}rk4}\simcidx{Classes and interfaces!TargetField@\code{TargetField}}), the
 MAID table parsing at start-up, and \code{std::\allowbreak{}map} lookups in \code{GenHistSink::\allowbreak{}fill}\simcidx{Classes and interfaces!GenHistSink@\code{GenHistSink}}.
 
-Bitwise-neutral optimisations (P15.4), each proved by the golden set (\code{p153\_\allowbreak{}golden.\allowbreak{}sh}, 326 identical files) and the
-replay/\allowbreak{}RANLUX tests:
+Bitwise-neutral optimisations (November 2026), each proved by the golden set (\code{validation/\allowbreak{}scripts/\allowbreak{}p153\_\allowbreak{}golden.\allowbreak{}sh}, 326
+identical files) and the replay and RANLUX tests:
 
 \begin{simctable}{small}{3}{>{\raggedright\arraybackslash}p{\dimexpr 0.323\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.240\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.369\linewidth-2\tabcolsep\relax}}
 %
@@ -83,8 +83,8 @@ COSY power tables & \code{Cosy\allowbreak{}Engine::\allowbreak{}transp}\simcidx{
 MAID tables with \code{std::\allowbreak{}from\_\allowbreak{}chars} & \code{pion::\allowbreak{}Maid\allowbreak{}Tables::\allowbreak{}load}\simcidx{Classes and interfaces!MaidTables@\code{MaidTables}} & correctly rounded like \code{strtod}; anything else falls back to \code{strtod} \\
 \code{GenHistSink}\simcidx{Classes and interfaces!GenHistSink@\code{GenHistSink}} histograms resolved once & \code{Gen\allowbreak{}Hist\allowbreak{}Sink::\allowbreak{}inc(\allowbreak{}slot,\ .\allowbreak{}.\allowbreak{}.\allowbreak{})} & same TH1D calls without map lookups \\
 \end{simctable}
-Rules for future optimisations: an optimisation in a kernel must leave every bit unchanged (verify with
-\code{p153\_\allowbreak{}golden.\allowbreak{}sh\ check} and the \code{replay|\allowbreak{}ranlux} tests); no fast-math, no \code{-{}march}, no reordering of floating-point
+Rules for future optimisations: an optimisation in a kernel must leave every bit unchanged (verify with the
+regression tests of chapter 2 §2.6, \code{p153\_\allowbreak{}golden.\allowbreak{}sh\ check} and the \code{replay|\allowbreak{}ranlux} tests); no fast-math, no \code{-{}march}, no reordering of floating-point
 expressions,\allowbreak{} no replacement of libm calls by approximations. Remaining ideas are listed in PERFORMANCE.md §4 (a faster
 correctly rounded gamma, parallel worker construction).
 

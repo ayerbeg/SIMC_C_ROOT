@@ -131,10 +131,7 @@ arm}, as in the Fortran. A failed arm returns at once. \code{transportArm} runs 
 target-field tracking \code{optics::\allowbreak{}Target\allowbreak{}Field::\allowbreak{}track\allowbreak{}From\allowbreak{}Tgt}\simcidx{Classes and interfaces!TargetField@\code{TargetField}}, \code{ISpectrometer::\allowbreak{}transport}\simcidx{Classes and interfaces!ISpectrometer@\code{ISpectrometer}}, optional \code{trackToTgt} with
 \code{ISpectrometer::\allowbreak{}reconstruct\allowbreak{}Last\allowbreak{}Track}\simcidx{Classes and interfaces!ISpectrometer@\code{ISpectrometer}}, RECON and FP), and \code{reconstructArm} (the reconstructed arm kinematics, physics
 angles, optional most-probable energy-loss correction through \code{tripThruTarget}). Everything that differs between the
-two arms is a field of \code{Monte\allowbreak{}Carlo::\allowbreak{}Arm\allowbreak{}Role}\simcidx{Classes and interfaces!MonteCarlo@\code{MonteCarlo}}, filled by \code{hadronRole} and \code{electronRole}: the mass, the energy-loss and
-teff index of the arm, the Coulomb shift (electron only), the ultra-relativistic electron formulas (beta = 1, E = P),
-the charge sign of the target-field tracking, whether the particle may decay, and where the resolution factor goes.
-One step belongs to the hadron arm only: with \code{doing\_\allowbreak{}pizero}\simcidx{Parameters!doing_pizero@\code{doing\_pizero}} and a calorimeter arm, \code{pizero\allowbreak{}Photons\allowbreak{}To\allowbreak{}Calorimeter} sends
+two arms is a field of \code{Monte\allowbreak{}Carlo::\allowbreak{}Arm\allowbreak{}Role}\simcidx{Classes and interfaces!MonteCarlo@\code{MonteCarlo}} (§3.6.5). One step belongs to the hadron arm only: with \code{doing\_\allowbreak{}pizero}\simcidx{Parameters!doing_pizero@\code{doing\_pizero}} and a calorimeter arm, \code{pizero\allowbreak{}Photons\allowbreak{}To\allowbreak{}Calorimeter} sends
 the two photons through \code{driver::\allowbreak{}Pizero\allowbreak{}Calorimeter}\simcidx{Classes and interfaces!PizeroCalorimeter@\code{PizeroCalorimeter}} (two \code{calo} calls).
 
 \textbf{\code{finish(\allowbreak{})}}: \code{Normalise(\allowbreak{}setup,\ totals,\ reaction.\allowbreak{}gen\allowbreak{}Volume(\allowbreak{}))}, the stop counters of both arms, the end-of-run target
@@ -196,11 +193,11 @@ Plug-in: \code{hallc\_\allowbreak{}cryo} (material/\allowbreak{}HallCCryoTarget.
 the layer-aware \code{musc\allowbreak{}Layer(\allowbreak{}layer,\ .\allowbreak{}.\allowbreak{}.\allowbreak{})}/\code{musc\allowbreak{}Ext\allowbreak{}Layer(\allowbreak{}layer,\ .\allowbreak{}.\allowbreak{}.\allowbreak{})} (they also pass the
 \code{material::\allowbreak{}Layer\allowbreak{}Spec}\simcidx{Classes and interfaces!LayerSpec@\code{LayerSpec}} of the layer: its material identity and Fortran origin), \code{target\allowbreak{}Musc(\allowbreak{}p,\ beta,\ teff,\ .\allowbreak{}.\allowbreak{}.\allowbreak{})} and
 \code{extreme\allowbreak{}Target\allowbreak{}Musc(\allowbreak{}.\allowbreak{}.\allowbreak{}.\allowbreak{})} (target.f), \code{last\allowbreak{}Energy\allowbreak{}Loss\allowbreak{}Clamped(\allowbreak{})}, \code{setLog(\allowbreak{})}. \textbf{All multiple scattering goes through
-it} (task MSC.1): the target (\code{hallc\_\allowbreak{}cryo} → \code{targetMusc}) and the spectrometer huts and collimators (each kernel
+it}: the target (\code{hallc\_\allowbreak{}cryo} → \code{targetMusc}) and the spectrometer huts and collimators (each kernel
 owns an injected model, default \code{simc\_\allowbreak{}material}; \code{Mc\allowbreak{}Hms::\allowbreak{}set\allowbreak{}Material\allowbreak{}Model}\simcidx{Classes and interfaces!McHms@\code{McHms}}, ...). Plug-in \code{simc\_\allowbreak{}material}
 (material/\allowbreak{}SimcMaterial.\allowbreak{}h),\allowbreak{} chosen for the whole run by JSON \code{"materials":\ \{"model":\ "simc"\}} (or \code{-{}-{}settings\ FILE}\simcidx{Command-line options!settings@\code{-{}-{}settings}};
 the target's own \code{"material"} key still overrides it for the target). \code{-{}-{}fortran-{}compat}\simcidx{Command-line options!fortran-compat@\code{-{}-{}fortran-{}compat}} requires \code{simc}.
-\item \textbf{Scattering layers} (material/\allowbreak{}Layer.\allowbreak{}h,\allowbreak{} task MSC.1): every layer a spectrometer kernel scatters in is a row of its
+\item \textbf{Scattering layers} (material/\allowbreak{}Layer.\allowbreak{}h): every layer a spectrometer kernel scatters in is a row of its
 table (\code{hms::\allowbreak{}LayerTable(\allowbreak{})}\simcidx{Classes and interfaces!LayerTable@\code{LayerTable}}, ... in \code{<arm>\allowbreak{}/\allowbreak{}kernel/\allowbreak{}<Arm>\allowbreak{}Layers.\allowbreak{}h}, rows in the order the particle crosses them): id,
 Fortran file:line, material identity (\code{MaterialId}\simcidx{Classes and interfaces!MaterialId@\code{MaterialId}}, "inferred" where the Fortran does not state it), thickness and
 radiation length as the Fortran PARAMETER expressions,\allowbreak{} kind (thin \code{musc}, thick \code{musc\_\allowbreak{}ext}, collimator step), stage
@@ -236,47 +233,6 @@ arguments; output \code{ok}/\code{stop\_\allowbreak{}reason}, focal plane, recon
 \code{successes}; they go to the \code{.\allowbreak{}geni} and the summary), \code{reconstruct\allowbreak{}Last\allowbreak{}Track(\allowbreak{}fry)\ →\ Recon\allowbreak{}Target} (re-reconstruction of
 the last focal-plane track for the target field: delta, dy/dz, dx/dz, y target; default throws \code{NotPorted}\simcidx{Classes and interfaces!NotPorted@\code{NotPorted}}). Called
 by \code{MonteCarlo::\allowbreak{}run}\simcidx{Classes and interfaces!MonteCarlo@\code{MonteCarlo}}.
-\item \textbf{Spectrometer kernels} (\code{<arm>\allowbreak{}/\allowbreak{}kernel/\allowbreak{}Mc<Arm>\allowbreak{}.\allowbreak{}h}): the Fortran-faithful single-arm routines behind the plug-ins
-\code{hms}, \code{shms}, \code{sos}, \code{hrsr}/\code{hrsl} and \code{calo}. Their contract:
-
-\begin{itemize}
-\item \code{Mc<Arm>\allowbreak{}Result\ mc<Arm>\allowbreak{}(\allowbreak{}const\ Mc<Arm>\allowbreak{}Input\&\ in,\ IRandom\&\ rng)}. The input holds the in-arguments of the Fortran
-routine and the start values of its in/out arguments (\code{pathlen}, \code{m2}, and the decay variables \code{decdist},
-\code{Mh2\_\allowbreak{}final} of COMMON /\allowbreak{}simulate/\allowbreak{}). The kernel never writes it.
-\item The result holds everything the routine writes: \code{ok\_\allowbreak{}spec}, the stop code \code{stop}, the flags \code{reached\_\allowbreak{}hut} and
-\code{fit\_\allowbreak{}done}, the in/out arguments after the call (\code{dpp}, \code{y}, \code{dxdz}, \code{dydz}: the reconstructed values on success,
-otherwise the input values, or the slopes forced through a sieve hole), the focal plane (\code{x\_\allowbreak{}fp} ... \code{dy\_\allowbreak{}fp}, valid
-if \code{fit\_\allowbreak{}done}), \code{resmult} (valid if \code{reached\_\allowbreak{}hut}), \code{pathlen}, \code{m2}, \code{decdist}, \code{Mh2\_\allowbreak{}final}. A field that the
-Fortran would leave untouched keeps its default (0); the flags say which fields were written.
-\item The stop code is an \code{enum\ class\ Stop\allowbreak{}Code} per arm whose values are the 1-based positions ("slots") of the
-counters in the Fortran COMMON block (\code{StopCode::\allowbreak{}Success} = 0 for a ray that passed). The slot numbers are the
-column order of the reference tables and of the \code{.\allowbreak{}geni} stop lines; they are never renumbered.
-\item The counters are one \code{spectrometers::\allowbreak{}Stop\allowbreak{}Counter\allowbreak{}Block<Stop\allowbreak{}Code,\ N>} per kernel
-(spectrometers/\allowbreak{}kernel/\allowbreak{}StopCounterBlock.\allowbreak{}h): \code{count(\allowbreak{}code)} for trials, hut and successes, \code{stop(\allowbreak{}code)} at an
-aperture (count and return the code), \code{set(\allowbreak{}code,\ value)} for a slot that holds a value (the SHMS \code{stop\_\allowbreak{}id}), read by
-code or by slot number. The plug-ins build the \code{stopCounters(\allowbreak{})} map with \code{spectrometers::\allowbreak{}Fill\allowbreak{}Counter\allowbreak{}Map} and the
-kernel's \code{counterName(\allowbreak{}slot)}, so the \code{.\allowbreak{}geni} attribution is the one of the Fortran COMMON block.
-\item The COSY reconstruction (\code{optics::\allowbreak{}Cosy\allowbreak{}Engine::\allowbreak{}recon(\allowbreak{}spectr,\ track,\ fry)}) and \code{calo::\allowbreak{}mcCaloRecon} return a
-\code{ReconTarget} (core/\allowbreak{}ReconTarget.\allowbreak{}h). The target-field tracking takes and returns structs as well:
-\code{Target\allowbreak{}Field::\allowbreak{}track\allowbreak{}From\allowbreak{}Tgt(\allowbreak{}Tgt\allowbreak{}Track,\ mom,\ mass,\ spect)\ →\ Tgt\allowbreak{}Track\allowbreak{}Result} and \code{track\allowbreak{}To\allowbreak{}Tgt(\allowbreak{}Recon\allowbreak{}Target\ start,\ frx,\ fry,\ mom,\ mass,\ ctheta,\ stheta,\ spect,\ ok,\ arm,\ recon)\ →\ Tgt\allowbreak{}Recon\allowbreak{}Result} (the target quantities, the final momentum,
-ok and the number of iterations).
-\item The order and number of random draws, and the point at which each counter is incremented,\allowbreak{} are those of the Fortran
-routine; the interface carries no numerics.
-\item \textbf{Aperture tables.} The path of a ray from the target to the detector hut is a table of steps per arm
-(\code{<arm>\allowbreak{}/\allowbreak{}kernel/\allowbreak{}<Arm>\allowbreak{}Aperture\allowbreak{}Steps.\allowbreak{}h}), run by one loop, \code{optics::\allowbreak{}aperture::\allowbreak{}run} (optics/\allowbreak{}ApertureChain.\allowbreak{}h). Each row
-is one block of the Fortran routine, in the Fortran order, with the Fortran file:line in a comment. A row holds four
-things. The first is the move: a drift (\code{project}), a drift to the end of a COSY drift class, a COSY map (\code{transp}),
-or no move for a second test in the same plane. The second is the plane of the test: the track itself, or a plane
-rotated with \code{rotate\_\allowbreak{}haxis} or \code{rotate\_\allowbreak{}vaxis} and shifted by an offset. The third is the aperture, a named predicate
-that keeps the Fortran expression (\code{outsideOctagon}, \code{outsideCircle}, the HMS \code{outsideDipole}, ...) with its
-numbers from the arm's geometry header. The fourth is the stop code of the counter. Two optional fields hold the
-SHMS \code{stop\_\allowbreak{}id} or the HRS stop position tag, and the SHMS trace slot. The loop returns the first row whose test
-fails, and the kernel counts that stop. The aperture-free forward chains (optics/\allowbreak{}ForwardChains.\allowbreak{}h) run the HMS and
-SHMS tables with the tests switched off.
-\item What is not a row stays as code in the kernel body: the mock sieve, the collimator stepping of the HMS and SHMS and
-the choice between the collimator variants, the drift into the hut, the hut itself (drift chambers, multiple
-scattering, track fit, hodoscope trigger) and the reconstruction.
-\end{itemize}
 \item \textbf{\code{IOutputSink}\simcidx{Classes and interfaces!IOutputSink@\code{IOutputSink}}} (stages/\allowbreak{}IOutputSink.\allowbreak{}h): \code{beginRun(\allowbreak{}setup)} (after \code{initialise}), \code{fill(\allowbreak{}main,\ vertex,\ orig,\ recon,\ success)} (every try), \code{endRun(\allowbreak{}summary)} (in \code{finish}). Optional capability interfaces:
 \textbf{\code{driver::\allowbreak{}IReport\allowbreak{}Sink}\simcidx{Classes and interfaces!IReportSink@\code{IReportSink}}} (driver/\allowbreak{}ReportSink.\allowbreak{}h: \code{write\allowbreak{}Report(\allowbreak{}setup,\ Run\allowbreak{}Report)}, called after \code{endRun}; used by
 \code{fortran\_\allowbreak{}hist} for \code{.\allowbreak{}hist/\allowbreak{}.\allowbreak{}geni/\allowbreak{}.\allowbreak{}gen}) and \textbf{\code{IParallelSink}\simcidx{Classes and interfaces!IParallelSink@\code{IParallelSink}}} (stages/\allowbreak{}IParallelSink.\allowbreak{}h: \code{make\allowbreak{}Worker\allowbreak{}Sink(\allowbreak{}k,\ n)},
@@ -286,7 +242,113 @@ scattering, track fit, hodoscope trigger) and the reconstruction.
 \simcfigure{spectrometer_arm}
 \caption[One spectrometer arm]{One spectrometer arm: from the target through the slit or collimator, the magnetic elements and the detector hut to the reconstructed track; a track that leaves an aperture stops and is counted}\label{fig:spectrometeru5farm}
 \end{figure}
-\section{\texorpdfstring{The weight and the normalisation}{The weight and the normalisation}}\label{developer_manual-03u5farchitecture:36-the-weight-and-the-normalisation}
+\section{\texorpdfstring{Kernel conventions}{Kernel conventions}}\label{developer_manual-03u5farchitecture:36-kernel-conventions}
+The kernels keep the Fortran algorithms. Since December 2026 they also follow five conventions that make them readable
+without the Fortran at hand. A new kernel, or a change to an existing one, follows them too.
+
+\subsection{\texorpdfstring{Named steps}{Named steps}}\label{developer_manual-03u5farchitecture:361-named-steps}
+A long Fortran routine becomes a short top-level function that calls one function per step, in the Fortran order.
+For example, \code{radiation::\allowbreak{}generate\allowbreak{}Rad} (radc.\allowbreak{}f:\allowbreak{}generate\_\allowbreak{}rad) reads \code{chooseTail}, then for each tail \code{tail1Limits},
+\code{drawPhoton} and \code{tailWeight}, then \code{buildOrig}. \code{driver::\allowbreak{}Command\allowbreak{}Line\allowbreak{}Main} reads \code{parseOptions}, \code{readJsonInput} or
+\code{readInpInput}, \code{readOverrideFiles}, \code{resolveRunOptions} and the run itself. The rules:
+
+\begin{itemize}
+\item a step keeps the expressions,\allowbreak{} the order of operations and the random draws of the Fortran lines it covers; the
+split changes no bit of any output (the regression tests of §2.6 prove it);
+\item a step is a function in an anonymous namespace or a private member, named after the physics step, with a comment
+\code{/\allowbreak{}/\ Fortran:\ <file>:\allowbreak{}<routine>\ (\allowbreak{}l.\allowbreak{}a-{}b)} that gives the lines it covers;
+\item state goes in and out through arguments or small structs, never through new globals or wide lambda captures;
+\item a function longer than about 100 lines is split, unless it is a flat table or a switch of independent one-line cases;
+\item steps that several routines share are written once. The steps of event.\allowbreak{}f:\allowbreak{}complete\_\allowbreak{}ev (the electron and hadron
+directions, the virtual photon, the missing momentum, the angle jacobians, the target energy losses) are protected
+static members of \code{reactions::\allowbreak{}Eep\allowbreak{}Reaction\allowbreak{}Base}\simcidx{Classes and interfaces!EepReactionBase@\code{EepReactionBase}}, used by the \code{completeEv} of every reaction.
+\end{itemize}
+\subsection{\texorpdfstring{Input and result structs}{Input and result structs}}\label{developer_manual-03u5farchitecture:362-input-and-result-structs}
+A kernel routine takes one \code{const} input struct and returns one result struct, instead of the in/out argument list of
+the Fortran. For the spectrometer kernels (\code{<arm>\allowbreak{}/\allowbreak{}kernel/\allowbreak{}Mc<Arm>\allowbreak{}.\allowbreak{}h}, behind the plug-ins \code{hms}, \code{shms}, \code{sos},
+\code{hrsr}/\code{hrsl} and \code{calo}):
+
+\begin{itemize}
+\item \code{Mc<Arm>\allowbreak{}Result\ mc<Arm>\allowbreak{}(\allowbreak{}const\ Mc<Arm>\allowbreak{}Input\&\ in,\ IRandom\&\ rng)}. The input holds the in-arguments of the Fortran
+routine and the start values of its in/out arguments: \code{pathlen}, \code{m2}, and the decay variables \code{decdist} and
+\code{Mh2\_\allowbreak{}final} of COMMON /simulate/. The kernel never writes it.
+\item The result holds everything the routine writes: \code{ok\_\allowbreak{}spec}, the stop code \code{stop}, the flags \code{reached\_\allowbreak{}hut} and
+\code{fit\_\allowbreak{}done}, and the in/out arguments after the call (\code{dpp}, \code{y}, \code{dxdz}, \code{dydz}). These are the reconstructed values
+on success, otherwise the input values, or the slopes forced through a sieve hole. It also holds the focal plane
+(\code{x\_\allowbreak{}fp} ... \code{dy\_\allowbreak{}fp}, valid if \code{fit\_\allowbreak{}done}), \code{resmult} (valid if \code{reached\_\allowbreak{}hut}), \code{pathlen}, \code{m2}, \code{decdist} and
+\code{Mh2\_\allowbreak{}final}. A field that the Fortran would leave untouched keeps its default (0); the flags say which fields were
+written.
+\item The COSY reconstruction (\code{optics::\allowbreak{}Cosy\allowbreak{}Engine::\allowbreak{}recon(\allowbreak{}spectr,\ track,\ fry)}) and \code{calo::\allowbreak{}mcCaloRecon} return a
+\code{ReconTarget}\simcidx{Classes and interfaces!ReconTarget@\code{ReconTarget}} (core/\allowbreak{}ReconTarget.\allowbreak{}h): delta, dy/dz, dx/dz and y at the target. The target-field tracking takes and
+returns structs as well: \code{Target\allowbreak{}Field::\allowbreak{}track\allowbreak{}From\allowbreak{}Tgt(\allowbreak{}Tgt\allowbreak{}Track,\ mom,\ mass,\ spect)\ →\ Tgt\allowbreak{}Track\allowbreak{}Result} and
+\code{track\allowbreak{}To\allowbreak{}Tgt(\allowbreak{}Recon\allowbreak{}Target\ start,\ frx,\ fry,\ mom,\ mass,\ ctheta,\ stheta,\ spect,\ ok,\ arm,\ recon)\ →\ Tgt\allowbreak{}Recon\allowbreak{}Result} (the
+target quantities, the final momentum, ok and the number of iterations).
+\item The multiple-scattering calls of \code{IMaterialModel}\simcidx{Classes and interfaces!IMaterialModel@\code{IMaterialModel}} work the same way: \code{musc} takes and returns \code{MuscAngles}\simcidx{Classes and interfaces!MuscAngles@\code{MuscAngles}}, \code{muscExt}
+takes and returns \code{MuscExtRay}\simcidx{Classes and interfaces!MuscExtRay@\code{MuscExtRay}} (chapter 4 §4.9 lists the old and new signatures).
+\item The order and number of random draws, and the point at which each counter is incremented,\allowbreak{} are those of the Fortran
+routine. The interface carries no numerics.
+\end{itemize}
+\subsection{\texorpdfstring{Stop codes and stop counters}{Stop codes and stop counters}}\label{developer_manual-03u5farchitecture:363-stop-codes-and-stop-counters}
+\begin{itemize}
+\item The stop code is an \code{enum\ class\ Stop\allowbreak{}Code} per arm. Its values are the 1-based positions ("slots") of the counters in
+the Fortran COMMON block, and \code{StopCode::\allowbreak{}Success} = 0 for a ray that passed. The slot numbers are the column order of
+the reference tables and of the \code{.\allowbreak{}geni} stop lines; they are never renumbered.
+\item The counters are one \code{spectrometers::\allowbreak{}Stop\allowbreak{}Counter\allowbreak{}Block<Stop\allowbreak{}Code,\ N>} per kernel
+(spectrometers/\allowbreak{}kernel/\allowbreak{}StopCounterBlock.\allowbreak{}h). \code{count(\allowbreak{}code)} counts trials, hut and successes. \code{stop(\allowbreak{}code)} counts a stop
+at an aperture and returns the code. \code{set(\allowbreak{}code,\ value)} writes a slot that holds a value (the SHMS \code{stop\_\allowbreak{}id}). A
+counter is read by code or by slot number.
+\item The plug-ins build the \code{stopCounters(\allowbreak{})} map with \code{spectrometers::\allowbreak{}Fill\allowbreak{}Counter\allowbreak{}Map} and the kernel's
+\code{counterName(\allowbreak{}slot)}, so the \code{.\allowbreak{}geni} attribution is the one of the Fortran COMMON block.
+\end{itemize}
+\subsection{\texorpdfstring{Aperture tables}{Aperture tables}}\label{developer_manual-03u5farchitecture:364-aperture-tables}
+The path of a ray from the target to the detector hut is a table of steps per arm (\code{<arm>\allowbreak{}/\allowbreak{}kernel/\allowbreak{}<Arm>\allowbreak{}Aperture\allowbreak{}Steps.\allowbreak{}h}),
+run by one loop, \code{optics::\allowbreak{}aperture::\allowbreak{}run} (optics/\allowbreak{}ApertureChain.\allowbreak{}h). Each row is one block of the Fortran routine, in the
+Fortran order, with the Fortran file:line in a comment. A row holds four things:
+
+\begin{enumerate}
+\item the move: a drift (\code{project}), a drift to the end of a COSY drift class, a COSY map (\code{transp}), or no move for a
+second test in the same plane;
+\item the plane of the test: the track itself, or a plane rotated with \code{rotate\_\allowbreak{}haxis} or \code{rotate\_\allowbreak{}vaxis} and shifted by an
+offset;
+\item the aperture: a named predicate that keeps the Fortran expression (\code{outsideOctagon}, \code{outsideCircle}, the HMS
+\code{outsideDipole}, ...), with its numbers from the arm's geometry header;
+\item the stop code of the counter.
+\end{enumerate}
+Two optional fields hold the SHMS \code{stop\_\allowbreak{}id} or the HRS stop position tag, and the SHMS trace slot. The loop returns the
+first row whose test fails, and the kernel counts that stop. The aperture-free forward chains (optics/\allowbreak{}ForwardChains.\allowbreak{}h)
+run the HMS and SHMS tables with the tests switched off.
+
+What is not a row stays as code in the kernel body: the mock sieve, the collimator stepping of the HMS and SHMS and the
+choice between the collimator variants, the drift into the hut, the hut itself (drift chambers, multiple scattering,
+track fit, hodoscope trigger) and the reconstruction. Chapter 4 §4.5 shows how to add an aperture.
+
+\subsection{\texorpdfstring{One transport routine for both arms}{One transport routine for both arms}}\label{developer_manual-03u5farchitecture:365-one-transport-routine-for-both-arms}
+The Fortran repeats the arm transport of simc.\allowbreak{}f:\allowbreak{}montecarlo twice, once for the hadron arm and once for the electron
+arm, with small differences. SIMC++ has one sequence, \code{Monte\allowbreak{}Carlo::\allowbreak{}transport\allowbreak{}Arm(\allowbreak{}role,\ .\allowbreak{}.\allowbreak{}.\allowbreak{})}, and
+\code{MonteCarlo::\allowbreak{}run}\simcidx{Classes and interfaces!MonteCarlo@\code{MonteCarlo}} calls it with \code{hadronRole(\allowbreak{})} and then with \code{electronRole(\allowbreak{})} (§3.3). Every difference between the two
+Fortran blocks is a named field of \code{Monte\allowbreak{}Carlo::\allowbreak{}Arm\allowbreak{}Role}\simcidx{Classes and interfaces!MonteCarlo@\code{MonteCarlo}}, with the Fortran lines in its comment:
+
+\begin{simctable}{small}{3}{>{\raggedright\arraybackslash}p{\dimexpr 0.257\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.346\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.329\linewidth-2\tabcolsep\relax}}
+\caption{One transport routine for both arms}\\%
+\toprule\rowcolor{simchead}\simcth{field} & \simcth{hadron arm} & \simcth{electron arm} \\\midrule\endfirsthead
+\multicolumn{3}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{field} & \simcth{hadron arm} & \simcth{electron arm} \\\midrule\endhead
+\midrule\multicolumn{3}{r@{}}{\simccontinues}\\\endfoot
+\bottomrule\endlastfoot
+\code{mass}, \code{mass2} & \code{Mh}, \code{Mh2} (per try for rho) & \code{Me}, \code{me2} \\
+\code{ultra\_\allowbreak{}relativistic} & false: beta = P/E, delta from the momentum after the energy loss & true: beta = 1, delta from the energy, E = P \\
+\code{target\_\allowbreak{}arm} & target arm 3: \code{Eloss(\allowbreak{}3)}, \code{teff(\allowbreak{}3)} & target arm 2: \code{Eloss(\allowbreak{}2)}, \code{teff(\allowbreak{}2)} \\
+\code{applies\_\allowbreak{}coulomb} & false & true: the Coulomb shift is subtracted from the delta \\
+\code{charge}, \code{field\_\allowbreak{}particle} & \code{sign\_\allowbreak{}hadron}, 1 & −1, −1 \\
+\code{decay\_\allowbreak{}allowed} & \code{doing\_\allowbreak{}decay}\simcidx{Parameters!doing_decay@\code{doing\_decay}} & false (the calorimeter electron arm: see the correction \code{calo\_\allowbreak{}electron\_\allowbreak{}no\_\allowbreak{}decay}) \\
+\code{recon\_\allowbreak{}mass\_\allowbreak{}from\_\allowbreak{}arm} & true: the mass after the arm call (a decay changes it) & false: \code{me} \\
+\code{resmult\_\allowbreak{}via\_\allowbreak{}saved\_\allowbreak{}local} & false: the arm writes the resolution factor & true: it is added to it \\
+\code{fills\_\allowbreak{}decay\_\allowbreak{}ntuple} & true: decay distance and final mass & false \\
+\end{simctable}
+The other fields say where the arm lives in the event records (\code{orig.\allowbreak{}p} or \code{orig.\allowbreak{}e}, \code{main.\allowbreak{}SP.\allowbreak{}p} or \code{main.\allowbreak{}SP.\allowbreak{}e}, ...),
+which plug-in transports it, and the warning texts, which differ between the two Fortran blocks. A difference found
+later between the arms becomes a new field, never an \code{if} on the arm.
+
+\section{\texorpdfstring{The weight and the normalisation}{The weight and the normalisation}}\label{developer_manual-03u5farchitecture:37-the-weight-and-the-normalisation}
 \begin{enumerate}
 \item Per success, \code{IReaction::\allowbreak{}complete\allowbreak{}Main}\simcidx{Classes and interfaces!IReaction@\code{IReaction}} computes \code{main.\allowbreak{}weight}: for the (e,e'p) family \code{SF\_\allowbreak{}weight} from the reaction
 (\code{ISpectralFunction}\simcidx{Classes and interfaces!ISpectralFunction@\code{ISpectralFunction}} for D/A, 1 otherwise), then \code{reactions::\allowbreak{}assemble\allowbreak{}Weight}: \code{sigcc}/\code{sigcc\_\allowbreak{}recon} from the model
@@ -300,11 +362,14 @@ luminosity, genvol, normfac, the central values and limits (\code{FormatHist}); 
 the summary JSON the same numbers at full precision (\code{MakeRunSummary}, output/\allowbreak{}SummaryJson.\allowbreak{}h); the tree stores
 \code{Weight} per event (output/\allowbreak{}NtupleLayout.\allowbreak{}h). With \code{ngen\ <\ 0} \code{nevent} counts tries.
 \end{enumerate}
-\section{\texorpdfstring{How compat mode works, errors}{How compat mode works, errors}}\label{developer_manual-03u5farchitecture:37-how-compat-mode-works-errors}
+\section{\texorpdfstring{How compat mode works, errors}{How compat mode works, errors}}\label{developer_manual-03u5farchitecture:38-how-compat-mode-works-errors}
 SIMC++ corrects a number of known bugs of the original Fortran program by default (the \textbf{default mode}). The run
 option \code{fortran\_\allowbreak{}compat} (\code{simc++\ -{}-{}fortran-{}compat}, JSON \code{"run":\ \{"fortran\_\allowbreak{}compat":\ true\}}) gives the \textbf{compat mode}:
-the exact Fortran behaviour, bugs included, used by the reference tests. The translation report lists what each
-correction changes (chapter 5\footnote{From SIMC to SIMC++, ``5. Fortran compatibility layer'' (\code{docs/\allowbreak{}translation/\allowbreak{}markdown/\allowbreak{}05\_\allowbreak{}compat.\allowbreak{}md})} and the
+the exact Fortran behaviour, bugs included, used by the reference tests. In compat mode with the RANLUX generator
+(\code{"rng":\ "ranlux"} in the pipeline) SIMC++ is identical to SIMC (October 2026): the same events and the same output
+files, apart from the time stamps and the deliberate exceptions listed in \code{UPSTREAM\_\allowbreak{}SIMC}. The default mode is consistent with the Fortran within statistics, except where a correction changes a
+result on purpose. The translation report lists what each correction changes
+(chapter 5\footnote{From SIMC to SIMC++, ``5. Fortran compatibility layer'' (\code{docs/\allowbreak{}translation/\allowbreak{}markdown/\allowbreak{}05\_\allowbreak{}compat.\allowbreak{}md})} and the
 catalogue\footnote{From SIMC to SIMC++, ``6. Catalogue of Fortran bugs, quirks and deviations (generated)'' (\code{docs/\allowbreak{}translation/\allowbreak{}markdown/\allowbreak{}06\_\allowbreak{}catalogue.\allowbreak{}md})}).
 
 \textbf{The mode and the corrections.} The mode is set once: \code{Run\allowbreak{}Options::\allowbreak{}fortran\_\allowbreak{}compat}\simcidx{Classes and interfaces!RunOptions@\code{RunOptions}} → \code{Setup\allowbreak{}Options::\allowbreak{}fortran\_\allowbreak{}compat}\simcidx{Classes and interfaces!SetupOptions@\code{SetupOptions}}
@@ -315,8 +380,8 @@ catalogue\footnote{From SIMC to SIMC++, ``6. Catalogue of Fortran bugs, quirks a
 the \code{simc\_\allowbreak{}info} object of the \code{.\allowbreak{}root} file), the refusal of \code{-{}-{}threads\ N\ >\ 1}\simcidx{Command-line options!threads@\code{-{}-{}threads}} and the command-line checks read it.
 \item \code{Run\allowbreak{}Setup::\allowbreak{}corrections}\simcidx{Classes and interfaces!RunSetup@\code{RunSetup}}, a \code{simc::\allowbreak{}Compat\allowbreak{}Policy}\simcidx{Classes and interfaces!CompatPolicy@\code{CompatPolicy}} (core/\allowbreak{}CompatPolicy.\allowbreak{}h): one \code{bool} per corrected bug, \code{true} =
 corrected. In compat mode every field is \code{false}. In the default mode every field is \code{true}, except the ones the input
-switches off with the JSON section \code{"corrections":\ \{"<field>\allowbreak{}":\ false\}} (user manual, chapter 4 §4.2.4); compat mode
-ignores that section.
+switches off with the JSON section \code{"corrections":\ \{"<field>\allowbreak{}":\ false\}} (user manual, chapter 4 §4.2.4). Compat mode
+ignores that section; its run log says so in one line.
 \end{itemize}
 Every branch of the code that depends on the mode reads exactly one field, so a reader sees which correction it is:
 
@@ -356,10 +421,16 @@ The tests that need the Fortran side go too: the compat regression baselines, th
 test, and the L1 and replay tests that compare with Fortran tables. The modules whose compat numerics differ from a
 modern default (real*4 fits, binary128 emulation) are a separate step.
 
-\begin{simctable}{small}{3}{>{\raggedright\arraybackslash}p{\dimexpr 0.312\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.470\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.150\linewidth-2\tabcolsep\relax}}
+\textbf{The corrections.} This table is the list of the differences from the Fortran in this manual. Each row is one
+correction: its key, what the default mode does, and the identifier of the finding in
+FORTRAN\_\allowbreak{}DIFFERENCES.md\footnote{From SIMC to SIMC++, ``Differences between SIMC++ and the Fortran SIMC'' (\code{docs/\allowbreak{}translation/\allowbreak{}markdown/\allowbreak{}FORTRAN\_\allowbreak{}DIFFERENCES.\allowbreak{}md})}, which describes the Fortran behaviour
+with its file and line. The compat mode keeps the Fortran behaviour for every row. The identifiers appear only in this
+table.
+
+\begin{simctable}{small}{3}{>{\raggedright\arraybackslash}p{\dimexpr 0.295\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.431\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.206\linewidth-2\tabcolsep\relax}}
 \caption{How compat mode works, errors}\\%
-\toprule\rowcolor{simchead}\simcth{key (\code{CompatPolicy} field)} & \simcth{default mode (corrected)} & \simcth{id} \\\midrule\endfirsthead
-\multicolumn{3}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{key (\code{CompatPolicy} field)} & \simcth{default mode (corrected)} & \simcth{id} \\\midrule\endhead
+\toprule\rowcolor{simchead}\simcth{key (\code{CompatPolicy} field)} & \simcth{what the default mode does (the compat mode keeps the Fortran)} & \simcth{identifier} \\\midrule\endfirsthead
+\multicolumn{3}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{key (\code{CompatPolicy} field)} & \simcth{what the default mode does (the compat mode keeps the Fortran)} & \simcth{identifier} \\\midrule\endhead
 \midrule\multicolumn{3}{r@{}}{\simccontinues}\\\endfoot
 \bottomrule\endlastfoot
 \code{ytar\_\allowbreak{}truth\_\allowbreak{}sign\_\allowbreak{}from\_\allowbreak{}arm} & the true y\_tar column takes its sign from the side of the arm that fills it & D-092 \\
@@ -428,32 +499,32 @@ original program, reported with its message), \code{simc::\allowbreak{}NotPorted
 bad configuration \code{std::\allowbreak{}invalid\_\allowbreak{}argument}. \code{simc++} reports them and exits with status 3 (rejected inputs and refusals:
 2; DRIVER.md).
 
-\section{\texorpdfstring{Data files}{Data files}}\label{developer_manual-03u5farchitecture:38-data-files}
+\section{\texorpdfstring{Data files}{Data files}}\label{developer_manual-03u5farchitecture:39-data-files}
 core/\allowbreak{}DataPath.\allowbreak{}h: \code{DataRoot(\allowbreak{})} / \code{DataDir(\allowbreak{}sub)} (optics maps \code{matrices/\allowbreak{}simc\_\allowbreak{}fortran}, \code{pion}, \code{kaon}, \code{sidis},
 \code{spectral}, \code{field}): env \code{SIMC\_\allowbreak{}DATA\_\allowbreak{}DIR} → the installed package's \code{share/\allowbreak{}simc/\allowbreak{}data} (registered by
 \code{Simc\allowbreak{}Installed\allowbreak{}Data\allowbreak{}Root.\allowbreak{}cpp}) → \code{<exe>\allowbreak{}/\allowbreak{}.\allowbreak{}.\allowbreak{}/\allowbreak{}share/\allowbreak{}simc/\allowbreak{}data} → \code{<source>\allowbreak{}/\allowbreak{}data}. \code{-{}-{}data-{}dir}\simcidx{Command-line options!data-dir@\code{-{}-{}data-{}dir}} and the stages'
 \code{data\_\allowbreak{}dir}/\code{matrix\_\allowbreak{}dir} JSON keys override it. The files are checked by md5 tests (\code{l1\_\allowbreak{}*\_\allowbreak{}data\_\allowbreak{}files}).
 
-\section{\texorpdfstring{Public header reference}{Public header reference}}\label{developer_manual-03u5farchitecture:39-public-header-reference}
+\section{\texorpdfstring{Public header reference}{Public header reference}}\label{developer_manual-03u5farchitecture:310-public-header-reference}
 Every header under \code{include/\allowbreak{}simc/} (the CTest \code{docs\_\allowbreak{}dev\_\allowbreak{}manual} fails when a header is missing here). "kernel" =
 private header of a module, not installed.
 
 \subsection*{\texorpdfstring{core}{core}}\label{developer_manual-03u5farchitecture:core}
-\begin{simctable}{small}{2}{>{\raggedright\arraybackslash}p{\dimexpr 0.325\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.628\linewidth-2\tabcolsep\relax}}
+\begin{simctable}{small}{2}{>{\raggedright\arraybackslash}p{\dimexpr 0.318\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.635\linewidth-2\tabcolsep\relax}}
 \caption{core}\\%
 \toprule\rowcolor{simchead}\simcth{header} & \simcth{content} \\\midrule\endfirsthead
 \multicolumn{2}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{header} & \simcth{content} \\\midrule\endhead
 \midrule\multicolumn{2}{r@{}}{\simccontinues}\\\endfoot
 \bottomrule\endlastfoot
-\code{simc/\allowbreak{}core/\allowbreak{}Compat\allowbreak{}Policy.\allowbreak{}h} & \code{CompatPolicy}\simcidx{Classes and interfaces!CompatPolicy@\code{CompatPolicy}}: the named corrections of the Fortran bugs, all off in compat mode (§3.7) \\
+\code{simc/\allowbreak{}core/\allowbreak{}Compat\allowbreak{}Policy.\allowbreak{}h} & \code{CompatPolicy}\simcidx{Classes and interfaces!CompatPolicy@\code{CompatPolicy}}: the named corrections of the Fortran bugs, all off in compat mode (§3.8) \\
 \code{simc/\allowbreak{}core/\allowbreak{}Data\allowbreak{}Path.\allowbreak{}h} & default data directory (\code{DataRoot}, \code{DataDir}) \\
-\code{simc/\allowbreak{}core/\allowbreak{}Detector\allowbreak{}Options.\allowbreak{}h} & \code{DetectorOptions}\simcidx{Classes and interfaces!DetectorOptions@\code{DetectorOptions}}: material model, detector configuration and MSC.1 corrections of a run (JSON \code{materials}, \code{detectors}, \code{corrections}) \\
+\code{simc/\allowbreak{}core/\allowbreak{}Detector\allowbreak{}Options.\allowbreak{}h} & \code{DetectorOptions}\simcidx{Classes and interfaces!DetectorOptions@\code{DetectorOptions}}: material model, detector configuration and the correction switches of a run (JSON \code{materials}, \code{detectors}, \code{corrections}) \\
 \code{simc/\allowbreak{}core/\allowbreak{}Errors.\allowbreak{}h} & \code{Error}\simcidx{Classes and interfaces!Error@\code{Error}}, \code{FortranStop}\simcidx{Classes and interfaces!FortranStop@\code{FortranStop}}, \code{NotPorted}\simcidx{Classes and interfaces!NotPorted@\code{NotPorted}} \\
 \code{simc/\allowbreak{}core/\allowbreak{}Event.\allowbreak{}h} & \code{Event}\simcidx{Classes and interfaces!Event@\code{Event}}, \code{MainEvent}\simcidx{Classes and interfaces!MainEvent@\code{MainEvent}}, \code{NtupVars}\simcidx{Classes and interfaces!NtupVars@\code{NtupVars}}, \code{FermiMomentum}\simcidx{Classes and interfaces!FermiMomentum@\code{FermiMomentum}}, \code{HadronMass}\simcidx{Classes and interfaces!HadronMass@\code{HadronMass}}, \code{Generated\allowbreak{}Hadron\allowbreak{}Arm} \\
-\code{simc/\allowbreak{}core/\allowbreak{}Fortran\allowbreak{}Literals.\allowbreak{}h} & the named Fortran literals that differ from constants.inc (truncated pi, GeV masses, ...), each with its Fortran file:line \\
+\code{simc/\allowbreak{}core/\allowbreak{}Fortran\allowbreak{}Literals.\allowbreak{}h} & the named Fortran literals that differ from constants.\allowbreak{}inc (truncated pi, GeV masses, ...), each with its Fortran file:line \\
 \code{simc/\allowbreak{}core/\allowbreak{}Fwd.\allowbreak{}h} & forward declarations of the data model \\
 \code{simc/\allowbreak{}core/\allowbreak{}Json.\allowbreak{}h} & the JSON library choice (\code{simc::\allowbreak{}Json} = nlohmann::\allowbreak{}json) \\
-\code{simc/\allowbreak{}core/\allowbreak{}Recon\allowbreak{}Target.\allowbreak{}h} & \code{ReconTarget}: the four reconstructed target quantities (delta, dy/dz, dx/dz, y) \\
+\code{simc/\allowbreak{}core/\allowbreak{}Recon\allowbreak{}Target.\allowbreak{}h} & \code{ReconTarget}\simcidx{Classes and interfaces!ReconTarget@\code{ReconTarget}}: the four reconstructed target quantities (delta, dy/dz, dx/dz, y) \\
 \code{simc/\allowbreak{}core/\allowbreak{}Registry.\allowbreak{}h} & \code{Registry<I>}, \code{SIMC\_\allowbreak{}REGISTER}\simcidx{SIMC_REGISTER@\code{SIMC\_REGISTER}} \\
 \code{simc/\allowbreak{}core/\allowbreak{}Run\allowbreak{}Setup.\allowbreak{}h} & \code{RunSetup}\simcidx{Classes and interfaces!RunSetup@\code{RunSetup}} and its parts (flags, target, cuts, limits, slops, axes) \\
 \code{simc/\allowbreak{}core/\allowbreak{}Run\allowbreak{}Summary.\allowbreak{}h} & end-of-run numbers handed to the sinks (\code{RunSummary}\simcidx{Classes and interfaces!RunSummary@\code{RunSummary}}, \code{StopCounters}\simcidx{Classes and interfaces!StopCounters@\code{StopCounters}}) \\
@@ -528,7 +599,7 @@ private header of a module, not installed.
 \code{simc/\allowbreak{}setup/\allowbreak{}Kinematics\allowbreak{}Utils.\allowbreak{}h} & Lorentz boost (\code{loren}), \code{PhysicsAngles}, \code{Spectrometer\allowbreak{}Angles} \\
 \end{simctable}
 \subsection*{\texorpdfstring{material, radiation, optics}{material, radiation, optics}}\label{developer_manual-03u5farchitecture:material-radiation-optics}
-\begin{simctable}{small}{2}{>{\raggedright\arraybackslash}p{\dimexpr 0.321\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.632\linewidth-2\tabcolsep\relax}}
+\begin{simctable}{small}{2}{>{\raggedright\arraybackslash}p{\dimexpr 0.307\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.646\linewidth-2\tabcolsep\relax}}
 \caption{material, radiation, optics}\\%
 \toprule\rowcolor{simchead}\simcth{header} & \simcth{content} \\\midrule\endfirsthead
 \multicolumn{2}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{header} & \simcth{content} \\\midrule\endhead
@@ -537,10 +608,10 @@ private header of a module, not installed.
 \code{simc/\allowbreak{}material/\allowbreak{}Hall\allowbreak{}CCryo\allowbreak{}Target.\allowbreak{}h} & ITarget \code{hallc\_\allowbreak{}cryo} (cryogenic cells and solid targets) \\
 \code{simc/\allowbreak{}material/\allowbreak{}Simc\allowbreak{}Material.\allowbreak{}h} & IMaterialModel \code{simc\_\allowbreak{}material} (energy loss, multiple scattering) \\
 \code{simc/\allowbreak{}material/\allowbreak{}Material\allowbreak{}Constants.\allowbreak{}h} & window and wall materials and geometry constants \\
-\code{simc/\allowbreak{}material/\allowbreak{}Detector\allowbreak{}Materials.\allowbreak{}h} & radiation lengths of the collimators and detector huts (\code{material::\allowbreak{}x0}: shared values, per-arm values where the Fortran differs) and the collimator alloy (STYLE.R2) \\
+\code{simc/\allowbreak{}material/\allowbreak{}Detector\allowbreak{}Materials.\allowbreak{}h} & radiation lengths of the collimators and detector huts (\code{material::\allowbreak{}x0}: shared values, per-arm values where the Fortran differs) and the collimator alloy \\
 \code{simc/\allowbreak{}material/\allowbreak{}Target\allowbreak{}Info.\allowbreak{}h} & \code{TargetInfo}\simcidx{Classes and interfaces!TargetInfo@\code{TargetInfo}} (target description and start-up losses) \\
 \code{simc/\allowbreak{}material/\allowbreak{}Fortran\allowbreak{}Format.\allowbreak{}h} & number formatting of warning messages \\
-\code{simc/\allowbreak{}material/\allowbreak{}Layer.\allowbreak{}h} & scattering-layer descriptors (\code{LayerSpec}\simcidx{Classes and interfaces!LayerSpec@\code{LayerSpec}}, \code{MaterialId}\simcidx{Classes and interfaces!MaterialId@\code{MaterialId}}, \code{LayerTable}\simcidx{Classes and interfaces!LayerTable@\code{LayerTable}}) and the run-time \code{LayerStack}\simcidx{Classes and interfaces!LayerStack@\code{LayerStack}} (task MSC.1) \\
+\code{simc/\allowbreak{}material/\allowbreak{}Layer.\allowbreak{}h} & scattering-layer descriptors (\code{LayerSpec}\simcidx{Classes and interfaces!LayerSpec@\code{LayerSpec}}, \code{MaterialId}\simcidx{Classes and interfaces!MaterialId@\code{MaterialId}}, \code{LayerTable}\simcidx{Classes and interfaces!LayerTable@\code{LayerTable}}) and the run-time \code{LayerStack}\simcidx{Classes and interfaces!LayerStack@\code{LayerStack}} \\
 \code{simc/\allowbreak{}material/\allowbreak{}Materials.\allowbreak{}h} & material identities of the scattering layers (Z, A, density, X0; "inferred" flags) \\
 \code{simc/\allowbreak{}material/\allowbreak{}Target\allowbreak{}Layers.\allowbreak{}h} & descriptor tables of the target-side windows and cell walls \\
 \code{simc/\allowbreak{}radiation/\allowbreak{}Simc\allowbreak{}Radiator.\allowbreak{}h} & IRadiator \code{simc\_\allowbreak{}rad} \\
@@ -598,7 +669,7 @@ private header of a module, not installed.
 \code{simc/\allowbreak{}physics/\allowbreak{}rho/\allowbreak{}Rho\allowbreak{}Model.\allowbreak{}h} & IPhysicsModel \code{rho} \\
 \end{simctable}
 \subsection*{\texorpdfstring{spectrometers}{spectrometers}}\label{developer_manual-03u5farchitecture:spectrometers}
-\begin{simctable}{small}{2}{>{\raggedright\arraybackslash}p{\dimexpr 0.468\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.485\linewidth-2\tabcolsep\relax}}
+\begin{simctable}{small}{2}{>{\raggedright\arraybackslash}p{\dimexpr 0.394\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.559\linewidth-2\tabcolsep\relax}}
 \caption{spectrometers}\\%
 \toprule\rowcolor{simchead}\simcth{header} & \simcth{content} \\\midrule\endfirsthead
 \multicolumn{2}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{header} & \simcth{content} \\\midrule\endhead
@@ -614,8 +685,8 @@ private header of a module, not installed.
 \code{simc/\allowbreak{}spectrometers/\allowbreak{}hrs/\allowbreak{}kernel/\allowbreak{}Mc\allowbreak{}Hrs.\allowbreak{}h} & kernel: \code{McHrs}\simcidx{Classes and interfaces!McHrs@\code{McHrs}} (both sides; transport, hut) \\
 \code{simc/\allowbreak{}spectrometers/\allowbreak{}calo/\allowbreak{}Calo\allowbreak{}Spectrometer.\allowbreak{}h} & ISpectrometer \code{calo} (arms 7/8) \\
 \code{simc/\allowbreak{}spectrometers/\allowbreak{}calo/\allowbreak{}kernel/\allowbreak{}Mc\allowbreak{}Calo.\allowbreak{}h} & kernel: \code{McCalo}\simcidx{Classes and interfaces!McCalo@\code{McCalo}} \\
-\code{simc/\allowbreak{}spectrometers/\allowbreak{}kernel/\allowbreak{}Stop\allowbreak{}Counter\allowbreak{}Block.\allowbreak{}h} & kernel: \code{StopCounterBlock} (the stop counters of every arm kernel, indexed by its \code{enum\ class\ Stop\allowbreak{}Code}), \code{FillCounterMap}, \code{slot} \\
-\code{simc/\allowbreak{}spectrometers/\allowbreak{}hms/\allowbreak{}kernel/\allowbreak{}Hms\allowbreak{}Layers.\allowbreak{}h} & kernel: the HMS scattering-layer table (collimator + hut; MSC.1) \\
+\code{simc/\allowbreak{}spectrometers/\allowbreak{}kernel/\allowbreak{}Stop\allowbreak{}Counter\allowbreak{}Block.\allowbreak{}h} & kernel: \code{StopCounterBlock}\simcidx{Classes and interfaces!StopCounterBlock@\code{StopCounterBlock}} (the stop counters of every arm kernel, indexed by its \code{enum\ class\ Stop\allowbreak{}Code}), \code{FillCounterMap}, \code{slot} \\
+\code{simc/\allowbreak{}spectrometers/\allowbreak{}hms/\allowbreak{}kernel/\allowbreak{}Hms\allowbreak{}Layers.\allowbreak{}h} & kernel: the HMS scattering-layer table (collimator and hut) \\
 \code{simc/\allowbreak{}spectrometers/\allowbreak{}shms/\allowbreak{}kernel/\allowbreak{}Shms\allowbreak{}Layers.\allowbreak{}h} & kernel: the SHMS scattering-layer table \\
 \code{simc/\allowbreak{}spectrometers/\allowbreak{}sos/\allowbreak{}kernel/\allowbreak{}Sos\allowbreak{}Layers.\allowbreak{}h} & kernel: the SOS scattering-layer table \\
 \code{simc/\allowbreak{}spectrometers/\allowbreak{}hrs/\allowbreak{}kernel/\allowbreak{}Hrs\allowbreak{}Layers.\allowbreak{}h} & kernel: the HRS scattering-layer table (HRS-L = HRS-R) \\

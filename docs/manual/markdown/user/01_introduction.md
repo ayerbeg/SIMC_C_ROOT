@@ -128,7 +128,7 @@ simc++ <file.inp | file.json> [options]
 The exit status says how the run ended: 0 for success, 1 for a command-line error, 2 for a refused input and 3 for a
 run that stopped ([7.5](07_outputs.md#75-exit-status)).
 
-**The options.** `simc++ --help` lists them. This table gives each option, its default and where it is described:
+**The options.** `simc++ --help` lists them, except `--tree-layout`, which is kept only for old scripts. This table gives each option, its default and where it is described:
 
 | option | default | what it does |
 |---|---|---|

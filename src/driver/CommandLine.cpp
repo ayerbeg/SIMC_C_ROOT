@@ -1,9 +1,11 @@
 // src/driver/CommandLine.cpp — the `simc++` command line (a library function, CommandLineMain, so that a program that
 // links extra plug-ins can reuse it: tools/simc_main.cpp, examples/out_of_tree_plugin).
 //
-//   simc++ <file.inp | file.json> [-o OUTDIR] [--seed N] [--ngen N] [--pipeline overrides.json]
+//   simc++ <file.inp | file.json> [-o|--output-dir OUTDIR] [--seed N] [--ngen N] [--pipeline overrides.json]
 //          [--run-name NAME] [--data-dir DIR] [--infiles-dir DIR] [--quiet] [--print-pipeline] [--fortran-compat]
-//          [--threads N] [--print-data-dir] [--tree-names simc|alias|branches] [--settings FILE]
+//          [--threads N] [--print-data-dir] [--tree-names simc|alias|branches] [--settings FILE] [-h|--help]
+//   (usage() below prints one line per option; DOCREV.3: every accepted option is listed, the retired
+//   --tree-layout is accepted silently for old scripts and not listed.)
 //
 // Input:
 //   * a Fortran .inp (CTP syntax, + its extra_dbase_file), read exactly like dbase.f (InpReader), or
@@ -59,20 +61,32 @@ namespace driver {
 namespace {
 
 void usage() {
-    std::cerr << "usage: simc++ <file.inp|file.json> [-o OUTDIR] [--seed N] [--ngen N] [--pipeline FILE]\n"
-                 "               [--run-name NAME] [--data-dir DIR] [--infiles-dir DIR] [--quiet] [--print-pipeline]\n"
-                 "               [--fortran-compat] [--threads N] [--print-data-dir]\n"
-                 "               [--tree-names simc|alias|branches] [--settings FILE]\n"
-                 "  --print-pipeline  print the resolved pipeline (JSON), then run\n"
-                 "  --fortran-compat  exact behaviour of SIMC (October 2026), upstream 59ccdf6 (known Fortran bugs kept;\n"
-                 "                    bitwise validation)\n"
-                 "  --threads N       event loop on N threads (independent mt64 streams per thread; a given seed and N\n"
-                 "                    always give the same output; not with --fortran-compat or rng ranlux). Default 1.\n"
-                 "  --tree-names N    hcana-style names of the hs*/ss* columns (H.gtr.dp, P.dc.x_fp, ...): alias (default,\n"
-                 "                    TTree aliases), branches (real Double_t branches, for uproot/RDataFrame) or simc (none)\n"
-                 "  --settings FILE   JSON with the sections \"materials\", \"detectors\", \"corrections\" (material\n"
-                 "                    model, detector configuration, MSC.1 corrections), read after the input's own\n"
-                 "  --print-data-dir  print the default data directory (env SIMC_DATA_DIR overrides it) and exit\n";
+    std::cerr << "usage: simc++ <file.inp|file.json> [options]\n"
+                 "  -o, --output-dir DIR  write the outputs into DIR (default: the current directory)\n"
+                 "  --run-name NAME       base name of the output files (default: the input file name without\n"
+                 "                        its extension)\n"
+                 "  --seed N              random seed (replaces random_seed of the input)\n"
+                 "  --ngen N              number of events (replaces ngen of the input; N < 0: number of tries)\n"
+                 "  --pipeline FILE       JSON file with a \"pipeline\" section (plug-in choice), merged over\n"
+                 "                        the input's\n"
+                 "  --settings FILE       JSON file with the sections \"materials\", \"detectors\" and\n"
+                 "                        \"corrections\" (material model, detector configuration, the switches of\n"
+                 "                        the default-mode corrections of Fortran bugs); read after the same\n"
+                 "                        sections of the input\n"
+                 "  --fortran-compat      compat mode: the exact behaviour of the Fortran SIMC (October 2026),\n"
+                 "                        upstream 59ccdf6, known Fortran bugs kept (used for the bitwise validation)\n"
+                 "  --threads N           event loop on N threads, 1..1024 (independent mt64 streams; a given\n"
+                 "                        seed and N always give the same output; not with --fortran-compat or\n"
+                 "                        rng ranlux). Default 1\n"
+                 "  --tree-names MODE     hcana-style names of the hs*/ss* columns (H.gtr.dp, P.dc.x_fp, ...): alias\n"
+                 "                        (default, TTree aliases), branches (real Double_t branches, for uproot or\n"
+                 "                        RDataFrame) or simc (none)\n"
+                 "  --data-dir DIR        data directory (optics maps, model tables, spectral functions, field maps)\n"
+                 "  --infiles-dir DIR     directory in which the input's extra_dbase_file is looked for\n"
+                 "  --quiet               silence the messages of the plug-ins\n"
+                 "  --print-pipeline      print the resolved pipeline (JSON), then run\n"
+                 "  --print-data-dir      print the default data directory (env SIMC_DATA_DIR overrides it) and exit\n"
+                 "  -h, --help            print this help and exit\n";
 }
 
 std::string stem(const std::string& path) {

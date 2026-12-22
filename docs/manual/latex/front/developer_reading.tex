@@ -6,9 +6,14 @@
 %   TeX Gyre Heros, DejaVu Sans Mono. The figures are built first from docs/{manual,translation}/figures/*.tex
 %   (preview.sty) into PDFs.
 \section*{How to read this book}
-\textbf{Foundations} gives the framework in one page and the build and test system. \textbf{Architecture} is the
-reference for the driver, the event structures, the stage interfaces with their contracts and the public headers; the
-two figures of chapter~\ref{developer_manual-03u5farchitecture} show a whole run and one try of the event loop.
-\textbf{Extending and maintaining} adds a new physics model, sink, spectrometer or reaction step by step, explains the
-parallel event loop and lists the rules of the code base. The code examples marked with a source file are copies of
-compiled and tested files.
+\textbf{Foundations} states which Fortran and C++ versions the book refers to
+(section~\ref{developer_manual-01u5foverview:12-sources-and-versions}), defines the terms of the code
+(section~\ref{developer_manual-01u5foverview:13-terms-used-in-this-manual}), gives the framework in one page and
+describes the build, the tests and the regression baselines. \textbf{Architecture} is the reference for the driver, the
+event structures, the stage interfaces with their contracts, the kernel conventions
+(section~\ref{developer_manual-03u5farchitecture:36-kernel-conventions}), the compat mode with its corrections and the
+public headers; two figures show a whole run and one try of the event loop. \textbf{Extending and maintaining} starts
+with what can be a plug-in today and what cannot yet
+(section~\ref{developer_manual-04u5fextending:41-what-can-be-a-plug-in-today}). It then adds a physics model, sink,
+spectrometer or reaction step by step, explains the parallel event loop and lists the rules of the code base. The code
+examples marked with a source file are copies of compiled and tested files.

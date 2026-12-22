@@ -9,10 +9,15 @@
 %   Mono. The figures are built first from docs/{manual,translation}/figures/*.tex (preview.sty) into PDFs.
 \chapter{\texorpdfstring{Build system}{Build system}}\label{developer_manual-02u5fbuild}
 \section{\texorpdfstring{Requirements and a build}{Requirements and a build}}\label{developer_manual-02u5fbuild:21-requirements-and-a-build}
-C++20 compiler (gcc 16.2.1 on the reference machine), CMake ≥ 3.15 (≥ 3.29 for the toolchain hint of the L1 tests),
-ROOT ≥ 6.40 (components Core, Tree, Hist, RIO), nlohmann/\allowbreak{}json ≥ 3.9 (fetched with FetchContent v3.11.2 when not
-installed), Threads, Python 3 (only for the \code{docs} tests), \code{xz} (for the compressed captures of the replay tests).
+The build needs:
 
+\begin{itemize}
+\item a C++20 compiler (gcc 16.2.1 on the reference machine);
+\item CMake 3.15 or newer (3.29 or newer for the toolchain hint printed by a failing L1 test);
+\item ROOT 6.40 or newer, with the components Core, Tree, Hist, RIO and TreePlayer;
+\item nlohmann/\allowbreak{}json 3.9 or newer (CMake fetches version 3.11.2 when it is not installed);
+\item Threads, Python 3 (only for the \code{docs} tests) and \code{xz} (for the compressed captures of the replay tests).
+\end{itemize}
 The manuals use this layout (the same as the user manual's installation chapter):
 
 \begin{simctable}{small}{3}{>{\raggedright\arraybackslash}p{\dimexpr 0.209\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.230\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.493\linewidth-2\tabcolsep\relax}}
@@ -83,7 +88,7 @@ Plug-ins register themselves by name during static initialisation (\code{SIMC\_\
 linker drops an object file of a static archive that nothing references, so \textbf{every library that contains a
 \code{SIMC\_\allowbreak{}REGISTER}\simcidx{SIMC_REGISTER@\code{SIMC\_REGISTER}} line is an OBJECT library} and is linked directly by the executable. The exception is
 \code{simcfw\_\allowbreak{}random} (STATIC): \code{Simc\allowbreak{}Run::\allowbreak{}initialise}\simcidx{Classes and interfaces!SimcRun@\code{SimcRun}} constructs \code{Mt64Random}\simcidx{Classes and interfaces!Mt64Random@\code{Mt64Random}} / \code{RanluxRandom}\simcidx{Classes and interfaces!RanluxRandom@\code{RanluxRandom}} directly when the registry
-does not contain them, which pulls their object files (and so their registrations) in (SimcRun.\allowbreak{}cpp l.127-139).
+does not contain them, which pulls their object files (and so their registrations) in (\code{Simc\allowbreak{}Run::\allowbreak{}create\allowbreak{}Stages}\simcidx{Classes and interfaces!SimcRun@\code{SimcRun}}).
 
 The objects of an OBJECT library reach only targets that link it \emph{directly}. The INTERFACE target \code{simc} therefore
 passes them explicitly as \code{INTERFACE\_\allowbreak{}SOURCES} (\code{\$<TARGET\_\allowbreak{}OBJECTS:\allowbreak{}.\allowbreak{}.\allowbreak{}.\allowbreak{}>}), in the build tree and in the installed package
@@ -94,7 +99,7 @@ A new module: add \code{src/\allowbreak{}<module>\allowbreak{}/\allowbreak{}CMak
 \code{add\_\allowbreak{}subdirectory} it in the top-level file, and append it to \code{SIMC\_\allowbreak{}DRIVER\_\allowbreak{}LIBS} (chapter 4).
 
 \section{\texorpdfstring{Options and cache variables}{Options and cache variables}}\label{developer_manual-02u5fbuild:24-options-and-cache-variables}
-\begin{simctable}{small}{3}{>{\raggedright\arraybackslash}p{\dimexpr 0.241\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.252\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.439\linewidth-2\tabcolsep\relax}}
+\begin{simctable}{footnotesize}{3}{>{\raggedright\arraybackslash}p{\dimexpr 0.258\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.219\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.462\linewidth-2\tabcolsep\relax}}
 %
 \toprule\rowcolor{simchead}\simcth{variable} & \simcth{default} & \simcth{meaning} \\\midrule\endfirsthead
 \multicolumn{3}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{variable} & \simcth{default} & \simcth{meaning} \\\midrule\endhead
@@ -105,43 +110,102 @@ A new module: add \code{src/\allowbreak{}<module>\allowbreak{}/\allowbreak{}CMak
 \code{SIMC\_\allowbreak{}FORTRAN\_\allowbreak{}DIR} & env \code{SIMC\_\allowbreak{}FORTRAN}, else empty & directory whose \code{infiles/} provide the shipped test inputs (read-only); empty: skipped \\
 \code{SIMC\_\allowbreak{}BASELINE\_\allowbreak{}DIR} & env \code{SIMC\_\allowbreak{}BASELINES}, else empty & C++ regression baselines; empty: skipped \\
 \code{SIMC\_\allowbreak{}STRICT\_\allowbreak{}TEST\_\allowbreak{}DATA} & OFF & ON (set by \code{tools/\allowbreak{}check\_\allowbreak{}all.\allowbreak{}sh}): a missing data directory stops the configuration and exit 77 is a test failure, not a skip (\code{cmake/\allowbreak{}Simc\allowbreak{}Strict\allowbreak{}Test\allowbreak{}Data.\allowbreak{}cmake}) \\
-\code{SIMC\_\allowbreak{}*\_\allowbreak{}BASELINE\_\allowbreak{}COMMIT} & \code{55cf7a0\_\allowbreak{}glibc243} & the baseline folder prefix per family (tests/\allowbreak{}regression/\allowbreak{}CMakeLists.\allowbreak{}txt) \\
+\code{SIMC\_\allowbreak{}BASELINE\_\allowbreak{}COMMIT}, \code{SIMC\_\allowbreak{}<FAMILY>\allowbreak{}\_\allowbreak{}BASELINE\_\allowbreak{}COMMIT}, \code{SIMC\_\allowbreak{}CORRECTED\_\allowbreak{}BASELINE\_\allowbreak{}COMMIT}, \code{SIMC\_\allowbreak{}RT2\_\allowbreak{}BASELINE\_\allowbreak{}COMMIT} & set in tests/\allowbreak{}regression/\allowbreak{}CMakeLists.\allowbreak{}txt & the folder prefix of each baseline family: the commit that wrote the baselines and the toolchain tag, \code{<commit>\allowbreak{}\_\allowbreak{}glibc243} (§2.6) \\
 \end{simctable}
 \code{src/\allowbreak{}core/\allowbreak{}Data\allowbreak{}Path.\allowbreak{}cpp} is compiled with \code{SIMC\_\allowbreak{}SOURCE\_\allowbreak{}DATA\_\allowbreak{}ROOT=\allowbreak{}<source>\allowbreak{}/\allowbreak{}data}, the last fallback of the data directory
-(chapter 3 §3.8).
+(chapter 3 §3.9).
 
 \section{\texorpdfstring{Tests and CTest labels}{Tests and CTest labels}}\label{developer_manual-02u5fbuild:25-tests-and-ctest-labels}
-Tests are grouped by directory and labelled:
+Tests are grouped by directory and labelled. A test can have several labels. The counts are those of the full suite
+in December 2026 (519 tests in all).
 
-\begin{simctable}{small}{4}{>{\raggedright\arraybackslash}p{\dimexpr 0.148\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.191\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.458\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.114\linewidth-2\tabcolsep\relax}}
+\begin{simctable}{footnotesize}{4}{>{\raggedright\arraybackslash}p{\dimexpr 0.138\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.182\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.534\linewidth-2\tabcolsep\relax}l}
 \caption{Tests and CTest labels}\\%
-\toprule\rowcolor{simchead}\simcth{label} & \simcth{where} & \simcth{what} & \simcth{count at P15.D1} \\\midrule\endfirsthead
-\multicolumn{4}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{label} & \simcth{where} & \simcth{what} & \simcth{count at P15.D1} \\\midrule\endhead
+\toprule\rowcolor{simchead}\simcth{label} & \simcth{where} & \simcth{what} & \simcth{tests} \\\midrule\endfirsthead
+\multicolumn{4}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{label} & \simcth{where} & \simcth{what} & \simcth{tests} \\\midrule\endhead
 \midrule\multicolumn{4}{r@{}}{\simccontinues}\\\endfoot
 \bottomrule\endlastfoot
-\code{unit} & tests/unit, tests/\allowbreak{}fortran\_\allowbreak{}diff & parameters, \code{.\allowbreak{}inp} reader, sinks, summary/\allowbreak{}hist2json,\allowbreak{} stage headers and registry, \code{lint\_\allowbreak{}no\_\allowbreak{}pow\_\allowbreak{}square} & 75 \\
-\code{l1} & tests/l1 & routine-level reference tables (bitwise or a stated tolerance), replays, full-run identity tests & 282 \\
-\code{replay} & tests/l1 & subset of \code{l1}: the complete MonteCarlo / SimcRun driven by a recorded random stream (\code{ScriptedRandom}\simcidx{Classes and interfaces!ScriptedRandom@\code{ScriptedRandom}}; names with \code{\_\allowbreak{}replay\_}) & 53 \\
-\code{cli} & tests/l1, tests/\allowbreak{}fortran\_\allowbreak{}diff,\allowbreak{} examples & the \code{simc++} command line (.inp vs JSON, refusals, \code{-{}-{}pipeline}\simcidx{Command-line options!pipeline@\code{-{}-{}pipeline}}) & 10 \\
-\code{fortran\_\allowbreak{}diff} & tests/\allowbreak{}fortran\_\allowbreak{}diff & one test per behaviour that differs between the default and the \code{fortran\_\allowbreak{}compat} mode, both modes; input refusals & 47 \\
-\code{regression} & tests/\allowbreak{}regression & before/\allowbreak{}after output identity against the C++ baselines (both modes, every family) & 30 \\
-\code{regression\_\allowbreak{}upstream} & tests/\allowbreak{}regression & full-run identity against the upstream 59ccdf6 references \code{reference/\allowbreak{}runs/\allowbreak{}u59\_\allowbreak{}*} (\code{validation/\allowbreak{}scripts/\allowbreak{}u3\_\allowbreak{}upstream\_\allowbreak{}identity.\allowbreak{}sh}: every shipped input and the upstream validation runs; also \code{slow}) & 49 \\
-\code{threads} & tests/\allowbreak{}regression & \code{-{}-{}threads\ N}\simcidx{Command-line options!threads@\code{-{}-{}threads}} reproducibility,\allowbreak{} \code{-{}-{}threads\ 1}\simcidx{Command-line options!threads@\code{-{}-{}threads}} = sequential, refusals & 4 \\
+\code{unit} & tests/unit, tests/\allowbreak{}fortran\_\allowbreak{}diff & parameters, \code{.\allowbreak{}inp} reader, sinks, summary and \code{hist2json}, stage headers and registry, the compat policy, the lints (below) & 98 \\
+\code{l1} & tests/l1 & L1 tables (bitwise or a stated tolerance), replays, full runs compared with the Fortran references & 292 \\
+\code{replay} & tests/l1 & subset of \code{l1}: the complete \code{MonteCarlo}\simcidx{Classes and interfaces!MonteCarlo@\code{MonteCarlo}} or \code{SimcRun}\simcidx{Classes and interfaces!SimcRun@\code{SimcRun}} driven by a recorded random stream (\code{ScriptedRandom}\simcidx{Classes and interfaces!ScriptedRandom@\code{ScriptedRandom}}; names with \code{\_\allowbreak{}replay\_}), and the RANLUX full runs (\code{l1\_\allowbreak{}simcrun\_\allowbreak{}ranlux\_\allowbreak{}*}) & 62 \\
+\code{upstream\_\allowbreak{}layout} & tests/l1 & subset of \code{replay}: the RANLUX full runs against references of SIMC (October 2026), tree included & 14 \\
+\code{cli} & tests/l1, tests/\allowbreak{}fortran\_\allowbreak{}diff,\allowbreak{} tests/unit, examples & the \code{simc++} command line: \code{.\allowbreak{}inp} against JSON, refusals, retired options, \code{-{}-{}tree-{}names}\simcidx{Command-line options!tree-names@\code{-{}-{}tree-{}names}}, \code{-{}-{}pipeline}\simcidx{Command-line options!pipeline@\code{-{}-{}pipeline}} & 22 \\
+\code{fortran\_\allowbreak{}diff} & tests/\allowbreak{}fortran\_\allowbreak{}diff & one test per behaviour that differs between the default and the compat mode, run in both modes; input refusals & 54 \\
+\code{regression} & tests/\allowbreak{}regression & output identity against the C++ baselines in both modes (§2.6), the RT2 baselines, and the runs with every correction switched off, which must equal the compat mode & 61 \\
+\code{regression\_\allowbreak{}upstream} & tests/\allowbreak{}regression & full-run identity against the references of SIMC (October 2026) in \code{reference/\allowbreak{}runs/\allowbreak{}u59\_\allowbreak{}*} (\code{validation/\allowbreak{}scripts/\allowbreak{}u3\_\allowbreak{}upstream\_\allowbreak{}identity.\allowbreak{}sh}: every shipped input and the upstream validation runs; also \code{slow}) & 49 \\
+\code{threads} & tests/\allowbreak{}regression & \code{-{}-{}threads\ N}\simcidx{Command-line options!threads@\code{-{}-{}threads}} reproducibility,\allowbreak{} \code{-{}-{}threads\ 1}\simcidx{Command-line options!threads@\code{-{}-{}threads}} equal to the sequential loop, refusals, corrections switched off with threads & 7 \\
 \code{examples} & examples & the example plug-ins through the complete driver & 5 \\
 \code{package} & examples & install into a temporary prefix, out-of-tree plug-in build with \code{find\_\allowbreak{}package(\allowbreak{}SIMC)}, run & 1 \\
-\code{slow} & several & long tests (distributions,\allowbreak{} shipped suite) & 53 \\
-\code{docs} & tests/\allowbreak{}user\_\allowbreak{}manual,\allowbreak{} tests/\allowbreak{}developer\_\allowbreak{}manual & the manuals: parameter reference, header coverage, verbatim snippets, Markdown links & 4 \\
+\code{slow} & several & long tests (distributions,\allowbreak{} shipped suite, upstream runs) & 73 \\
+\code{docs} & tests/\allowbreak{}user\_\allowbreak{}manual,\allowbreak{} tests/\allowbreak{}developer\_\allowbreak{}manual,\allowbreak{} docs/ & the manuals and notes: parameter reference, header coverage, verbatim snippets, Markdown links, history table, Doxygen coverage, PDF builds & 15 \\
 \end{simctable}
 \code{ctest\ -{}L\ l1}, \code{ctest\ -{}LE\ slow}, \code{ctest\ -{}R\ replay\_\allowbreak{}pion} select subsets. Tests return 77 (\code{SKIP\_\allowbreak{}RETURN\_\allowbreak{}CODE}) when
 their reference input is missing. The L1 and fortran\_\allowbreak{}diff tests run through \code{tests/\allowbreak{}toolchain\_\allowbreak{}guard.\allowbreak{}sh}
-(\code{CMAKE\_\allowbreak{}TEST\_\allowbreak{}LAUNCHER}): on a failure it prints the toolchain of the references (\code{reference/\allowbreak{}TOOLCHAIN.\allowbreak{}txt}) next to
+(\code{CMAKE\_\allowbreak{}TEST\_\allowbreak{}LAUNCHER}). On a failure it prints the toolchain of the references (\code{reference/\allowbreak{}TOOLCHAIN.\allowbreak{}txt}) next to
 the current one, because a libm update changes bits. What each reference test proves is described in the
 translation report\footnote{From SIMC to SIMC++, ``2. Validation framework'' (\code{docs/\allowbreak{}translation/\allowbreak{}markdown/\allowbreak{}02\_\allowbreak{}validation.\allowbreak{}md})}.
 
-The \code{simc\_\allowbreak{}compare} project has its own suite (\code{cmake\ -{}S\ validation\ -{}B\ vbuild\ \&\&\ cmake\ -{}-{}build\ vbuild\ \&\&\ ctest\ -{}-{}test-{}dir\ vbuild}): A-vs-A, reference-vs-reference,\allowbreak{} sensitivity (rad vs norad, shifted \code{hsdelta}), JSON vs \code{.\allowbreak{}hist},
-empty trees, NaN entries, the wtcontr subset and mode detection.
+\textbf{Lints.} Four unit tests read the sources instead of running code:
 
-\section{\texorpdfstring{\code{tools/\allowbreak{}check\_\allowbreak{}all.\allowbreak{}sh}}{tools/\allowbreak{}check\_\allowbreak{}all.\allowbreak{}sh}}\label{developer_manual-02u5fbuild:26-toolschecku5fallsh}
+\begin{simctable}{small}{2}{>{\raggedright\arraybackslash}p{\dimexpr 0.206\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.747\linewidth-2\tabcolsep\relax}}
+%
+\toprule\rowcolor{simchead}\simcth{test} & \simcth{it rejects} \\\midrule\endfirsthead
+\multicolumn{2}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{test} & \simcth{it rejects} \\\midrule\endhead
+\midrule\multicolumn{2}{r@{}}{\simccontinues}\\\endfoot
+\bottomrule\endlastfoot
+\code{lint\_\allowbreak{}no\_\allowbreak{}pow\_\allowbreak{}square} & \code{std::\allowbreak{}pow(\allowbreak{}x,\ 2)} and similar integer powers through \code{pow} (use \code{x\ *\ x} or \code{optics::\allowbreak{}powi}) \\
+\code{lint\_\allowbreak{}constants} & a physical constant or a Fortran literal typed in a source file instead of taken from \code{SimcConstants.\allowbreak{}h} or \code{FortranLiterals.\allowbreak{}h} (chapter 6 §6.1) \\
+\code{lint\_\allowbreak{}build\_\allowbreak{}flags} & \code{-{}march}, \code{-{}ffast-{}math}, \code{-{}Ofast}, \code{-{}ffp-{}contract=\allowbreak{}fast} and \code{-{}mfma} in any CMake file \\
+\code{lint\_\allowbreak{}geometry} & a spectrometer geometry number or a radiation length typed outside its geometry or material header (chapter 6 §6.1) \\
+\end{simctable}
+The \code{docs} label has lints of the same kind for the documents: \code{docs\_\allowbreak{}no\_\allowbreak{}machine\_\allowbreak{}paths} (no path of a developer's
+machine in a tracked file) and \code{docs\_\allowbreak{}physics\_\allowbreak{}template\_\allowbreak{}lint} (the physics-note template).
+
+The \code{simc\_\allowbreak{}compare} project has its own suite (\code{cmake\ -{}S\ validation\ -{}B\ vbuild\ \&\&\ cmake\ -{}-{}build\ vbuild\ \&\&\ ctest\ -{}-{}test-{}dir\ vbuild}, 31 tests). It covers a run compared with itself, two Fortran references compared with each other,
+the sensitivity (radiative against non-radiative runs, a shifted \code{hsdelta}), JSON against \code{.\allowbreak{}hist}, empty trees, NaN
+entries, the wtcontr subset and the mode detection.
+
+\section{\texorpdfstring{Regression baselines}{Regression baselines}}\label{developer_manual-02u5fbuild:26-regression-baselines}
+A baseline is the set of output files (\code{.\allowbreak{}root}, \code{.\allowbreak{}gen.\allowbreak{}root}, \code{.\allowbreak{}hist}, \code{.\allowbreak{}geni}, \code{.\allowbreak{}gen}, summary) that one SIMC++
+commit wrote for one input, seed 4242 and a fixed \code{ngen}\simcidx{Parameters!ngen@\code{ngen}}, in one mode. A regression test runs the same command on the
+current code and compares every file: the trees with \code{simc\_\allowbreak{}root\_\allowbreak{}identity} (bitwise, ignoring the dates in the ROOT file
+header), the text files byte for byte except the time lines. The baselines live outside the repository, in
+\code{\$SIMC\_\allowbreak{}BASELINES/\allowbreak{}<commit>\allowbreak{}\_\allowbreak{}<toolchain>\allowbreak{}\_\allowbreak{}<family>\allowbreak{}\_\allowbreak{}<input>\allowbreak{}.\allowbreak{}.\allowbreak{}.\allowbreak{}/}; each folder has a \code{README.\allowbreak{}txt} (commit, command,
+toolchain) and \code{MD5SUMS}.
+
+The families:
+
+\begin{itemize}
+\item \code{regression\_\allowbreak{}identity\_\allowbreak{}*} (compat mode) and \code{regression\_\allowbreak{}corrected\_\allowbreak{}*} (default mode) for each reaction family (H(e,e'p),
+phase space, D and A(e,e'p), pion, kaon, Delta, SIDIS, rho, calorimeter);
+\item the \textbf{RT2 baselines}: the four Hall C H(e,e'p) inputs of the December 2026 comparison with the Fortran, 20000
+events, compat mode with RANLUX (\code{regression\_\allowbreak{}identity\_\allowbreak{}rt2\_\allowbreak{}*}) and default mode (\code{regression\_\allowbreak{}corrected\_\allowbreak{}rt2\_\allowbreak{}*}). That
+comparison found compat mode identical to the Fortran and default mode consistent with it, so these baselines
+freeze a validated state. A change that reproduces them needs no new comparison with the Fortran;
+\item \code{regression\_\allowbreak{}alloff\_\allowbreak{}all\_\allowbreak{}equals\_\allowbreak{}compat\_\allowbreak{}*} (14 inputs: every family and the RT2 inputs): the default mode with every
+correction switched off must give the files of the compat mode, byte for byte apart from the time stamps. This
+proves that no code path still reads the mode instead of its correction (chapter 3 §3.8).
+\code{regression\_\allowbreak{}rt2\_\allowbreak{}alloff\_\allowbreak{}equals\_\allowbreak{}compat\_\allowbreak{}*} is the earlier form of this check for the RT2 inputs. It switches off only
+the three corrections that change the events or the wtcontr of those runs, and it allows the \code{.\allowbreak{}hist} and \code{.\allowbreak{}geni}
+lines of the text corrections to differ.
+\end{itemize}
+\textbf{When to regenerate.} Never for a refactor: a refactor must reproduce every baseline. Regenerate a family only when
+an output changes on purpose (a new correction, a new output column, a toolchain update), and then:
+
+\begin{enumerate}
+\item write new folders with \code{validation/\allowbreak{}scripts/\allowbreak{}regen\_\allowbreak{}baselines.\allowbreak{}sh\ -{}-{}commit\ <rev>\ -{}-{}only\ <family>}. The script builds the
+commit in a clean worktree, runs exactly the command of the test and refuses to overwrite an existing folder;
+\item prove that the new folders differ from the old ones only by the intended change:
+\code{validation/\allowbreak{}scripts/\allowbreak{}compare\_\allowbreak{}baseline\_\allowbreak{}sets.\allowbreak{}sh} compares two sets file by file and allows only the keys and tree
+leaves you name. For a correction, the old folders must also be reproduced by the new code with that correction
+switched off (\code{-{}-{}settings}\simcidx{Command-line options!settings@\code{-{}-{}settings}} with \code{"corrections":\ \{"<key>\allowbreak{}":\ false\}});
+\item point the \code{*\_\allowbreak{}BASELINE\_\allowbreak{}COMMIT} variable of the family to the new prefix, and state in the comment above it what
+changed and how it was proved. Keep the old folders.
+\end{enumerate}
+If a change alters the default-mode results of the RT2 inputs on purpose, repeat the full comparison with the Fortran
+(statistics over several seeds, as in the translation report) before regenerating the RT2 baselines.
+
+\section{\texorpdfstring{\code{tools/\allowbreak{}check\_\allowbreak{}all.\allowbreak{}sh}}{tools/\allowbreak{}check\_\allowbreak{}all.\allowbreak{}sh}}\label{developer_manual-02u5fbuild:27-toolschecku5fallsh}
 The acceptance check of every change: a clean build of everything plus both test suites, logged.
 
 \begin{simcshell}[basicstyle=\ttfamily\scriptsize]
@@ -152,18 +216,20 @@ TMPDIR=<large scratch dir> ROOTSYS=<ROOT install> tools/check_all.sh --commit <h
 \code{SIMC\_\allowbreak{}REFERENCE}, \code{SIMC\_\allowbreak{}FORTRAN}, \code{SIMC\_\allowbreak{}BASELINES}, or, for those not set, from the untracked file \code{check\_\allowbreak{}all.\allowbreak{}env} in
 the project directory (the parent of the source tree; shell syntax, one \code{NAME=\allowbreak{}path} per line). Nothing machine-specific
 is committed. check\_all configures with \code{-{}DSIMC\_\allowbreak{}STRICT\_\allowbreak{}TEST\_\allowbreak{}DATA=\allowbreak{}ON}: missing data is an error, not a skip (a refactor
-must not ``pass'' with the identity tests not run), and the run is FAIL if ctest reports any skipped or not-run test
+must not "pass" with the identity tests not run), and the run is FAIL if ctest reports any skipped or not-run test
 (\code{summary.\allowbreak{}md} gives the count); \code{git.\allowbreak{}txt} records which data were used.
 \item \code{-{}-{}commit\ REV} builds a clean detached worktree of REV (use it whenever other agents have uncommitted work).
-\item It takes the same lock as \code{run\_\allowbreak{}simc.\allowbreak{}sh} (\code{simc\_\allowbreak{}runs/\allowbreak{}.\allowbreak{}lock}), so runs are serialised; check \code{ps} first.
-\item It writes \code{SIMC++\_\allowbreak{}Project/\allowbreak{}simc\_\allowbreak{}runs/\allowbreak{}<timestamp>\allowbreak{}\_\allowbreak{}check\_\allowbreak{}<label>\allowbreak{}/} (summary.\allowbreak{}md,\allowbreak{} git.txt with the toolchain
+\item It takes the same lock as the run wrapper \code{run\_\allowbreak{}simc.\allowbreak{}sh} (\code{simc\_\allowbreak{}runs/\allowbreak{}.\allowbreak{}lock}), so runs are serialised; check \code{ps}
+first.
+\item It writes \code{<project>\allowbreak{}/\allowbreak{}simc\_\allowbreak{}runs/\allowbreak{}<timestamp>\allowbreak{}\_\allowbreak{}check\_\allowbreak{}<label>\allowbreak{}/} (the project directory is the parent of the source tree) (summary.\allowbreak{}md,\allowbreak{} git.txt with the toolchain
 fingerprint,\allowbreak{} build.log, tests.log, val\_\allowbreak{}build.\allowbreak{}log,\allowbreak{} val\_\allowbreak{}tests.\allowbreak{}log),\allowbreak{} removes the build trees, and appends one line to
 \code{simc\_\allowbreak{}runs/\allowbreak{}index.\allowbreak{}tsv}: \code{run\_\allowbreak{}id\ overall\ build\ run\ tests\ seconds\ config} (\code{build} and \code{tests} are
 \code{<main>\allowbreak{}/\allowbreak{}<validation>} exit codes; config \code{check\_\allowbreak{}all@<commit>}). The exit code is 0 only if both builds and both
-suites pass. It runs every test including \code{slow} (about one hour with all validation data).
+suites pass. It runs every test including \code{slow}: about two and a half hours with all validation data on the
+reference machine.
 \item Use a \code{TMPDIR} on a large disk (the worktree and the build trees are created there).
 \end{itemize}
-\section{\texorpdfstring{The installed package}{The installed package}}\label{developer_manual-02u5fbuild:27-the-installed-package}
+\section{\texorpdfstring{The installed package}{The installed package}}\label{developer_manual-02u5fbuild:28-the-installed-package}
 \begin{simcshell}[basicstyle=\ttfamily\footnotesize]
 cmake --install build --prefix $HOME/simc
 \end{simcshell}
@@ -180,19 +246,24 @@ package's data directory at start-up (\code{simc::\allowbreak{}detail::\allowbre
 data without \code{-{}-{}data-{}dir}\simcidx{Command-line options!data-dir@\code{-{}-{}data-{}dir}}. The CTest \code{package\_\allowbreak{}out\_\allowbreak{}of\_\allowbreak{}tree\_\allowbreak{}plugin}
 (\code{examples/\allowbreak{}out\_\allowbreak{}of\_\allowbreak{}tree\_\allowbreak{}plugin/\allowbreak{}package\_\allowbreak{}check.\allowbreak{}sh}) proves the whole chain on every \code{check\_\allowbreak{}all}.
 
-
-\section{Documentation targets}\label{developer_manual-02u5fbuild:28-documentation-targets}
-
-\begin{itemize}
-\item \code{doc} (needs doxygen; graphviz \code{dot} for the graphs): the API reference as HTML, \code{<build>/docs/doxygen/html/index.html} --- open it in a browser.
-\item \code{doc\_pdf} (doxygen, pdflatex and the TeX packages listed in \code{docs/README.md}): \code{<build>/docs/doxygen/SIMCpp\_API\_Reference.pdf}.
-\item \code{pdf} (xelatex, makeindex): the three books in \code{<build>/docs/}.
-\end{itemize}
-
-\begin{lstlisting}[language=bash]
+\section{\texorpdfstring{Documentation targets}{Documentation targets}}\label{developer_manual-02u5fbuild:29-documentation-targets}
+\begin{simctable}{small}{3}{>{\raggedright\arraybackslash}p{\dimexpr 0.115\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.362\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.455\linewidth-2\tabcolsep\relax}}
+%
+\toprule\rowcolor{simchead}\simcth{target} & \simcth{needs} & \simcth{output} \\\midrule\endfirsthead
+\multicolumn{3}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{target} & \simcth{needs} & \simcth{output} \\\midrule\endhead
+\midrule\multicolumn{3}{r@{}}{\simccontinues}\\\endfoot
+\bottomrule\endlastfoot
+\code{doc} & doxygen (graphviz \code{dot} for the graphs) & API reference as HTML: \code{<build>\allowbreak{}/\allowbreak{}docs/\allowbreak{}doxygen/\allowbreak{}html/\allowbreak{}index.\allowbreak{}html} (open it in a browser) \\
+\code{doc\_\allowbreak{}pdf} & doxygen + pdflatex and the TeX packages listed in docs/\allowbreak{}README.md\footnotemark{} & \code{<build>\allowbreak{}/\allowbreak{}docs/\allowbreak{}doxygen/\allowbreak{}SIMCpp\_\allowbreak{}API\_\allowbreak{}Reference.\allowbreak{}pdf} \\
+\code{pdf} & xelatex, makeindex & the three books in \code{<build>\allowbreak{}/\allowbreak{}docs/} \\
+\end{simctable}
+\addtocounter{footnote}{-1}
+\stepcounter{footnote}\footnotetext{\code{docs/\allowbreak{}README.\allowbreak{}md}}
+\begin{simcshell}[basicstyle=\ttfamily\scriptsize]
 cmake --build $SIMCPP_BUILD --target doc      # HTML API reference
 cmake --build $SIMCPP_BUILD --target doc_pdf  # API reference as PDF
 cmake --build $SIMCPP_BUILD --target pdf      # user manual, developer manual, translation report
-\end{lstlisting}
+\end{simcshell}
+If doxygen is not installed, \code{doc} only prints a message. The HTML is not committed; the PDFs in \code{docs/\allowbreak{}*/\allowbreak{}pdf/} are
+release copies to rebuild and re-commit when the sources change.
 
-If doxygen is not installed, \code{doc} only prints a message. The HTML is not committed; the PDFs in \code{docs/*/pdf/} are release copies to rebuild and re-commit when the sources change.

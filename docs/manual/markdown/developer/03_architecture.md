@@ -128,10 +128,7 @@ arm**, as in the Fortran. A failed arm returns at once. `transportArm` runs the 
 target-field tracking `optics::TargetField::trackFromTgt`, `ISpectrometer::transport`, optional `trackToTgt` with
 `ISpectrometer::reconstructLastTrack`, RECON and FP), and `reconstructArm` (the reconstructed arm kinematics, physics
 angles, optional most-probable energy-loss correction through `tripThruTarget`). Everything that differs between the
-two arms is a field of `MonteCarlo::ArmRole`, filled by `hadronRole` and `electronRole`: the mass, the energy-loss and
-teff index of the arm, the Coulomb shift (electron only), the ultra-relativistic electron formulas (beta = 1, E = P),
-the charge sign of the target-field tracking, whether the particle may decay, and where the resolution factor goes.
-One step belongs to the hadron arm only: with `doing_pizero` and a calorimeter arm, `pizeroPhotonsToCalorimeter` sends
+two arms is a field of `MonteCarlo::ArmRole` (§3.6.5). One step belongs to the hadron arm only: with `doing_pizero` and a calorimeter arm, `pizeroPhotonsToCalorimeter` sends
 the two photons through `driver::PizeroCalorimeter` (two `calo` calls).
 
 **`finish()`**: `Normalise(setup, totals, reaction.genVolume())`, the stop counters of both arms, the end-of-run target
@@ -191,11 +188,11 @@ Per interface: header, call points, contract. Built-in plug-ins are listed in AR
   the layer-aware `muscLayer(layer, ...)`/`muscExtLayer(layer, ...)` (they also pass the
   `material::LayerSpec` of the layer: its material identity and Fortran origin), `targetMusc(p, beta, teff, ...)` and
   `extremeTargetMusc(...)` (target.f), `lastEnergyLossClamped()`, `setLog()`. **All multiple scattering goes through
-  it** (task MSC.1): the target (`hallc_cryo` → `targetMusc`) and the spectrometer huts and collimators (each kernel
+  it**: the target (`hallc_cryo` → `targetMusc`) and the spectrometer huts and collimators (each kernel
   owns an injected model, default `simc_material`; `McHms::setMaterialModel`, ...). Plug-in `simc_material`
   (material/SimcMaterial.h), chosen for the whole run by JSON `"materials": {"model": "simc"}` (or `--settings FILE`;
   the target's own `"material"` key still overrides it for the target). `--fortran-compat` requires `simc`.
-* **Scattering layers** (material/Layer.h, task MSC.1): every layer a spectrometer kernel scatters in is a row of its
+* **Scattering layers** (material/Layer.h): every layer a spectrometer kernel scatters in is a row of its
   table (`hms::LayerTable()`, ... in `<arm>/kernel/<Arm>Layers.h`, rows in the order the particle crosses them): id,
   Fortran file:line, material identity (`MaterialId`, "inferred" where the Fortran does not state it), thickness and
   radiation length as the Fortran PARAMETER expressions, kind (thin `musc`, thick `musc_ext`, collimator step), stage
@@ -232,45 +229,6 @@ Per interface: header, call points, contract. Built-in plug-ins are listed in AR
   `successes`; they go to the `.geni` and the summary), `reconstructLastTrack(fry) → ReconTarget` (re-reconstruction of
   the last focal-plane track for the target field: delta, dy/dz, dx/dz, y target; default throws `NotPorted`). Called
   by `MonteCarlo::run`.
-* **Spectrometer kernels** (`<arm>/kernel/Mc<Arm>.h`): the Fortran-faithful single-arm routines behind the plug-ins
-  `hms`, `shms`, `sos`, `hrsr`/`hrsl` and `calo`. Their contract:
-  * `Mc<Arm>Result mc<Arm>(const Mc<Arm>Input& in, IRandom& rng)`. The input holds the in-arguments of the Fortran
-    routine and the start values of its in/out arguments (`pathlen`, `m2`, and the decay variables `decdist`,
-    `Mh2_final` of COMMON /simulate/). The kernel never writes it.
-  * The result holds everything the routine writes: `ok_spec`, the stop code `stop`, the flags `reached_hut` and
-    `fit_done`, the in/out arguments after the call (`dpp`, `y`, `dxdz`, `dydz`: the reconstructed values on success,
-    otherwise the input values, or the slopes forced through a sieve hole), the focal plane (`x_fp` ... `dy_fp`, valid
-    if `fit_done`), `resmult` (valid if `reached_hut`), `pathlen`, `m2`, `decdist`, `Mh2_final`. A field that the
-    Fortran would leave untouched keeps its default (0); the flags say which fields were written.
-  * The stop code is an `enum class StopCode` per arm whose values are the 1-based positions ("slots") of the
-    counters in the Fortran COMMON block (`StopCode::Success` = 0 for a ray that passed). The slot numbers are the
-    column order of the reference tables and of the `.geni` stop lines; they are never renumbered.
-  * The counters are one `spectrometers::StopCounterBlock<StopCode, N>` per kernel
-    (spectrometers/kernel/StopCounterBlock.h): `count(code)` for trials, hut and successes, `stop(code)` at an
-    aperture (count and return the code), `set(code, value)` for a slot that holds a value (the SHMS `stop_id`), read by
-    code or by slot number. The plug-ins build the `stopCounters()` map with `spectrometers::FillCounterMap` and the
-    kernel's `counterName(slot)`, so the `.geni` attribution is the one of the Fortran COMMON block.
-  * The COSY reconstruction (`optics::CosyEngine::recon(spectr, track, fry)`) and `calo::mcCaloRecon` return a
-    `ReconTarget` (core/ReconTarget.h). The target-field tracking takes and returns structs as well:
-    `TargetField::trackFromTgt(TgtTrack, mom, mass, spect) → TgtTrackResult` and `trackToTgt(ReconTarget start, frx,
-    fry, mom, mass, ctheta, stheta, spect, ok, arm, recon) → TgtReconResult` (the target quantities, the final momentum,
-    ok and the number of iterations).
-  * The order and number of random draws, and the point at which each counter is incremented, are those of the Fortran
-    routine; the interface carries no numerics.
-  * **Aperture tables.** The path of a ray from the target to the detector hut is a table of steps per arm
-    (`<arm>/kernel/<Arm>ApertureSteps.h`), run by one loop, `optics::aperture::run` (optics/ApertureChain.h). Each row
-    is one block of the Fortran routine, in the Fortran order, with the Fortran file:line in a comment. A row holds four
-    things. The first is the move: a drift (`project`), a drift to the end of a COSY drift class, a COSY map (`transp`),
-    or no move for a second test in the same plane. The second is the plane of the test: the track itself, or a plane
-    rotated with `rotate_haxis` or `rotate_vaxis` and shifted by an offset. The third is the aperture, a named predicate
-    that keeps the Fortran expression (`outsideOctagon`, `outsideCircle`, the HMS `outsideDipole`, ...) with its
-    numbers from the arm's geometry header. The fourth is the stop code of the counter. Two optional fields hold the
-    SHMS `stop_id` or the HRS stop position tag, and the SHMS trace slot. The loop returns the first row whose test
-    fails, and the kernel counts that stop. The aperture-free forward chains (optics/ForwardChains.h) run the HMS and
-    SHMS tables with the tests switched off.
-  * What is not a row stays as code in the kernel body: the mock sieve, the collimator stepping of the HMS and SHMS and
-    the choice between the collimator variants, the drift into the hut, the hut itself (drift chambers, multiple
-    scattering, track fit, hodoscope trigger) and the reconstruction.
 * **`IOutputSink`** (stages/IOutputSink.h): `beginRun(setup)` (after `initialise`), `fill(main, vertex, orig, recon,
   success)` (every try), `endRun(summary)` (in `finish`). Optional capability interfaces:
   **`driver::IReportSink`** (driver/ReportSink.h: `writeReport(setup, RunReport)`, called after `endRun`; used by
@@ -279,7 +237,111 @@ Per interface: header, call points, contract. Built-in plug-ins are listed in AR
 
 ![One spectrometer arm: from the target through the slit or collimator, the magnetic elements and the detector hut to the reconstructed track; a track that leaves an aperture stops and is counted](../../figures/spectrometer_arm.png)
 
-## 3.6 The weight and the normalisation
+## 3.6 Kernel conventions
+
+The kernels keep the Fortran algorithms. Since December 2026 they also follow five conventions that make them readable
+without the Fortran at hand. A new kernel, or a change to an existing one, follows them too.
+
+### 3.6.1 Named steps
+
+A long Fortran routine becomes a short top-level function that calls one function per step, in the Fortran order.
+For example, `radiation::generateRad` (radc.f:generate_rad) reads `chooseTail`, then for each tail `tail1Limits`,
+`drawPhoton` and `tailWeight`, then `buildOrig`. `driver::CommandLineMain` reads `parseOptions`, `readJsonInput` or
+`readInpInput`, `readOverrideFiles`, `resolveRunOptions` and the run itself. The rules:
+
+* a step keeps the expressions, the order of operations and the random draws of the Fortran lines it covers; the
+  split changes no bit of any output (the regression tests of §2.6 prove it);
+* a step is a function in an anonymous namespace or a private member, named after the physics step, with a comment
+  `// Fortran: <file>:<routine> (l.a-b)` that gives the lines it covers;
+* state goes in and out through arguments or small structs, never through new globals or wide lambda captures;
+* a function longer than about 100 lines is split, unless it is a flat table or a switch of independent one-line cases;
+* steps that several routines share are written once. The steps of event.f:complete_ev (the electron and hadron
+  directions, the virtual photon, the missing momentum, the angle jacobians, the target energy losses) are protected
+  static members of `reactions::EepReactionBase`, used by the `completeEv` of every reaction.
+
+### 3.6.2 Input and result structs
+
+A kernel routine takes one `const` input struct and returns one result struct, instead of the in/out argument list of
+the Fortran. For the spectrometer kernels (`<arm>/kernel/Mc<Arm>.h`, behind the plug-ins `hms`, `shms`, `sos`,
+`hrsr`/`hrsl` and `calo`):
+
+* `Mc<Arm>Result mc<Arm>(const Mc<Arm>Input& in, IRandom& rng)`. The input holds the in-arguments of the Fortran
+  routine and the start values of its in/out arguments: `pathlen`, `m2`, and the decay variables `decdist` and
+  `Mh2_final` of COMMON /simulate/. The kernel never writes it.
+* The result holds everything the routine writes: `ok_spec`, the stop code `stop`, the flags `reached_hut` and
+  `fit_done`, and the in/out arguments after the call (`dpp`, `y`, `dxdz`, `dydz`). These are the reconstructed values
+  on success, otherwise the input values, or the slopes forced through a sieve hole. It also holds the focal plane
+  (`x_fp` ... `dy_fp`, valid if `fit_done`), `resmult` (valid if `reached_hut`), `pathlen`, `m2`, `decdist` and
+  `Mh2_final`. A field that the Fortran would leave untouched keeps its default (0); the flags say which fields were
+  written.
+* The COSY reconstruction (`optics::CosyEngine::recon(spectr, track, fry)`) and `calo::mcCaloRecon` return a
+  `ReconTarget` (core/ReconTarget.h): delta, dy/dz, dx/dz and y at the target. The target-field tracking takes and
+  returns structs as well: `TargetField::trackFromTgt(TgtTrack, mom, mass, spect) → TgtTrackResult` and
+  `trackToTgt(ReconTarget start, frx, fry, mom, mass, ctheta, stheta, spect, ok, arm, recon) → TgtReconResult` (the
+  target quantities, the final momentum, ok and the number of iterations).
+* The multiple-scattering calls of `IMaterialModel` work the same way: `musc` takes and returns `MuscAngles`, `muscExt`
+  takes and returns `MuscExtRay` (chapter 4 §4.9 lists the old and new signatures).
+* The order and number of random draws, and the point at which each counter is incremented, are those of the Fortran
+  routine. The interface carries no numerics.
+
+### 3.6.3 Stop codes and stop counters
+
+* The stop code is an `enum class StopCode` per arm. Its values are the 1-based positions ("slots") of the counters in
+  the Fortran COMMON block, and `StopCode::Success` = 0 for a ray that passed. The slot numbers are the column order of
+  the reference tables and of the `.geni` stop lines; they are never renumbered.
+* The counters are one `spectrometers::StopCounterBlock<StopCode, N>` per kernel
+  (spectrometers/kernel/StopCounterBlock.h). `count(code)` counts trials, hut and successes. `stop(code)` counts a stop
+  at an aperture and returns the code. `set(code, value)` writes a slot that holds a value (the SHMS `stop_id`). A
+  counter is read by code or by slot number.
+* The plug-ins build the `stopCounters()` map with `spectrometers::FillCounterMap` and the kernel's
+  `counterName(slot)`, so the `.geni` attribution is the one of the Fortran COMMON block.
+
+### 3.6.4 Aperture tables
+
+The path of a ray from the target to the detector hut is a table of steps per arm (`<arm>/kernel/<Arm>ApertureSteps.h`),
+run by one loop, `optics::aperture::run` (optics/ApertureChain.h). Each row is one block of the Fortran routine, in the
+Fortran order, with the Fortran file:line in a comment. A row holds four things:
+
+1. the move: a drift (`project`), a drift to the end of a COSY drift class, a COSY map (`transp`), or no move for a
+   second test in the same plane;
+2. the plane of the test: the track itself, or a plane rotated with `rotate_haxis` or `rotate_vaxis` and shifted by an
+   offset;
+3. the aperture: a named predicate that keeps the Fortran expression (`outsideOctagon`, `outsideCircle`, the HMS
+   `outsideDipole`, ...), with its numbers from the arm's geometry header;
+4. the stop code of the counter.
+
+Two optional fields hold the SHMS `stop_id` or the HRS stop position tag, and the SHMS trace slot. The loop returns the
+first row whose test fails, and the kernel counts that stop. The aperture-free forward chains (optics/ForwardChains.h)
+run the HMS and SHMS tables with the tests switched off.
+
+What is not a row stays as code in the kernel body: the mock sieve, the collimator stepping of the HMS and SHMS and the
+choice between the collimator variants, the drift into the hut, the hut itself (drift chambers, multiple scattering,
+track fit, hodoscope trigger) and the reconstruction. Chapter 4 §4.5 shows how to add an aperture.
+
+### 3.6.5 One transport routine for both arms
+
+The Fortran repeats the arm transport of simc.f:montecarlo twice, once for the hadron arm and once for the electron
+arm, with small differences. SIMC++ has one sequence, `MonteCarlo::transportArm(role, ...)`, and
+`MonteCarlo::run` calls it with `hadronRole()` and then with `electronRole()` (§3.3). Every difference between the two
+Fortran blocks is a named field of `MonteCarlo::ArmRole`, with the Fortran lines in its comment:
+
+| field | hadron arm | electron arm |
+|---|---|---|
+| `mass`, `mass2` | `Mh`, `Mh2` (per try for rho) | `Me`, `me2` |
+| `ultra_relativistic` | false: beta = P/E, delta from the momentum after the energy loss | true: beta = 1, delta from the energy, E = P |
+| `target_arm` | target arm 3: `Eloss(3)`, `teff(3)` | target arm 2: `Eloss(2)`, `teff(2)` |
+| `applies_coulomb` | false | true: the Coulomb shift is subtracted from the delta |
+| `charge`, `field_particle` | `sign_hadron`, 1 | −1, −1 |
+| `decay_allowed` | `doing_decay` | false (the calorimeter electron arm: see the correction `calo_electron_no_decay`) |
+| `recon_mass_from_arm` | true: the mass after the arm call (a decay changes it) | false: `me` |
+| `resmult_via_saved_local` | false: the arm writes the resolution factor | true: it is added to it |
+| `fills_decay_ntuple` | true: decay distance and final mass | false |
+
+The other fields say where the arm lives in the event records (`orig.p` or `orig.e`, `main.SP.p` or `main.SP.e`, ...),
+which plug-in transports it, and the warning texts, which differ between the two Fortran blocks. A difference found
+later between the arms becomes a new field, never an `if` on the arm.
+
+## 3.7 The weight and the normalisation
 
 1. Per success, `IReaction::completeMain` computes `main.weight`: for the (e,e'p) family `SF_weight` from the reaction
    (`ISpectralFunction` for D/A, 1 otherwise), then `reactions::assembleWeight`: `sigcc`/`sigcc_recon` from the model
@@ -294,12 +356,15 @@ Per interface: header, call points, contract. Built-in plug-ins are listed in AR
    the summary JSON the same numbers at full precision (`MakeRunSummary`, output/SummaryJson.h); the tree stores
    `Weight` per event (output/NtupleLayout.h). With `ngen < 0` `nevent` counts tries.
 
-## 3.7 How compat mode works, errors
+## 3.8 How compat mode works, errors
 
 SIMC++ corrects a number of known bugs of the original Fortran program by default (the **default mode**). The run
 option `fortran_compat` (`simc++ --fortran-compat`, JSON `"run": {"fortran_compat": true}`) gives the **compat mode**:
-the exact Fortran behaviour, bugs included, used by the reference tests. The translation report lists what each
-correction changes ([chapter 5](../../../translation/markdown/05_compat.md) and the
+the exact Fortran behaviour, bugs included, used by the reference tests. In compat mode with the RANLUX generator
+(`"rng": "ranlux"` in the pipeline) SIMC++ is identical to SIMC (October 2026): the same events and the same output
+files, apart from the time stamps and the deliberate exceptions listed in `UPSTREAM_SIMC`. The default mode is consistent with the Fortran within statistics, except where a correction changes a
+result on purpose. The translation report lists what each correction changes
+([chapter 5](../../../translation/markdown/05_compat.md) and the
 [catalogue](../../../translation/markdown/06_catalogue.md)).
 
 **The mode and the corrections.** The mode is set once: `RunOptions::fortran_compat` → `SetupOptions::fortran_compat`
@@ -309,8 +374,8 @@ correction changes ([chapter 5](../../../translation/markdown/05_compat.md) and 
   the `simc_info` object of the `.root` file), the refusal of `--threads N > 1` and the command-line checks read it.
 * `RunSetup::corrections`, a `simc::CompatPolicy` (core/CompatPolicy.h): one `bool` per corrected bug, `true` =
   corrected. In compat mode every field is `false`. In the default mode every field is `true`, except the ones the input
-  switches off with the JSON section `"corrections": {"<field>": false}` (user manual, chapter 4 §4.2.4); compat mode
-  ignores that section.
+  switches off with the JSON section `"corrections": {"<field>": false}` (user manual, chapter 4 §4.2.4). Compat mode
+  ignores that section; its run log says so in one line.
 
 Every branch of the code that depends on the mode reads exactly one field, so a reader sees which correction it is:
 
@@ -351,7 +416,13 @@ The tests that need the Fortran side go too: the compat regression baselines, th
 test, and the L1 and replay tests that compare with Fortran tables. The modules whose compat numerics differ from a
 modern default (real*4 fits, binary128 emulation) are a separate step.
 
-| key (`CompatPolicy` field) | default mode (corrected) | id |
+**The corrections.** This table is the list of the differences from the Fortran in this manual. Each row is one
+correction: its key, what the default mode does, and the identifier of the finding in
+[FORTRAN_DIFFERENCES.md](../../../translation/markdown/FORTRAN_DIFFERENCES.md), which describes the Fortran behaviour
+with its file and line. The compat mode keeps the Fortran behaviour for every row. The identifiers appear only in this
+table.
+
+| key (`CompatPolicy` field) | what the default mode does (the compat mode keeps the Fortran) | identifier |
 |---|---|---|
 | `ytar_truth_sign_from_arm` | the true y_tar column takes its sign from the side of the arm that fills it | D-092 |
 | `hms_cherenkov_gas` | HMS Cherenkov: the gas between mirror and exit is scattered, the exit foil once | D-015 F7, D-093 |
@@ -419,14 +490,14 @@ original program, reported with its message), `simc::NotPorted` (an unsupported 
 bad configuration `std::invalid_argument`. `simc++` reports them and exits with status 3 (rejected inputs and refusals:
 2; DRIVER.md).
 
-## 3.8 Data files
+## 3.9 Data files
 
 core/DataPath.h: `DataRoot()` / `DataDir(sub)` (optics maps `matrices/simc_fortran`, `pion`, `kaon`, `sidis`,
 `spectral`, `field`): env `SIMC_DATA_DIR` → the installed package's `share/simc/data` (registered by
 `SimcInstalledDataRoot.cpp`) → `<exe>/../share/simc/data` → `<source>/data`. `--data-dir` and the stages'
 `data_dir`/`matrix_dir` JSON keys override it. The files are checked by md5 tests (`l1_*_data_files`).
 
-## 3.9 Public header reference
+## 3.10 Public header reference
 
 Every header under `include/simc/` (the CTest `docs_dev_manual` fails when a header is missing here). "kernel" =
 private header of a module, not installed.
@@ -435,9 +506,9 @@ private header of a module, not installed.
 
 | header | content |
 |---|---|
-| `simc/core/CompatPolicy.h` | `CompatPolicy`: the named corrections of the Fortran bugs, all off in compat mode (§3.7) |
+| `simc/core/CompatPolicy.h` | `CompatPolicy`: the named corrections of the Fortran bugs, all off in compat mode (§3.8) |
 | `simc/core/DataPath.h` | default data directory (`DataRoot`, `DataDir`) |
-| `simc/core/DetectorOptions.h` | `DetectorOptions`: material model, detector configuration and MSC.1 corrections of a run (JSON `materials`, `detectors`, `corrections`) |
+| `simc/core/DetectorOptions.h` | `DetectorOptions`: material model, detector configuration and the correction switches of a run (JSON `materials`, `detectors`, `corrections`) |
 | `simc/core/Errors.h` | `Error`, `FortranStop`, `NotPorted` |
 | `simc/core/Event.h` | `Event`, `MainEvent`, `NtupVars`, `FermiMomentum`, `HadronMass`, `GeneratedHadronArm` |
 | `simc/core/FortranLiterals.h` | the named Fortran literals that differ from constants.inc (truncated pi, GeV masses, ...), each with its Fortran file:line |
@@ -515,10 +586,10 @@ private header of a module, not installed.
 | `simc/material/HallCCryoTarget.h` | ITarget `hallc_cryo` (cryogenic cells and solid targets) |
 | `simc/material/SimcMaterial.h` | IMaterialModel `simc_material` (energy loss, multiple scattering) |
 | `simc/material/MaterialConstants.h` | window and wall materials and geometry constants |
-| `simc/material/DetectorMaterials.h` | radiation lengths of the collimators and detector huts (`material::x0`: shared values, per-arm values where the Fortran differs) and the collimator alloy (STYLE.R2) |
+| `simc/material/DetectorMaterials.h` | radiation lengths of the collimators and detector huts (`material::x0`: shared values, per-arm values where the Fortran differs) and the collimator alloy |
 | `simc/material/TargetInfo.h` | `TargetInfo` (target description and start-up losses) |
 | `simc/material/FortranFormat.h` | number formatting of warning messages |
-| `simc/material/Layer.h` | scattering-layer descriptors (`LayerSpec`, `MaterialId`, `LayerTable`) and the run-time `LayerStack` (task MSC.1) |
+| `simc/material/Layer.h` | scattering-layer descriptors (`LayerSpec`, `MaterialId`, `LayerTable`) and the run-time `LayerStack` |
 | `simc/material/Materials.h` | material identities of the scattering layers (Z, A, density, X0; "inferred" flags) |
 | `simc/material/TargetLayers.h` | descriptor tables of the target-side windows and cell walls |
 | `simc/radiation/SimcRadiator.h` | IRadiator `simc_rad` |
@@ -584,7 +655,7 @@ private header of a module, not installed.
 | `simc/spectrometers/calo/CaloSpectrometer.h` | ISpectrometer `calo` (arms 7/8) |
 | `simc/spectrometers/calo/kernel/McCalo.h` | kernel: `McCalo` |
 | `simc/spectrometers/kernel/StopCounterBlock.h` | kernel: `StopCounterBlock` (the stop counters of every arm kernel, indexed by its `enum class StopCode`), `FillCounterMap`, `slot` |
-| `simc/spectrometers/hms/kernel/HmsLayers.h` | kernel: the HMS scattering-layer table (collimator + hut; MSC.1) |
+| `simc/spectrometers/hms/kernel/HmsLayers.h` | kernel: the HMS scattering-layer table (collimator and hut) |
 | `simc/spectrometers/shms/kernel/ShmsLayers.h` | kernel: the SHMS scattering-layer table |
 | `simc/spectrometers/sos/kernel/SosLayers.h` | kernel: the SOS scattering-layer table |
 | `simc/spectrometers/hrs/kernel/HrsLayers.h` | kernel: the HRS scattering-layer table (HRS-L = HRS-R) |

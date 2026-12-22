@@ -10,6 +10,7 @@
 
 #include <cmath>
 #include <sstream>
+#include <vector>
 
 #include "simc/material/DetectorMaterials.h"
 #include "simc/material/Layer.h"
@@ -287,10 +288,24 @@ bool parseCorrections(const Json& c, DetectorOptions& out, std::string& err) {
         if (!boolean(it.value(), "corrections." + it.key(), v, err)) return false;
         out.correction_keys.set(it.key(), v);
     }
-    for (const std::string& k : out.correction_keys.offKeys()) out.notes.push_back("corrections." + k + " = false");
+    // The run-log lines of this section come from CorrectionsLogLines, called by SimcRun::logRunHeader when the mode
+    // is known (DOCREV.3: the compat mode ignores the section and says so in one line). A second "corrections"
+    // section (--settings after the input's own) adds to the same keys.
+    out.corrections_given = true;
     return true;
 }
 }  // namespace
+
+std::vector<std::string> CorrectionsLogLines(const DetectorOptions& d, bool fortran_compat) {
+    std::vector<std::string> lines;
+    if (!d.corrections_given) return lines;
+    if (fortran_compat) {
+        lines.push_back("the section \"corrections\" is ignored in compat mode (every correction is off)");
+        return lines;
+    }
+    for (const std::string& k : d.correction_keys.offKeys()) lines.push_back("corrections." + k + " = false");
+    return lines;
+}
 
 bool ParseDetectorOptions(const Json& root, DetectorOptions& out, std::string& err) {
     if (!root.is_object()) return true;

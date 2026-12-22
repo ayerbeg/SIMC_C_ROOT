@@ -128,15 +128,22 @@ int testSetup() {
               std::string("default mode: corrections.") + f.key + " = false switches exactly that field off");
         check(allEqual(build(true, d).corrections, false),
               std::string("compat mode ignores corrections.") + f.key);
-        // the run-log note of the switched-off key
-        bool noted = false;
-        for (const auto& n : d.notes) noted = noted || n == std::string("corrections.") + f.key + " = false";
-        check(noted, std::string("run-log note for corrections.") + f.key);
+        // the run-log lines: default mode, the note of the switched-off key; compat mode, one line that the section
+        // is ignored (DOCREV.3)
+        const std::vector<std::string> lines = simc::driver::CorrectionsLogLines(d, false);
+        check(lines.size() == 1 && lines[0] == std::string("corrections.") + f.key + " = false",
+              std::string("run-log note for corrections.") + f.key);
+        const std::vector<std::string> compatLines = simc::driver::CorrectionsLogLines(d, true);
+        check(compatLines.size() == 1 && compatLines[0].find("ignored in compat mode") != std::string::npos,
+              std::string("compat run log: corrections section ignored (") + f.key + ")");
         simc::DetectorOptions t;
         const simc::Json jt = simc::Json::parse(std::string("{\"corrections\": {\"") + f.key + "\": true}}");
         check(simc::driver::ParseDetectorOptions(jt, t, err) && allEqual(build(false, t).corrections, true),
               std::string("corrections.") + f.key + " = true keeps the default");
     }
+    check(simc::driver::CorrectionsLogLines(none, false).empty() &&
+              simc::driver::CorrectionsLogLines(none, true).empty(),
+          "no corrections section: no run-log line in either mode");
     {
         simc::DetectorOptions d;
         std::string err;

@@ -205,7 +205,8 @@ default, which means "corrected". `false` restores the Fortran behaviour of that
 corrections on. Use it to measure the effect of one correction, or to get a Fortran number in the default mode. The
 compat mode (`--fortran-compat`) turns every correction off and ignores the section. An unknown key, or a value that is
 not `true` or `false`, is an input error (exit status 2). The run log lists every key set to `false`
-(` SIMC++: corrections.<key> = false`). The three keys that change the most common runs come first:
+(` SIMC++: corrections.<key> = false`). In compat mode it says instead, in one line, that the section is ignored.
+The three keys that change the most common runs come first:
 
 | key | default | `false` gives | meaning |
 |---|---|---|---|

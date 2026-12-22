@@ -62,7 +62,7 @@ in the `.hist` `wtcontr`. For the upper limit of the hadron-arm delta, the Fortr
 | known mistakes of the Fortran | corrected | kept |
 | with `ranlux` and one thread: output files identical to a Fortran run of the same input | no | yes |
 | `--threads N` with N > 1 | yes | refused |
-| the section `corrections` | read: each key turns one correction off | ignored: every correction is off |
+| the section `corrections` | read: each key turns one correction off | ignored: every correction is off, and the run log says so |
 | use it for | physics | reproducing or checking an existing Fortran result |
 
 The log says which mode is active. In the compat mode it prints
