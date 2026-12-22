@@ -7,6 +7,7 @@
 #include "simc/core/SimcConstants.h"
 #include "simc/core/SpectrometerId.h"
 #include "simc/spectrometers/shms/ShmsGeometry.h"
+#include "simc/spectrometers/shms/kernel/ShmsApertureSteps.h"
 
 #include <cmath>
 #include <iostream>
@@ -34,12 +35,6 @@ const char* const kNamesArr[kNumSlots + 1] = {
     "q3_out",  "D1_in",   "D1_flr",    "D1_men",   "D1_mid1",   "D1_mid2",  "D1_mid3",  "D1_mid4",   "D1_mid5",
     "D1_mid6", "D1_mid7", "D1_mex",    "D1_out",   "BP_in",     "BP_out",   "hut",      "dc1",       "dc2",
     "cer1",    "cer2",    "s1",        "s2",       "s3",        "cal",      "stop_id",  "coll"};
-
-// indices into ShmsTrace
-enum Tr : int {
-    tHbIn, tHbMen, tHbMex, tHbOut, tQ1In, tQ1Men, tQ1Mid, tQ1Mex, tQ1Out, tQ2In, tQ2Men, tQ2Mid, tQ2Mex, tQ2Out,
-    tQ3In, tQ3Men, tQ3Mid, tQ3Mex, tQ3Out, tDIn, tDFlr, tDMen, tDM1, tDMex = tDM1 + 7, tDOut
-};
 
 }  // namespace
 
@@ -181,55 +176,25 @@ StopCode McShms::body(const McShmsInput& in, McShmsResult& r, optics::DecayState
     optics::CosyEngine& eng = *eng_;
     double& pathlen = r.pathlen;
     auto project = [&](double z) { optics::project(t, z, pathlen, &d); };
-    auto transp = [&](int cls, double zd) { eng.transp(spectr, cls, t, zd, pathlen, &d); };
+    // The aperture chain (ApertureChain.h) over the tables of ShmsApertureSteps.h. Each row records its tested (xt, yt)
+    // in the ShmsTrace slot of its plane before the test; a failed row stops with its counter and stop_id.
+    optics::aperture::ChainState chain{eng, spectr, t, pathlen, &d, log_};
+    auto traceRow = [&tr](const steps::Step& row, const optics::aperture::ChainState& s) {
+        if (row.trace >= 0) {
+            tr.x[row.trace] = s.xt;
+            tr.y[row.trace] = s.yt;
+        }
+        return true;
+    };
+    auto runRows = [&](const auto& rows) { return optics::aperture::run(rows, chain, true, traceRow); };
+    auto stopAt = [&](const steps::Step& row) { return row.tag ? stop(row.stop, row.tag) : stop(row.stop); };
 
     // HB (mc_shms.f:414-498)
     if (skipHb_) {
         zdrift = zd_hbin + zd_hbmen + zd_hbmex + zd_hbout;
         project(zdrift);
-    } else {
-        // Go to HB Mech entrance.
-        zdrift = zd_hbin;
-        project(zdrift);
-        xt = t.xs;
-        yt = t.ys;
-        optics::rotateVaxis(t, hb_in.ang, xt, yt, corrections());
-        yt = yt + hb_in.off;
-        tr.x[tHbIn] = xt;
-        tr.y[tHbIn] = yt;
-        if ((xt * xt > r_HBx * r_HBx) || (yt > r_HBfyp) || (yt < r_HBfym)) return stop(StopCode::HBIn, 1);
-
-        // Go to HB Mag entrance
-        zdrift = zd_hbmen;
-        project(zdrift);
-        xt = t.xs;
-        yt = t.ys;
-        optics::rotateVaxis(t, hb_men.ang, xt, yt, corrections());
-        yt = yt + hb_men.off;
-        tr.x[tHbMen] = xt;
-        tr.y[tHbMen] = yt;
-        if ((xt * xt > r_HBx * r_HBx) || (yt > r_HBmenyp) || (yt < r_HBmenym)) return stop(StopCode::HBMen, 2);
-
-        // Go to HB Mag exit
-        transp(3, zd_hbmex);
-        xt = t.xs;
-        yt = t.ys;
-        optics::rotateVaxis(t, hb_mex.ang, xt, yt, corrections());
-        yt = yt + hb_mex.off;
-        tr.x[tHbMex] = xt;
-        tr.y[tHbMex] = yt;
-        if ((xt * xt > r_HBx * r_HBx) || (yt > r_HBmexyp) || (yt < r_HBmexym)) return stop(StopCode::HBMex, 3);
-
-        // Go to HB exit
-        zdrift = zd_hbout;
-        project(zdrift);
-        xt = t.xs;
-        yt = t.ys;
-        optics::rotateVaxis(t, hb_out.ang, xt, yt, corrections());
-        yt = yt + hb_out.off;
-        tr.x[tHbOut] = xt;
-        tr.y[tHbOut] = yt;
-        if ((xt * xt > r_HBx * r_HBx) || (yt > r_HBbyp) || (yt < r_HBbym)) return stop(StopCode::HBOut, 4);
+    } else if (const steps::Step* s = runRows(steps::kHorizontalBender)) {
+        return stopAt(*s);
     }
 
     // GH collimator routine including pion/muon scattering (mc_shms.f:503-568)
@@ -241,145 +206,16 @@ StopCode McShms::body(const McShmsInput& in, McShmsResult& r, optics::DecayState
             saveCollSuccess_ = 1.5;   // COMMON /save_coll/, never read in SIMC (D-037 F10)
             return stop(StopCode::Coll);   // stop_id stays 0
         }
-    } else {
-        if (useColl_) {
-            zdrift = z_entr;
-            project(zdrift);
-            xt = t.xs;
-            yt = t.ys;
-            // FORTRAN-QUIRK: the collimator stops leave stop_id = 0
-            if (std::fabs(yt - y_off) > h_entr) return stop(StopCode::SlitHor);
-            if (std::fabs(xt - x_off) > v_entr) return stop(StopCode::SlitVert);
-            if (std::fabs(xt - x_off) > (-v_entr / h_entr * std::fabs(yt - y_off) + 3 * v_entr / 2))
-                return stop(StopCode::SlitOct);
-            zdrift = z_thick;
-            project(zdrift);
-            xt = t.xs;
-            yt = t.ys;
-            if (std::fabs(yt - y_off) > (h_exit)) return stop(StopCode::SlitHor);
-            if (std::fabs(xt - x_off) > (v_exit)) return stop(StopCode::SlitVert);
-            if (std::fabs(xt - x_off) > ((-v_exit) / (h_exit)*std::fabs(yt - y_off) + 3 * (v_exit) / 2))
-                return stop(StopCode::SlitOct);
-        }
+    } else if (useColl_) {
+        // FORTRAN-QUIRK: the collimator stops leave stop_id = 0 (tag 0 in kCollimator)
+        if (const steps::Step* s = runRows(steps::kCollimator)) return stopAt(*s);
     }
 
-    auto circ = [&](double r) { return (t.xs * t.xs + t.ys * t.ys) > r * r; };
-    auto rec = [&](int i) {
-        tr.x[i] = t.xs;
-        tr.y[i] = t.ys;
-    };
-
-    // Q1 (mc_shms.f:573-638)
-    if (useColl_) {
-        zdrift = zd_q1in - z_entr - z_thick;
-    } else {
-        zdrift = zd_q1in;
-    }
-    project(zdrift);
-    rec(tQ1In);
-    if (circ(r_Q1)) return stop(StopCode::Q1In, 5);
-    zdrift = zd_q1men;
-    project(zdrift);
-    rec(tQ1Men);
-    if (circ(r_Q1)) return stop(StopCode::Q1Men, 6);
-    transp(7, zd_q1mid);
-    rec(tQ1Mid);
-    if (circ(r_Q1)) return stop(StopCode::Q1Mid, 7);
-    transp(8, zd_q1mex);
-    rec(tQ1Mex);
-    if (circ(r_Q1)) return stop(StopCode::Q1Mex, 8);
-    zdrift = zd_q1out;
-    project(zdrift);
-    rec(tQ1Out);
-    if (circ(r_Q1)) return stop(StopCode::Q1Out, 9);
-
-    // Q2 (mc_shms.f:641-701)
-    zdrift = zd_q2in;
-    project(zdrift);
-    rec(tQ2In);
-    if (circ(r_Q2)) return stop(StopCode::Q2In, 10);
-    zdrift = zd_q2men;
-    project(zdrift);
-    rec(tQ2Men);
-    if (circ(r_Q2)) return stop(StopCode::Q2Men, 11);
-    transp(12, zd_q2mid);
-    rec(tQ2Mid);
-    if (circ(r_Q2)) return stop(StopCode::Q2Mid, 12);
-    transp(13, zd_q2mex);
-    rec(tQ2Mex);
-    if (circ(r_Q2)) return stop(StopCode::Q2Mex, 13);
-    zdrift = zd_q2out;
-    project(zdrift);
-    rec(tQ2Out);
-    if (circ(r_Q2)) return stop(StopCode::Q2Out, 14);
-
-    // Q3 (mc_shms.f:704-764)
-    zdrift = zd_q3in;
-    project(zdrift);
-    rec(tQ3In);
-    if (circ(r_Q3)) return stop(StopCode::Q3In, 15);
-    zdrift = zd_q3men;
-    project(zdrift);
-    rec(tQ3Men);
-    if (circ(r_Q3)) return stop(StopCode::Q3Men, 16);
-    transp(17, zd_q3mid);
-    rec(tQ3Mid);
-    if (circ(r_Q3)) return stop(StopCode::Q3Mid, 17);
-    transp(18, zd_q3mex);
-    rec(tQ3Mex);
-    if (circ(r_Q3)) return stop(StopCode::Q3Mex, 18);
-    zdrift = zd_q3out;
-    project(zdrift);
-    rec(tQ3Out);
-    if (circ(r_Q3)) return stop(StopCode::Q3Out, 19);
-
-    // D1 mechanical entrance (mc_shms.f:815-825)
-    zdrift = zd_q3d1trans;
-    project(zdrift);
-    rec(tDIn);
-    if (circ(r_D1)) return stop(StopCode::D1In, 20);
-
-    // Rotated/offset apertures (ShmsGeometry.h d1_*): xt,yt = rotate_haxis(ang) of (xs,ys), then xt += off.
-    auto dip = [&](const RotatedPlane& pl, int i) {
-        xt = t.xs;
-        yt = t.ys;
-        optics::rotateHaxis(t, pl.ang, xt, yt, corrections());
-        xt = xt + pl.off;
-        tr.x[i] = xt;
-        tr.y[i] = yt;
-        return (xt * xt + yt * yt) > r_D1 * r_D1;
-    };
-
-    // D1 entrance flare (mc_shms.f:832-846): xt = xt - 3.5
-    zdrift = zd_d1flare;
-    project(zdrift);
-    if (dip(d1_flr, tDFlr)) return stop(StopCode::D1Flr, 21);
-    // D1 magnetic entrance
-    zdrift = zd_d1men;
-    project(zdrift);
-    if (dip(d1_men, tDMen)) return stop(StopCode::D1Men, 22);
-    // dipole interior apertures 1..7 (mc_shms.f:874-993)
-    transp(23, zd_d1mid);
-    if (dip(d1_mid[0], tDM1)) return stop(StopCode::D1Mid1, 23);
-    transp(24, zd_d1mid);
-    if (dip(d1_mid[1], tDM1 + 1)) return stop(StopCode::D1Mid2, 24);
-    transp(25, zd_d1mid);
-    if (dip(d1_mid[2], tDM1 + 2)) return stop(StopCode::D1Mid3, 25);
-    transp(26, zd_d1mid);
-    if (dip(d1_mid[3], tDM1 + 3)) return stop(StopCode::D1Mid4, 26);
-    transp(27, zd_d1mid);
-    if (dip(d1_mid[4], tDM1 + 4)) return stop(StopCode::D1Mid5, 27);
-    transp(28, zd_d1mid);
-    if (dip(d1_mid[5], tDM1 + 5)) return stop(StopCode::D1Mid6, 28);
-    transp(29, zd_d1mid);
-    if (dip(d1_mid[6], tDM1 + 6)) return stop(StopCode::D1Mid7, 29);
-    // D1 magnetic exit
-    transp(30, zd_d1mex);
-    if (dip(d1_mex, tDMex)) return stop(StopCode::D1Mex, 30);
-    // D1 OUT mechanical boundary: xt = xt - 6.88
-    zdrift = zd_d1out;
-    project(zdrift);
-    if (dip(d1_out, tDOut)) return stop(StopCode::D1Out, 31);
+    // Q1 entrance (mc_shms.f:573-587; the drift starts at the back of the use_coll collimator), then Q1, Q2, Q3 and D1
+    // (mc_shms.f:593-1031)
+    if (const steps::Step* s = useColl_ ? runRows(steps::kQ1EntryAfterColl) : runRows(steps::kQ1Entry))
+        return stopAt(*s);
+    if (const steps::Step* s = runRows(steps::kMagnets)) return stopAt(*s);
 
     // Transport to the hut (not all the way to the focal plane), mc_shms.f:1037-1047
     if (cerFlag_) {
