@@ -6,12 +6,18 @@
  * The set-up converts the raw input (simc::SimcParameters, in `.inp` units) into the internal units and derives the
  * reaction flags, the spectrometer settings, the target, the generation limits and acceptance edges, the radiative
  * set-up, the spectral function and the normalisation constants. It is filled by simc::BuildRunSetup
- * (setup/SetupBuilder.h); RunSetup::FromParameters fills only the direct conversions (parameters, flags, run name,
- * spectrometer angles, histogram axes). Every stage reads it (read-only) through simc::StageContext::setup.
+ * (setup/SetupBuilder.h); RunSetup::FromParameters fills only the direct conversions and copies (see there). Every
+ * stage reads it (read-only) through simc::StageContext::setup.
  *
- * Units are the internal units after conversion: MeV, MeV/c, cm, rad, g/cm^2, delta in %. `params` keeps the raw
- * input untouched. The structs mirror the derived types and COMMON blocks of the original program; each field names
- * its origin.
+ * Since STYLE.R9 the fields are grouped by owner: flags (ReactionFlags), run (RunControl), beam (BeamSetup), arms
+ * (ArmPair of ArmSetup), spectrometers (SpectrometerOptions), targ (TargetSetup), limits (LimitsSetup), rad
+ * (RadSetup), reaction (ReactionSetup), hist (DiagHistAxes), plus the run options (fortran_compat, corrections,
+ * tree_names, detectors). Code outside the set-up reads these groups, not `params`: `params` keeps the raw input
+ * untouched and is read only by the set-up and by the input echo of the reports (.hist, summary JSON). An input
+ * value used outside the set-up without conversion is copied once into its group by RunSetup::FromParameters.
+ *
+ * Units are the internal units after conversion: MeV, MeV/c, cm, rad, g/cm^2, delta in %. The structs mirror the
+ * derived types and COMMON blocks of the original program; each field names its Fortran origin.
  * @note Origin: Fortran SIMC dbase.f:dbase_read (post-read logic), init.f:min_max_init / target_init / limits_init /
  *       radc_init / theory_init, simc.f:95-101; types from structures.inc, target.inc, simulate.inc, radc.inc,
  *       brem.inc.
@@ -41,27 +47,40 @@ namespace simc {
  * @note Origin: Fortran SIMC dbase.f:dbase_read l.124-234 (the doing_* logicals).
  */
 struct ReactionFlags {
-    /// (e,e'p): any target, hydrogen elastic, deuterium, heavier nucleus.
-    bool doing_eep{false}, doing_hyd_elast{false} /**< @copydoc doing_eep */, doing_deuterium{false} /**< @copydoc doing_eep */, doing_heavy{false} /**< @copydoc doing_eep */;
-    /// Exclusive pion production: any target, on hydrogen, on deuterium, on a heavier nucleus.
-    bool doing_pion{false}, doing_hydpi{false} /**< @copydoc doing_pion */, doing_deutpi{false} /**< @copydoc doing_pion */, doing_hepi{false} /**< @copydoc doing_pion */;
-    /// Exclusive kaon production: any target, on hydrogen, on deuterium, on a heavier nucleus.
-    bool doing_kaon{false}, doing_hydkaon{false} /**< @copydoc doing_kaon */, doing_deutkaon{false} /**< @copydoc doing_kaon */, doing_hekaon{false} /**< @copydoc doing_kaon */;
-    /// Delta production: any target, on hydrogen, on deuterium, on a heavier nucleus.
-    bool doing_delta{false}, doing_hyddelta{false} /**< @copydoc doing_delta */, doing_deutdelta{false} /**< @copydoc doing_delta */, doing_hedelta{false} /**< @copydoc doing_delta */;
-    /// Semi-inclusive (SIDIS) production: any hadron, pion, kaon.
-    bool doing_semi{false}, doing_semipi{false} /**< @copydoc doing_semi */, doing_semika{false} /**< @copydoc doing_semi */;
-    /// Semi-inclusive production on hydrogen, deuterium, a heavier nucleus.
-    bool doing_hydsemi{false}, doing_deutsemi{false} /**< @copydoc doing_hydsemi */, doing_hesemi{false} /**< @copydoc doing_hydsemi */;
-    /// Exclusive rho production: any target, on hydrogen, on deuterium, on a heavier nucleus.
-    bool doing_rho{false}, doing_hydrho{false} /**< @copydoc doing_rho */, doing_deutrho{false} /**< @copydoc doing_rho */, doing_herho{false} /**< @copydoc doing_rho */;
-    /// Phase-space (acceptance) mode; neutral-pion detection; positive hadron; Fermi motion of the struck nucleon.
-    bool doing_phsp{false}, doing_pizero{false} /**< @copydoc doing_phsp */, doing_hplus{false} /**< @copydoc doing_phsp */, do_fermi{false} /**< @copydoc doing_phsp */;
-    /// Polarised-target magnetic field tracking is on.
-    bool using_tgt_field{false};
+    bool doing_eep{false};        ///< (e,e'p) on any target. Fortran: doing_eep
+    bool doing_hyd_elast{false};  ///< Hydrogen elastic H(e,e'p). Fortran: doing_hyd_elast
+    bool doing_deuterium{false};  ///< D(e,e'p). Fortran: doing_deuterium
+    bool doing_heavy{false};      ///< A(e,e'p), A > 2. Fortran: doing_heavy
+    bool doing_pion{false};       ///< Exclusive pion production, any target. Fortran: doing_pion
+    bool doing_hydpi{false};      ///< Pion production on hydrogen. Fortran: doing_hydpi
+    bool doing_deutpi{false};     ///< Pion production on deuterium. Fortran: doing_deutpi
+    bool doing_hepi{false};       ///< Pion production on a heavier nucleus. Fortran: doing_hepi
+    bool doing_kaon{false};       ///< Exclusive kaon production, any target. Fortran: doing_kaon
+    bool doing_hydkaon{false};    ///< Kaon production on hydrogen. Fortran: doing_hydkaon
+    bool doing_deutkaon{false};   ///< Kaon production on deuterium. Fortran: doing_deutkaon
+    bool doing_hekaon{false};     ///< Kaon production on a heavier nucleus. Fortran: doing_hekaon
+    bool doing_delta{false};      ///< Delta production, any target. Fortran: doing_delta
+    bool doing_hyddelta{false};   ///< Delta production on hydrogen. Fortran: doing_hyddelta
+    bool doing_deutdelta{false};  ///< Delta production on deuterium. Fortran: doing_deutdelta
+    bool doing_hedelta{false};    ///< Delta production on a heavier nucleus. Fortran: doing_hedelta
+    bool doing_semi{false};       ///< Semi-inclusive (SIDIS) production, any hadron. Fortran: doing_semi
+    bool doing_semipi{false};     ///< SIDIS pion. Fortran: doing_semipi
+    bool doing_semika{false};     ///< SIDIS kaon. Fortran: doing_semika
+    bool doing_hydsemi{false};    ///< SIDIS on hydrogen. Fortran: doing_hydsemi
+    bool doing_deutsemi{false};   ///< SIDIS on deuterium. Fortran: doing_deutsemi
+    bool doing_hesemi{false};     ///< SIDIS on a heavier nucleus. Fortran: doing_hesemi
+    bool doing_rho{false};        ///< Exclusive rho production, any target. Fortran: doing_rho
+    bool doing_hydrho{false};     ///< Rho production on hydrogen. Fortran: doing_hydrho
+    bool doing_deutrho{false};    ///< Rho production on deuterium. Fortran: doing_deutrho
+    bool doing_herho{false};      ///< Rho production on a heavier nucleus. Fortran: doing_herho
+    bool doing_phsp{false};       ///< Phase-space (acceptance) mode. Fortran: doing_phsp
+    bool doing_pizero{false};     ///< Neutral-pion detection. Fortran: doing_pizero
+    bool doing_hplus{false};      ///< Positive hadron. Fortran: doing_hplus
+    bool do_fermi{false};         ///< Fermi motion of the struck nucleon. Fortran: do_fermi
+    bool using_tgt_field{false};  ///< Polarised-target magnetic field tracking is on. Fortran: using_tgt_field
     /// A(e,e')A nuclear elastic scattering (upstream SIMC commit 4df7351, dbase.f:216-218): the raw input flag. With it
     /// doing_eep is true and none of doing_hyd_elast / doing_deuterium / doing_heavy is set.
-    bool doing_nuc_elast{false};
+    bool doing_nuc_elast{false};      ///< Fortran: doing_nuc_elast
 };
 
 /**
@@ -88,8 +107,8 @@ std::string ReactionTitle(const ReactionFlags& f, const SimcParameters& p);
  * @note Origin: Fortran SIMC histograms.inc (min, bin; nHbins = 50).
  */
 struct HistAxis {
-    double min{0};   ///< Lower edge of the first bin (unit of the histogrammed quantity).
-    double bin{1};   ///< Bin width (same unit).
+    double min{0};   ///< Lower edge of the first bin (unit of the histogrammed quantity). Fortran: H%?%min
+    double bin{1};   ///< Bin width (same unit). Fortran: H%?%bin
 };
 
 /**
@@ -99,12 +118,14 @@ struct HistAxis {
 struct DiagHistAxes {
     /// Axes of one arm.
     struct Arm {
-        HistAxis delta /**< @copydoc xptar */, yptar /**< @copydoc xptar */, xptar;   ///< delta [%], yptar and xptar [rad].
+        HistAxis delta;   ///< [%] Fortran: H%?%e%delta / H%?%p%delta
+        HistAxis yptar;   ///< [rad] Fortran: H%?%e%yptar / H%?%p%yptar
+        HistAxis xptar;   ///< [rad] Fortran: H%?%e%xptar / H%?%p%xptar
     };
-    /// Electron arm (e) and hadron arm (p).
-    Arm e, p /**< @copydoc e */;
-    /// Missing energy [MeV] and missing momentum [MeV/c].
-    HistAxis Em, Pm /**< @copydoc Em */;
+    Arm e;         ///< Electron arm. Fortran: H%?%e
+    Arm p;         ///< Hadron arm. Fortran: H%?%p
+    HistAxis Em;   ///< [MeV] missing energy. Fortran: H%?%Em
+    HistAxis Pm;   ///< [MeV/c] missing momentum. Fortran: H%?%Pm
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -120,8 +141,8 @@ constexpr double kMinMaxInit = 1.0e10;   ///< Fortran: min_max_init xmax (init.f
  * @note Origin: Fortran SIMC structures.inc cutstype, initialised by init.f:min_max_init.
  */
 struct Cut {
-    double min{-kMinMaxInit};   ///< Lower bound (unit of the quantity).
-    double max{kMinMaxInit};    ///< Upper bound (unit of the quantity).
+    double min{-kMinMaxInit};   ///< Lower bound (unit of the quantity). Fortran: %min
+    double max{kMinMaxInit};    ///< Upper bound (unit of the quantity). Fortran: %max
 };
 
 /**
@@ -129,8 +150,9 @@ struct Cut {
  * @note Origin: Fortran SIMC structures.inc slop_item (lo, hi, used).
  */
 struct SlopItem {
-    /// lo, hi: run accumulators of the smallest / largest value seen (0 at start); used: the slop applied.
-    double lo{0}, hi{0} /**< @copydoc lo */, used{0} /**< @copydoc lo */;
+    double lo{0};     ///< Run accumulator of the smallest value seen (0 at start). Fortran: %lo
+    double hi{0};     ///< Run accumulator of the largest value seen (0 at start). Fortran: %hi
+    double used{0};   ///< The slop applied. Fortran: %used
 };
 
 /**
@@ -138,8 +160,9 @@ struct SlopItem {
  * @note Origin: Fortran SIMC target.inc target_function.
  */
 struct TargetFunction {
-    /// Average, minimum and maximum over the target (unit of the quantity).
-    double ave{0}, min{0} /**< @copydoc ave */, max{0} /**< @copydoc ave */;
+    double ave{0};   ///< Average over the target (unit of the quantity). Fortran: %ave
+    double min{0};   ///< Minimum over the target. Fortran: %min
+    double max{0};   ///< Maximum over the target. Fortran: %max
 };
 
 /// Fortran: target.inc type target_info (COMMON /target_info/ targ), after the dbase.f conversions.
@@ -246,54 +269,66 @@ struct SpectrometerOptions {
 
 /// Fortran: arm cuts in double_arm_cuts (SPedge%e / SPedge%p): delta [%], yptar/xptar [rad], z.
 struct ArmCuts {
-    /// delta [%], yptar, xptar [rad], z [cm] acceptance edges.
-    Cut delta, yptar /**< @copydoc delta */, xptar /**< @copydoc delta */, z /**< @copydoc delta */;
+    Cut delta;   ///< [%] Fortran: SPedge%?%delta
+    Cut yptar;   ///< [rad] Fortran: SPedge%?%yptar
+    Cut xptar;   ///< [rad] Fortran: SPedge%?%xptar
+    Cut z;       ///< [cm] Fortran: SPedge%?%z
 };
 
 /// Fortran: edge_arm (E, yptar, xptar).
 struct EdgeArm {
-    /// Energy [MeV] and target slopes yptar, xptar [rad].
-    Cut E, yptar /**< @copydoc E */, xptar /**< @copydoc E */;
+    Cut E;       ///< [MeV] energy. Fortran: %E
+    Cut yptar;   ///< [rad] Fortran: %yptar
+    Cut xptar;   ///< [rad] Fortran: %xptar
 };
 
 /// Fortran: edge_true (edge, VERTEXedge).
 struct EdgeTrue {
-    /// Electron arm (e) and hadron arm (p).
-    EdgeArm e, p /**< @copydoc e */;
-    /// Missing energy [MeV], missing momentum [MeV/c], recoil mass [MeV], recoil kinetic energy [MeV] (of the system
-    /// and of the struck nucleon).
-    Cut Em, Pm /**< @copydoc Em */, Mrec /**< @copydoc Em */, Trec /**< @copydoc Em */, Trec_struck /**< @copydoc Em */;
+    EdgeArm e;         ///< Electron arm. Fortran: %e
+    EdgeArm p;         ///< Hadron arm. Fortran: %p
+    Cut Em;            ///< [MeV] missing energy. Fortran: %Em
+    Cut Pm;            ///< [MeV/c] missing momentum. Fortran: %Pm
+    Cut Mrec;          ///< [MeV] recoil mass. Fortran: %Mrec
+    Cut Trec;          ///< [MeV] recoil kinetic energy. Fortran: %Trec
+    Cut Trec_struck;   ///< [MeV] kinetic energy of the struck nucleon. Fortran: %Trec_struck
 };
 
 /// Fortran: arm_limits (gen%e / gen%p).
 struct GenArm {
-    /// delta [%], yptar, xptar [rad], energy E [MeV].
-    Cut delta, yptar /**< @copydoc delta */, xptar /**< @copydoc delta */, E /**< @copydoc delta */;
+    Cut delta;   ///< [%] Fortran: gen%?%delta
+    Cut yptar;   ///< [rad] Fortran: gen%?%yptar
+    Cut xptar;   ///< [rad] Fortran: gen%?%xptar
+    Cut E;       ///< [MeV] Fortran: gen%?%E
 };
 
 /// Fortran: gen_limits (gen).
 struct GenLimits {
-    /// Electron arm (e) and hadron arm (p).
-    GenArm e, p /**< @copydoc e */;
-    /// Sum of the generated energies [MeV] and recoil kinetic energy [MeV].
-    Cut sumEgen, Trec /**< @copydoc sumEgen */;
-    double xwid{0} /**< @copydoc ywid */, ywid{0};          ///< [cm] input gen%xwid/ywid
+    GenArm e;          ///< Electron arm. Fortran: gen%e
+    GenArm p;          ///< Hadron arm. Fortran: gen%p
+    Cut sumEgen;       ///< [MeV] sum of the generated energies. Fortran: gen%sumEgen
+    Cut Trec;          ///< [MeV] recoil kinetic energy. Fortran: gen%Trec
+    double xwid{0};    ///< [cm] beam width in x (input). Fortran: gen%xwid
+    double ywid{0};    ///< [cm] beam width in y (input). Fortran: gen%ywid
 };
 
 /// Fortran: sloptype (slop%total, slop%MC).
 struct Slops {
     /// Slops of the missing energy [MeV] and missing momentum [MeV/c].
     struct Total {
-        SlopItem Em /**< @copydoc Pm */, Pm;   ///< Missing-energy slop [MeV] and missing-momentum slop [MeV/c].
-    } total;               ///< Slops on the missing quantities.
+        SlopItem Em;   ///< [MeV] missing-energy slop. Fortran: slop%total%Em
+        SlopItem Pm;   ///< [MeV/c] missing-momentum slop. Fortran: slop%total%Pm
+    } total;               ///< Slops on the missing quantities. Fortran: slop%total
     /// Slops of one arm.
     struct Arm {
-        SlopItem delta /**< @copydoc xptar */, yptar /**< @copydoc xptar */, xptar;   ///< delta [%], yptar and xptar [rad].
+        SlopItem delta;   ///< [%] Fortran: slop%MC%?%delta
+        SlopItem yptar;   ///< [rad] Fortran: slop%MC%?%yptar
+        SlopItem xptar;   ///< [rad] Fortran: slop%MC%?%xptar
     };
     /// Monte Carlo (resolution) slops of the two arms.
     struct MC {
-        Arm e /**< @copydoc p */, p;   ///< Electron arm (e) and hadron arm (p).
-    } MC;           ///< Monte Carlo (resolution) slops per arm.
+        Arm e;   ///< Electron arm. Fortran: slop%MC%e
+        Arm p;   ///< Hadron arm. Fortran: slop%MC%p
+    } MC;           ///< Monte Carlo (resolution) slops per arm. Fortran: slop%MC
 };
 
 /// The acceptance edges of both arms. Fortran: type double_arm_cuts (SPedge).
@@ -330,34 +365,41 @@ struct LimitsSetup {
 struct TheoryData {
     /// Missing-momentum axis of one distribution (structures.inc axis).
     struct PmAxis {
-        /// Lower edge, upper edge and bin width [MeV/c].
-        double min{0}, max{0} /**< @copydoc min */, bin{0} /**< @copydoc min */;
-        int n{0};   ///< Number of bins.
+        double min{0};   ///< [MeV/c] lower edge. Fortran: Pm_theory(m)%min
+        double max{0};   ///< [MeV/c] upper edge. Fortran: Pm_theory(m)%max
+        double bin{0};   ///< [MeV/c] bin width. Fortran: Pm_theory(m)%bin
+        int n{0};        ///< Number of bins. Fortran: Pm_theory(m)%n
     };
-    std::string file;                   ///< theory_file (h2.theory, c12.theory, ...)
-    bool loaded{false};                 ///< True when the file was read.
-    int nrhoPm{0};                      ///< Number of momentum distributions (shells) in the file.
-    double E_Fermi{0};                  ///< Fermi energy of the nucleus [MeV] (from the file).
-    std::vector<double> nprot /**< @copydoc Em_int */, Em /**< @copydoc Em_int */, Emsig /**< @copydoc Em_int */, bs_norm /**< @copydoc Em_int */, Em_int;   ///< per distribution m (0-based)
-    std::vector<PmAxis> Pm;                                  ///< Pm_theory(m)
-    std::vector<std::vector<double>> theory;                 ///< theory(m, n) (0-based both)
+    std::string file;                          ///< h2.theory, c12.theory, ... Fortran: theory_file
+    bool loaded{false};                        ///< True when the file was read (SIMC++ only).
+    int nrhoPm{0};                             ///< Number of momentum distributions (shells). Fortran: nrhoPm
+    double E_Fermi{0};                         ///< [MeV] Fermi energy of the nucleus (file). Fortran: E_Fermi
+    std::vector<double> nprot;                 ///< Protons per shell m (0-based). Fortran: nprot_theory(m)
+    std::vector<double> Em;                    ///< [MeV] binding energy per shell. Fortran: Em_theory(m)
+    std::vector<double> Emsig;                 ///< [MeV] width per shell. Fortran: Emsig_theory(m)
+    std::vector<double> bs_norm;               ///< Normalisation per shell. Fortran: bs_norm_theory(m)
+    std::vector<double> Em_int;                ///< Em integral per shell. Fortran: Em_int_theory(m)
+    std::vector<PmAxis> Pm;                    ///< Missing-momentum axis per shell. Fortran: Pm_theory(m)
+    std::vector<std::vector<double>> theory;   ///< theory(m, n) (0-based both). Fortran: theory
 };
 
 /// The spectral function of D(e,e'p) / A(e,e'p) (task P8.1): which kind and which file, as chosen at start-up
 /// (dbase.f:555-558 theory_init, dbase.f:592-621 sf_lookup_init), possibly named explicitly in the JSON
 /// (pipeline.reaction.spectral_function, SetupOptions::sf_file).
 struct SpectralFunctionChoice {
-    std::string type;        ///< "theory" (init.f:theory_init), "benhar" (sf_lookup_init), "" = none (H, phsp, ...)
-    std::string file;        ///< file name, looked up in RunSetup::data_dir
-    bool fallback{false};    ///< D-033 F1: the Fortran default file for an A without its own file (C-12)
-    bool explicit_file{false};   ///< the file was named in the input (no fallback warning)
-    bool proton{true};       ///< Benhar: proton column SFp (Mtar_struck = Mp) or neutron SFn (dbase.f:610-620)
+    /// "theory" (init.f:theory_init), "benhar" (sf_lookup_init), "" = none (H, phsp, ...). Fortran: use_benhar_sf
+    std::string type;
+    std::string file;            ///< File (in RunSetup::data_dir). Fortran: theory_file / tmpfile (dbase.f:613)
+    bool fallback{false};        ///< D-033 F1: the Fortran default file for an A without its own file (C-12)
+    bool explicit_file{false};   ///< The file was named in the input (no fallback warning; SIMC++ only)
+    bool proton{true};           ///< Benhar: proton column SFp (Mtar_struck = Mp) or neutron SFn (dbase.f:610-620)
 };
 
 /// Fortran: dbase.f:571-596 momentum distribution (pval, mprob, nump) for deut/he pion/kaon/semi.
 struct MomentumDistribution {
-    std::string file;                   ///< File name of the distribution (in RunSetup::data_dir).
-    std::vector<double> pval /**< @copydoc mprob */, mprob;    ///< mprob normalised to mprob(nump)
+    std::string file;            ///< File name of the distribution (in RunSetup::data_dir).
+    std::vector<double> pval;    ///< [MeV/c] momentum points. Fortran: pval(1:nump)
+    std::vector<double> mprob;   ///< Integral of p^2 f(p) dp, normalised to mprob(nump). Fortran: mprob(1:nump)
 };
 
 /**
@@ -395,11 +437,11 @@ struct RadSetup {
 /// The reaction families as given in the input, before doing_phsp clears them (dbase.f:227-234; ReactionFlags holds
 /// the flags after it). Copied by RunSetup::FromParameters.
 struct RequestedReaction {
-    bool doing_pion{false};    ///< Fortran: doing_pion (input)
-    bool doing_kaon{false};    ///< Fortran: doing_kaon (input)
-    bool doing_delta{false};   ///< Fortran: doing_delta (input)
-    bool doing_rho{false};     ///< Fortran: doing_rho (input)
-    bool doing_semi{false};    ///< Fortran: doing_semi (input)
+    bool doing_pion{false};       ///< Fortran: doing_pion (input)
+    bool doing_kaon{false};       ///< Fortran: doing_kaon (input)
+    bool doing_delta{false};      ///< Fortran: doing_delta (input)
+    bool doing_rho{false};        ///< Fortran: doing_rho (input)
+    bool doing_semi{false};       ///< Fortran: doing_semi (input)
 };
 
 /// SIDIS inputs that the Fortran reads but semi_physics.f does not use (D-051 F5); kept for the start-up notes and
@@ -429,7 +471,7 @@ struct ReactionSetup {
     int which_pion{0};                  ///< Pion final state (input). Fortran: which_pion
     int which_kaon{0};                  ///< Kaon final state (input). Fortran: which_kaon
     int pizero_ngamma{0};               ///< Photons required for a pi0 (input). Fortran: pizero_ngamma
-    bool doing_decay{false};            ///< The hadron decays in flight (input). Fortran: doing_decay
+    bool doing_decay{false};      ///< The hadron decays in flight (input). Fortran: doing_decay
     double ctau{0};                     ///< [cm] c*tau of the hadron (input). Fortran: ctau
     int deForest_flag{0};               ///< (e,e'p) off-shell prescription (input). Fortran: deForest_flag
     double transparency{0};             ///< A(e,e'p) Benhar spectral-function weight factor (input). Fortran: transparency
@@ -484,10 +526,10 @@ enum class TreeNames {
  * workers (concurrent reads are safe). Copyable value type.
  */
 struct RunSetup {
-    SimcParameters params;          ///< raw input (.inp units); read only by the set-up and the input echo (reports)
-    ReactionFlags flags;            ///< Reaction family and target type.
+    SimcParameters params;          ///< Raw input (.inp units); read only by the set-up and the input echo (reports).
+    ReactionFlags flags;            ///< Reaction family and target type. Fortran: the doing_* logicals
     RunControl run;                 ///< Run name, output places, event count, seed and normalisation.
-    BeamSetup beam;                 ///< The beam.
+    BeamSetup beam;                 ///< The beam. Fortran: Ebeam, dEbeam, Ebeam_vertex_ave
     /// Run option `fortran_compat` (D-031, task P7.5). false (default) = the clear Fortran bugs listed in
     /// docs/translation/markdown/FORTRAN_DIFFERENCES.md are CORRECTED (code marked `FORTRAN-BUG(D-xxx)`); true = the exact Fortran
     /// behaviour of upstream SIMC 59ccdf6 (the one compat target since STYLE.RET, D-097), used by the bitwise
@@ -512,9 +554,9 @@ struct RunSetup {
     /// corrections ("corrections"). Set from SetupOptions::detectors; defaults = the Fortran.
     DetectorOptions detectors;
 
-    DiagHistAxes hist;              ///< init.f:limits_init l.515-570
+    DiagHistAxes hist;              ///< Diagnostic histogram axes, init.f:515-570. Fortran: H%gen / H%geni / H%RECON
 
-    // ---------------- filled by BuildRunSetup (P2.1) ----------------
+    // ---------------- STYLE.R9 groups, filled by FromParameters and BuildRunSetup ----------------
     ArmPair arms;                         ///< The two arms (dbase.f:238-262, 472-475, 533-534). Fortran: spec
     SpectrometerOptions spectrometers;    ///< Options shared by the arm Monte Carlos.
     TargetSetup targ;                     ///< The target after the dbase.f/init.f conversions. Fortran: targ
@@ -539,9 +581,12 @@ struct RunSetup {
     bool ok() const { return stops.empty(); }
 
     /**
-     * @brief A partial set-up: the parameters, the reaction flags and the spectrometer angles (direct conversions).
+     * @brief A partial set-up: the parameters, the reaction flags, the run name and the direct conversions and copies.
      *
-     * For tools and sinks that need only those; a run uses simc::BuildRunSetup.
+     * Fills #params, #flags, the arm codes and central settings (theta in rad), and every input value that code
+     * outside the set-up reads without conversion (run.ngen, run.random_seed, beam.Ebeam, targ.using_Eloss,
+     * rad.one_tail, reaction.ctau, limits.hard_cuts, ...). simc::BuildRunSetup starts from it, so a stage configured
+     * from a partial set-up (tests, tools) reads the same values as in a run. A run uses simc::BuildRunSetup.
      * @param p The input parameters (copied into #params).
      * @param run_name The run name (file stem of the outputs).
      * @return The set-up with #built false.
