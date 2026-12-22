@@ -197,6 +197,23 @@ public:
     double thCan() const { return thCan_; }   ///< static th_can of the pudding can (F4)
 
 private:
+    /// Path lengths [cm] of one trip_thru_target call (target material and windows).
+    struct TripPath {
+        double s_target{0}, s_Al{0}, s_air{0}, s_kevlar{0}, s_mylar{0}, forward_path{0};
+    };
+    /// Steps of trip(): target.f:trip_thru_target l.24-31 (the zpos warning), l.33-68 (beam), l.73-131/189-247
+    /// (spectrometer windows and the forward path), l.103-131/223-275 (cell walls of a liquid target), l.276-306 (sum).
+    void warnZOutsideTarget(double zpos) const;
+    void beamTrip(double zpos, double energy, double mass, int typeflag, IRandom& rng, double& Eloss, double& radlen);
+    TripPath spectrometerWindows(int narm, double zpos, double theta);
+    void liquidCellWalls(int narm, double zpos, double theta, TripPath& path);
+    void sumTripLosses(const TripPath& path, double energy, double mass, int typeflag, IRandom& rng, double& Eloss,
+                       double& radlen);
+    /// Steps of extremeTripThruTarget(): target.f:extreme_trip_thru_target l.337-433 (scattered electron) and
+    /// l.435-531 (scattered hadron).
+    void extremeElectronLosses(const Limits& the, const Limits& pe, const Limits& z, IRandom& none);
+    void extremeHadronLosses(const Limits& the, const Limits& thp, const Limits& pp, const Limits& z, double m,
+                             const CompatPolicy& corr, IRandom& none);
     TargetInfo targ_;
     int electron_arm_{0}, hadron_arm_{0};
     TargetInitInputs init_;

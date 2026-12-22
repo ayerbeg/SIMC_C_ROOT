@@ -135,51 +135,47 @@ ITarget::ScatteringAngles HallCCryoTarget::multipleScattering(double p, double b
     return {dangles[0], dangles[1]};
 }
 
-// Fortran: target.f:trip_thru_target (l.1-306)
-void HallCCryoTarget::trip(int narm, double zpos, double energy, double theta, double& Eloss, double& radlen,
-                           double mass, int typeflag, IRandom& rng) {
-    IMaterialModel& mat = *material_;
-    const TargetInfo& targ = targ_;
-    double forward_path = 0, side_path;
-    double s_target, s_Al, s_kevlar = 0, s_air = 0, s_mylar = 0;
-    double Eloss_target, Eloss_Al, Eloss_air, Eloss_kevlar, Eloss_mylar;
-
-    s_Al = 0.0;
-    const bool liquid = targ.Z < 2.4;
-
-    if (std::fabs(zpos) > (targ.length / 2. + 1.e-5)) {
+// Fortran: target.f:trip_thru_target (l.24-31): warning for a vertex outside the target
+void HallCCryoTarget::warnZOutsideTarget(double zpos) const {
+    if (std::fabs(zpos) > (targ_.length / 2. + 1.e-5)) {
         if (log_) {
             *log_ << " call to trip_thru_target has |zpos| > targ.length/2.\n";
             *log_ << " could be numerical error, or could be error in target offset\n";
-            *log_ << " zpos= " << fortran::listReal(zpos) << "   targ%length/2.= " << fortran::listReal(targ.length / 2.)
+            *log_ << " zpos= " << fortran::listReal(zpos) << "   targ%length/2.= " << fortran::listReal(targ_.length / 2.)
                   << "\n";
         }
     }
+}
 
-    // goto (10,20,30) narm — FORTRAN-QUIRK: out-of-range narm falls through to label 10 (beam).
-    if (narm != 2 && narm != 3) {
-        // 10: the incoming electron
-        s_target = (targ.length / 2. + zpos) / std::fabs(std::cos(targ.angle));
-        if (liquid) {
-            if (targ.can == 1) {            // beer can (2.8 mil endcap)
-                s_Al = s_Al + 0.0028 * inch_cm;
-            } else if (targ.can == 2) {     // pudding can (5 mil Al, for now)
-                s_Al = s_Al + 0.0050 * inch_cm;
-            } else if (targ.can == 3) {     // 2017 target 10 cm cells
-                s_Al = s_Al + 0.013;        // avg. of 3 loops
-            }
+// Fortran: target.f:trip_thru_target (l.33-68, label 10): the incoming electron, target material and the entrance
+// endcap of a liquid cell
+void HallCCryoTarget::beamTrip(double zpos, double energy, double mass, int typeflag, IRandom& rng, double& Eloss,
+                               double& radlen) {
+    IMaterialModel& mat = *material_;
+    const TargetInfo& targ = targ_;
+    double s_Al = 0.0;
+    const double s_target = (targ.length / 2. + zpos) / std::fabs(std::cos(targ.angle));
+    if (targ.Z < 2.4) {
+        if (targ.can == 1) {            // beer can (2.8 mil endcap)
+            s_Al = s_Al + 0.0028 * inch_cm;
+        } else if (targ.can == 2) {     // pudding can (5 mil Al, for now)
+            s_Al = s_Al + 0.0050 * inch_cm;
+        } else if (targ.can == 3) {     // 2017 target 10 cm cells
+            s_Al = s_Al + 0.013;        // avg. of 3 loops
         }
-        // ... compute distance in radiation lengths and energy loss
-        radlen = s_target / targ.X0_cm + s_Al / X0_cm_Al;
-        Eloss_target = mat.energyLoss(s_target, targ.rho, targ.Z, targ.A, energy, mass, typeflag, rng);
-        Eloss_Al = mat.energyLoss(s_Al, rho_Al, Z_Al, A_Al, energy, mass, typeflag, rng);
-        Eloss = Eloss_target + Eloss_Al;
-        return;
     }
+    // ... compute distance in radiation lengths and energy loss
+    radlen = s_target / targ.X0_cm + s_Al / X0_cm_Al;
+    const double Eloss_target = mat.energyLoss(s_target, targ.rho, targ.Z, targ.A, energy, mass, typeflag, rng);
+    const double Eloss_Al = mat.energyLoss(s_Al, rho_Al, Z_Al, A_Al, energy, mass, typeflag, rng);
+    Eloss = Eloss_target + Eloss_Al;
+}
 
-    // 20: the scattered electron / 30: the scattered hadron (identical code, different arm and warning)
-    // Window materials per spectrometer (target.f:80-131 / 200-247), through the spectrometer table (D-032). The
-    // Fortran also lists the retired code 6 with the SHMS (target.f:97/217); the input rejects 6.
+// Fortran: target.f:trip_thru_target (l.73-102 / 189-222): window materials per spectrometer and the forward path in
+// the target, through the spectrometer table (D-032). The Fortran also lists the retired code 6 with the SHMS
+// (target.f:97/217); the input rejects 6.
+HallCCryoTarget::TripPath HallCCryoTarget::spectrometerWindows(int narm, double zpos, double theta) {
+    const TargetInfo& targ = targ_;
     const int arm = (narm == 2) ? electron_arm_ : hadron_arm_;
     const std::optional<SpectrometerId> spec = SpectrometerFromCode(arm);
     if (!spec) {
@@ -189,232 +185,222 @@ void HallCCryoTarget::trip(int narm, double zpos, double energy, double theta, d
     // FORTRAN-DIFF-CANDIDATE(D-012 F4): no branch for the calorimeter arms 7/8 (target.f:73-102/189-222): s_air,
     // s_kevlar, s_mylar and forward_path keep the previous narm 2/3 call's values (static locals); s_Al = 0 (l.20).
     // Kept in both modes (the calorimeter windows need the NPS geometry). Question for the user/expert.
-    s_air = win_air_;
-    s_kevlar = win_kevlar_;
-    s_mylar = win_mylar_;
-    forward_path = win_forward_;
+    TripPath w;
+    w.s_Al = 0.0;
+    w.s_air = win_air_;
+    w.s_kevlar = win_kevlar_;
+    w.s_mylar = win_mylar_;
+    w.forward_path = win_forward_;
     switch (*spec) {
         case SpectrometerId::HMS:
-            s_Al = 0.016 * inch_cm;
-            s_air = 15;
-            s_kevlar = 0.015 * inch_cm;
-            s_mylar = 0.005 * inch_cm;
-            forward_path = (targ.length / 2. - zpos) / std::fabs(std::cos(theta + targ.angle));
+            w.s_Al = 0.016 * inch_cm;
+            w.s_air = 15;
+            w.s_kevlar = 0.015 * inch_cm;
+            w.s_mylar = 0.005 * inch_cm;
+            w.forward_path = (targ.length / 2. - zpos) / std::fabs(std::cos(theta + targ.angle));
             break;
         case SpectrometerId::SOS:
-            s_Al = 0.008 * inch_cm;
-            s_air = 15;
-            s_kevlar = 0.005 * inch_cm;
-            s_mylar = 0.003 * inch_cm;
-            forward_path = (targ.length / 2. - zpos) / std::fabs(std::cos(theta - targ.angle));
+            w.s_Al = 0.008 * inch_cm;
+            w.s_air = 15;
+            w.s_kevlar = 0.005 * inch_cm;
+            w.s_mylar = 0.003 * inch_cm;
+            w.forward_path = (targ.length / 2. - zpos) / std::fabs(std::cos(theta - targ.angle));
             break;
         case SpectrometerId::HRSR:
         case SpectrometerId::HRSL:
-            s_Al = 0.013 * inch_cm;
-            s_air = 15;
-            s_kevlar = 0. * inch_cm;
-            s_mylar = 0.010 * inch_cm;
-            forward_path = (targ.length / 2. - zpos) / std::fabs(std::cos(theta - targ.angle));
+            w.s_Al = 0.013 * inch_cm;
+            w.s_air = 15;
+            w.s_kevlar = 0. * inch_cm;
+            w.s_mylar = 0.010 * inch_cm;
+            w.forward_path = (targ.length / 2. - zpos) / std::fabs(std::cos(theta - targ.angle));
             break;
         case SpectrometerId::SHMS:
-            s_Al = (0.02 + 0.01) * inch_cm;   // 20mil scattering chamber window + 10 mil entrance window
-            s_air = 57.27;
-            s_kevlar = 0.0;
-            s_mylar = 0.0;
-            forward_path = (targ.length / 2. - zpos) / std::fabs(std::cos(theta - targ.angle));
+            w.s_Al = (0.02 + 0.01) * inch_cm;   // 20mil scattering chamber window + 10 mil entrance window
+            w.s_air = 57.27;
+            w.s_kevlar = 0.0;
+            w.s_mylar = 0.0;
+            w.forward_path = (targ.length / 2. - zpos) / std::fabs(std::cos(theta - targ.angle));
             break;
         default:
             break;   // calorimeters: the stale values set above
     }
-    win_air_ = s_air;
-    win_kevlar_ = s_kevlar;
-    win_mylar_ = s_mylar;
-    win_forward_ = forward_path;
-    s_target = forward_path;
+    win_air_ = w.s_air;
+    win_kevlar_ = w.s_kevlar;
+    win_mylar_ = w.s_mylar;
+    win_forward_ = w.forward_path;
+    w.s_target = w.forward_path;
+    return w;
+}
 
-    if (liquid) {
-        if (targ.can == 1) {                // beer can
-            side_path = 1.325 * inch_cm / std::fabs(std::sin(theta));
-            if (forward_path < side_path) {
-                s_Al = s_Al + 0.005 * inch_cm / std::fabs(std::cos(theta));
-            } else {
-                s_target = side_path;
-                s_Al = s_Al + 0.005 * inch_cm / std::fabs(std::sin(theta));
-            }
-        } else if (targ.can == 2) {         // pudding can (5 mil Al, for now)
-            const double tt = std::tan(theta);
-            const double t = tt * tt;
-            const double atmp = 1 + t;
-            const double btmp = -2 * zpos * t;
-            const double half = targ.length / 2.;
-            const double ctmp = zpos * zpos * t - half * half;
-            const double z_can = (-btmp + std::sqrt(btmp * btmp - 4. * atmp * ctmp)) / 2. / atmp;
-            side_path = (z_can - zpos) / std::fabs(std::cos(theta));
-            s_target = side_path;
-            const double costmp = z_can / (targ.length / 2.);
-            if (std::fabs(costmp) <= 1) {
-                thCan_ = std::acos(z_can / (targ.length / 2.));
-            } else if (std::fabs(costmp - 1.) <= 0.000001) {
-                thCan_ = 0.;   // extreme_trip_thru_target can give z/R SLIGHTLY>1.0
-            } else {
-                // FORTRAN-DIFF-CANDIDATE(D-012 F4): target.f:236-244, th_can keeps its previous value (only a warning).
-                // Question: should the event be rejected, or th_can clamped?
-                if (log_) {
-                    if (narm == 2)
-                        *log_ << " z_can > can radius in target.f !!! " << fortran::listReal(z_can) << "\n";
-                    else
-                        *log_ << " z_can > can radius in target.f !!! " << fortran::listReal(t) << " "
-                              << fortran::listReal(theta) << "\n";
-                }
-            }
-            s_Al = s_Al + 0.0050 * inch_cm / std::fabs(std::sin(target_pi / 2 - (theta - thCan_)));
-        } else if (targ.can == 3) {         // 2017 10 cm cryo cells
-            const double ecir = 1.315 * 2.54;              // endcap inner radius (cm)
-            const double ecor = (1.315 + 0.0071) * 2.54;   // endcap outer radius (cm)
-            const double entec = targ.length - ecir;       // entrance to end cap (cm)
-            const double twall = ecor - ecir;
-            const double tcm = zpos + targ.length / 2.0;   // length of target already traversed in cm
-            double tliquid, tal;
-            if ((tcm + ecir / std::tan(theta)) < entec) {  // e goes through sidewall
-                tliquid = ecir / std::sin(theta);
-                tal = twall / std::sin(theta);
-            } else {                                       // e goes through end cap
-                const double a = (targ.length - ecir - tcm) * std::sin(theta);
-                tliquid = (std::sqrt(ecir * ecir - a * a) + (targ.length - ecir - tcm) * std::cos(theta));
-                tal = +(std::sqrt(ecor * ecor - a * a) - std::sqrt(ecir * ecir - a * a)) * twall / (ecor - ecir);
-            }
-            s_Al = s_Al + tal;
-            s_target = tliquid;
+// Fortran: target.f:trip_thru_target (l.103-131 / 223-275): side wall or end cap of a liquid cell (beer can, pudding
+// can, 2017 10 cm cells): the path in the liquid and the Al of the wall
+void HallCCryoTarget::liquidCellWalls(int narm, double zpos, double theta, TripPath& path) {
+    const TargetInfo& targ = targ_;
+    if (targ.can == 1) {                // beer can
+        const double side_path = 1.325 * inch_cm / std::fabs(std::sin(theta));
+        if (path.forward_path < side_path) {
+            path.s_Al = path.s_Al + 0.005 * inch_cm / std::fabs(std::cos(theta));
+        } else {
+            path.s_target = side_path;
+            path.s_Al = path.s_Al + 0.005 * inch_cm / std::fabs(std::sin(theta));
         }
+    } else if (targ.can == 2) {         // pudding can (5 mil Al, for now)
+        const double tt = std::tan(theta);
+        const double t = tt * tt;
+        const double atmp = 1 + t;
+        const double btmp = -2 * zpos * t;
+        const double half = targ.length / 2.;
+        const double ctmp = zpos * zpos * t - half * half;
+        const double z_can = (-btmp + std::sqrt(btmp * btmp - 4. * atmp * ctmp)) / 2. / atmp;
+        const double side_path = (z_can - zpos) / std::fabs(std::cos(theta));
+        path.s_target = side_path;
+        const double costmp = z_can / (targ.length / 2.);
+        if (std::fabs(costmp) <= 1) {
+            thCan_ = std::acos(z_can / (targ.length / 2.));
+        } else if (std::fabs(costmp - 1.) <= 0.000001) {
+            thCan_ = 0.;   // extreme_trip_thru_target can give z/R SLIGHTLY>1.0
+        } else {
+            // FORTRAN-DIFF-CANDIDATE(D-012 F4): target.f:236-244, th_can keeps its previous value (only a warning).
+            // Question: should the event be rejected, or th_can clamped?
+            if (log_) {
+                if (narm == 2)
+                    *log_ << " z_can > can radius in target.f !!! " << fortran::listReal(z_can) << "\n";
+                else
+                    *log_ << " z_can > can radius in target.f !!! " << fortran::listReal(t) << " "
+                          << fortran::listReal(theta) << "\n";
+            }
+        }
+        path.s_Al = path.s_Al + 0.0050 * inch_cm / std::fabs(std::sin(target_pi / 2 - (theta - thCan_)));
+    } else if (targ.can == 3) {         // 2017 10 cm cryo cells
+        const double ecir = 1.315 * 2.54;              // endcap inner radius (cm)
+        const double ecor = (1.315 + 0.0071) * 2.54;   // endcap outer radius (cm)
+        const double entec = targ.length - ecir;       // entrance to end cap (cm)
+        const double twall = ecor - ecir;
+        const double tcm = zpos + targ.length / 2.0;   // length of target already traversed in cm
+        double tliquid, tal;
+        if ((tcm + ecir / std::tan(theta)) < entec) {  // e goes through sidewall
+            tliquid = ecir / std::sin(theta);
+            tal = twall / std::sin(theta);
+        } else {                                       // e goes through end cap
+            const double a = (targ.length - ecir - tcm) * std::sin(theta);
+            tliquid = (std::sqrt(ecir * ecir - a * a) + (targ.length - ecir - tcm) * std::cos(theta));
+            tal = +(std::sqrt(ecor * ecor - a * a) - std::sqrt(ecir * ecir - a * a)) * twall / (ecor - ecir);
+        }
+        path.s_Al = path.s_Al + tal;
+        path.s_target = tliquid;
     }
+}
 
-    // ... compute distance in radiation lengths and energy loss
-    radlen = s_target / targ.X0_cm + s_Al / X0_cm_Al + s_air / X0_cm_air + s_kevlar / X0_cm_kevlar +
-             s_mylar / X0_cm_mylar;
-    Eloss_target = mat.energyLoss(s_target, targ.rho, targ.Z, targ.A, energy, mass, typeflag, rng);
-    Eloss_Al = mat.energyLoss(s_Al, rho_Al, Z_Al, A_Al, energy, mass, typeflag, rng);
-    Eloss_air = mat.energyLoss(s_air, rho_air, Z_air, A_air, energy, mass, typeflag, rng);
-    Eloss_kevlar = mat.energyLoss(s_kevlar, rho_kevlar, Z_kevlar, A_kevlar, energy, mass, typeflag, rng);
-    Eloss_mylar = mat.energyLoss(s_mylar, rho_mylar, Z_mylar, A_mylar, energy, mass, typeflag, rng);
+// Fortran: target.f:trip_thru_target (l.276-306): radiation length and energy loss summed over target, Al, air,
+// kevlar and mylar (in this order: the order of the straggling draws)
+void HallCCryoTarget::sumTripLosses(const TripPath& w, double energy, double mass, int typeflag, IRandom& rng,
+                                    double& Eloss, double& radlen) {
+    IMaterialModel& mat = *material_;
+    const TargetInfo& targ = targ_;
+    radlen = w.s_target / targ.X0_cm + w.s_Al / X0_cm_Al + w.s_air / X0_cm_air + w.s_kevlar / X0_cm_kevlar +
+             w.s_mylar / X0_cm_mylar;
+    const double Eloss_target = mat.energyLoss(w.s_target, targ.rho, targ.Z, targ.A, energy, mass, typeflag, rng);
+    const double Eloss_Al = mat.energyLoss(w.s_Al, rho_Al, Z_Al, A_Al, energy, mass, typeflag, rng);
+    const double Eloss_air = mat.energyLoss(w.s_air, rho_air, Z_air, A_air, energy, mass, typeflag, rng);
+    const double Eloss_kevlar = mat.energyLoss(w.s_kevlar, rho_kevlar, Z_kevlar, A_kevlar, energy, mass, typeflag, rng);
+    const double Eloss_mylar = mat.energyLoss(w.s_mylar, rho_mylar, Z_mylar, A_mylar, energy, mass, typeflag, rng);
     Eloss = Eloss_target + Eloss_Al + Eloss_air + Eloss_kevlar + Eloss_mylar;
 }
 
-// Fortran: target.f:extreme_trip_thru_target (l.310-544)
-void HallCCryoTarget::extremeTripThruTarget(double ebeam, const Limits& the, const Limits& thp, const Limits& pe,
-                                            const Limits& pp, const Limits& z, double m, const CompatPolicy& corr) {
-    NoRandom none;
+// Fortran: target.f:trip_thru_target (l.1-306)
+void HallCCryoTarget::trip(int narm, double zpos, double energy, double theta, double& Eloss, double& radlen,
+                           double mass, int typeflag, IRandom& rng) {
+    warnZOutsideTarget(zpos);
+
+    // goto (10,20,30) narm — FORTRAN-QUIRK: out-of-range narm falls through to label 10 (beam).
+    if (narm != 2 && narm != 3) {
+        beamTrip(zpos, energy, mass, typeflag, rng, Eloss, radlen);
+        return;
+    }
+
+    // 20: the scattered electron / 30: the scattered hadron (identical code, different arm and warning)
+    TripPath path = spectrometerWindows(narm, zpos, theta);
+    if (targ_.Z < 2.4) liquidCellWalls(narm, zpos, theta, path);
+    sumTripLosses(path, energy, mass, typeflag, rng, Eloss, radlen);
+}
+
+namespace {
+// Fortran: target.f:extreme_trip_thru_target (l.368-385 / 456-473): the beer-can corner shot. If the angle range
+// [th.min, th.max] reaches the corner of the can (radius 1.25"), the vertex at the corner and two angles around it;
+// otherwise z.min and the two angle limits.
+// FORTRAN-DIFF-CANDIDATE(D-017): the corner uses a 1.25" can radius (target.f:368-376, 456-464) while
+// trip_thru_target uses 1.325" (target.f:108, 228). Question: which radius is right?
+void beerCanCorner(const TargetInfo& targ, const Limits& th, const Limits& z, double& zz, double& th1, double& th2) {
+    double th_corner_max;
+    if (z.max >= targ.length / 2.) {
+        th_corner_max = target_pi / 2.;
+    } else {
+        th_corner_max = std::atan(1.25 * inch_cm / (targ.length / 2. - z.max));
+    }
+    const double th_corner_min = std::atan(1.25 * inch_cm / (targ.length / 2. - z.min));
+
+    // ... max loss: do we have access to a corner shot?
+    if (th_corner_min <= th.max && th_corner_max >= th.min) {
+        const double th_corner = std::max(th_corner_min, th.min);
+        zz = targ.length / 2. - 1.25 * inch_cm / std::tan(th_corner);
+        th1 = th_corner - .0001;
+        th2 = th_corner + .0001;
+    } else {
+        zz = z.min;
+        th1 = th.min;
+        th2 = th.max;
+    }
+}
+}  // namespace
+
+// Fortran: target.f:extreme_trip_thru_target (l.337-433): scattered electron
+void HallCCryoTarget::extremeElectronLosses(const Limits& the, const Limits& pe, const Limits& z, IRandom& none) {
     TargetInfo& targ = targ_;
-    constexpr double zero = 0.0e0;
     constexpr double Me = constants::Me;
-    double th_corner, th_corner_min, th_corner_max;
-    double E1, E2, E3, E4, t1, t2, t3, t4;
+    double E1, E2, t1, t2;
     double zz = 0, th1 = 0, th2 = 0;
-    double energymin, energymax;
-    Limits betap;
-
-    const bool liquid = targ.Z < 2.4;
-
-    // Incoming electron
-    trip(1, z.max, ebeam, zero, targ.Eloss[0].max, targ.teff[0].max, Me, 3, none);
-    trip(1, z.min, ebeam, zero, targ.Eloss[0].min, targ.teff[0].min, Me, 2, none);
-
-    // Scattered electron
-    energymin = pe.min;
-    energymax = pe.max;
-    if (!liquid) {   // ... solid target is infinitely wide
+    const double energymin = pe.min;
+    const double energymax = pe.max;
+    // ........ min loss: try all possibilities (the four corners of the (z, theta) range)
+    auto minLoss = [&]() {
+        targ.Eloss[1].min = 1.e10;
+        for (int i = 0; i <= 3; ++i) {
+            trip(2, z.min + (i / 2) * (z.max - z.min), energymin, the.min + (i % 2) * (the.max - the.min), E1, t1, Me,
+                 2, none);
+            if (E1 < targ.Eloss[1].min) {
+                targ.Eloss[1].min = E1;
+                targ.teff[1].min = t1;
+            }
+        }
+    };
+    if (!(targ.Z < 2.4)) {   // ... solid target is infinitely wide
         trip(2, z.min, energymax, the.max, targ.Eloss[1].max, targ.teff[1].max, Me, 3, none);
         trip(2, z.max, energymin, the.min, targ.Eloss[1].min, targ.teff[1].min, Me, 2, none);
     } else if (targ.can == 1) {   // beer can
-        // FORTRAN-DIFF-CANDIDATE(D-017): the corner uses a 1.25" can radius (target.f:368-376, 456-464) while
-        // trip_thru_target uses 1.325" (target.f:108, 228). Question: which radius is right?
-        if (z.max >= targ.length / 2.) {
-            th_corner_max = target_pi / 2.;
-        } else {
-            th_corner_max = std::atan(1.25 * inch_cm / (targ.length / 2. - z.max));
-        }
-        th_corner_min = std::atan(1.25 * inch_cm / (targ.length / 2. - z.min));
-
-        // ... max loss: do we have access to a corner shot?
-        if (th_corner_min <= the.max && th_corner_max >= the.min) {
-            th_corner = std::max(th_corner_min, the.min);
-            zz = targ.length / 2. - 1.25 * inch_cm / std::tan(th_corner);
-            th1 = th_corner - .0001;
-            th2 = th_corner + .0001;
-        } else {
-            zz = z.min;
-            th1 = the.min;
-            th2 = the.max;
-        }
+        beerCanCorner(targ, the, z, zz, th1, th2);
         trip(2, zz, energymax, th1, E1, t1, Me, 3, none);
         trip(2, zz, energymax, th2, E2, t2, Me, 3, none);
         targ.Eloss[1].max = std::max(E1, E2);
         targ.teff[1].max = std::max(t1, t2);
-
-        // ........ min loss: try all possibilities
-        targ.Eloss[1].min = 1.e10;
-        for (int i = 0; i <= 3; ++i) {
-            trip(2, z.min + (i / 2) * (z.max - z.min), energymin, the.min + (i % 2) * (the.max - the.min), E1, t1, Me,
-                 2, none);
-            if (E1 < targ.Eloss[1].min) {
-                targ.Eloss[1].min = E1;
-                targ.teff[1].min = t1;
-            }
-        }
+        minLoss();
     } else if (targ.can == 2 || targ.can == 3) {   // pudding can or cryo 17
         zz = -(targ.length / 2.) / std::tan(the.min);
         zz = std::max(zz, (-targ.length / 2.));
         trip(2, zz, energymax, the.min, targ.Eloss[1].max, targ.teff[1].max, Me, 3, none);
-
-        targ.Eloss[1].min = 1.e10;
-        for (int i = 0; i <= 3; ++i) {
-            trip(2, z.min + (i / 2) * (z.max - z.min), energymin, the.min + (i % 2) * (the.max - the.min), E1, t1, Me,
-                 2, none);
-            if (E1 < targ.Eloss[1].min) {
-                targ.Eloss[1].min = E1;
-                targ.teff[1].min = t1;
-            }
-        }
+        minLoss();
     }
+}
 
-    // Scattered proton
-    energymin = std::sqrt(pp.min * pp.min + m * m);
-    energymax = std::sqrt(pp.max * pp.max + m * m);
-    betap.min = pp.min / std::sqrt(pp.min * pp.min + m * m);
-    betap.max = pp.max / std::sqrt(pp.max * pp.max + m * m);
-    if (!liquid) {   // ... solid target is infinitely wide
-        trip(3, z.min, energymin, thp.max, E1, t1, m, 3, none);
-        trip(3, z.min, energymax, thp.max, E2, t2, m, 3, none);
-        targ.Eloss[2].max = std::max(E1, E2);
-        targ.teff[2].max = std::max(t1, t2);
-
-        trip(3, z.max, energymin, thp.min, E1, t1, m, 2, none);
-        trip(3, z.max, energymax, thp.min, E2, t2, m, 2, none);
-        targ.Eloss[2].min = std::min(E1, E2);
-        targ.teff[2].min = std::min(t1, t2);
-    } else if (targ.can == 1) {   // beer can
-        if (z.max >= targ.length / 2.) {
-            th_corner_max = target_pi / 2.;
-        } else {
-            th_corner_max = std::atan(1.25 * inch_cm / (targ.length / 2. - z.max));
-        }
-        th_corner_min = std::atan(1.25 * inch_cm / (targ.length / 2. - z.min));
-        if (th_corner_min <= thp.max && th_corner_max >= thp.min) {
-            th_corner = std::max(th_corner_min, thp.min);
-            zz = targ.length / 2. - 1.25 * inch_cm / std::tan(th_corner);
-            th1 = th_corner - .0001;
-            th2 = th_corner + .0001;
-        } else {
-            zz = z.min;
-            th1 = thp.min;
-            th2 = thp.max;
-        }
-        trip(3, zz, energymin, th1, E1, t1, m, 3, none);
-        trip(3, zz, energymin, th2, E2, t2, m, 3, none);
-        trip(3, zz, energymax, th1, E3, t3, m, 3, none);
-        trip(3, zz, energymax, th2, E4, t4, m, 3, none);
-        targ.Eloss[2].max = std::max(std::max(std::max(E1, E2), E3), E4);
-        targ.teff[2].max = std::max(std::max(std::max(t1, t2), t3), t4);
-
+// Fortran: target.f:extreme_trip_thru_target (l.435-531): scattered hadron
+void HallCCryoTarget::extremeHadronLosses(const Limits& the, const Limits& thp, const Limits& pp, const Limits& z,
+                                          double m, const CompatPolicy& corr, IRandom& none) {
+    TargetInfo& targ = targ_;
+    double E1, E2, E3, E4, t1, t2, t3, t4;
+    double zz = 0, th1 = 0, th2 = 0;
+    const double energymin = std::sqrt(pp.min * pp.min + m * m);
+    const double energymax = std::sqrt(pp.max * pp.max + m * m);
+    // min loss over the four corners of the (z, theta) range (remembering the corner), then at the highest energy
+    auto minLoss = [&]() {
         targ.Eloss[2].min = 1.e10;
         for (int i = 0; i <= 3; ++i) {
             trip(3, z.min + (i / 2) * (z.max - z.min), energymin, thp.min + (i % 2) * (thp.max - thp.min), E1, t1, m,
@@ -428,6 +414,26 @@ void HallCCryoTarget::extremeTripThruTarget(double ebeam, const Limits& the, con
         }
         trip(3, zz, energymax, th1, E1, t1, m, 2, none);
         targ.Eloss[2].min = std::min(targ.Eloss[2].min, E1);
+    };
+    if (!(targ.Z < 2.4)) {   // ... solid target is infinitely wide
+        trip(3, z.min, energymin, thp.max, E1, t1, m, 3, none);
+        trip(3, z.min, energymax, thp.max, E2, t2, m, 3, none);
+        targ.Eloss[2].max = std::max(E1, E2);
+        targ.teff[2].max = std::max(t1, t2);
+
+        trip(3, z.max, energymin, thp.min, E1, t1, m, 2, none);
+        trip(3, z.max, energymax, thp.min, E2, t2, m, 2, none);
+        targ.Eloss[2].min = std::min(E1, E2);
+        targ.teff[2].min = std::min(t1, t2);
+    } else if (targ.can == 1) {   // beer can
+        beerCanCorner(targ, thp, z, zz, th1, th2);
+        trip(3, zz, energymin, th1, E1, t1, m, 3, none);
+        trip(3, zz, energymin, th2, E2, t2, m, 3, none);
+        trip(3, zz, energymax, th1, E3, t3, m, 3, none);
+        trip(3, zz, energymax, th2, E4, t4, m, 3, none);
+        targ.Eloss[2].max = std::max(std::max(std::max(E1, E2), E3), E4);
+        targ.teff[2].max = std::max(std::max(std::max(t1, t2), t3), t4);
+        minLoss();
     } else if (targ.can == 2 || targ.can == 3) {   // pudding can or cryo17
         // FORTRAN-BUG(D-017): original Fortran target.f:501: `zz = -(targ%length/2.)/tan(the%min)` in the HADRON
         // section; corrected because the hadron leaves the can at the hadron angle: the trip_thru_target calls below
@@ -440,23 +446,28 @@ void HallCCryoTarget::extremeTripThruTarget(double ebeam, const Limits& the, con
         trip(3, zz, energymax, thp.min, E2, t2, m, 3, none);
         targ.Eloss[2].max = std::max(E1, E2);
         targ.teff[2].max = std::max(t1, t2);
-
-        targ.Eloss[2].min = 1.e10;
-        for (int i = 0; i <= 3; ++i) {
-            trip(3, z.min + (i / 2) * (z.max - z.min), energymin, thp.min + (i % 2) * (thp.max - thp.min), E1, t1, m,
-                 2, none);
-            if (E1 < targ.Eloss[2].min) {
-                targ.Eloss[2].min = E1;
-                targ.teff[2].min = t1;
-                zz = z.min + (i / 2) * (z.max - z.min);
-                th1 = thp.min + (i % 2) * (thp.max - thp.min);
-            }
-        }
-        trip(3, zz, energymax, th1, E1, t1, m, 2, none);
-        targ.Eloss[2].min = std::min(targ.Eloss[2].min, E1);
+        minLoss();
     }
+}
+
+// Fortran: target.f:extreme_trip_thru_target (l.310-544)
+void HallCCryoTarget::extremeTripThruTarget(double ebeam, const Limits& the, const Limits& thp, const Limits& pe,
+                                            const Limits& pp, const Limits& z, double m, const CompatPolicy& corr) {
+    NoRandom none;
+    TargetInfo& targ = targ_;
+    constexpr double zero = 0.0e0;
+
+    // Incoming electron
+    trip(1, z.max, ebeam, zero, targ.Eloss[0].max, targ.teff[0].max, constants::Me, 3, none);
+    trip(1, z.min, ebeam, zero, targ.Eloss[0].min, targ.teff[0].min, constants::Me, 2, none);
+
+    extremeElectronLosses(the, pe, z, none);
+    extremeHadronLosses(the, thp, pp, z, m, corr, none);
 
     // Extreme multiple scattering. Use nominal beam energy rather than minimum.
+    Limits betap;
+    betap.min = pp.min / std::sqrt(pp.min * pp.min + m * m);
+    betap.max = pp.max / std::sqrt(pp.max * pp.max + m * m);
     extremeTargetMusc(ebeam, 1.e0, targ.teff[0].max, targ.musc_max[0], targ.musc_nsig_max);
     extremeTargetMusc(pe.min, 1.e0, targ.teff[1].max, targ.musc_max[1], targ.musc_nsig_max);
     extremeTargetMusc(pp.min, betap.min, targ.teff[2].max, targ.musc_max[2], targ.musc_nsig_max);
