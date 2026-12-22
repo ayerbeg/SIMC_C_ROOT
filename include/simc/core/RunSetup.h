@@ -142,35 +142,64 @@ struct TargetFunction {
     double ave{0}, min{0} /**< @copydoc ave */, max{0} /**< @copydoc ave */;
 };
 
-/// Fortran: target.inc type target_info (COMMON /target_info/ targ), after dbase.f conversions.
+/// Fortran: target.inc type target_info (COMMON /target_info/ targ), after the dbase.f conversions.
 struct TargetInfo {
-    double A{0} /**< @copydoc N */, Z{0} /**< @copydoc N */, N{0};          ///< dbase.f:250 N = A - Z
-    double mass_amu{0};               ///< [amu] input
-    double M{0};                      ///< [MeV] dbase.f:251 (+ forced Mp/Md l.256-266)
-    double mrec_amu{0};               ///< [amu] input
-    double Mrec{0};                   ///< [MeV] dbase.f:252 (+ l.256-272, 410-412, 437-439, 445-450)
-    double rho{0};                    ///< [g/cm^3]
-    double thick{0};                  ///< [g/cm^2] dbase.f:452 thick/1000
-    double angle{0};                  ///< [rad] dbase.f:454 (forced 0 for liquid, l.458-461)
-    double abundancy{0};              ///< [%]
-    double length{0};                 ///< [cm] dbase.f:453 thick/rho
-    double zoffset{0} /**< @copydoc yoffset */, xoffset{0} /**< @copydoc yoffset */, yoffset{0};   ///< [cm]
-    double X0{0};                     ///< [g/cm^2] init.f:target_init l.33-42
-    double X0_cm{0};                  ///< [cm] init.f:43
-    double L1{0} /**< @copydoc L2 */, L2{0};              ///< init.f:19-24
-    double fr1{0} /**< @copydoc fr2 */, fr2{0};            ///< [cm] raster
-    /// Raster pattern (1 bedpost, 2 circle, 3 flat square) and target can type (1 beer can, 2 pudding can, 3 cryo17).
-    int fr_pattern{0}, can{0} /**< @copydoc fr_pattern */;
-    std::array<TargetFunction, 3> Eloss{};   ///< [MeV] 1 beam, 2 e', 3 hadron. ave: target_init (hook),
-                                             ///< min/max: extreme_trip_thru_target (hook); zeroed if !using_Eloss
+    double A{0};                        ///< [nucleons] Fortran: targ%A
+    double Z{0};                        ///< [charge] Fortran: targ%Z
+    double N{0};                        ///< dbase.f:250 N = A - Z. Fortran: targ%N
+    double mass_amu{0};                 ///< [amu] input. Fortran: targ%mass_amu
+    double M{0};                        ///< [MeV] dbase.f:251 (+ forced Mp/Md l.256-266). Fortran: targ%M
+    double mrec_amu{0};                 ///< [amu] input. Fortran: targ%mrec_amu
+    double Mrec{0};                     ///< [MeV] dbase.f:252 (+ l.256-272, 410-412, 437-439, 445-450). Fortran: targ%Mrec
+    double rho{0};                      ///< [g/cm^3] Fortran: targ%rho
+    double thick{0};                    ///< [g/cm^2] dbase.f:452 thick/1000. Fortran: targ%thick
+    double angle{0};                    ///< [rad] dbase.f:454 (forced 0 for liquid, l.458-461). Fortran: targ%angle
+    double abundancy{0};                ///< [%] Fortran: targ%abundancy
+    double length{0};                   ///< [cm] dbase.f:453 thick/rho. Fortran: targ%length
+    double zoffset{0};                  ///< [cm] Fortran: targ%zoffset
+    double xoffset{0};                  ///< [cm] Fortran: targ%xoffset
+    double yoffset{0};                  ///< [cm] Fortran: targ%yoffset
+    double X0{0};                       ///< [g/cm^2] init.f:target_init l.33-42. Fortran: targ%X0
+    double X0_cm{0};                    ///< [cm] init.f:43. Fortran: targ%X0_cm
+    double L1{0};                       ///< init.f:19-24. Fortran: targ%L1
+    double L2{0};                       ///< init.f:19-24. Fortran: targ%L2
+    double fr1{0};                      ///< [cm] raster. Fortran: targ%fr1
+    double fr2{0};                      ///< [cm] raster. Fortran: targ%fr2
+    int fr_pattern{0};                  ///< Raster pattern: 1 bedpost, 2 circle, 3 flat square. Fortran: targ%fr_pattern
+    int can{0};                         ///< Target can: 1 beer can, 2 pudding can, 3 cryo17. Fortran: targ%can
+    /// [MeV] energy loss: 1 beam, 2 e', 3 hadron. ave: target_init (hook), min/max: extreme_trip_thru_target (hook);
+    /// zeroed if !using_Eloss. Fortran: targ%Eloss(1:3)
+    std::array<TargetFunction, 3> Eloss{};
     /// Material traversed [radiation lengths]: 1 beam, 2 e', 3 hadron; same origin as Eloss (never zeroed).
     /// Fortran: targ%teff(1:3).
     std::array<TargetFunction, 3> radiationLengths{};
-    TargetFunction Coulomb;                  ///< [MeV] init.f:target_init l.62-82
-    double Coulomb_constant{0};              ///< [MeV] init.f:75/79
-    std::array<double, 3> musc_max{};        ///< [rad] extreme_target_musc (hook); zeroed if !mc_smear (init.f:254-258)
-    double musc_nsig_max{0};                 ///< extreme_target_musc (hook)
-    double Mtar_struck{0} /**< @copydoc Mrec_struck */, Mrec_struck{0};   ///< [MeV] dbase.f:277-450
+    TargetFunction Coulomb;             ///< [MeV] init.f:target_init l.62-82. Fortran: targ%Coulomb
+    double Coulomb_constant{0};         ///< [MeV] init.f:75/79. Fortran: targ%Coulomb_constant
+    /// [rad] extreme_target_musc (hook); zeroed if !mc_smear (init.f:254-258). Fortran: targ%musc_max(1:3)
+    std::array<double, 3> musc_max{};
+    double musc_nsig_max{0};            ///< extreme_target_musc (hook). Fortran: targ%musc_nsig_max
+    double Mtar_struck{0};              ///< [MeV] dbase.f:277-450. Fortran: targ%Mtar_struck
+    double Mrec_struck{0};              ///< [MeV] dbase.f:277-450. Fortran: targ%Mrec_struck
+};
+
+/**
+ * @brief The target of the run (STYLE.R9 group): the target_info of the Fortran plus the target-owned switches, the
+ *        polarised-target field and the target input as given.
+ *
+ * The TargetInfo part is filled by simc::BuildRunSetup; Bangle and Bphi too; the other fields are copied by
+ * RunSetup::FromParameters (using_Coulomb and correct_Eloss are then adjusted by BuildRunSetup, dbase.f:542-547).
+ */
+struct TargetSetup : TargetInfo {
+    double Bangle{0};                   ///< [rad] polarised-target field angle, dbase.f:455. Fortran: targ_Bangle
+    double Bphi{0};                     ///< [rad] polarised-target field azimuth, dbase.f:456. Fortran: targ_Bphi
+    double pol{0};                      ///< Target polarisation (input). Fortran: targ_pol
+    bool using_Eloss{false};            ///< Energy loss in the target is simulated (input). Fortran: using_Eloss
+    bool correct_Eloss{false};          ///< dbase.f:542-545 forced .false. if !using_Eloss. Fortran: correct_Eloss
+    bool using_Coulomb{false};          ///< dbase.f:547 forced .false. for nint(Z)=1. Fortran: using_Coulomb
+    std::string field_file;             ///< Field map of the polarised target (input). Fortran: tgt_field_file
+    /// The target as given in the input (.inp units: mg/cm^2, deg), for target models that make the dbase.f
+    /// conversions themselves (material::HallCCryoTarget). Fortran: targ (before dbase.f:451-468)
+    SimcParameters::Target input;
 };
 
 /// Fortran: structures.inc spectrometer offsets (after dbase.f:472-475 xptar/yptar mrad -> rad).
@@ -270,9 +299,6 @@ struct Slops {
 /// Run-level logicals and codes after dbase.f/init.f adjustments (simulate.inc, radc.inc, brem.inc).
 /// Where the Fortran overwrites an input variable, the effective value is here; params keeps the raw one.
 struct RunSwitches {
-    bool using_Eloss{false};             ///< Energy loss in the target is simulated (input using_Eloss).
-    bool correct_Eloss{false};           ///< dbase.f:542-545 forced .false. if !using_Eloss
-    bool using_Coulomb{false};           ///< dbase.f:547 forced .false. for nint(Z)=1
     bool using_rad{false};               ///< Radiative corrections are on (input using_rad).
     int rad_flag{0};                     ///< dbase.f:228 forced 0 by doing_phsp
     int extrad_flag{0};                  ///< init.f:radc_init l.619-627 default 3 (rad_flag 0) or 1 (1..3)
@@ -405,8 +431,7 @@ struct RunSetup {
     double sign_hadron{0};                ///< dbase.f:277-446 (0 if no branch sets it, e.g. doing_phsp)
     ArmPair arms;                         ///< The two arms (dbase.f:238-262, 472-475, 533-534). Fortran: spec
     SpectrometerOptions spectrometers;    ///< Options shared by the arm Monte Carlos.
-    TargetInfo targ;                      ///< The target after the dbase.f/init.f conversions.
-    double targ_Bangle{0} /**< @copydoc targ_Bphi */, targ_Bphi{0};  ///< [rad] dbase.f:455-456
+    TargetSetup targ;                     ///< The target after the dbase.f/init.f conversions. Fortran: targ
     /// Acceptance edges of the spectrometer target coordinates (pass_cuts): dbase.f:479-490, then + slop%MC
     /// (init.f:209-220). Fortran: SPedge (type double_arm_cuts).
     struct {

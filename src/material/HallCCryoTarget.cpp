@@ -54,7 +54,7 @@ void HallCCryoTarget::setLog(std::ostream* os) {
 //          547 (no Coulomb correction for Z=1), 551 (target_init arguments).
 void HallCCryoTarget::configure(const Json& config, const RunSetup& setup) {
     if (config.is_object() && config.contains("verbose") && !config.at("verbose").get<bool>()) log_ = nullptr;
-    const auto& t = setup.params.targ;
+    const auto& t = setup.targ.input;   // the target as given in the input (RunSetup::FromParameters)
     targ_ = TargetInfo{};
     targ_.A = t.A;
     targ_.Z = t.Z;
@@ -94,14 +94,14 @@ void HallCCryoTarget::configure(const Json& config, const RunSetup& setup) {
 
     double Mh = constants::Mp;
     if (config.is_object() && config.contains("Mh")) Mh = config.at("Mh").get<double>();
-    init_.using_Eloss = setup.params.using_Eloss;
-    init_.using_Coulomb = setup.params.using_Coulomb;
+    init_.using_Eloss = setup.targ.using_Eloss;
+    init_.using_Coulomb = setup.targ.using_Coulomb;
     if (std::lround(targ_.Z) == 1) init_.using_Coulomb = false;   // dbase.f:547
     init_.the_cent = setup.arms.e.theta;   // dbase.f:239 (RunSetup::FromParameters)
     init_.thp_cent = setup.arms.p.theta;   // dbase.f:242 (RunSetup::FromParameters)
     init_.Pp_cent = setup.arms.p.P;
     init_.Pe_cent = setup.arms.e.P;
-    init_.Ebeam = setup.params.Ebeam;
+    init_.Ebeam = setup.beam.Ebeam;
     init_.Mh2 = Mh * Mh;
 
     std::string mat = "simc_material";

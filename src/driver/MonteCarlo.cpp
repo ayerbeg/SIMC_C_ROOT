@@ -94,22 +94,22 @@ MonteCarlo::MonteCarlo(const RunSetup& setup, ITarget& target, const ArmChoice& 
     // Fortran order of the calls: hadron arm first, then electron arm.
     pArm_ = makeArm(setup.arms.p.code, hadron);
     eArm_ = makeArm(setup.arms.e.code, electron);
-    if (setup.params.using_tgt_field || setup.flags.using_tgt_field) initTargetField();
+    if (setup.flags.using_tgt_field) initTargetField();   // (= the input using_tgt_field, DeriveReactionFlags)
 }
 
 // Fortran: simc.f:127-162 (after the random-number initialisation, before the event loop): the arm angles of the
 // polarized-target field and trgInit.
 void MonteCarlo::initTargetField() {
     const RunSetup& runSetup = setup_;
-    const ArmFieldAngles a = TargetFieldArmAngles(runSetup.targ_Bangle, runSetup.targ_Bphi, runSetup.arms.e.theta,
+    const ArmFieldAngles a = TargetFieldArmAngles(runSetup.targ.Bangle, runSetup.targ.Bphi, runSetup.arms.e.theta,
                                                   runSetup.arms.e.phi, runSetup.arms.p.theta, runSetup.arms.p.phi,
                                                           runSetup.corrections);
     fieldLog_ = a.log;
     // tgt_field_file: '0' = zero field, ' ' = uniform test field, else a file in the Fortran working directory
-    std::string file = runSetup.params.tgt_field_file;
+    std::string file = runSetup.targ.field_file;
     while (!file.empty() && file.back() == ' ') file.pop_back();
-    const bool blank = runSetup.params.tgt_field_file.find_first_not_of(' ') == std::string::npos;
-    if (runSetup.params.tgt_field_file.empty())
+    const bool blank = runSetup.targ.field_file.find_first_not_of(' ') == std::string::npos;
+    if (runSetup.targ.field_file.empty())
         throw std::invalid_argument("using_tgt_field = 1 needs tgt_field_file (a field map such as 'trg_field_map.dat', "
                                     "'0' for no field or ' ' for the uniform test field; the Fortran default is unset)");
     std::string path = blank ? std::string(" ") : file;
@@ -277,7 +277,7 @@ void MonteCarlo::targetToSpectrometer(const ArmRole& role, const TryFrame& frame
     const double coulomb = role.applies_coulomb ? main.target.Coulomb : 0.0;
     if (role.ultra_relativistic) {   // l.1665-1666
         SP.delta = 100 * (o.E - Eloss - coulomb - spec.P) / spec.P;
-    } else if (setup_.sw.using_Eloss) {   // l.1389-1397
+    } else if (setup_.targ.using_Eloss) {   // l.1389-1397
         const double d = o.E - Eloss - coulomb;
         SP.delta = (std::sqrt(std::fabs(d * d - role.mass2)) - spec.P) / spec.P * 100.;
     } else {
@@ -458,7 +458,7 @@ void MonteCarlo::reconstructArm(const ArmRole& role, const MainEvent& main, ArmF
         PhysicsAngles(spec.theta, spec.phi, dx_tmp, dy_tmp, rec.theta, rec.phi, log_);
     }
     // ... correct for energy loss - use most probable (last flag = 4)
-    if (setup_.sw.correct_Eloss) {
+    if (setup_.targ.correct_Eloss) {
         const double eloss =
             target_.tripThruTarget(role.target_arm, zero, rec.E, rec.theta, role.mass, ITarget::kMostProbable, rng)
                 .eloss;

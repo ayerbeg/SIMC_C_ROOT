@@ -273,7 +273,7 @@ int main(int argc, char** argv) {
     Checker C(H, s.target_losses_from_provider, s.target_losses_from_provider);
     const Dep LO = Dep::Loss, PR = Dep::Provider;
     // Eloss ave rows: exact zero if !using_Eloss
-    const Dep ELAVE = sw.using_Eloss ? PR : Dep::None;
+    const Dep ELAVE = s.targ.using_Eloss ? PR : Dep::None;
     const Dep MUSC = s.spectrometers.mc_smear ? PR : Dep::None;
 
     // ---- KINEMATICS (simc.f:791-812)
@@ -327,8 +327,8 @@ int main(int argc, char** argv) {
     const char* muscNames[3] = {"musc_max_beam", "musc_max_e", "musc_max_p"};
     for (int i = 0; i < 3; ++i) {
         C.row("target", elossNames[i], 0, fmtF(t.Eloss[i].ave, 15, 5), ELAVE);
-        C.row("target", elossNames[i], 1, fmtF(t.Eloss[i].min, 15, 5), sw.using_Eloss ? PR : Dep::None);
-        C.row("target", elossNames[i], 2, fmtF(t.Eloss[i].max, 15, 5), sw.using_Eloss ? PR : Dep::None);
+        C.row("target", elossNames[i], 1, fmtF(t.Eloss[i].min, 15, 5), s.targ.using_Eloss ? PR : Dep::None);
+        C.row("target", elossNames[i], 2, fmtF(t.Eloss[i].max, 15, 5), s.targ.using_Eloss ? PR : Dep::None);
     }
     for (int i = 0; i < 3; ++i)
         for (int k = 0; k < 3; ++k) {
@@ -354,8 +354,8 @@ int main(int argc, char** argv) {
         {"doing_hydsemi", f.doing_hydsemi}, {"doing_deutsemi", f.doing_deutsemi},
         {"do_fermi", f.do_fermi},           {"doing_hydrho", f.doing_hydrho},
         {"doing_deutrho", f.doing_deutrho}, {"doing_herho", f.doing_herho},
-        {"mc_smear", s.spectrometers.mc_smear},          {"using_Eloss", sw.using_Eloss},
-        {"using_Coulomb", sw.using_Coulomb}, {"correct_Eloss", sw.correct_Eloss},
+        {"mc_smear", s.spectrometers.mc_smear},          {"using_Eloss", s.targ.using_Eloss},
+        {"using_Coulomb", s.targ.using_Coulomb}, {"correct_Eloss", s.targ.correct_Eloss},
         {"correct_raster", s.params.correct_raster}, {"doing_decay", s.params.doing_decay},
         {"using_E_arm_monteca", s.arms.e.using_montecarlo},   // a19 truncation in the .hist
         {"using_P_arm_monteca", s.arms.p.using_montecarlo},

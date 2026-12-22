@@ -106,9 +106,7 @@ void checkDecayingHadron(const RunSetup& s, const SimcParameters& p, const React
 // Fortran: dbase.f:dbase_read (l.227-228): run switches (convert_to_logical values)
 void copyRunSwitches(RunSetup& s, const SimcParameters& p) {
     RunSwitches& sw = s.sw;
-    sw.using_Eloss = p.using_Eloss;
-    sw.correct_Eloss = p.correct_Eloss;
-    sw.using_Coulomb = p.using_Coulomb;
+    // (targ.using_Eloss, correct_Eloss, using_Coulomb: RunSetup::FromParameters, STYLE.R9)
     s.spectrometers.mc_smear = p.mc_smear;
     sw.using_rad = p.using_rad;
     sw.rad_flag = p.rad_flag;
@@ -302,8 +300,8 @@ bool targetGeometry(RunSetup& s, const SimcParameters& p, int A) {
     t.thick = t.thick / units::kMgPerG;
     t.length = t.thick / t.rho;
     t.angle = t.angle / units::kDegPerRad;
-    s.targ_Bangle = p.targ_Bangle / units::kDegPerRad;
-    s.targ_Bphi = p.targ_Bphi / units::kDegPerRad;
+    s.targ.Bangle = p.targ_Bangle / units::kDegPerRad;
+    s.targ.Bphi = p.targ_Bphi / units::kDegPerRad;
     if (t.Z < 2.4) {   // liquid target
         if (std::abs(t.angle) > 0.0001) {
             t.angle = 0.0;
@@ -381,7 +379,6 @@ void generationAngles(RunSetup& s, const SimcParameters& p) {
 
 // Fortran: dbase.f:dbase_read (l.531-547): arm Monte Carlo switches, Em cuts, deForest_flag, correct_Eloss, Coulomb
 bool finalFlags(RunSetup& s, const SimcParameters& p, const ReactionFlags& f) {
-    RunSwitches& sw = s.sw;
     s.arms.e.using_montecarlo = p.spect_mode != 1 && p.spect_mode != -1;
     s.arms.p.using_montecarlo = p.spect_mode != 1 && p.spect_mode != -2;
     // D-065 S2: the Fortran accepts any spect_mode; every value other than 1/-1/-2 silently means "both arms on".
@@ -401,11 +398,11 @@ bool finalFlags(RunSetup& s, const SimcParameters& p, const ReactionFlags& f) {
         stopRun(s, "Idiot! check setting of deForest_flag");
         return false;
     }
-    if (sw.correct_Eloss && !sw.using_Eloss) {
+    if (s.targ.correct_Eloss && !s.targ.using_Eloss) {
         note(s, "using_Eloss is false, SO WE ARE FORCING CORRECT_ELOSS TO BE FALSE!!!");
-        sw.correct_Eloss = false;
+        s.targ.correct_Eloss = false;
     }
-    if (nint(s.targ.Z) == 1) sw.using_Coulomb = false;   // no coulomb corr. for Z=1
+    if (nint(s.targ.Z) == 1) s.targ.using_Coulomb = false;   // no coulomb corr. for Z=1
     return true;
 }
 }  // namespace

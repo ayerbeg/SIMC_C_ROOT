@@ -344,7 +344,8 @@ const std::vector<NtupleColumn>& UpstreamEepColumns() {
     return c;
 }
 
-bool UpstreamField(const RunSetup& s) { return s.flags.using_tgt_field || s.params.using_tgt_field; }
+// (flags.using_tgt_field = the input using_tgt_field, DeriveReactionFlags)
+bool UpstreamField(const RunSetup& s) { return s.flags.using_tgt_field; }
 bool UpstreamMeson(const ReactionFlags& f) {
     return f.doing_pion || f.doing_kaon || f.doing_delta || f.doing_semi || f.doing_rho;   // results_write.f:178
 }

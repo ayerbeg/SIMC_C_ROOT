@@ -31,8 +31,8 @@ void StandardBeam::init(const StageContext& ctx) {
     Ebeam_ = s.beam.Ebeam;
     dEbeam_ = s.beam.dEbeam;
     Ebeam_vertex_ave_ = s.beam.Ebeam_vertex_ave;
-    using_Eloss_ = s.sw.using_Eloss;
-    using_Coulomb_ = s.sw.using_Coulomb;
+    using_Eloss_ = s.targ.using_Eloss;
+    using_Coulomb_ = s.targ.using_Coulomb;
     Coulomb_constant_ = s.targ.Coulomb_constant;
     Coulomb_ave_ = s.targ.Coulomb.ave;
 }

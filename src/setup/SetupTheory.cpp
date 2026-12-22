@@ -200,8 +200,8 @@ void targetInit(RunSetup& s, const SimcParameters& p, ITargetLossProvider* losse
     TargetInitArgs a;
     a.electron_arm = p.electron_arm;
     a.hadron_arm = p.hadron_arm;
-    a.using_Eloss = s.sw.using_Eloss;
-    a.using_Coulomb = s.sw.using_Coulomb;
+    a.using_Eloss = s.targ.using_Eloss;
+    a.using_Coulomb = s.targ.using_Coulomb;
     a.the_cent = s.arms.e.theta;
     a.thp_cent = s.arms.p.theta;
     a.Pp_cent = s.arms.p.P;

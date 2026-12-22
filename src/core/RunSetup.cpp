@@ -147,6 +147,12 @@ RunSetup RunSetup::FromParameters(const SimcParameters& p, const std::string& ru
     s.spectrometers.using_HMScoll = p.using_HMScoll;
     s.spectrometers.using_SHMScoll = p.using_SHMScoll;
     s.spectrometers.drift_to_cal = p.drift_to_cal;
+    s.targ.input = p.targ;
+    s.targ.pol = p.targ_pol;
+    s.targ.using_Eloss = p.using_Eloss;       // (+ dbase.f:542-547 adjustments in BuildRunSetup)
+    s.targ.correct_Eloss = p.correct_Eloss;
+    s.targ.using_Coulomb = p.using_Coulomb;
+    s.targ.field_file = p.tgt_field_file;
     return s;
 }
 

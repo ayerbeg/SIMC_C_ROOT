@@ -284,7 +284,7 @@ void PionProduction::pionMainKinematics(MainEvent& main, const Event& vertex, do
 void PionProduction::polarizedTargetAngles(MainEvent& main, Event& vertex) const {
     using constants::pi;
     const RunSetup& s = setup();
-    const double targ_Bangle = s.targ_Bangle;
+    const double targ_Bangle = s.targ.Bangle;
     // CALCULATE ANGLE PHI BETWEEN SCATTERING PLANE AND TARGET POLARIZATION ('replay' coordinates: x = -y_simc,
     // y = x_simc, z = z_simc)
     double qx = -vertex.uq.y, qy = vertex.uq.x, qz = vertex.uq.z;

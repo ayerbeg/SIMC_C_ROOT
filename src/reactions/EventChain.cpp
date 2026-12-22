@@ -34,7 +34,7 @@ bool generateEvent(IBeam& beam, IReaction& reaction, MainEvent& main, Event& ver
 MainContext MainContext::FromSetup(const RunSetup& s) {
     MainContext c;
     c.flags = s.flags;
-    c.using_Coulomb = s.sw.using_Coulomb;
+    c.using_Coulomb = s.targ.using_Coulomb;
     c.Coulomb_ave = s.targ.Coulomb.ave;
     c.Ebeam = s.beam.Ebeam;
     return c;

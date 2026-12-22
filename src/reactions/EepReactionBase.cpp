@@ -31,7 +31,7 @@ inline double fminF(double a, double b) { return (b < a || std::isnan(a)) ? b : 
 EepReactionBase::EepReactionBase(std::string name) : name_(std::move(name)), log_(&std::cout) {}
 
 void EepReactionBase::configure(const Json& config, const RunSetup& setup) {
-    targ_pol_ = setup.params.targ_pol;
+    targ_pol_ = setup.targ.pol;
     if (config.is_object() && config.contains("verbose") && !config.at("verbose").get<bool>()) log_ = nullptr;
 }
 
@@ -219,7 +219,7 @@ void EepReactionBase::targetTraversals(MainEvent& main, const Event& vertex, dou
                                                           vertex.p.theta, hadron_mass, ITarget::kSample, rng);
     main.target.Eloss[2] = tp.eloss;
     main.target.radiationLengths[2] = tp.radlen;
-    if (!s.sw.using_Eloss) {
+    if (!s.targ.using_Eloss) {
         main.target.Eloss[1] = 0.0;
         main.target.Eloss[2] = 0.0;
     }
@@ -466,7 +466,7 @@ bool EepReactionBase::completeRecon(Event& recon) {
 
     // --- 4. phi_pq and the polarized-target angles
     reconPhiPq(recon);
-    if (f.using_tgt_field) reconTargetPolarizationAngles(recon, s.targ_Bangle, targ_pol_);
+    if (f.using_tgt_field) reconTargetPolarizationAngles(recon, s.targ.Bangle, targ_pol_);
 
     // --- 5. missing momentum
     reconMissingMomentum(recon);

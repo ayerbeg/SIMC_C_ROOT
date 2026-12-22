@@ -133,13 +133,13 @@ void writeFlags(Out& o, const RunSetup& s, const RunReport& /*r*/) {
     // deForest_flag` -- an integer (-1, 0, 1) written with the L edit descriptor (T if non-zero, so -1 and +1 look the
     // same); corrected because the value is not a logical: printed with i2.
     if (s.corrections.hist_integer_flags) {
-        Record x = flags({{"using_Eloss", s.sw.using_Eloss}, {"using_Coulomb", s.sw.using_Coulomb}});
+        Record x = flags({{"using_Eloss", s.targ.using_Eloss}, {"using_Coulomb", s.targ.using_Coulomb}});
         x.x(2).a("deForest_flag", 19).lit("=").i(p.deForest_flag, 2);
         o.line(x);
     } else {
-        o.line(flags({{"using_Eloss", s.sw.using_Eloss}, {"using_Coulomb", s.sw.using_Coulomb}, {"deForest_flag", p.deForest_flag != 0}}));
+        o.line(flags({{"using_Eloss", s.targ.using_Eloss}, {"using_Coulomb", s.targ.using_Coulomb}, {"deForest_flag", p.deForest_flag != 0}}));
     }
-    o.line(flags({{"correct_Eloss", s.sw.correct_Eloss}, {"correct_raster", p.correct_raster}, {"doing_decay", p.doing_decay}}));
+    o.line(flags({{"correct_Eloss", s.targ.correct_Eloss}, {"correct_raster", p.correct_raster}, {"doing_decay", p.doing_decay}}));
     o.line(flags({{"using_E_arm_montecarlo", s.arms.e.using_montecarlo},
                   {"using_P_arm_montecarlo", s.arms.p.using_montecarlo},
                   {"use_benhar_sf", p.use_benhar_sf}}));

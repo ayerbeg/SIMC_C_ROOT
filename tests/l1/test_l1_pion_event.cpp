@@ -938,8 +938,8 @@ int runPionState(const std::string& dir, const std::string& inpdir, double tol) 
         o["electron_arm"] = s.params.electron_arm;
         o["hadron_arm"] = s.params.hadron_arm;
         o["using_rad"] = s.sw.using_rad;
-        o["using_Eloss"] = s.sw.using_Eloss;
-        o["using_Coulomb"] = s.sw.using_Coulomb;
+        o["using_Eloss"] = s.targ.using_Eloss;
+        o["using_Coulomb"] = s.targ.using_Coulomb;
         o["mc_smear"] = s.spectrometers.mc_smear;
         o["sign_hadron"] = s.sign_hadron;
         o["targ_A"] = t.A;

@@ -113,7 +113,7 @@ void targetExtremes(RunSetup& s, const SimcParameters& p, ITargetLossProvider* l
     xa.m = s.Mh;
     losses->extremeLosses(xa, t);   // init.f:245
     s.target_losses_from_provider = true;
-    if (!s.sw.using_Eloss) {   // init.f:247-252
+    if (!s.targ.using_Eloss) {   // init.f:247-252
         for (auto& e : t.Eloss) {
             e.min = 0.0;
             e.max = 0.0;
