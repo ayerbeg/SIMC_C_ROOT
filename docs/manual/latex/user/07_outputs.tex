@@ -8,8 +8,12 @@
 %   titlesec, titletoc, fancyhdr, makeidx, preview, ...); fonts TeX Gyre Pagella, TeX Gyre Heros, DejaVu Sans
 %   Mono. The figures are built first from docs/{manual,translation}/figures/*.tex (preview.sty) into PDFs.
 \chapter{\texorpdfstring{Outputs}{Outputs}}\label{user_manual-07u5foutputs}
-\simcabstract{A run writes into the output directory (\code{-{}o\ DIR}, default \code{.}), with \code{<run>} = the input file name without its extension
-(or \code{-{}-{}run-{}name}\simcidx{Command-line options!run-name@\code{-{}-{}run-{}name}}):}
+\simcabstract{The files a run writes and what they contain. The terms try, success, \code{Ntried}, \code{Ncontribute}, \code{nevent}, \code{genvol},
+\code{normfac}, \code{wtcontr}, arm, hut and the \code{hs}/\code{ss} columns are defined in
+\hyperref[user_manual-01u5fintroduction:12-terms-used-in-this-manual]{1.2}.}
+A run writes into the output directory (\code{-{}o\ DIR}, default \code{.}). \code{<run>} is the input file name without its extension,
+or the name given with \code{-{}-{}run-{}name}\simcidx{Command-line options!run-name@\code{-{}-{}run-{}name}}. A "sink" is the output plug-in that writes a file:
+
 \begin{simctable}{small}{3}{>{\raggedright\arraybackslash}p{\dimexpr 0.250\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.209\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.473\linewidth-2\tabcolsep\relax}}
 %
 \toprule\rowcolor{simchead}\simcth{file} & \simcth{written by (sink)} & \simcth{content} \\\midrule\endfirsthead
@@ -54,10 +58,10 @@ any of the above except (e,e'p), with \hyperref[param:usingu5ftgtu5ffield]{\code
 weight (radiative weight, jacobians, spectral-function or survival factors, depending on the reaction).
 \item The yield of one event for the simulated charge \hyperref[param:EXPERu25charge]{\code{EXPER\%\allowbreak{}charge}}\simcidx{Parameters!EXPER.charge@\code{EXPER\%charge}} is \code{Weight\ ×\ normfac\ /\ nevent}. \code{normfac} is printed in
 the \code{.\allowbreak{}hist} and the summary, and \code{nevent} = Ncontribute when ngen > 0, Ntried when ngen < 0.
-\code{normfac\ =\ luminosity\ ×\ genvol\ /\ Ntried\ ×\ nevent}, and 1 for \hyperref[param:doingu5fphsp]{\code{doing\_\allowbreak{}phsp}}\simcidx{Parameters!doing_phsp@\code{doing\_phsp}}.
+\code{normfac\ =\ luminosity\ ×\ genvol\ ×\ nevent\ /\ Ntried}, and 1 for \hyperref[param:doingu5fphsp]{\code{doing\_\allowbreak{}phsp}}\simcidx{Parameters!doing_phsp@\code{doing\_phsp}}.
 \item The \code{.\allowbreak{}hist} \code{wtcontr} is the sum of these yields over the accepted events that pass the \code{SPedge} window
 (pass\_\allowbreak{}cuts): the expected number of counts.
-\item \code{sigcc} / \code{siglab} is the cross section of the event (units in the tables below).
+\item \code{sigcc} ((e,e'p)) and \code{siglab} (meson production) are the cross section of the event (units in the tables below).
 \end{itemize}
 \subsection{\texorpdfstring{Arm prefixes \code{hs*} and \code{ss*}}{Arm prefixes hs* and ss*}}\label{user_manual-07u5foutputs:712-arm-prefixes-hs-and-ss}
 As in results\_\allowbreak{}write.\allowbreak{}f,\allowbreak{} \code{hs*} is the spectrometer on the beam \textbf{right} and \code{ss*} the one on the \textbf{left}. The choice is
@@ -96,8 +100,8 @@ Then, for every reaction:
 25-32 & \code{q\ nu\ Q2\ W\ xbj\ epsilon\ Em\ Pm} & reconstructed kinematics, Bjorken x, missing energy and momentum & GeV/c, GeV, GeV², GeV, —, —, GeV, GeV/c \\
 33-40 & \code{qi\ nui\ Q2i\ Wi\ xbji\ epsiloni\ Emi\ Pmi} & the same at the vertex (generated) & same units \\
 \end{simctable}
-\code{Wi} and \code{epsiloni} are always 0 for (e,e'p) (upstream SIMC fills them only for meson production; kept, finding U-B1).
-For rho, \code{Wi} and \code{ti} are in GeV/1000 and GeV²/1000 (the ρ physics stores W and t in GeV; D-056 R5).
+\code{Wi} and \code{epsiloni} are always 0 for (e,e'p). The Fortran fills them only for meson production, and SIMC++ keeps
+this. For rho, \code{Wi} and \code{ti} are in GeV/1000 and GeV²/1000, because the ρ physics stores W and t in GeV.
 
 (e,e'p), \hyperref[param:doingu5fphsp]{\code{doing\_\allowbreak{}phsp}}\simcidx{Parameters!doing_phsp@\code{doing\_phsp}} and A(e,e')A then have 41-53 (for A(e,e')A \code{corrsing} and \code{Pmx\ Pmy\ Pmz} are 0):
 
@@ -145,9 +149,10 @@ Kaon runs with decay OFF write the survival probability in \code{decdist}. Delta
 \code{phad} the proton momentum, \code{siglab} and \code{Weight} contain \textbf{no cross section}
 (\hyperref[user_manual-05u5freactions:55-eepu3c0-in-the-delta-region-doingu5fdelta]{5.5}), and \code{decdist}, \code{Mhadron} are 0 and Mp.
 
-Two upstream SIMC bugs are corrected in this layout: for kaons upstream SIMC declares \code{saghai\ factor} but writes three
-values and stops at the first event (finding U-A2): SIMC++ declares \code{sigcm\ saghai\ factor} (66 columns). π0 with
-\hyperref[param:usingu5ftgtu5ffield]{\code{using\_\allowbreak{}tgt\_\allowbreak{}field}}\simcidx{Parameters!using_tgt_field@\code{using\_tgt\_field}} (84 columns) overflows the upstream 80-column arrays (U-A4); SIMC++ writes all 84.
+SIMC++ corrects two Fortran bugs of this layout, in both modes. For kaons, the Fortran declares the columns
+\code{saghai\ factor} but writes three values, and stops at the first event. SIMC++ declares \code{sigcm\ saghai\ factor}
+(66 columns). A π0 run with \hyperref[param:usingu5ftgtu5ffield]{\code{using\_\allowbreak{}tgt\_\allowbreak{}field}}\simcidx{Parameters!using_tgt_field@\code{using\_tgt\_field}} has 84 columns, which overflow the 80-column arrays of the Fortran.
+SIMC++ writes all 84.
 
 \subsection{\texorpdfstring{The removed layout of SIMC (January 2026)}{The removed layout of SIMC (January 2026)}}\label{user_manual-07u5foutputs:714-the-removed-layout-of-simc-january-2026}
 Before this release the option \code{-{}-{}tree-{}layout\ legacy}\simcidx{Command-line options!tree-layout@\code{-{}-{}tree-{}layout}} (JSON \code{"output":\ \{"layout":\ "legacy"\}}) wrote the column layout of
@@ -156,7 +161,7 @@ and 59 for rho. That layout was removed: both forms are now refused with exit st
 output file did not depend on the layout, and most of its columns are in \hyperref[user_manual-07u5foutputs:713-column-layout]{7.1.3} under the same
 names. A few of its columns have no counterpart here (for example \code{pdotqhat}, the SIDIS \code{jacobian}, \code{xfermi} and the
 always-zero \code{sigcent}, \code{centjac}). To get the old layout, run a release that still has the option
-(\hyperref[user_manual-08u5frunningu5fandu5freproducibility:83-default-and-legacy-compatible-mode]{8.3}).
+(\hyperref[user_manual-08u5frunningu5fandu5freproducibility:83-default-mode-and-compat-mode]{8.3}).
 
 \subsection{\texorpdfstring{Polarized-target columns (\code{using\_\allowbreak{}tgt\_\allowbreak{}field})}{Polarized-target columns (using\_\allowbreak{}tgt\_\allowbreak{}field)}}\label{user_manual-07u5foutputs:715-polarized-target-columns-usingu5ftgtu5ffield}
 The eight columns are the last ones. In radians: \code{th\_\allowbreak{}tarq} (angle between q and the
@@ -174,7 +179,7 @@ polarization,\allowbreak{} NaN when \code{targ\_\allowbreak{}pol\ =\ 0}), \code{
 \subsection{\texorpdfstring{Spectrometer names (hcana, Podd) and \code{simc\_\allowbreak{}info}}{Spectrometer names (hcana, Podd) and simc\_info}}\label{user_manual-07u5foutputs:717-spectrometer-names-hcana-podd-and-simcu5finfo}
 \textbf{Metadata.} \code{<run>\allowbreak{}.\allowbreak{}root} holds, next to the tree, the object \code{simc\_\allowbreak{}info} (a \code{TObjString} with JSON text); the same JSON
 is the key \code{output\_\allowbreak{}info} of \code{<run>\allowbreak{}.\allowbreak{}summary.\allowbreak{}json}. It records the SIMC++ version, the Fortran SIMC version reproduced
-(\code{Jefferson\allowbreak{}Lab/\allowbreak{}simc\_\allowbreak{}gfortran\ 59ccdf6}), the mode (\code{default} or \code{compat}), the tree layout and names mode, and for each side
+(the repository and commit of \hyperref[user_manual-01u5fintroduction:11-what-simc-is]{1.1}), the mode (\code{default} or \code{compat}), the tree layout and names mode, and for each side
 \code{hs} and \code{ss}: the arm code, the spectrometer,\allowbreak{} the particle (electron or hadron), the prefix and the analyzer.
 
 \begin{simcshell}[basicstyle=\ttfamily\footnotesize]
@@ -246,7 +251,7 @@ under/\allowbreak{}overflow). \code{gen} and \code{geni} use −xptar and \code{
 \section{\texorpdfstring{Run summary (\code{.\allowbreak{}summary.\allowbreak{}json}, \code{.\allowbreak{}summary.\allowbreak{}txt})}{Run summary (.summary.\allowbreak{}json,\allowbreak{} .summary.\allowbreak{}txt)}}\label{user_manual-07u5foutputs:74-run-summary-summaryjson-summarytxt}
 A JSON document (\code{"schema":\ "simc\_\allowbreak{}run\_\allowbreak{}summary"}, version 1, \code{docs/\allowbreak{}manual/\allowbreak{}markdown/\allowbreak{}reference/\allowbreak{}summary.\allowbreak{}schema.\allowbreak{}json}) with the run identification,\allowbreak{} the
 counters, the normalisation,\allowbreak{} all FLAGS, the stop counters, the kinematics, the central event, the limits and the tree
-location. \code{.\allowbreak{}summary.\allowbreak{}txt} is the same in readable form. the comparison tool \code{simc\_\allowbreak{}compare} reads it;
+location. \code{.\allowbreak{}summary.\allowbreak{}txt} is the same in readable form. The comparison tool \code{simc\_\allowbreak{}compare} reads it;
 \code{hist2json} converts a \code{.\allowbreak{}hist}/\code{.\allowbreak{}geni} into the same format. A threaded run adds \code{"run":\ \{"threads":\ N\}}. The key
 \code{output\_\allowbreak{}info} holds the run metadata of \hyperref[user_manual-07u5foutputs:717-spectrometer-names-hcana-podd-and-simcu5finfo]{7.1.7} (version, mode,
 spectrometer of \code{hs*} and \code{ss*}).

@@ -1,7 +1,11 @@
 # 7. Outputs
 
-A run writes into the output directory (`-o DIR`, default `.`), with `<run>` = the input file name without its extension
-(or `--run-name`):
+The files a run writes and what they contain. The terms try, success, `Ntried`, `Ncontribute`, `nevent`, `genvol`,
+`normfac`, `wtcontr`, arm, hut and the `hs`/`ss` columns are defined in
+[1.2](01_introduction.md#12-terms-used-in-this-manual).
+
+A run writes into the output directory (`-o DIR`, default `.`). `<run>` is the input file name without its extension,
+or the name given with `--run-name`. A "sink" is the output plug-in that writes a file:
 
 | file | written by (sink) | content |
 |---|---|---|
@@ -39,10 +43,10 @@ A run writes into the output directory (`-o DIR`, default `.`), with `<run>` = t
   weight (radiative weight, jacobians, spectral-function or survival factors, depending on the reaction).
 * The yield of one event for the simulated charge `EXPER%charge` is `Weight × normfac / nevent`. `normfac` is printed in
   the `.hist` and the summary, and `nevent` = Ncontribute when ngen > 0, Ntried when ngen < 0.
-  `normfac = luminosity × genvol / Ntried × nevent`, and 1 for `doing_phsp`.
+  `normfac = luminosity × genvol × nevent / Ntried`, and 1 for `doing_phsp`.
 * The `.hist` `wtcontr` is the sum of these yields over the accepted events that pass the `SPedge` window
   (pass_cuts): the expected number of counts.
-* `sigcc` / `siglab` is the cross section of the event (units in the tables below).
+* `sigcc` ((e,e'p)) and `siglab` (meson production) are the cross section of the event (units in the tables below).
 
 ### 7.1.2 Arm prefixes `hs*` and `ss*`
 
@@ -74,8 +78,8 @@ Then, for every reaction:
 | 25-32 | `q nu Q2 W xbj epsilon Em Pm` | reconstructed kinematics, Bjorken x, missing energy and momentum | GeV/c, GeV, GeV², GeV, —, —, GeV, GeV/c |
 | 33-40 | `qi nui Q2i Wi xbji epsiloni Emi Pmi` | the same at the vertex (generated) | same units |
 
-`Wi` and `epsiloni` are always 0 for (e,e'p) (upstream SIMC fills them only for meson production; kept, finding U-B1).
-For rho, `Wi` and `ti` are in GeV/1000 and GeV²/1000 (the ρ physics stores W and t in GeV; D-056 R5).
+`Wi` and `epsiloni` are always 0 for (e,e'p). The Fortran fills them only for meson production, and SIMC++ keeps
+this. For rho, `Wi` and `ti` are in GeV/1000 and GeV²/1000, because the ρ physics stores W and t in GeV.
 
 (e,e'p), `doing_phsp` and A(e,e')A then have 41-53 (for A(e,e')A `corrsing` and `Pmx Pmy Pmz` are 0):
 
@@ -115,9 +119,10 @@ Kaon runs with decay OFF write the survival probability in `decdist`. Delta runs
 `phad` the proton momentum, `siglab` and `Weight` contain **no cross section**
 ([5.5](05_reactions.md#55-eepπ-in-the-delta-region-doing_delta)), and `decdist`, `Mhadron` are 0 and Mp.
 
-Two upstream SIMC bugs are corrected in this layout: for kaons upstream SIMC declares `saghai factor` but writes three
-values and stops at the first event (finding U-A2): SIMC++ declares `sigcm saghai factor` (66 columns). π0 with
-`using_tgt_field` (84 columns) overflows the upstream 80-column arrays (U-A4); SIMC++ writes all 84.
+SIMC++ corrects two Fortran bugs of this layout, in both modes. For kaons, the Fortran declares the columns
+`saghai factor` but writes three values, and stops at the first event. SIMC++ declares `sigcm saghai factor`
+(66 columns). A π0 run with `using_tgt_field` has 84 columns, which overflow the 80-column arrays of the Fortran.
+SIMC++ writes all 84.
 
 ### 7.1.4 The removed layout of SIMC (January 2026)
 
@@ -127,7 +132,7 @@ and 59 for rho. That layout was removed: both forms are now refused with exit st
 output file did not depend on the layout, and most of its columns are in [7.1.3](#713-column-layout) under the same
 names. A few of its columns have no counterpart here (for example `pdotqhat`, the SIDIS `jacobian`, `xfermi` and the
 always-zero `sigcent`, `centjac`). To get the old layout, run a release that still has the option
-([8.3](08_running_and_reproducibility.md#83-default-and-legacy-compatible-mode)).
+([8.3](08_running_and_reproducibility.md#83-default-mode-and-compat-mode)).
 
 ### 7.1.5 Polarized-target columns (`using_tgt_field`)
 
@@ -145,7 +150,7 @@ polarization, NaN when `targ_pol = 0`), `phitarq`, `beta`, `phis` (Sivers angle 
 
 **Metadata.** `<run>.root` holds, next to the tree, the object `simc_info` (a `TObjString` with JSON text); the same JSON
 is the key `output_info` of `<run>.summary.json`. It records the SIMC++ version, the Fortran SIMC version reproduced
-(`JeffersonLab/simc_gfortran 59ccdf6`), the mode (`default` or `compat`), the tree layout and names mode, and for each side
+(the repository and commit of [1.1](01_introduction.md#11-what-simc-is)), the mode (`default` or `compat`), the tree layout and names mode, and for each side
 `hs` and `ss`: the arm code, the spectrometer, the particle (electron or hadron), the prefix and the analyzer.
 
 ```bash
@@ -212,7 +217,7 @@ tables. Lines 2-3 are the BEGIN/END times; everything else depends only on the i
 
 A JSON document (`"schema": "simc_run_summary"`, version 1, `docs/manual/markdown/reference/summary.schema.json`) with the run identification, the
 counters, the normalisation, all FLAGS, the stop counters, the kinematics, the central event, the limits and the tree
-location. `.summary.txt` is the same in readable form. the comparison tool `simc_compare` reads it;
+location. `.summary.txt` is the same in readable form. The comparison tool `simc_compare` reads it;
 `hist2json` converts a `.hist`/`.geni` into the same format. A threaded run adds `"run": {"threads": N}`. The key
 `output_info` holds the run metadata of [7.1.7](#717-spectrometer-names-hcana-podd-and-simc_info) (version, mode,
 spectrometer of `hs*` and `ss*`).

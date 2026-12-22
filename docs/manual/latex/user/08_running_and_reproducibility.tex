@@ -8,88 +8,134 @@
 %   titlesec, titletoc, fancyhdr, makeidx, preview, ...); fonts TeX Gyre Pagella, TeX Gyre Heros, DejaVu Sans
 %   Mono. The figures are built first from docs/{manual,translation}/figures/*.tex (preview.sty) into PDFs.
 \chapter{\texorpdfstring{Running modes and reproducibility}{Running modes and reproducibility}}\label{user_manual-08u5frunningu5fandu5freproducibility}
+\simcabstract{This chapter uses the terms of \hyperref[user_manual-01u5fintroduction:12-terms-used-in-this-manual]{1.2}: try, success, \code{Ntried},
+\code{Ncontribute}, \code{wtcontr}, default mode and compat mode. "The Fortran" is SIMC (October 2026), the Fortran version that
+SIMC++ follows (\hyperref[user_manual-01u5fintroduction:11-what-simc-is]{1.1}).}
 \section{\texorpdfstring{Seeds}{Seeds}}\label{user_manual-08u5frunningu5fandu5freproducibility:81-seeds}
-The seed comes from, in this order: the pipeline \code{"rng":\ \{"seed":\ N\}}, then \code{-{}-{}seed\ N}\simcidx{Command-line options!seed@\code{-{}-{}seed}}, then the input's \hyperref[param:randomu5fseed]{\code{random\_\allowbreak{}seed}}\simcidx{Parameters!random_seed@\code{random\_seed}}.
-\code{-{}-{}seed}\simcidx{Command-line options!seed@\code{-{}-{}seed}} overrides \hyperref[param:randomu5fseed]{\code{random\_\allowbreak{}seed}}\simcidx{Parameters!random_seed@\code{random\_seed}}, and the \code{.\allowbreak{}hist} prints the overridden value. With the default generator:
+SIMC++ takes the seed from the first of these that is set:
+
+\begin{enumerate}
+\item the seed of the pipeline section, \code{"rng":\ \{"seed":\ N\}};
+\item the option \code{-{}-{}seed\ N}\simcidx{Command-line options!seed@\code{-{}-{}seed}};
+\item the input's \hyperref[param:randomu5fseed]{\code{random\_\allowbreak{}seed}}\simcidx{Parameters!random_seed@\code{random\_seed}}.
+\end{enumerate}
+\code{-{}-{}seed}\simcidx{Command-line options!seed@\code{-{}-{}seed}} overrides \hyperref[param:randomu5fseed]{\code{random\_\allowbreak{}seed}}\simcidx{Parameters!random_seed@\code{random\_seed}}, and the \code{.\allowbreak{}hist} prints the value that was used. With the default generator:
 
 \begin{itemize}
-\item \code{random\_\allowbreak{}seed\ >\ 0}: \code{std::\allowbreak{}mt19937\_\allowbreak{}64} seeded with it;
-\item \code{random\_\allowbreak{}seed\ =\ 0} or absent (and other values ≤ 0 except −1): the fixed seed 5489, so the run is still reproducible;
-\item \code{random\_\allowbreak{}seed\ =\ −1}: the current time. The log line \code{\ Use\ random\ seed\ =\ .\allowbreak{}.\allowbreak{}.} shows the value.
+\item \code{random\_\allowbreak{}seed\ >\ 0} seeds \code{std::\allowbreak{}mt19937\_\allowbreak{}64} with that value;
+\item \code{random\_\allowbreak{}seed\ =\ 0}, or no \hyperref[param:randomu5fseed]{\code{random\_\allowbreak{}seed}}\simcidx{Parameters!random_seed@\code{random\_seed}}, gives the fixed seed 5489, so the run is still reproducible. Other values
+≤ 0, except −1, do the same;
+\item \code{random\_\allowbreak{}seed\ =\ −1} takes the current time as the seed. The log line \code{\ Use\ random\ seed\ =\ .\allowbreak{}.\allowbreak{}.} shows the value.
 \end{itemize}
-A given input, seed, mode and number of threads always produce the same files.
+A given input, seed, mode and number of threads always produce the same output files.
 
 \section{\texorpdfstring{Random-number generators: \code{mt64} and \code{ranlux}}{Random-number generators: mt64 and ranlux}}\label{user_manual-08u5frunningu5fandu5freproducibility:82-random-number-generators-mt64-and-ranlux}
-\begin{simctable}{footnotesize}{3}{>{\raggedright\arraybackslash}p{\dimexpr 0.169\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.282\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.488\linewidth-2\tabcolsep\relax}}
+\begin{simctable}{footnotesize}{3}{>{\raggedright\arraybackslash}p{\dimexpr 0.158\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.304\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.476\linewidth-2\tabcolsep\relax}}
 %
-\toprule\rowcolor{simchead}\simcth{generator} & \simcth{pipeline} & \simcth{properties} \\\midrule\endfirsthead
-\multicolumn{3}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{generator} & \simcth{pipeline} & \simcth{properties} \\\midrule\endhead
+\toprule\rowcolor{simchead}\simcth{generator} & \simcth{how to choose it} & \simcth{properties} \\\midrule\endfirsthead
+\multicolumn{3}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{generator} & \simcth{how to choose it} & \simcth{properties} \\\midrule\endhead
 \midrule\multicolumn{3}{r@{}}{\simccontinues}\\\endfoot
 \bottomrule\endlastfoot
-\code{mt64} (default) & \code{"rng":\ "mt64"} or \code{\{"type":\ "mt64",\ "seed":\ N\}} & std::\allowbreak{}mt19937\_\allowbreak{}64; fast; allows \code{-{}-{}threads}\simcidx{Command-line options!threads@\code{-{}-{}threads}} \\
-\code{ranlux} & \code{"rng":\ \{"type":\ "ranlux"\}}, optionally \code{"seed":\ N} or \code{"state":\ [25\ integers]} & RANLUX at luxury level 3, the generator of the legacy SIMC, seeded from \hyperref[param:randomu5fseed]{\code{random\_\allowbreak{}seed}}\simcidx{Parameters!random_seed@\code{random\_seed}} the same way. About 25 \% slower. \code{"state"} takes the 25 integers of a saved generator state (a legacy \code{*\_\allowbreak{}start\_\allowbreak{}random\_\allowbreak{}state.\allowbreak{}dat} file) \\
+\code{mt64} (default) & nothing to do; or \code{"rng":\ "mt64"}, or \code{\{"type":\ "mt64",\ "seed":\ N\}} in the pipeline section & \code{std::\allowbreak{}mt19937\_\allowbreak{}64}, the 64-bit Mersenne Twister of the C++ standard library. Allows \code{-{}-{}threads\ N}\simcidx{Command-line options!threads@\code{-{}-{}threads}} \\
+\code{ranlux} & \code{"rng":\ \{"type":\ "ranlux"\}} in the pipeline section, optionally with \code{"seed":\ N} or \code{"state":\ [25\ integers]} & RANLUX at luxury level 3, the generator of the Fortran. It is seeded from \hyperref[param:randomu5fseed]{\code{random\_\allowbreak{}seed}}\simcidx{Parameters!random_seed@\code{random\_seed}} in the same way as in the Fortran. \code{"state"} takes the 25 integers of a saved generator state, for example a Fortran \code{*\_\allowbreak{}start\_\allowbreak{}random\_\allowbreak{}state.\allowbreak{}dat} file. One thread only \\
 \end{simctable}
-\section{\texorpdfstring{Default and legacy-compatible mode}{Default and legacy-compatible mode}}\label{user_manual-08u5frunningu5fandu5freproducibility:83-default-and-legacy-compatible-mode}
-SIMC++ is a translation of the legacy Fortran SIMC. The legacy program has a number of known bugs (for example, the cut
-that decides whether an event counts in the \code{.\allowbreak{}hist} yield uses the electron delta limit for the hadron: with an HMS
-electron arm at ±10 \% and an SOS proton arm at ±15 \%, the legacy \code{wtcontr} of an H(e,e'p) run is 1.5 \% to 1.8 \% too low,
-even with \code{hard\_\allowbreak{}cuts\ =\ 0}). \textbf{The default
-mode corrects them. The legacy-compatible mode, \code{-{}-{}fortran-{}compat}\simcidx{Command-line options!fortran-compat@\code{-{}-{}fortran-{}compat}}, reproduces the legacy behaviour exactly}, bugs
-included:
+The generator is chosen in the pipeline section of a JSON input, or in a small file given with \code{-{}-{}pipeline}\simcidx{Command-line options!pipeline@\code{-{}-{}pipeline}}
+(\hyperref[user_manual-08u5frunningu5fandu5freproducibility:84-reproducing-legacy-simc-results-exactly]{8.4} has an example).
 
-\begin{simctable}{small}{3}{>{\raggedright\arraybackslash}p{\dimexpr 0.387\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.115\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.430\linewidth-2\tabcolsep\relax}}
+\textbf{Why the default is \code{mt64}.} Both generators are good enough for SIMC. The reasons for the choice are practical:
+
+\begin{itemize}
+\item \textbf{Speed.} In the project's measurements,\allowbreak{} runs with RANLUX took roughly 20 \% longer than the same runs with \code{mt64}.
+The figure is rough: it depends on the input and on the load of the machine.
+\item \textbf{Granularity.} \code{mt64} gives uniform numbers with 53 random bits, the full precision of a \code{double}. The Fortran
+RANLUX gives 24 random bits, so its uniform numbers are multiples of 2\textsuperscript{−}²\textsuperscript{4} (about 6·10\textsuperscript{−}\textsuperscript{8}).
+\item \textbf{Standard library.} \code{std::\allowbreak{}mt19937\_\allowbreak{}64} is part of every C++ compiler. Its output for a given seed is fixed by the C++
+standard, so it is the same on every platform.
+\item \textbf{Threads.} \code{mt64} can give each thread its own independent stream, which \code{-{}-{}threads}\simcidx{Command-line options!threads@\code{-{}-{}threads}} needs
+(\hyperref[user_manual-08u5frunningu5fandu5freproducibility:85-threads---threads-n]{8.5}).
+\end{itemize}
+RANLUX has one real advantage: its decorrelation is proven mathematically,\allowbreak{} which the Mersenne Twister does not offer.
+The December 2026 comparison with the Fortran measured no effect of the generator on the results
+(\hyperref[user_manual-08u5frunningu5fandu5freproducibility:87-how-simc-compares-with-the-fortran]{8.7}). Use RANLUX when you need to reproduce a Fortran run exactly.
+
+\section{\texorpdfstring{Default mode and compat mode}{Default mode and compat mode}}\label{user_manual-08u5frunningu5fandu5freproducibility:83-default-mode-and-compat-mode}
+The Fortran has a number of known mistakes. An example is the pass-cuts window, which decides whether a success counts
+in the \code{.\allowbreak{}hist} \code{wtcontr}. For the upper limit of the hadron-arm delta, the Fortran uses the electron-arm limit
+\hyperref[param:SPedgeu25eu25deltau25max]{\code{SPedge\%\allowbreak{}e\%\allowbreak{}delta\%\allowbreak{}max}}\simcidx{Parameters!SPedge.e.delta.max@\code{SPedge\%e\%delta\%max}} (simc.\allowbreak{}f:\allowbreak{}244). In the default mode, SIMC++ uses the hadron-arm limit \hyperref[param:SPedgeu25pu25deltau25max]{\code{SPedge\%\allowbreak{}p\%\allowbreak{}delta\%\allowbreak{}max}}\simcidx{Parameters!SPedge.p.delta.max@\code{SPedge\%p\%delta\%max}}.
+
+\begin{itemize}
+\item \textbf{The default mode corrects these mistakes.} Its results are consistent with the Fortran. A correction that changes
+a result gives an intended difference, whose size is measured.
+\item \textbf{The compat mode keeps them.} It is chosen with \code{-{}-{}fortran-{}compat}\simcidx{Command-line options!fortran-compat@\code{-{}-{}fortran-{}compat}}, or with \code{"run":\ \{"fortran\_\allowbreak{}compat":\ true\}} in a
+JSON input. With RANLUX and one thread, its output files are identical to those of the Fortran.
+\end{itemize}
+\begin{simctable}{small}{3}{>{\raggedright\arraybackslash}p{\dimexpr 0.315\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.202\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.416\linewidth-2\tabcolsep\relax}}
 %
-\toprule\rowcolor{simchead}\simcth{} & \simcth{default} & \simcth{\code{-{}-{}fortran-{}compat}} \\\midrule\endfirsthead
-\multicolumn{3}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{} & \simcth{default} & \simcth{\code{-{}-{}fortran-{}compat}} \\\midrule\endhead
+\toprule\rowcolor{simchead}\simcth{} & \simcth{default mode} & \simcth{compat mode (\code{-{}-{}fortran-{}compat})} \\\midrule\endfirsthead
+\multicolumn{3}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{} & \simcth{default mode} & \simcth{compat mode (\code{-{}-{}fortran-{}compat})} \\\midrule\endhead
 \midrule\multicolumn{3}{r@{}}{\simccontinues}\\\endfoot
 \bottomrule\endlastfoot
-known bugs of the legacy SIMC & corrected & kept \\
-with \code{ranlux}: identical output files to a legacy SIMC run of the same input & no & yes \\
-\code{-{}-{}threads\ N\ >\ 1}\simcidx{Command-line options!threads@\code{-{}-{}threads}} & yes & refused \\
-use it for & physics & reproducing or checking an existing legacy SIMC result \\
+known mistakes of the Fortran & corrected & kept \\
+with \code{ranlux} and one thread: output files identical to a Fortran run of the same input & no & yes \\
+\code{-{}-{}threads\ N}\simcidx{Command-line options!threads@\code{-{}-{}threads}} with N > 1 & yes & refused \\
+the section \code{corrections} & read: each key turns one correction off & ignored: every correction is off \\
+use it for & physics & reproducing or checking an existing Fortran result \\
 \end{simctable}
-In a JSON input: \code{"run":\ \{"fortran\_\allowbreak{}compat":\ true\}}. The log says which mode is active
-(\code{\ SIMC++:\ fortran\_\allowbreak{}compat\ =\ true\ (\allowbreak{}exact\ Fortran\ behaviour\ of\ upstream\ 59ccdf6,\ known\ Fortran\ bugs\ kept)}).
+The log says which mode is active. In the compat mode it prints
+\code{\ SIMC++:\ fortran\_\allowbreak{}compat\ =\ true\ (\allowbreak{}exact\ Fortran\ behaviour\ of\ upstream\ 59ccdf6,\ known\ Fortran\ bugs\ kept)}.
 
-\textbf{Which legacy SIMC.} The legacy-compatible mode reproduces the official Fortran SIMC at commit 59ccdf6 (2026-10-01;
-the file \code{UPSTREAM\_\allowbreak{}SIMC}), called SIMC (October 2026) in this manual. That version fixed two of the known bugs itself
-(the kaon decay-product mass and the H(e,\allowbreak{}e'π−)Δ++ stop), so the mode follows the fix. A few problems of SIMC
-(October 2026) are not reproduced (the nuclear-elastic code removed by mistake, the kaon ntuple stop, the pion 1/Z
-weight for A ≥ 3): see the translation report, chapter 7.
+\textbf{One switch per correction.} Every correction of the default mode has a key in the section \code{corrections}, for
+example \code{"corrections":\ \{"pass\_\allowbreak{}cuts\_\allowbreak{}hadron\_\allowbreak{}delta":\ false\}}. Setting a key to \code{false} gives the Fortran behaviour for
+that one point and keeps every other correction. This lets you measure the effect of one correction, or reproduce a
+Fortran number in the default mode. The 60 keys are listed in \hyperref[user_manual-04u5finputs:424-materials-detectors-corrections]{4.2.4}.
 
-\textbf{SIMC (January 2026).} The older Fortran version 294f662 (2026-01-16) is no longer reproduced by this release. Its
-two behaviours that SIMC (October 2026) changed (the kaon mass given to the K → ππ decay product, and the stop of
-charged H(e,\allowbreak{}e'π−)Δ++ runs) and its older column layout of the tree \code{h10} were removed with the options that selected
-them. \code{-{}-{}compat-{}target}\simcidx{Command-line options!compat-target@\code{-{}-{}compat-{}target}} (any value), the JSON key \code{"run":\ \{"compat\_\allowbreak{}target"\}}, \code{-{}-{}tree-{}layout\ legacy}\simcidx{Command-line options!tree-layout@\code{-{}-{}tree-{}layout}} and
-\code{"output":\ \{"layout":\ "legacy"\}} are refused with exit status 2 and a message that names the releases that still have
-them. To reproduce a run of SIMC (January 2026), build one of those releases:
+\textbf{Which Fortran.} The compat mode reproduces SIMC (October 2026). That version fixed two mistakes of the older
+SIMC (January 2026) itself: the kaon decay-product mass and the stop of H(e,\allowbreak{}e'π−)Δ++ runs. The compat mode follows
+these fixes. A few problems of SIMC (October 2026) are not reproduced, because the Fortran cannot complete such runs:
+the nuclear-elastic code removed by mistake, the stop of kaon runs when the tree is written, and the pion 1/Z weight
+for A ≥ 3. Chapter 7 of the translation report describes them.
+
+\textbf{Options removed after the release v2.1.} The releases \code{v2.\allowbreak{}0-{}fortran59ccdf6} and \code{v2.\allowbreak{}1-{}fortran59ccdf6} could also
+reproduce SIMC (January 2026). They had two options for it: \code{-{}-{}compat-{}target\ 294f662}\simcidx{Command-line options!compat-target@\code{-{}-{}compat-{}target}} chose the older Fortran
+behaviour, and \code{-{}-{}tree-{}layout\ legacy}\simcidx{Command-line options!tree-layout@\code{-{}-{}tree-{}layout}} chose the older column layout of the tree \code{h10}. SIMC++ now follows one Fortran
+version only, so both options were removed. These four forms are refused with exit status 2:
+
+\begin{itemize}
+\item \code{-{}-{}compat-{}target}\simcidx{Command-line options!compat-target@\code{-{}-{}compat-{}target}}, with any value;
+\item the JSON key \code{"run":\ \{"compat\_\allowbreak{}target":\ .\allowbreak{}.\allowbreak{}.\allowbreak{}\}};
+\item \code{-{}-{}tree-{}layout\ legacy}\simcidx{Command-line options!tree-layout@\code{-{}-{}tree-{}layout}};
+\item the JSON key \code{"output":\ \{"layout":\ "legacy"\}}.
+\end{itemize}
+The error message names the releases that still have the options. To reproduce a run of SIMC (January 2026), build
+one of those releases:
 
 \begin{simcshell}[basicstyle=\ttfamily\scriptsize]
 git -C $SIMCPP_SRC checkout v2.1-fortran59ccdf6   # or v2.0-fortran59ccdf6
 # build as in chapter 2, then:
 simc++ run.inp --fortran-compat --compat-target 294f662 --tree-layout legacy --pipeline ranlux.json
 \end{simcshell}
-The release \code{v1.\allowbreak{}0-{}fortran294f662} reproduces only SIMC (January 2026), with its tree layout and without these options.
-\code{-{}-{}tree-{}layout\ upstream}\simcidx{Command-line options!tree-layout@\code{-{}-{}tree-{}layout}} and \code{"output":\ \{"layout":\ "upstream"\}} are still accepted; they select the only layout.
+The release \code{v1.\allowbreak{}0-{}fortran294f662} reproduces only SIMC (January 2026), with its own tree layout and without these
+options. \code{-{}-{}tree-{}layout\ upstream}\simcidx{Command-line options!tree-layout@\code{-{}-{}tree-{}layout}} and \code{"output":\ \{"layout":\ "upstream"\}} are still accepted. They select the only
+layout and change nothing.
 
 \begin{simclegacy}
-what each correction changes in the results, and which run types are affected, is listed in
-\code{docs/\allowbreak{}translation/\allowbreak{}markdown/\allowbreak{}user\_\allowbreak{}differences.\allowbreak{}md}; how to compare SIMC++ with legacy SIMC runs statistically is in
-\code{docs/\allowbreak{}translation/\allowbreak{}markdown/\allowbreak{}user\_\allowbreak{}comparing\_\allowbreak{}with\_\allowbreak{}fortran.\allowbreak{}md}.
+the guide \code{docs/\allowbreak{}translation/\allowbreak{}markdown/\allowbreak{}user\_\allowbreak{}differences.\allowbreak{}md} lists what each correction changes in the
+results and which runs it affects. The guide \code{docs/\allowbreak{}translation/\allowbreak{}markdown/\allowbreak{}user\_\allowbreak{}comparing\_\allowbreak{}with\_\allowbreak{}fortran.\allowbreak{}md} explains how
+to compare SIMC++ with Fortran runs statistically.
 \end{simclegacy}
 \begin{figure}[htbp]
 \simcfigure{compat_switch}
 \caption[The two behaviour modes]{The two behaviour modes: what each Category of finding does by default and with -{}-fortran-compat,\allowbreak{} and how the switch reaches the code}\label{fig:compatu5fswitch}
 \end{figure}
 \section{\texorpdfstring{Reproducing legacy SIMC results exactly}{Reproducing legacy SIMC results exactly}}\label{user_manual-08u5frunningu5fandu5freproducibility:84-reproducing-legacy-simc-results-exactly}
-Run the same \code{.\allowbreak{}inp} with \code{ranlux}, \code{-{}-{}fortran-{}compat}\simcidx{Command-line options!fortran-compat@\code{-{}-{}fortran-{}compat}} and one thread. The \code{.\allowbreak{}hist} (apart from its two time lines), the
-\code{.\allowbreak{}geni}, the \code{.\allowbreak{}gen} and every entry of the tree are then identical to those of the legacy program. Example with a stored
-run of SIMC (October 2026) (\code{\$SIMC\_\allowbreak{}REFERENCE/\allowbreak{}runs/\allowbreak{}.\allowbreak{}.\allowbreak{}.} are the project's reference runs; 1000 events, with an
-\hyperref[param:extrau5fdbaseu5ffile]{\code{extra\_\allowbreak{}dbase\_\allowbreak{}file}}\simcidx{Parameters!extra_dbase_file@\code{extra\_dbase\_file}}):
+Run the same \code{.\allowbreak{}inp} with \code{ranlux}, \code{-{}-{}fortran-{}compat}\simcidx{Command-line options!fortran-compat@\code{-{}-{}fortran-{}compat}} and one thread. The output files are then identical to those of
+the Fortran: the \code{.\allowbreak{}hist} apart from its two time lines, the \code{.\allowbreak{}geni}, the \code{.\allowbreak{}gen}, and every entry of the tree. The
+example below uses a stored run of SIMC (October 2026) with 1000 events and an \hyperref[param:extrau5fdbaseu5ffile]{\code{extra\_\allowbreak{}dbase\_\allowbreak{}file}}\simcidx{Parameters!extra_dbase_file@\code{extra\_dbase\_file}}. The folders
+\code{\$SIMC\_\allowbreak{}REFERENCE/\allowbreak{}runs/\allowbreak{}.\allowbreak{}.\allowbreak{}.} hold the project's reference runs of the Fortran.
 
 \begin{simcshell}[basicstyle=\ttfamily\tiny]
 echo '{"pipeline": {"rng": {"type": "ranlux"}}}' > ranlux.json
-R=$SIMC_REFERENCE/runs/u59_eep_h_test_pctnames        # the legacy run: .inp, extra file, .hist, .geni, .gen, .root
+R=$SIMC_REFERENCE/runs/u59_eep_h_test_pctnames        # the Fortran run: .inp, extra file, .hist, .geni, .gen, .root
 simc++ $R/eep_h_test_pctnames.inp -o exact --fortran-compat --pipeline ranlux.json > exact.log
 diff <(sed 2,3d exact/eep_h_test_pctnames.hist) <(sed 2,3d $R/eep_h_test_pctnames.hist) && echo ".hist: identical apart from the time lines"
 cmp exact/eep_h_test_pctnames.geni $R/eep_h_test_pctnames.geni && cmp exact/eep_h_test_pctnames.gen $R/eep_h_test_pctnames.gen && echo ".geni, .gen: identical"
@@ -105,45 +151,52 @@ exact/eep_h_test_pctnames.root vs .../reference/runs/u59_eep_h_test_pctnames/eep
 Notes:
 
 \begin{itemize}
-\item Use the same input, including its \hyperref[param:randomu5fseed]{\code{random\_\allowbreak{}seed}}\simcidx{Parameters!random_seed@\code{random\_seed}} (none = the RANLUX default seed). Bit-for-bit identity also needs the
-same C math library (glibc \code{libm}) as the machine that made the legacy run.
-\item Without \code{-{}-{}fortran-{}compat}\simcidx{Command-line options!fortran-compat@\code{-{}-{}fortran-{}compat}}, the \code{.\allowbreak{}hist} differs in the corrected lines (here two lines where the legacy program writes
-integers as \code{T}/\code{F}).
-\item This holds for every example input distributed with SIMC that the legacy program can run (CTest label
+\item Use the same input, including its \hyperref[param:randomu5fseed]{\code{random\_\allowbreak{}seed}}\simcidx{Parameters!random_seed@\code{random\_seed}}. Without a \hyperref[param:randomu5fseed]{\code{random\_\allowbreak{}seed}}\simcidx{Parameters!random_seed@\code{random\_seed}}, both programs use the RANLUX default seed.
+\item Identical files also need the same C math library (glibc \code{libm}) as the machine that made the Fortran run.
+\item Without \code{-{}-{}fortran-{}compat}\simcidx{Command-line options!fortran-compat@\code{-{}-{}fortran-{}compat}}, the \code{.\allowbreak{}hist} differs. In this example the HMS is the electron arm, and the correction
+\code{hms\_\allowbreak{}cherenkov\_\allowbreak{}gas} scatters in the gas of its Cherenkov. That uses random numbers, so the tries differ one by one
+and \code{Ntried} is 3954 instead of 3874. Two more lines print as integers what the Fortran writes as \code{T} or \code{F}. With
+\code{"corrections":\ \{"hms\_\allowbreak{}cherenkov\_\allowbreak{}gas":\ false\}} in a \code{-{}-{}settings}\simcidx{Command-line options!settings@\code{-{}-{}settings}} file, only those two lines differ.
+\item This holds for every example input distributed with the Fortran that the Fortran can run (CTest label
 \code{regression\_\allowbreak{}upstream}).
 \end{itemize}
 \section{\texorpdfstring{Threads: \code{-{}-{}threads\ N}}{Threads: -{}-threads N}}\label{user_manual-08u5frunningu5fandu5freproducibility:85-threads---threads-n}
-\code{-{}-{}threads\ N}\simcidx{Command-line options!threads@\code{-{}-{}threads}} (or \code{"pipeline":\ \{"threads":\ N\}}; the option wins) runs the event loop on N threads
-(\code{docs/\allowbreak{}manual/\allowbreak{}markdown/\allowbreak{}reference/\allowbreak{}PERFORMANCE.\allowbreak{}md} §3):
+By default the event loop runs on one thread. \code{-{}-{}threads\ N}\simcidx{Command-line options!threads@\code{-{}-{}threads}} runs it on N threads, with N from 1 to 1024. The pipeline
+key \code{"threads":\ N} does the same, and the option wins over the key
+(\code{docs/\allowbreak{}manual/\allowbreak{}markdown/\allowbreak{}reference/\allowbreak{}PERFORMANCE.\allowbreak{}md} §3). With N threads:
 
 \begin{itemize}
-\item each thread has its own copy of every stage and its own mt64 random stream, derived from (seed, thread number);
-\item the events are split: thread k makes ngen/N events (+1 for k < ngen mod N), so the total is exactly ngen (successes
-for ngen > 0, tries for ngen < 0);
-\item the outputs are merged in a fixed thread order: the tree entries thread after thread, the histograms and counters
-summed, the normalisation computed from the merged totals;
-\item \textbf{a given seed and N always give the same files}, but they are statistically equivalent to, not equal to, the
-one-thread run, or a run with another N. \code{-{}-{}threads\ 1}\simcidx{Command-line options!threads@\code{-{}-{}threads}} is exactly the sequential run;
+\item each thread has its own copy of every plug-in and its own \code{mt64} random stream, derived from the seed and the thread
+number;
+\item the events are split between the threads. Thread k makes ngen/N events, plus one for k < (ngen mod N). The total is
+exactly \hyperref[param:ngen]{\code{ngen}}\simcidx{Parameters!ngen@\code{ngen}}: successes for \code{ngen\ >\ 0}, tries for \code{ngen\ <\ 0};
+\item the outputs are merged in a fixed thread order. The tree entries come thread after thread, the histograms and
+counters are summed, and the normalisation is computed from the merged totals;
 \item the summary JSON records \code{"run":\ \{"threads":\ N\}};
-\item the stage warnings of the threads may be interleaved in the log (\code{-{}-{}quiet}\simcidx{Command-line options!quiet@\code{-{}-{}quiet}} silences them).
+\item the messages of the threads may be interleaved in the log. \code{-{}-{}quiet}\simcidx{Command-line options!quiet@\code{-{}-{}quiet}} silences them.
 \end{itemize}
+\textbf{Reproducibility depends on N.} A given seed and N always give the same files. A run with another N, or the
+one-thread run, uses other random streams. Its results are consistent within statistics but not equal.
+\code{-{}-{}threads\ 1}\simcidx{Command-line options!threads@\code{-{}-{}threads}} is exactly the ordinary one-thread run.
+
 \begin{simcshell}[basicstyle=\ttfamily\tiny]
 $ simc++ run.json -o out_t4 --ngen 5000 --threads 4 > out_t4.log; grep -E "Ntried|Ncontribute" out_t4/run.hist
-            Ntried         =     102516
+            Ntried         =     103084
             Ncontribute    =       5000
 $ simc++ run.json -o out_t4b --ngen 5000 --threads 4 > /dev/null && simc_root_identity out_t4/run.root out_t4b/run.root | tail -1
 out_t4/run.root vs out_t4b/run.root: IDENTICAL
 \end{simcshell}
 \begin{simcwarning}
-\code{-{}-{}threads\ N\ >\ 1}\simcidx{Command-line options!threads@\code{-{}-{}threads}} does not work with \code{-{}-{}fortran-{}compat}\simcidx{Command-line options!fortran-compat@\code{-{}-{}fortran-{}compat}} or RANLUX: the exact reproduction of a legacy
-run needs one random stream consumed in the legacy order, and N threads use N streams. Both combinations are refused
-before the run starts (exit status 2):
+\code{-{}-{}threads\ N}\simcidx{Command-line options!threads@\code{-{}-{}threads}} with N > 1 is refused with the compat mode and with RANLUX, before the run starts (exit
+status 2). The exact reproduction of a Fortran run needs one random stream, used in the Fortran order. N threads use
+N streams.
 \end{simcwarning}
 \begin{simcshell}[basicstyle=\ttfamily\tiny]
 $ simc++ run.json -o out_compat --ngen 5000 --threads 4 --fortran-compat
 simc++: --threads 4 (more than one event-loop thread) cannot be used with --fortran-compat: the exact Fortran reproduction needs the single random stream in the Fortran order (run with --threads 1)
 \end{simcshell}
-Statistical comparisons of 8-thread and one-thread runs agree (\code{docs/\allowbreak{}manual/\allowbreak{}markdown/\allowbreak{}reference/\allowbreak{}PERFORMANCE.\allowbreak{}md} §3).
+Statistical comparisons of 8-thread runs with one-thread runs agree (\code{docs/\allowbreak{}manual/\allowbreak{}markdown/\allowbreak{}reference/\allowbreak{}PERFORMANCE.\allowbreak{}md}
+§3).
 
 \begin{figure}[htbp]
 \simcfigure{parallel_mode}
@@ -151,8 +204,42 @@ Statistical comparisons of 8-thread and one-thread runs agree (\code{docs/\allow
 \end{figure}
 \section{\texorpdfstring{Other run options}{Other run options}}\label{user_manual-08u5frunningu5fandu5freproducibility:86-other-run-options}
 \begin{itemize}
-\item \code{-{}-{}ngen\ N}\simcidx{Command-line options!ngen@\code{-{}-{}ngen}} overrides \hyperref[param:ngen]{\code{ngen}}\simcidx{Parameters!ngen@\code{ngen}} (use a small N for a test; a negative N gives |N| tries, which always ends).
-\item \code{-{}-{}quiet}\simcidx{Command-line options!quiet@\code{-{}-{}quiet}} silences the stage messages (the progress lines stay).
-\item \code{-{}-{}print-{}pipeline}\simcidx{Command-line options!print-pipeline@\code{-{}-{}print-{}pipeline}} prints the plug-ins chosen and continues with the run.
-\item \code{-{}-{}run-{}name}\simcidx{Command-line options!run-name@\code{-{}-{}run-{}name}}, \code{-{}o}: output naming (\hyperref[user_manual-04u5finputs:422-run]{4.2.2}).
+\item \code{-{}-{}ngen\ N}\simcidx{Command-line options!ngen@\code{-{}-{}ngen}} overrides \hyperref[param:ngen]{\code{ngen}}\simcidx{Parameters!ngen@\code{ngen}}. Use a small N for a test. A negative N gives |N| tries, so the run always ends.
+\item \code{-{}-{}quiet}\simcidx{Command-line options!quiet@\code{-{}-{}quiet}} silences the messages of the plug-ins. The progress lines stay.
+\item \code{-{}-{}print-{}pipeline}\simcidx{Command-line options!print-pipeline@\code{-{}-{}print-{}pipeline}} prints the chosen plug-ins and then continues with the run.
+\item \code{-{}-{}run-{}name}\simcidx{Command-line options!run-name@\code{-{}-{}run-{}name}} and \code{-{}o} set the output names (\hyperref[user_manual-04u5finputs:422-run]{4.2.2}).
 \end{itemize}
+\hyperref[user_manual-01u5fintroduction:14-the-program-and-how-a-run-starts]{1.4} lists every option.
+
+\section{\texorpdfstring{How SIMC++ compares with the Fortran}{How SIMC++ compares with the Fortran}}\label{user_manual-08u5frunningu5fandu5freproducibility:87-how-simc-compares-with-the-fortran}
+The project compared SIMC++ with the Fortran on four external H(e,e'p) inputs in December 2026. Two inputs are at a
+beam energy of 5750 MeV, with the electron in the HMS and the proton in the SOS. Two are at 10600 MeV, with the
+electron in the SHMS and the proton in the HMS. Each energy has one input with radiative corrections and one without.
+Each input ran with six seeds, which gives 24 Fortran runs. The full report, with figures, is the file
+\code{Real\allowbreak{}Tests/\allowbreak{}RT2\_\allowbreak{}SIMCpp\_\allowbreak{}vs\_\allowbreak{}Fortran.\allowbreak{}pdf} of the project folder, outside the source tree.
+
+\textbf{Compat mode: identical in 24 of 24 runs.} With RANLUX and one thread, SIMC++ wrote the same \code{.\allowbreak{}hist} (apart from the
+date and time lines), \code{.\allowbreak{}gen} and \code{.\allowbreak{}geni} files as the Fortran. Every value of every event in the tree was the same as
+well, with no tolerance.
+
+\textbf{Default mode: consistent with the Fortran, with one intended difference.} The distributions,\allowbreak{} the acceptance and the
+normalisation agree within the statistical errors. Each tree variable was compared with several statistical tests. A
+test with a probability p < 0.01 is called \textbf{flagged}: it is a statistical alarm, not a failure. SIMC++ and the
+Fortran had 1.71 \% of the tests flagged. Two Fortran runs with different seeds had 1.73 \%, the same rate.
+
+The intended difference is the pass-cuts window of \hyperref[user_manual-08u5frunningu5fandu5freproducibility:83-default-mode-and-compat-mode]{8.3}. At 5750 MeV the default
+mode reports a \code{wtcontr} higher than the Fortran's by 1.49 \% with radiative corrections and by 1.79 \% without. The
+statistical error of each number is 0.006 \%. The reason is the hadron-arm delta cut. SIMC++ cuts at the hadron
+spectrometer's own limit, 15 \%, where the Fortran uses the electron spectrometer's limit, 9.5 \%. No event and no tree
+value changes, only the \code{.\allowbreak{}hist} number. At 10600 MeV no event reaches that limit, so nothing changes. To get the
+Fortran number in the default mode, set \code{"corrections":\ \{"pass\_\allowbreak{}cuts\_\allowbreak{}hadron\_\allowbreak{}delta":\ false\}}.
+
+\textbf{No unexplained difference} was found. An unexplained difference would be a repeatable difference that no
+documented correction explains.
+
+\textbf{Limits of this comparison.} It covers only H(e,e'p) on hydrogen with two spectrometer pairs. Nuclear targets,
+spectral functions, meson production, decay in flight, collimators and the HRS were not tested. With 10\textsuperscript{6} events per
+sample, relative changes below about 0.3 \% of the acceptance or of \code{wtcontr} cannot be detected. The test suite keeps
+2·10\textsuperscript{4}-event versions of these 4 inputs, in both modes, as regression tests that must reproduce their stored outputs
+byte for byte.
+

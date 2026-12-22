@@ -12,7 +12,10 @@
 \begin{simcplain}[basicstyle=\ttfamily\footnotesize]
 simc++ <file.inp | file.json> [options]
 \end{simcplain}
-Both formats set the same 106 input variables, with the same names, units and defaults (\hyperref[user_manual-04u5finputs:46-parameter-reference]{4.6}).
+The terms arm, try, success, \code{SPedge} limits, slop, \code{wtcontr}, default mode and compat mode are defined in
+\hyperref[user_manual-01u5fintroduction:12-terms-used-in-this-manual]{1.2}.
+
+Both formats set the same 107 input variables, with the same names, units and defaults (\hyperref[user_manual-04u5finputs:46-parameter-reference]{4.6}).
 The JSON format can also choose the plug-ins and the random-number generator, and set the run options.
 
 \section{\texorpdfstring{The \code{.\allowbreak{}inp} format}{The .inp format}}\label{user_manual-04u5finputs:41-the-inp-format}
@@ -39,7 +42,7 @@ end parm debug
 \item Values may be expressions (\code{+\ -{}\ *\ /\ (\ )}). A real value given to an integer variable is rounded.
 \item Flags such as \hyperref[param:doingu5fpion]{\code{doing\_\allowbreak{}pion}}\simcidx{Parameters!doing_pion@\code{doing\_pion}} are integers in the file; a value > 0 means true.
 \item \textbf{Every real value is stored as a 32-bit float first.} For example \code{ctau\ =\ 780.\allowbreak{}4} becomes 780.4000244140625. This keeps
-the inputs identical to those of the legacy program. \code{inp2json} writes the rounded values.
+the inputs identical to those of the Fortran. \code{inp2json} writes the rounded values.
 \end{itemize}
 The example inputs of this manual are in examples/\footnote{\code{docs/\allowbreak{}manual/\allowbreak{}markdown/\allowbreak{}user/\allowbreak{}examples/}} (installed in \code{\$SIMCPP\_\allowbreak{}PREFIX/\allowbreak{}share/\allowbreak{}simc/\allowbreak{}docs/\allowbreak{}manual/\allowbreak{}markdown/\allowbreak{}user/\allowbreak{}examples/}).
 
@@ -73,7 +76,7 @@ Convert the \hyperref[param:extrau5fdbaseu5ffile]{\code{extra\_\allowbreak{}dbas
 The converted file runs normally (\code{simc++\ converted.\allowbreak{}inp}).
 
 \subsection{\texorpdfstring{Unknown names}{Unknown names}}\label{user_manual-04u5finputs:414-unknown-names}
-Any name that is not one of the 106 variables, such as a typo or an old name, is reported once per name
+Any name that is not one of the 107 variables, such as a typo or an old name, is reported once per name
 (\code{<name>\ not\ registered,\ registering\ as\ int}) and ignored. \code{inp2json\ -{}-{}strict} turns these names into an error (exit
 status 3).
 
@@ -106,7 +109,7 @@ The easiest way to write a JSON input is to convert a \code{.\allowbreak{}inp}:
 inp2json -o run.json $EX/h_elastic_rad.inp
 simc++ run.json -o out_json
 \end{simcshell}
-The converted file holds all 106 variables (with \hyperref[param:extrau5fdbaseu5ffile]{\code{extra\_\allowbreak{}dbase\_\allowbreak{}file}}\simcidx{Parameters!extra_dbase_file@\code{extra\_dbase\_file}} already merged) and a \code{\_\allowbreak{}source} block that records
+The converted file holds all 107 variables (with \hyperref[param:extrau5fdbaseu5ffile]{\code{extra\_\allowbreak{}dbase\_\allowbreak{}file}}\simcidx{Parameters!extra_dbase_file@\code{extra\_dbase\_file}} already merged) and a \code{\_\allowbreak{}source} block that records
 the converted files and any names that were not recognised. A \code{.\allowbreak{}inp} and its conversion give identical outputs
 (\hyperref[user_manual-03u5fquicku5fstart:34-the-same-run-from-json]{3.4}; CTest \code{cli\_\allowbreak{}json\_\allowbreak{}vs\_\allowbreak{}inp\_\allowbreak{}*}).
 
@@ -118,7 +121,7 @@ Example configurations come with SIMC++ in \code{data/\allowbreak{}config/} (ins
 \code{h\_\allowbreak{}elastic\_\allowbreak{}norad.\allowbreak{}json}, \code{h\_\allowbreak{}elastic\_\allowbreak{}rad.\allowbreak{}json} and \code{acceptance\_\allowbreak{}phsp\_\allowbreak{}hms\_\allowbreak{}shms.\allowbreak{}json}, with the three sections written out.
 
 \subsection{\texorpdfstring{\code{run}}{run}}\label{user_manual-04u5finputs:422-run}
-\begin{simctable}{small}{4}{>{\raggedright\arraybackslash}p{\dimexpr 0.149\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.247\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.145\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.370\linewidth-2\tabcolsep\relax}}
+\begin{simctable}{small}{4}{>{\raggedright\arraybackslash}p{\dimexpr 0.157\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.266\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.157\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.331\linewidth-2\tabcolsep\relax}}
 %
 \toprule\rowcolor{simchead}\simcth{key} & \simcth{command-line equivalent} & \simcth{default} & \simcth{meaning} \\\midrule\endfirsthead
 \multicolumn{4}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{key} & \simcth{command-line equivalent} & \simcth{default} & \simcth{meaning} \\\midrule\endhead
@@ -126,8 +129,8 @@ Example configurations come with SIMC++ in \code{data/\allowbreak{}config/} (ins
 \bottomrule\endlastfoot
 \code{name} & \code{-{}-{}run-{}name\ NAME}\simcidx{Command-line options!run-name@\code{-{}-{}run-{}name}} & the input file name without its extension & stem of the output files \code{<name>\allowbreak{}.\allowbreak{}root}, \code{<name>\allowbreak{}.\allowbreak{}hist}, ... \\
 \code{output\_\allowbreak{}dir} & \code{-{}o\ DIR}, \code{-{}-{}output-{}dir\ DIR} & \code{.} & output directory (created if needed) \\
-\code{fortran\_\allowbreak{}compat} & \code{-{}-{}fortran-{}compat}\simcidx{Command-line options!fortran-compat@\code{-{}-{}fortran-{}compat}} & \code{false} & \code{true}: the legacy-compatible mode (\hyperref[user_manual-08u5frunningu5fandu5freproducibility:83-default-and-legacy-compatible-mode]{8.3}) \\
-\code{compat\_\allowbreak{}target} & \code{-{}-{}compat-{}target}\simcidx{Command-line options!compat-target@\code{-{}-{}compat-{}target}} & none & \textbf{removed}: refused with exit status 2. The legacy-compatible mode always reproduces SIMC (October 2026); the releases that still reproduce SIMC (January 2026) are listed in \hyperref[user_manual-08u5frunningu5fandu5freproducibility:83-default-and-legacy-compatible-mode]{8.3} \\
+\code{fortran\_\allowbreak{}compat} & \code{-{}-{}fortran-{}compat}\simcidx{Command-line options!fortran-compat@\code{-{}-{}fortran-{}compat}} & \code{false} & \code{true}: the compat mode (\hyperref[user_manual-08u5frunningu5fandu5freproducibility:83-default-mode-and-compat-mode]{8.3}) \\
+\code{compat\_\allowbreak{}target} & \code{-{}-{}compat-{}target}\simcidx{Command-line options!compat-target@\code{-{}-{}compat-{}target}} & none & \textbf{removed}: refused with exit status 2. The compat mode always reproduces SIMC (October 2026). The releases that still reproduce SIMC (January 2026) are listed in \hyperref[user_manual-08u5frunningu5fandu5freproducibility:83-default-mode-and-compat-mode]{8.3} \\
 \end{simctable}
 A command-line option wins over the JSON value. A \code{.\allowbreak{}inp} input runs in the default mode unless you give \code{-{}-{}fortran-{}compat}\simcidx{Command-line options!fortran-compat@\code{-{}-{}fortran-{}compat}}.
 
@@ -138,17 +141,19 @@ A command-line option wins over the JSON value. A \code{.\allowbreak{}inp} input
 \multicolumn{4}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{key} & \simcth{command-line equivalent} & \simcth{default} & \simcth{meaning} \\\midrule\endhead
 \midrule\multicolumn{4}{r@{}}{\simccontinues}\\\endfoot
 \bottomrule\endlastfoot
-\code{layout} & \code{-{}-{}tree-{}layout\ upstream}\simcidx{Command-line options!tree-layout@\code{-{}-{}tree-{}layout}} & \code{upstream} & column layout of the tree \code{h10}: \code{upstream}, the layout of SIMC (October 2026), is the only one (\hyperref[user_manual-07u5foutputs:71-the-event-tree-h10]{7.1}). The value \code{legacy} (the layout of SIMC (January 2026)) was removed and is refused with exit status 2 (\hyperref[user_manual-08u5frunningu5fandu5freproducibility:83-default-and-legacy-compatible-mode]{8.3}) \\
+\code{layout} & \code{-{}-{}tree-{}layout\ upstream}\simcidx{Command-line options!tree-layout@\code{-{}-{}tree-{}layout}} & \code{upstream} & column layout of the tree \code{h10}: \code{upstream}, the layout of SIMC (October 2026), is the only one (\hyperref[user_manual-07u5foutputs:71-the-event-tree-h10]{7.1}). The value \code{legacy} (the layout of SIMC (January 2026)) was removed and is refused with exit status 2 (\hyperref[user_manual-08u5frunningu5fandu5freproducibility:83-default-mode-and-compat-mode]{8.3}) \\
 \code{tree\_\allowbreak{}names} & \code{-{}-{}tree-{}names\ simc|\allowbreak{}alias|\allowbreak{}branches}\simcidx{Command-line options!tree-names@\code{-{}-{}tree-{}names}} & \code{alias} & hcana/Podd names of the arm columns (\code{H.\allowbreak{}gtr.\allowbreak{}dp}, \code{P.\allowbreak{}dc.\allowbreak{}x\_\allowbreak{}fp}, ...): \code{alias} = TTree aliases, \code{branches} = extra \code{Double\_\allowbreak{}t} branches, \code{simc} = none (\hyperref[user_manual-07u5foutputs:717-spectrometer-names-hcana-podd-and-simcu5finfo]{7.1.7}) \\
 \end{simctable}
 Example: \code{"output":\ \{"tree\_\allowbreak{}names":\ "branches"\}}. Any other value is an input error (exit 2; on the command line
 exit 1). Neither key changes the events, the weights or any other output file.
 
 \subsection{\texorpdfstring{\code{materials}, \code{detectors}, \code{corrections}}{materials, detectors, corrections}}\label{user_manual-04u5finputs:424-materials-detectors-corrections}
-Three optional sections (task MSC.1) configure the material that multiple scattering acts on. They can be at the top
-level of a JSON input, or in a separate file given with \code{-{}-{}settings\ FILE}\simcidx{Command-line options!settings@\code{-{}-{}settings}} (any input, also a \code{.\allowbreak{}inp}; a section of the
-file replaces the input's section of the same name). \textbf{Without them nothing changes}: every default is the value of
-the Fortran SIMC.
+Three optional sections set what has no \code{.\allowbreak{}inp} variable. \code{materials} and \code{detectors} describe the material that
+multiple scattering acts on. \code{corrections} turns single corrections of the default mode off
+(\hyperref[user_manual-01u5fintroduction:15-two-run-modes-default-and-compat]{1.5}). The sections can be at the top level of a JSON input.
+They can also be in a separate file given with \code{-{}-{}settings\ FILE}\simcidx{Command-line options!settings@\code{-{}-{}settings}}, for any input, including a \code{.\allowbreak{}inp}. A section of that
+file replaces the input's section of the same name. \textbf{Without these sections nothing changes}: every default is the
+value of the Fortran SIMC.
 
 \begin{simccode}[basicstyle=\ttfamily\footnotesize,style=simcjson]
 {
@@ -205,24 +210,25 @@ the SHMS heavy-gas value 1202.5 cm is commented "2 atm of Freon" but equals 4810
 (14680 cm) does not follow X0(P) = 18310/P either. An unknown key, gas or layer id is an input error (exit 2). The run
 log lists every value that was set (\code{\ SIMC++:\ detectors.\allowbreak{}.\allowbreak{}.}).
 
-\textbf{\code{corrections}} (default mode only; \code{-{}-{}fortran-{}compat}\simcidx{Command-line options!fortran-compat@\code{-{}-{}fortran-{}compat}} always keeps the Fortran)
+\textbf{\code{corrections}} (default mode only; the compat mode always keeps the Fortran)
 
-Every bug of the Fortran SIMC that the default mode corrects has a key in this section. Each key is \code{true} by default.
-\code{false} restores the Fortran behaviour of that one point and leaves the other corrections on, for studies of the
-effect of one correction. \code{-{}-{}fortran-{}compat}\simcidx{Command-line options!fortran-compat@\code{-{}-{}fortran-{}compat}} turns every correction off and ignores the section. An unknown key, or a
-value that is not \code{true} or \code{false}, is an input error (exit 2). The run log lists every key set to \code{false}
+Every Fortran bug that the default mode corrects has a key in this section, 60 keys in all. Each key is \code{true} by
+default, which means "corrected". \code{false} restores the Fortran behaviour of that one point and leaves the other
+corrections on. Use it to measure the effect of one correction, or to get a Fortran number in the default mode. The
+compat mode (\code{-{}-{}fortran-{}compat}\simcidx{Command-line options!fortran-compat@\code{-{}-{}fortran-{}compat}}) turns every correction off and ignores the section. An unknown key, or a value that is
+not \code{true} or \code{false}, is an input error (exit status 2). The run log lists every key set to \code{false}
 (\code{\ SIMC++:\ corrections.\allowbreak{}<key>\ =\ false}). The three keys that change the most common runs come first:
 
 \begin{landscape}
-\begin{simctable}{scriptsize}{4}{>{\raggedright\arraybackslash}p{\dimexpr 0.099\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.048\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.075\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.729\linewidth-2\tabcolsep\relax}}
+\begin{simctable}{scriptsize}{4}{>{\raggedright\arraybackslash}p{\dimexpr 0.093\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.048\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.075\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.735\linewidth-2\tabcolsep\relax}}
 %
 \toprule\rowcolor{simchead}\simcth{key} & \simcth{default} & \simcth{\code{false} gives} & \simcth{meaning} \\\midrule\endfirsthead
 \multicolumn{4}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{key} & \simcth{default} & \simcth{\code{false} gives} & \simcth{meaning} \\\midrule\endhead
 \midrule\multicolumn{4}{r@{}}{\simccontinues}\\\endfoot
 \bottomrule\endlastfoot
 \code{ytar\_\allowbreak{}truth\_\allowbreak{}sign\_\allowbreak{}from\_\allowbreak{}arm} & \code{true} & the Fortran & the true y\_tar columns (\code{hsytari}, \code{ssytari}) take their sign (+z sinθ beam right, −z sinθ beam left) from the side of the arm that fills them; the Fortran ties the sign to the column (results\_\allowbreak{}write.\allowbreak{}f). The values are the same for every pair with one arm on each side of the beam (all real configurations); they differ only when both arms are on the same side. \\
-\code{hms\_\allowbreak{}cherenkov\_\allowbreak{}gas} & \code{true} & the Fortran & HMS Cherenkov: the 35 cm of gas between the mirror and the exit window are scattered (musc\_ext with the Cherenkov gas radiation length) and the exit foil once. The Fortran (mc\_\allowbreak{}hms\_\allowbreak{}hut.\allowbreak{}f:\allowbreak{}523-529) skips the gas and scatters the exit foil twice. After the drift chambers: only the S2 hodoscope / calorimeter acceptance edges change. \\
-\code{pass\_\allowbreak{}cuts\_\allowbreak{}hadron\_\allowbreak{}delta} & \code{true} & the Fortran & the \code{.hist} wtcontr window (pass\_cuts): the upper cut of the hadron-arm delta uses the hadron-arm limit \code{SPedge\%p\%delta\%max}; the Fortran (simc.\allowbreak{}f:\allowbreak{}237) uses the electron-arm limit \code{SPedge\%e\%delta\%max}. Only the \code{.hist} wtcontr and the resolutions of the \code{.hist} change; the events, the tree and the other outputs do not. \\
+\code{hms\_\allowbreak{}cherenkov\_\allowbreak{}gas} & \code{true} & the Fortran & HMS Cherenkov: the 35 cm of gas between the mirror and the exit window are scattered (musc\_ext with the Cherenkov gas radiation length) and the exit foil once. The Fortran skips the gas and scatters the exit foil twice (mc\_\allowbreak{}hms\_\allowbreak{}hut.\allowbreak{}f:\allowbreak{}523-529). The Cherenkov is after the drift chambers, so the reconstructed values do not change; only the acceptance edges of the S2 hodoscope and the calorimeter do. The extra scattering uses random numbers, so the events of the run differ one by one from those with \code{false}, but not statistically. \\
+\code{pass\_\allowbreak{}cuts\_\allowbreak{}hadron\_\allowbreak{}delta} & \code{true} & the Fortran & the pass-cuts window of the \code{.\allowbreak{}hist} wtcontr: the upper cut of the hadron-arm delta uses the hadron-arm limit \code{SPedge\%p\%delta\%max}. The Fortran uses the electron-arm limit \code{SPedge\%e\%delta\%max} (simc.\allowbreak{}f:\allowbreak{}244). Only the \code{.\allowbreak{}hist} wtcontr and the resolutions of the \code{.\allowbreak{}hist} change; the events, the tree and the other outputs do not. Measured effect: \hyperref[user_manual-08u5frunningu5fandu5freproducibility:87-how-simc-compares-with-the-fortran]{8.7}. \\
 \end{simctable}
 \end{landscape}
 The other keys. Each one is \code{true} by default, and \code{false} gives the Fortran behaviour of that point. The appendix
@@ -236,7 +242,7 @@ of each correction on the outputs.
 \multicolumn{2}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{key} & \simcth{what the default mode does} \\\midrule\endhead
 \midrule\multicolumn{2}{r@{}}{\simccontinues}\\\endfoot
 \bottomrule\endlastfoot
-\code{rotate\_\allowbreak{}exact\_\allowbreak{}raddeg} & the aperture rotations of the HMS dipole and the SHMS use the exact π/180; the Fortran uses 0.017453292 \\
+\code{rotate\_\allowbreak{}exact\_\allowbreak{}raddeg} & the rotated aperture tests of the HMS, SHMS, SOS and HRS use the exact π/180; the Fortran uses 0.017453292 \\
 \code{coll\_\allowbreak{}slit\_\allowbreak{}count\_\allowbreak{}once} & the HMS and SHMS collimator slit stops are counted once per particle, not once per step \\
 \code{coll\_\allowbreak{}ranged\_\allowbreak{}out\_\allowbreak{}stops} & a particle that loses all its energy in a collimator stops there \\
 \code{decay\_\allowbreak{}drift\_\allowbreak{}parent\_\allowbreak{}slopes} & after a decay in flight, the rest of the drift ends at the right plane \\
@@ -305,7 +311,7 @@ choice when the run starts (the run then continues). Each entry is a plug-in nam
 \multicolumn{3}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{key} & \simcth{default (from the flags)} & \simcth{registered plug-ins} \\\midrule\endhead
 \midrule\multicolumn{3}{r@{}}{\simccontinues}\\\endfoot
 \bottomrule\endlastfoot
-\code{rng} & \code{mt64}, seeded with \hyperref[param:randomu5fseed]{\code{random\_\allowbreak{}seed}}\simcidx{Parameters!random_seed@\code{random\_seed}} & \code{mt64} (std::\allowbreak{}mt19937\_\allowbreak{}64),\allowbreak{} \code{ranlux} (the legacy SIMC generator); options \code{"seed"}, and for \code{ranlux} \code{"state"} (25 integers) (\hyperref[user_manual-08u5frunningu5fandu5freproducibility]{chapter 8}) \\
+\code{rng} & \code{mt64}, seeded with \hyperref[param:randomu5fseed]{\code{random\_\allowbreak{}seed}}\simcidx{Parameters!random_seed@\code{random\_seed}} & \code{mt64} (std::\allowbreak{}mt19937\_\allowbreak{}64),\allowbreak{} \code{ranlux} (the generator of the Fortran); options \code{"seed"}, and for \code{ranlux} \code{"state"} (25 integers) (\hyperref[user_manual-08u5frunningu5fandu5freproducibility]{chapter 8}) \\
 \code{target} & \code{hallc\_\allowbreak{}cryo} & \code{hallc\_\allowbreak{}cryo} (cryotarget and solid targets: windows, energy loss, multiple scattering) \\
 \code{beam} & \code{standard} & \code{standard} \\
 \code{reaction} & from the flags (\hyperref[user_manual-05u5freactions]{chapter 5}) & \code{hydrogen\_\allowbreak{}elastic}, \code{deuterium\_\allowbreak{}eep}, \code{nucleus\_\allowbreak{}eep}, \code{pion\_\allowbreak{}production}, \code{kaon\_\allowbreak{}production}, \code{delta\_\allowbreak{}production}, \code{sidis\_\allowbreak{}production}, \code{rho\_\allowbreak{}production}, \code{phase\_\allowbreak{}space} \\
@@ -369,10 +375,10 @@ g/cm³; charge in mC.
 \item Spectrometer angles are taken as their absolute value. The side of the beam is fixed by the spectrometer number
 (\hyperref[user_manual-06u5fspectrometers:61-spectrometer-numbers]{6.1}).
 \item Target coordinates: +x = beam right, +y = up, +z = downstream.
-\item Defaults: 0 / false / blank, except the \code{SPedge\%\allowbreak{}*} limits and \code{cuts\%\allowbreak{}Em} (±1e10).
+\item Defaults: 0, false or blank, except the \code{SPedge\%\allowbreak{}*} limits and \code{cuts\%\allowbreak{}Em} (±1e10).
 \end{itemize}
 \section{\texorpdfstring{Parameter reference}{Parameter reference}}\label{user_manual-04u5finputs:46-parameter-reference}
-All 106 input variables, grouped by topic. \textbf{Name} is the \code{.\allowbreak{}inp} name. The JSON path is the same name with \code{\%} replaced
+All 107 input variables, grouped by topic. \textbf{Name} is the \code{.\allowbreak{}inp} name. The JSON path is the same name with \code{\%} replaced
 by nested objects (\hyperref[user_manual-04u5finputs:421-parameters]{4.2.1}). \textbf{Default} is the value used when the variable is absent. \textbf{Used by}
 says which runs read it: \emph{all}, \emph{eep} (H/\allowbreak{}D/\allowbreak{}A(e,\allowbreak{}e'p)),\allowbreak{} \emph{D/A eep}, \emph{pion}, \emph{kaon}, \emph{delta}, \emph{semi} (SIDIS), \emph{rho},
 \emph{phsp}, \emph{rad} (with \hyperref[param:usingu5frad]{\code{using\_\allowbreak{}rad}}\simcidx{Parameters!using_rad@\code{using\_rad}}), \emph{calo} (arms 7/8), \emph{field} (\hyperref[param:usingu5ftgtu5ffield]{\code{using\_\allowbreak{}tgt\_\allowbreak{}field}}\simcidx{Parameters!using_tgt_field@\code{using\_tgt\_field}}). The test
@@ -392,7 +398,7 @@ says which runs read it: \emph{all}, \emph{eep} (H/\allowbreak{}D/\allowbreak{}A
 \subsection*{\texorpdfstring{Reaction selection and physics models}{Reaction selection and physics models}}\label{user_manual-04u5finputs:reaction-selection-and-physics-models}
 \begin{simcparams}
 \simcparam{doing\_\allowbreak{}phsp}{param:doingu5fphsp}{flag}{F}{phsp}{phase-space (acceptance) run: the cross section is 1 and normfac = 1. On hydrogen the elastic kinematics are kept (\hyperref[user_manual-05u5freactions:58-phase-space-and-acceptance-runs-doingu5fphsp]{5.8})}{doing_phsp@\code{doing\_phsp}}
-\simcparam{doing\_\allowbreak{}nuc\_\allowbreak{}elast}{param:doingu5fnucu5felast}{flag}{F}{nuclear elastic}{A(e,e')A nuclear elastic scattering on the target nucleus (upstream SIMC 4df7351; \hyperref[user_manual-05u5freactions:52-heep-elastic-deep-aeep-and-aeea]{5.2}). Not together with another \code{doing\_\allowbreak{}*} flag}{doing_nuc_elast@\code{doing\_nuc\_elast}}
+\simcparam{doing\_\allowbreak{}nuc\_\allowbreak{}elast}{param:doingu5fnucu5felast}{flag}{F}{nuclear elastic}{A(e,e')A nuclear elastic scattering on the target nucleus (\hyperref[user_manual-05u5freactions:52-heep-elastic-deep-aeep-and-aeea]{5.2}). Not together with another \code{doing\_\allowbreak{}*} flag}{doing_nuc_elast@\code{doing\_nuc\_elast}}
 \simcparam{doing\_\allowbreak{}pion}{param:doingu5fpion}{flag}{F}{pion, semi}{exclusive pion production; with \hyperref[param:doingu5fsemi]{\code{doing\_\allowbreak{}semi}}\simcidx{Parameters!doing_semi@\code{doing\_semi}}: SIDIS pions}{doing_pion@\code{doing\_pion}}
 \simcparam{which\_\allowbreak{}pion}{param:whichu5fpion}{code}{0}{pion}{0: π+ (π0 with \hyperref[param:doingu5fpizero]{\code{doing\_\allowbreak{}pizero}}\simcidx{Parameters!doing_pizero@\code{doing\_pizero}}) on a proton, quasifree; 1: π− (π0 from the neutron), on a neutron; 2: π+Δ0 (π0Δ+); 3: π−Δ++ (π0Δ0 from the neutron); 10: coherent π+ A→A'; 11: coherent π−}{which_pion@\code{which\_pion}}
 \simcparam{doing\_\allowbreak{}pizero}{param:doingu5fpizero}{flag}{F}{pion, semi}{the pion is a π0 (decays to γγ, detected in the calorimeter arm 7/8 or transported as a π0 through the HMS/SHMS, \hyperref[user_manual-06u5fspectrometers:66-u3c00-in-the-hms-or-shms]{6.6})}{doing_pizero@\code{doing\_pizero}}
@@ -483,12 +489,14 @@ also the only accepted events. The defaults (±1e10) are wide open: \textbf{set 
 ≤ −100 \% is changed to −99.99 \%.
 
 \begin{simclegacy}
-the legacy program (and \code{-{}-{}fortran-{}compat}\simcidx{Command-line options!fortran-compat@\code{-{}-{}fortran-{}compat}}) tests the hadron delta against the \textbf{electron}
-\hyperref[param:SPedgeu25eu25deltau25max]{\code{SPedge\%\allowbreak{}e\%\allowbreak{}delta\%\allowbreak{}max}}\simcidx{Parameters!SPedge.e.delta.max@\code{SPedge\%e\%delta\%max}} (finding D-006). When the electron delta maximum is the smaller one, its \code{wtcontr} is too low as
-soon as accepted hadrons reach the hadron window: 1.755 \% (no radiation) and 1.488 \% (radiation) for an H(e,e'p) run
-with the HMS electron arm at ±10 \% and the SOS proton arm at ±15 \%, \code{hard\_\allowbreak{}cuts\ =\ 0}. To avoid it in a legacy run, set
-\hyperref[param:SPedgeu25eu25deltau25max]{\code{SPedge\%\allowbreak{}e\%\allowbreak{}delta\%\allowbreak{}max}}\simcidx{Parameters!SPedge.e.delta.max@\code{SPedge\%e\%delta\%max}} ≥ \hyperref[param:SPedgeu25pu25deltau25max]{\code{SPedge\%\allowbreak{}p\%\allowbreak{}delta\%\allowbreak{}max}}\simcidx{Parameters!SPedge.p.delta.max@\code{SPedge\%p\%delta\%max}} (0.5 \% more for an SOS hadron arm). The default mode of SIMC++ uses the
-hadron limit; all cases are in \code{docs/\allowbreak{}translation/\allowbreak{}markdown/\allowbreak{}user\_\allowbreak{}differences.\allowbreak{}md}.
+the Fortran, and the compat mode, test the upper limit of the hadron delta against the
+\textbf{electron} limit \hyperref[param:SPedgeu25eu25deltau25max]{\code{SPedge\%\allowbreak{}e\%\allowbreak{}delta\%\allowbreak{}max}}\simcidx{Parameters!SPedge.e.delta.max@\code{SPedge\%e\%delta\%max}}. When the electron delta maximum is the smaller one, the Fortran \code{wtcontr} is
+too low as soon as accepted hadrons reach the hadron limit. An example is an H(e,e'p) run at 5750 MeV with the HMS
+electron arm at ±10 \%, the SOS proton arm at ±15 \% and \code{hard\_\allowbreak{}cuts\ =\ 0}. There the default mode of SIMC++ reports a
+\code{wtcontr} higher by 1.49 \% with radiation and by 1.79 \% without
+(\hyperref[user_manual-08u5frunningu5fandu5freproducibility:87-how-simc-compares-with-the-fortran]{8.7}). To avoid the problem in a Fortran
+run, set \hyperref[param:SPedgeu25eu25deltau25max]{\code{SPedge\%\allowbreak{}e\%\allowbreak{}delta\%\allowbreak{}max}}\simcidx{Parameters!SPedge.e.delta.max@\code{SPedge\%e\%delta\%max}} ≥ \hyperref[param:SPedgeu25pu25deltau25max]{\code{SPedge\%\allowbreak{}p\%\allowbreak{}delta\%\allowbreak{}max}}\simcidx{Parameters!SPedge.p.delta.max@\code{SPedge\%p\%delta\%max}} (0.5 \% more for an SOS hadron arm). The default mode of SIMC++
+uses the hadron limit. All cases are in \code{docs/\allowbreak{}translation/\allowbreak{}markdown/\allowbreak{}user\_\allowbreak{}differences.\allowbreak{}md}.
 \end{simclegacy}
 \begin{simcparams}
 \simcparam{SPedge\%\allowbreak{}e\%\allowbreak{}delta\%\allowbreak{}min}{param:SPedgeu25eu25deltau25min}{\%}{−1e10}{all}{electron arm delta lower limit}{SPedge.e.delta.min@\code{SPedge\%e\%delta\%min}}
@@ -498,7 +506,7 @@ hadron limit; all cases are in \code{docs/\allowbreak{}translation/\allowbreak{}
 \simcparam{SPedge\%\allowbreak{}e\%\allowbreak{}xptar\%\allowbreak{}min}{param:SPedgeu25eu25xptaru25min}{mrad}{−1e10}{all}{electron arm xptar lower limit}{SPedge.e.xptar.min@\code{SPedge\%e\%xptar\%min}}
 \simcparam{SPedge\%\allowbreak{}e\%\allowbreak{}xptar\%\allowbreak{}max}{param:SPedgeu25eu25xptaru25max}{mrad}{1e10}{all}{electron arm xptar upper limit}{SPedge.e.xptar.max@\code{SPedge\%e\%xptar\%max}}
 \simcparam{SPedge\%\allowbreak{}p\%\allowbreak{}delta\%\allowbreak{}min}{param:SPedgeu25pu25deltau25min}{\%}{−1e10}{all}{hadron arm delta lower limit}{SPedge.p.delta.min@\code{SPedge\%p\%delta\%min}}
-\simcparam{SPedge\%\allowbreak{}p\%\allowbreak{}delta\%\allowbreak{}max}{param:SPedgeu25pu25deltau25max}{\%}{1e10}{all}{hadron arm delta upper limit (the legacy-compatible mode uses \hyperref[param:SPedgeu25eu25deltau25max]{\code{SPedge\%\allowbreak{}e\%\allowbreak{}delta\%\allowbreak{}max}}\simcidx{Parameters!SPedge.e.delta.max@\code{SPedge\%e\%delta\%max}} here, see \hyperref[user_manual-08u5frunningu5fandu5freproducibility:83-default-and-legacy-compatible-mode]{8.3})}{SPedge.p.delta.max@\code{SPedge\%p\%delta\%max}}
+\simcparam{SPedge\%\allowbreak{}p\%\allowbreak{}delta\%\allowbreak{}max}{param:SPedgeu25pu25deltau25max}{\%}{1e10}{all}{hadron arm delta upper limit (the compat mode uses \hyperref[param:SPedgeu25eu25deltau25max]{\code{SPedge\%\allowbreak{}e\%\allowbreak{}delta\%\allowbreak{}max}}\simcidx{Parameters!SPedge.e.delta.max@\code{SPedge\%e\%delta\%max}} here, see \hyperref[user_manual-08u5frunningu5fandu5freproducibility:83-default-mode-and-compat-mode]{8.3})}{SPedge.p.delta.max@\code{SPedge\%p\%delta\%max}}
 \simcparam{SPedge\%\allowbreak{}p\%\allowbreak{}yptar\%\allowbreak{}min}{param:SPedgeu25pu25yptaru25min}{mrad}{−1e10}{all}{hadron arm yptar lower limit}{SPedge.p.yptar.min@\code{SPedge\%p\%yptar\%min}}
 \simcparam{SPedge\%\allowbreak{}p\%\allowbreak{}yptar\%\allowbreak{}max}{param:SPedgeu25pu25yptaru25max}{mrad}{1e10}{all}{hadron arm yptar upper limit}{SPedge.p.yptar.max@\code{SPedge\%p\%yptar\%max}}
 \simcparam{SPedge\%\allowbreak{}p\%\allowbreak{}xptar\%\allowbreak{}min}{param:SPedgeu25pu25xptaru25min}{mrad}{−1e10}{all}{hadron arm xptar lower limit}{SPedge.p.xptar.min@\code{SPedge\%p\%xptar\%min}}
@@ -534,14 +542,14 @@ hadron limit; all cases are in \code{docs/\allowbreak{}translation/\allowbreak{}
 \section{\texorpdfstring{Settings that have no \code{.\allowbreak{}inp} variable}{Settings that have no .inp variable}}\label{user_manual-04u5finputs:47-settings-that-have-no-inp-variable}
 These have no \code{.\allowbreak{}inp} counterpart:
 
-\begin{simctable}{small}{4}{>{\raggedright\arraybackslash}p{\dimexpr 0.271\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.165\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.249\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.227\linewidth-2\tabcolsep\relax}}
+\begin{simctable}{small}{4}{>{\raggedright\arraybackslash}p{\dimexpr 0.235\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.173\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.264\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.238\linewidth-2\tabcolsep\relax}}
 \caption{Settings that have no \code{.\allowbreak{}inp} variable}\\%
 \toprule\rowcolor{simchead}\simcth{setting} & \simcth{JSON} & \simcth{command line} & \simcth{default} \\\midrule\endfirsthead
 \multicolumn{4}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{setting} & \simcth{JSON} & \simcth{command line} & \simcth{default} \\\midrule\endhead
 \midrule\multicolumn{4}{r@{}}{\simccontinues}\\\endfoot
 \bottomrule\endlastfoot
-legacy-compatible mode & \code{run.\allowbreak{}fortran\_\allowbreak{}compat} & \code{-{}-{}fortran-{}compat}\simcidx{Command-line options!fortran-compat@\code{-{}-{}fortran-{}compat}} & off \\
-legacy SIMC version reproduced by that mode & none (\code{run.\allowbreak{}compat\_\allowbreak{}target} removed) & none (\code{-{}-{}compat-{}target}\simcidx{Command-line options!compat-target@\code{-{}-{}compat-{}target}} removed) & SIMC (October 2026) \\
+compat mode & \code{run.\allowbreak{}fortran\_\allowbreak{}compat} & \code{-{}-{}fortran-{}compat}\simcidx{Command-line options!fortran-compat@\code{-{}-{}fortran-{}compat}} & off (default mode) \\
+Fortran version reproduced by the compat mode & none (\code{run.\allowbreak{}compat\_\allowbreak{}target} removed) & none (\code{-{}-{}compat-{}target}\simcidx{Command-line options!compat-target@\code{-{}-{}compat-{}target}} removed) & SIMC (October 2026) \\
 tree \code{h10} column layout & \code{output.\allowbreak{}layout} & \code{-{}-{}tree-{}layout\ upstream}\simcidx{Command-line options!tree-layout@\code{-{}-{}tree-{}layout}} & \code{upstream} (the only layout) \\
 hcana/Podd names in the tree & \code{output.\allowbreak{}tree\_\allowbreak{}names} & \code{-{}-{}tree-{}names\ simc|\allowbreak{}alias|\allowbreak{}branches}\simcidx{Command-line options!tree-names@\code{-{}-{}tree-{}names}} & \code{alias} \\
 output name and directory & \code{run.\allowbreak{}name}, \code{run.\allowbreak{}output\_\allowbreak{}dir} & \code{-{}-{}run-{}name\ NAME}\simcidx{Command-line options!run-name@\code{-{}-{}run-{}name}}, \code{-{}o\ DIR} & input stem, \code{.} \\

@@ -15,7 +15,7 @@ reference runs are used only by optional validation tests, which are skipped whe
 \section{\texorpdfstring{Directory layout used in this manual}{Directory layout used in this manual}}\label{user_manual-02u5finstallation:21-directory-layout-used-in-this-manual}
 All commands of this manual use these locations (adapt them to your machine):
 
-\begin{simctable}{small}{3}{>{\raggedright\arraybackslash}p{\dimexpr 0.209\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.228\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.495\linewidth-2\tabcolsep\relax}}
+\begin{simctable}{small}{3}{>{\raggedright\arraybackslash}p{\dimexpr 0.209\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.227\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.496\linewidth-2\tabcolsep\relax}}
 %
 \toprule\rowcolor{simchead}\simcth{variable} & \simcth{example} & \simcth{content} \\\midrule\endfirsthead
 \multicolumn{3}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{variable} & \simcth{example} & \simcth{content} \\\midrule\endhead
@@ -24,8 +24,8 @@ All commands of this manual use these locations (adapt them to your machine):
 \code{\$SIMCPP\_\allowbreak{}SRC} & \code{\textasciitilde{}/\allowbreak{}src/\allowbreak{}simcpp} & the git checkout of SIMC++ (the source tree) \\
 \code{\$SIMCPP\_\allowbreak{}BUILD} & \code{\textasciitilde{}/\allowbreak{}build/\allowbreak{}simcpp} & the CMake build directory \\
 \code{\$SIMCPP\_\allowbreak{}PREFIX} & \code{\textasciitilde{}/\allowbreak{}opt/\allowbreak{}simcpp} & the installation prefix (\code{bin/}, \code{lib/}, \code{include/}, \code{share/\allowbreak{}simc/\allowbreak{}data}) \\
-\code{\$SIMC\_\allowbreak{}FORTRAN} & \code{\textasciitilde{}/\allowbreak{}src/\allowbreak{}simc\_\allowbreak{}gfortran} & optional: the legacy Fortran SIMC, only for the validation tests \\
-\code{\$SIMC\_\allowbreak{}REFERENCE} & \code{\textasciitilde{}/\allowbreak{}simc\_\allowbreak{}reference} & optional: reference runs and tables of the legacy program, only for validation \\
+\code{\$SIMC\_\allowbreak{}FORTRAN} & \code{\textasciitilde{}/\allowbreak{}src/\allowbreak{}simc\_\allowbreak{}gfortran} & optional: the source tree of the Fortran SIMC, only for the validation tests \\
+\code{\$SIMC\_\allowbreak{}REFERENCE} & \code{\textasciitilde{}/\allowbreak{}simc\_\allowbreak{}reference} & optional: reference runs and tables of the Fortran, only for validation \\
 \code{\$ROOTSYS} & \code{\textasciitilde{}/\allowbreak{}opt/\allowbreak{}root} & the ROOT 6.40 installation \\
 \end{simctable}
 \begin{simcshell}[basicstyle=\ttfamily\scriptsize]
@@ -36,16 +36,20 @@ export PATH=$SIMCPP_PREFIX/bin:$PATH
 Source ROOT's \code{thisroot.\allowbreak{}sh} in every new shell before configuring,\allowbreak{} building or running SIMC++ (it is the usual ROOT
 set-up). Setting \code{ROOTSYS}, \code{LD\_\allowbreak{}LIBRARY\_\allowbreak{}PATH=\allowbreak{}\$ROOTSYS/\allowbreak{}lib} and \code{PATH=\allowbreak{}\$ROOTSYS/\allowbreak{}bin:\allowbreak{}\$PATH} by hand works too.
 
-\textbf{Which version to check out.} The \code{main} branch reproduces the Fortran SIMC at master commit 59ccdf6, SIMC
-(October 2026) (the file \code{UPSTREAM\_\allowbreak{}SIMC}); its tree has the layout of that version. The releases \code{v2.\allowbreak{}0-{}fortran59ccdf6}
-and \code{v2.\allowbreak{}1-{}fortran59ccdf6} reproduce SIMC (October 2026) too, and also the older Fortran version 294f662, SIMC
-(January 2026), with \code{-{}-{}compat-{}target\ 294f662}\simcidx{Command-line options!compat-target@\code{-{}-{}compat-{}target}} and \code{-{}-{}tree-{}layout\ legacy}\simcidx{Command-line options!tree-layout@\code{-{}-{}tree-{}layout}}. These two options were removed after
-\code{v2.\allowbreak{}1-{}fortran59ccdf6}. The release \code{v1.\allowbreak{}0-{}fortran294f662} reproduces only SIMC (January 2026):
+\textbf{Which version to check out.} This manual describes the development branch \code{dev}. It reproduces SIMC (October
+2026), and its tree has the column layout of that version (the Fortran versions are named in
+\hyperref[user_manual-01u5fintroduction:11-what-simc-is]{1.1}). The branch \code{main} holds the latest release. Three releases exist:
 
+\begin{itemize}
+\item \code{v2.\allowbreak{}1-{}fortran59ccdf6} and \code{v2.\allowbreak{}0-{}fortran59ccdf6} reproduce SIMC (October 2026). With the options
+\code{-{}-{}compat-{}target\ 294f662}\simcidx{Command-line options!compat-target@\code{-{}-{}compat-{}target}} and \code{-{}-{}tree-{}layout\ legacy}\simcidx{Command-line options!tree-layout@\code{-{}-{}tree-{}layout}}, they also reproduce SIMC (January 2026). These two options
+were removed on \code{dev} after \code{v2.\allowbreak{}1-{}fortran59ccdf6} (\hyperref[user_manual-08u5frunningu5fandu5freproducibility:83-default-mode-and-compat-mode]{8.3}).
+\item \code{v1.\allowbreak{}0-{}fortran294f662} reproduces only SIMC (January 2026).
+\end{itemize}
 \begin{simcshell}[basicstyle=\ttfamily\tiny]
 git -C $SIMCPP_SRC checkout v2.1-fortran59ccdf6   # SIMC (October 2026); SIMC (January 2026) with the two options
 git -C $SIMCPP_SRC checkout v1.0-fortran294f662   # the release for SIMC (January 2026) only
-git -C $SIMCPP_SRC checkout main                  # back to the current version (SIMC (October 2026))
+git -C $SIMCPP_SRC checkout dev                   # back to the version of this manual
 \end{simcshell}
 \section{\texorpdfstring{Requirements}{Requirements}}\label{user_manual-02u5finstallation:22-requirements}
 \begin{simctable}{small}{3}{>{\raggedright\arraybackslash}p{\dimexpr 0.154\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.393\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.385\linewidth-2\tabcolsep\relax}}
@@ -83,7 +87,7 @@ The programs are in \code{\$SIMCPP\_\allowbreak{}BUILD/\allowbreak{}bin/}:
 \end{simctable}
 CMake options:
 
-\begin{simctable}{footnotesize}{3}{>{\raggedright\arraybackslash}p{\dimexpr 0.218\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.219\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.501\linewidth-2\tabcolsep\relax}}
+\begin{simctable}{footnotesize}{3}{>{\raggedright\arraybackslash}p{\dimexpr 0.218\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.219\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.502\linewidth-2\tabcolsep\relax}}
 %
 \toprule\rowcolor{simchead}\simcth{option} & \simcth{default} & \simcth{meaning} \\\midrule\endfirsthead
 \multicolumn{3}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{option} & \simcth{default} & \simcth{meaning} \\\midrule\endhead
@@ -91,7 +95,7 @@ CMake options:
 \bottomrule\endlastfoot
 \code{CMAKE\_\allowbreak{}BUILD\_\allowbreak{}TYPE} & (none) & use \code{Release} (\code{-{}O3}). Do \textbf{not} add \code{-{}march=\allowbreak{}native} or \code{-{}ffast-{}math}: they change the floating-point results and the exact-reproduction tests then fail \\
 \code{SIMC\_\allowbreak{}BUILD\_\allowbreak{}EXAMPLES} & \code{ON} & build the example plug-ins (\code{ideal\_\allowbreak{}box}) into \code{simc++} \\
-\code{SIMC\_\allowbreak{}REFERENCE\_\allowbreak{}DIR}, \code{SIMC\_\allowbreak{}FORTRAN\_\allowbreak{}DIR}, \code{SIMC\_\allowbreak{}BASELINE\_\allowbreak{}DIR} & the environment variables \code{SIMC\_\allowbreak{}REFERENCE}, \code{SIMC\_\allowbreak{}FORTRAN}, \code{SIMC\_\allowbreak{}BASELINES}, else empty & \textbf{validation tests only}: the legacy reference data, the legacy source tree and the regression baselines. Not needed otherwise; when empty, the tests that need them are skipped (\hyperref[user_manual-02u5finstallation:26-running-the-tests]{2.6}) \\
+\code{SIMC\_\allowbreak{}REFERENCE\_\allowbreak{}DIR}, \code{SIMC\_\allowbreak{}FORTRAN\_\allowbreak{}DIR}, \code{SIMC\_\allowbreak{}BASELINE\_\allowbreak{}DIR} & the environment variables \code{SIMC\_\allowbreak{}REFERENCE}, \code{SIMC\_\allowbreak{}FORTRAN}, \code{SIMC\_\allowbreak{}BASELINES}, else empty & \textbf{validation tests only}: the Fortran reference data, the Fortran source tree and the regression baselines. Not needed otherwise; when empty, the tests that need them are skipped (\hyperref[user_manual-02u5finstallation:26-running-the-tests]{2.6}) \\
 \end{simctable}
 The statistical comparison tool \code{simc\_\allowbreak{}compare} is a separate, optional CMake project in \code{validation/} (see
 \code{docs/\allowbreak{}translation/\allowbreak{}markdown/\allowbreak{}user\_\allowbreak{}comparing\_\allowbreak{}with\_\allowbreak{}fortran.\allowbreak{}md}).
@@ -169,7 +173,7 @@ ctest -j8                      # everything
 \code{regression}, \code{threads} & outputs of standard runs unchanged from the stored baselines; \code{-{}-{}threads}\simcidx{Command-line options!threads@\code{-{}-{}threads}} reproducibility & yes \\
 \code{regression\_\allowbreak{}upstream}, \code{slow} & complete runs of the example inputs, identical to the original program's outputs (long) & yes \\
 \end{simctable}
-Tests whose reference data, legacy source tree or baselines are missing report "Skipped", never "Failed": a build
+Tests whose reference data, Fortran source tree or baselines are missing report "Skipped", never "Failed": a build
 configured without them runs the remaining tests (component self-tests, checksums of the shipped data files, the \code{docs}
 tests) and skips the rest. To run the validation tests, export \code{SIMC\_\allowbreak{}REFERENCE}, \code{SIMC\_\allowbreak{}FORTRAN} and \code{SIMC\_\allowbreak{}BASELINES} before
 configuring (or pass the \code{-{}D} options of \hyperref[user_manual-02u5finstallation:23-building]{2.3}).

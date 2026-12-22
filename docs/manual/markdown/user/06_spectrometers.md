@@ -1,5 +1,9 @@
 # 6. Spectrometers
 
+The spectrometer numbers, what happens to a particle in each spectrometer, and the material it crosses. The terms arm,
+hut, try, success, acceptance, `SPedge` limits, slop, `wtcontr` and the `hs`/`ss` columns are defined in
+[1.2](01_introduction.md#12-terms-used-in-this-manual).
+
 ## 6.1 Spectrometer numbers
 
 `electron_arm` and `hadron_arm` take **one number per spectrometer** (`include/simc/core/SpectrometerId.h`):
@@ -36,7 +40,7 @@ For the HMS, SHMS, SOS, HRS-R and HRS-L, each event goes through:
 The optics maps are in the data directory's `matrices/simc_fortran/` (md5-checked). Where a try is lost is counted in the
 stop counters ([7.3](07_outputs.md#73-geni-gen-and-genroot)).
 
-Collimators: `using_HMScoll` / `using_SHMScoll` step pions and muons through the HMS / SHMS collimator (absorption, energy
+Collimators: `using_HMScoll` and `using_SHMScoll` step pions and muons through the HMS and the SHMS collimator (absorption, energy
 loss, scattering). The `.geni` then has a `Collimator stops (pi/mu)` line, and each slit counter counts a ray at most once.
 
 ![One spectrometer arm: from the target through the slit or collimator, the magnetic elements and the detector hut to the reconstructed track; a track that leaves an aperture stops and is counted](../../figures/spectrometer_arm.png)

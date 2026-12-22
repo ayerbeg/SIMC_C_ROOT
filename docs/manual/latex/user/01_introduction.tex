@@ -9,46 +9,101 @@
 %   Mono. The figures are built first from docs/{manual,translation}/figures/*.tex (preview.sty) into PDFs.
 \chapter{\texorpdfstring{Introduction}{Introduction}}\label{user_manual-01u5fintroduction}
 \section{\texorpdfstring{What SIMC++ is}{What SIMC++ is}}\label{user_manual-01u5fintroduction:11-what-simc-is}
-SIMC++ is a Monte Carlo for coincidence electron-scattering experiments A(e,e'X) with magnetic spectrometers (Jefferson Lab
-Hall C, and the Hall A HRS). It generates events over a phase space matched to the spectrometer acceptances and weights
-them with a physics model. Each event goes through:
+SIMC++ is a Monte Carlo program for coincidence electron-scattering experiments A(e,e'X) with magnetic spectrometers.
+It covers the spectrometers of Jefferson Lab Hall C and the two HRS of Hall A. It generates events only in the part of
+phase space that the spectrometers can see, and it weights each event with a physics model. Each event goes through
+five steps:
 
 \begin{itemize}
-\item \textbf{beam and target}: beam energy spread, beam size and raster, energy loss and multiple scattering in the target and its
-windows, Coulomb correction;
-\item \textbf{reaction}: event generation and the cross section of the chosen physics model;
-\item \textbf{radiative corrections}: radiative tails of the incoming electron, the scattered electron and the hadron;
-\item \textbf{spectrometers}: optics maps, apertures, decay in flight, multiple scattering, detector resolution and reconstruction;
-\item \textbf{normalisation}: luminosity, generation volume and event weight, so that the weighted events give a yield for the
-simulated beam charge.
+\item \textbf{beam and target}: the beam energy spread, the beam size and raster, energy loss and multiple scattering in the
+target and its windows, and the Coulomb correction;
+\item \textbf{reaction}: the generation of the event and the cross section of the chosen physics model;
+\item \textbf{radiative corrections}: the radiative tails of the incoming electron, of the scattered electron and of the hadron;
+\item \textbf{spectrometers}: optics maps, apertures, decay in flight, multiple scattering, detector resolution and
+reconstruction;
+\item \textbf{normalisation}: luminosity, generation volume and event weight, so that the weighted events give the yield for
+the simulated beam charge.
 \end{itemize}
-SIMC++ is not a detector simulation (GEANT4) and not a general background generator: events are generated only where the
-spectrometers can see them.
+SIMC++ is not a detector simulation like GEANT4. It is not a general background generator either.
 
-It is a C++20 / ROOT 6 program, \code{simc++}. It reads the classic SIMC input files (\code{.\allowbreak{}inp}) as they are, or a JSON
-configuration that can also choose the components ("plug-ins") of the simulation. It writes a ROOT tree with one entry per
-accepted event, text reports and a JSON run summary (\hyperref[user_manual-07u5foutputs]{chapter 7}).
+SIMC++ is a C++20 and ROOT 6 program called \code{simc++}. It reads the classic SIMC input files (\code{.\allowbreak{}inp}) unchanged. It also
+reads a JSON configuration,\allowbreak{} which can in addition choose the components ("plug-ins") of the simulation. It writes a
+ROOT tree with one entry per accepted event, text reports and a JSON run summary (\hyperref[user_manual-07u5foutputs]{chapter 7}).
 
-(SIMC++ is a translation of the Fortran SIMC, \code{simc\_\allowbreak{}gfortran}. The Fortran code is not needed to build or run it. How the
-translation was validated is described in \code{docs/\allowbreak{}translation/}.)
+SIMC++ is a translation of the Fortran SIMC of Jefferson Lab. You do not need the Fortran code to build or run SIMC++.
 
-\textbf{Which Fortran SIMC.} SIMC++ reproduces the official Fortran SIMC of Jefferson Lab (\code{Jefferson\allowbreak{}Lab/\allowbreak{}simc\_\allowbreak{}gfortran}) at
-master commit \textbf{59ccdf6} (2026-10-01),\allowbreak{} the version recorded in the file \code{UPSTREAM\_\allowbreak{}SIMC} of the source tree. This
-manual calls it \textbf{SIMC (October 2026)}. The ROOT tree has the column layout of SIMC (October 2026) (\hyperref[user_manual-07u5foutputs]{7.1}),
-and the legacy-compatible mode reproduces SIMC (October 2026)
-(\hyperref[user_manual-08u5frunningu5fandu5freproducibility:83-default-and-legacy-compatible-mode]{8.3}). The older version 294f662
-(2026-01-16),\allowbreak{} \textbf{SIMC (January 2026)}, is no longer reproduced: the SIMC++ releases \code{v2.\allowbreak{}0-{}fortran59ccdf6} and
-\code{v2.\allowbreak{}1-{}fortran59ccdf6} still reproduce it with \code{-{}-{}fortran-{}compat\ -{}-{}compat-{}target\ 294f662}\simcidx{Command-line options!fortran-compat@\code{-{}-{}fortran-{}compat}} and \code{-{}-{}tree-{}layout\ legacy}\simcidx{Command-line options!tree-layout@\code{-{}-{}tree-{}layout}},
-and the release \code{v1.\allowbreak{}0-{}fortran294f662} reproduces only that version
-(\hyperref[user_manual-08u5frunningu5fandu5freproducibility:83-default-and-legacy-compatible-mode]{8.3}, \hyperref[user_manual-02u5finstallation:21-directory-layout-used-in-this-manual]{2.1}).
-The release that reproduces SIMC (October 2026) is the tag \code{v2.\allowbreak{}0-{}fortran59ccdf6} and every later one.
+\textbf{Sources and versions.} This table states once which programs this manual refers to. The rest of the manual uses
+only the short names given here.
 
+\begin{simctable}{footnotesize}{2}{>{\raggedright\arraybackslash}p{\dimexpr 0.148\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.809\linewidth-2\tabcolsep\relax}}
+%
+\toprule\rowcolor{simchead}\simcth{item} & \simcth{source and version} \\\midrule\endfirsthead
+\multicolumn{2}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{item} & \simcth{source and version} \\\midrule\endhead
+\midrule\multicolumn{2}{r@{}}{\simccontinues}\\\endfoot
+\bottomrule\endlastfoot
+Fortran program & SIMC of Jefferson Lab, repository \code{Jefferson\allowbreak{}Lab/\allowbreak{}simc\_\allowbreak{}gfortran}, \url{https://github.com/JeffersonLab/simc_gfortran} \\
+Fortran version followed & the commit \code{59ccdf6} of 1 October 2026 on the master branch. Short name: \textbf{SIMC (October 2026)}, or simply "the Fortran". The file \code{UPSTREAM\_\allowbreak{}SIMC} of the source tree records it \\
+older Fortran version & the commit \code{294f662} of 16 January 2026. Short name: \textbf{SIMC (January 2026)}. The current SIMC++ no longer reproduces it. The releases \code{v2.\allowbreak{}0-{}fortran59ccdf6} and \code{v2.\allowbreak{}1-{}fortran59ccdf6} still do, with two options removed afterwards (\hyperref[user_manual-08u5frunningu5fandu5freproducibility:83-default-mode-and-compat-mode]{8.3}); the release \code{v1.\allowbreak{}0-{}fortran294f662} reproduces only this version \\
+C++ program & SIMC++, development branch \code{dev}, after the release \code{v2.\allowbreak{}1-{}fortran59ccdf6}. Every run records its SIMC++ version (the output of \code{git\ describe}) in the object \code{simc\_\allowbreak{}info} of its ROOT file and in the key \code{output\_\allowbreak{}info} of its summary JSON (\hyperref[user_manual-07u5foutputs:717-spectrometer-names-hcana-podd-and-simcu5finfo]{7.1.7}). The title page of the PDF edition gives the version this manual was built from \\
+run modes & the default mode and the compat mode (\hyperref[user_manual-01u5fintroduction:15-two-run-modes-default-and-compat]{1.5}) \\
+\end{simctable}
 \begin{figure}[htbp]
 \simcfigure{run_flow}
 \caption[A run of SIMC++]{A run of SIMC++: the inputs are read into SimcParameters and RunSetup, the pipeline creates the stages by name, the event loop calls them once per try, and finish() normalises and writes the outputs through the sinks}\label{fig:runu5fflow}
 \end{figure}
-\section{\texorpdfstring{What it simulates}{What it simulates}}\label{user_manual-01u5fintroduction:12-what-it-simulates}
-\begin{simctable}{small}{3}{>{\raggedright\arraybackslash}p{\dimexpr 0.559\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.232\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.141\linewidth-2\tabcolsep\relax}}
+\section{\texorpdfstring{Terms used in this manual}{Terms used in this manual}}\label{user_manual-01u5fintroduction:12-terms-used-in-this-manual}
+These SIMC terms are used throughout the manual. Each chapter links back here at its first use of a term.
+
+\begin{itemize}
+\item \textbf{Arm}: one of the two spectrometers of a run. The \textbf{electron arm} detects the scattered electron and the \textbf{hadron
+arm} detects the other particle. The inputs \hyperref[param:electronu5farm]{\code{electron\_\allowbreak{}arm}}\simcidx{Parameters!electron_arm@\code{electron\_arm}} and \hyperref[param:hadronu5farm]{\code{hadron\_\allowbreak{}arm}}\simcidx{Parameters!hadron_arm@\code{hadron\_arm}} choose the spectrometer of each arm by
+its number (\hyperref[user_manual-06u5fspectrometers:61-spectrometer-numbers]{6.1}).
+\item \textbf{Hut}: the shielded detector house of a spectrometer,\allowbreak{} after its magnets. It holds the drift chambers, hodoscopes,
+Cherenkov counters and calorimeter.
+\item \textbf{Try}: one pass through the event loop. SIMC++ draws one candidate event and follows it through the target, the
+radiation and both spectrometers. A try can fail at any step, for example at a spectrometer aperture.
+\item \textbf{Success} (also \textbf{accepted event} or \textbf{contributing event}): a try that both spectrometers accept and that passes
+every check. Each success is one entry of the event tree.
+\item \textbf{\hyperref[param:ngen]{\code{ngen}}\simcidx{Parameters!ngen@\code{ngen}}}: the input that says how long to run. \code{ngen\ >\ 0} asks for that many successes. \code{ngen\ <\ 0} asks for |ngen|
+tries.
+\item \textbf{\code{Ntried}} (\code{ntried} in the code): the number of tries of the run. \textbf{\code{Ncontribute}}: the number of successes.
+Both are printed in the \code{.\allowbreak{}hist} report.
+\item \textbf{\code{nevent}}: the number of events used in the normalisation. It equals \code{Ncontribute} when \code{ngen\ >\ 0}, and \code{Ntried}
+when \code{ngen\ <\ 0}.
+\item \textbf{Acceptance}: the region of momentum and angles in which a spectrometer can detect a particle. The \textbf{acceptance of
+a run} is the fraction of tries that succeed, \code{Ncontribute/\allowbreak{}Ntried}.
+\item \textbf{\code{SPedge} limits} and \textbf{slop}: the inputs \code{SPedge\%\allowbreak{}e\%\allowbreak{}.\allowbreak{}.\allowbreak{}.} and \code{SPedge\%\allowbreak{}p\%\allowbreak{}.\allowbreak{}.\allowbreak{}.} give the spectrometer acceptance that
+you want to simulate. SIMC++ widens them by the slop to get the generation limits. The slop is a margin for the
+resolution, the multiple scattering and the energy loss (\hyperref[user_manual-04u5finputs:spectrometer-limits-and-missing-energy-cuts]{4.6}).
+\item \textbf{Generation volume} (\code{genvol}): the size of the generated phase space. It is the product of the generated ranges,
+for example the electron solid angle times the electron energy range.
+\item \textbf{Event weight} (\code{Weight}, a tree column): the cross section of the event times its generation weight. The
+generation weight collects the radiative weight, the jacobians, and the spectral-function or survival factors.
+\item \textbf{Normalisation factor} (\code{normfac}): luminosity × \code{genvol} × \code{nevent}/\code{Ntried}. The luminosity is computed from the
+beam charge and the target. The yield of one event for the simulated charge is \code{Weight} × \code{normfac}/\code{nevent}.
+\item \textbf{\code{wtcontr}}: the expected number of counts of the run, printed in the \code{.\allowbreak{}hist}. It is the sum of the yields of the
+successes whose reconstructed values lie inside the \code{SPedge} limits, narrowed by the slop. The Fortran variable that
+holds this test is \code{pass\_\allowbreak{}cuts}, so this manual calls the narrowed limits the \textbf{pass-cuts window}.
+\item \textbf{Vertex} and \textbf{reconstructed} values: the vertex values are the generated ones, at the reaction point. The
+reconstructed values are those that the spectrometer optics give back after the detector resolution, as an analysis
+of real data would.
+\item \textbf{Tree columns} (branches): the quantities stored for each success in the ROOT tree \code{h10}. Their names are those of
+the classic SIMC ntuple (\hyperref[user_manual-07u5foutputs:71-the-event-tree-h10]{7.1}).
+\item \textbf{\code{hs} and \code{ss} columns}: the tree columns of the spectrometer on the beam right (\code{hs}, for example \code{hsdelta}) and on
+the beam left (\code{ss}). Which arm fills which prefix depends on \hyperref[param:electronu5farm]{\code{electron\_\allowbreak{}arm}}\simcidx{Parameters!electron_arm@\code{electron\_arm}}
+(\hyperref[user_manual-07u5foutputs:712-arm-prefixes-hs-and-ss]{7.1.2}).
+\item \textbf{delta, xptar, yptar, ytar}: the spectrometer coordinates of a track. delta is the momentum deviation from the
+central momentum, in \%. xptar and yptar are the vertical and horizontal slopes at the target. ytar is the horizontal
+position at the target, transverse to the spectrometer axis.
+\item \textbf{Default mode} and \textbf{compat mode}: the two run modes of SIMC++ (\hyperref[user_manual-01u5fintroduction:15-two-run-modes-default-and-compat]{1.5}).
+\item \textbf{Plug-in} (or \textbf{stage}): an exchangeable component of the simulation, for example one spectrometer or one physics
+model. SIMC++ chooses the plug-ins from the input flags; a JSON input can choose them by name
+(\hyperref[user_manual-04u5finputs:43-the-pipeline-section-choosing-plug-ins]{4.3}).
+\item \textbf{Input flags} (\code{doing\_\allowbreak{}*}, \code{using\_\allowbreak{}*}): integer inputs that switch a reaction or a feature on (> 0) or off (0), for
+example \hyperref[param:doingu5fpion]{\code{doing\_\allowbreak{}pion}}\simcidx{Parameters!doing_pion@\code{doing\_pion}} or \hyperref[param:usingu5frad]{\code{using\_\allowbreak{}rad}}\simcidx{Parameters!using_rad@\code{using\_rad}}.
+\end{itemize}
+\section{\texorpdfstring{What it simulates}{What it simulates}}\label{user_manual-01u5fintroduction:13-what-it-simulates}
+\begin{simctable}{small}{3}{>{\raggedright\arraybackslash}p{\dimexpr 0.557\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.234\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.141\linewidth-2\tabcolsep\relax}}
 %
 \toprule\rowcolor{simchead}\simcth{reaction (input flags)} & \simcth{targets} & \simcth{chapter} \\\midrule\endfirsthead
 \multicolumn{3}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{reaction (input flags)} & \simcth{targets} & \simcth{chapter} \\\midrule\endhead
@@ -60,44 +115,109 @@ kaon electroproduction (\hyperref[param:doingu5fkaon]{\code{doing\_\allowbreak{}
 (e,e'p)π in the Delta region (\hyperref[param:doingu5fdelta]{\code{doing\_\allowbreak{}delta}}\simcidx{Parameters!doing_delta@\code{doing\_delta}}) & H, D, nuclei & \hyperref[user_manual-05u5freactions:55-eepu3c0-in-the-delta-region-doingu5fdelta]{5.5} \\
 semi-inclusive (e,\allowbreak{}e'π±/\allowbreak{}π0)X and (e,e'K±)X (\hyperref[param:doingu5fsemi]{\code{doing\_\allowbreak{}semi}}\simcidx{Parameters!doing_semi@\code{doing\_semi}}) & H, D, nuclei & \hyperref[user_manual-05u5freactions:56-semi-inclusive-production-doingu5fsemi]{5.6} \\
 exclusive ρ0 → π+π− (\hyperref[param:doingu5frho]{\code{doing\_\allowbreak{}rho}}\simcidx{Parameters!doing_rho@\code{doing\_rho}}) & H, D, ³He & \hyperref[user_manual-05u5freactions:57-exclusive-u3c10-production-doingu5frho]{5.7} \\
-phase-space (acceptance) runs (\hyperref[param:doingu5fphsp]{\code{doing\_\allowbreak{}phsp}}\simcidx{Parameters!doing_phsp@\code{doing\_phsp}}) & any & \hyperref[user_manual-05u5freactions:58-phase-space-and-acceptance-runs-doingu5fphsp]{5.8} \\
+phase-space (acceptance) runs (\hyperref[param:doingu5fphsp]{\code{doing\_\allowbreak{}phsp}}\simcidx{Parameters!doing_phsp@\code{doing\_phsp}}) & H only & \hyperref[user_manual-05u5freactions:58-phase-space-and-acceptance-runs-doingu5fphsp]{5.8} \\
 \end{simctable}
-Spectrometers: HMS, SHMS, SOS, HRS-R, HRS-L and an NPS-like calorimeter arm with π0 → γγ detection; tracking through the
-magnetic field of a polarized target (\hyperref[user_manual-06u5fspectrometers]{chapter 6}).
+Spectrometers: HMS, SHMS, SOS, HRS-R, HRS-L, and an NPS-like calorimeter arm that detects π0 → γγ. SIMC++ can also track
+the particles through the magnetic field of a polarized target (\hyperref[user_manual-06u5fspectrometers]{chapter 6}).
 
-\section{\texorpdfstring{Run modes}{Run modes}}\label{user_manual-01u5fintroduction:13-run-modes}
-\begin{simctable}{small}{3}{>{\raggedright\arraybackslash}p{\dimexpr 0.209\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.371\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.351\linewidth-2\tabcolsep\relax}}
-%
-\toprule\rowcolor{simchead}\simcth{mode} & \simcth{how} & \simcth{use} \\\midrule\endfirsthead
-\multicolumn{3}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{mode} & \simcth{how} & \simcth{use} \\\midrule\endhead
+\section{\texorpdfstring{The program and how a run starts}{The program and how a run starts}}\label{user_manual-01u5fintroduction:14-the-program-and-how-a-run-starts}
+\textbf{The program.} The program \code{simc++} is built from \code{tools/\allowbreak{}simc\_\allowbreak{}main.\allowbreak{}cpp} in the source tree. That file only calls the
+function \code{simc::\allowbreak{}driver::\allowbreak{}Command\allowbreak{}Line\allowbreak{}Main}, which is in \code{src/\allowbreak{}driver/\allowbreak{}Command\allowbreak{}Line.\allowbreak{}cpp}. A program that links extra
+plug-ins can therefore reuse the same command line. Chapter 2 builds and installs \code{simc++}.
+
+\textbf{A run.} Give \code{simc++} one input file and, if you want, options:
+
+\begin{simcplain}[basicstyle=\ttfamily\footnotesize]
+simc++ <file.inp | file.json> [options]
+\end{simcplain}
+\code{simc++} then works in five steps:
+
+\begin{enumerate}
+\item it reads the command-line options;
+\item it reads the input file: a \code{.\allowbreak{}inp} with the same rules as the Fortran, or a SIMC++ JSON file
+(\hyperref[user_manual-04u5finputs]{chapter 4});
+\item it merges the files given with \code{-{}-{}pipeline\ FILE}\simcidx{Command-line options!pipeline@\code{-{}-{}pipeline}} and \code{-{}-{}settings\ FILE}\simcidx{Command-line options!settings@\code{-{}-{}settings}} over the input;
+\item it fixes the run options (mode, output names, threads) and refuses impossible combinations;
+\item it builds the plug-ins, runs the event loop until \hyperref[param:ngen]{\code{ngen}}\simcidx{Parameters!ngen@\code{ngen}} is reached, and writes the outputs
+(\hyperref[user_manual-07u5foutputs]{chapter 7}).
+\end{enumerate}
+The exit status says how the run ended: 0 for success, 1 for a command-line error, 2 for a refused input and 3 for a
+run that stopped (\hyperref[user_manual-07u5foutputs:75-exit-status]{7.5}).
+
+\textbf{The options.} \code{simc++\ -{}-{}help} lists them. This table gives each option, its default and where it is described:
+
+\begin{simctable}{small}{3}{>{\raggedright\arraybackslash}p{\dimexpr 0.282\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.192\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.458\linewidth-2\tabcolsep\relax}}
+\caption{The program and how a run starts}\\%
+\toprule\rowcolor{simchead}\simcth{option} & \simcth{default} & \simcth{what it does} \\\midrule\endfirsthead
+\multicolumn{3}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{option} & \simcth{default} & \simcth{what it does} \\\midrule\endhead
 \midrule\multicolumn{3}{r@{}}{\simccontinues}\\\endfoot
 \bottomrule\endlastfoot
-default & nothing to do & physics runs \\
-legacy-compatible & \code{-{}-{}fortran-{}compat}\simcidx{Command-line options!fortran-compat@\code{-{}-{}fortran-{}compat}}, optionally with the \code{ranlux} random-number generator & reproduce results of the legacy Fortran SIMC, SIMC (October 2026), exactly, including its known bugs \\
+\code{-{}o\ DIR}, \code{-{}-{}output-{}dir\ DIR} & \code{.} & output directory, created if needed (\hyperref[user_manual-04u5finputs:422-run]{4.2.2}) \\
+\code{-{}-{}run-{}name\ NAME}\simcidx{Command-line options!run-name@\code{-{}-{}run-{}name}} & the input file name without its extension & stem of the output file names (\hyperref[user_manual-04u5finputs:422-run]{4.2.2}) \\
+\code{-{}-{}ngen\ N}\simcidx{Command-line options!ngen@\code{-{}-{}ngen}} & the input's \hyperref[param:ngen]{\code{ngen}}\simcidx{Parameters!ngen@\code{ngen}} & number of successes (N > 0) or of tries (N < 0) (\hyperref[user_manual-08u5frunningu5fandu5freproducibility:86-other-run-options]{8.6}) \\
+\code{-{}-{}seed\ N}\simcidx{Command-line options!seed@\code{-{}-{}seed}} & the input's \hyperref[param:randomu5fseed]{\code{random\_\allowbreak{}seed}}\simcidx{Parameters!random_seed@\code{random\_seed}} & random seed (\hyperref[user_manual-08u5frunningu5fandu5freproducibility:81-seeds]{8.1}) \\
+\code{-{}-{}fortran-{}compat}\simcidx{Command-line options!fortran-compat@\code{-{}-{}fortran-{}compat}} & off (default mode) & the compat mode (\hyperref[user_manual-08u5frunningu5fandu5freproducibility:83-default-mode-and-compat-mode]{8.3}) \\
+\code{-{}-{}threads\ N}\simcidx{Command-line options!threads@\code{-{}-{}threads}} & 1 & number of event-loop threads, 1 to 1024 (\hyperref[user_manual-08u5frunningu5fandu5freproducibility:85-threads---threads-n]{8.5}) \\
+\code{-{}-{}pipeline\ FILE}\simcidx{Command-line options!pipeline@\code{-{}-{}pipeline}} & none & a JSON file that chooses plug-ins or the random-number generator (\hyperref[user_manual-04u5finputs:43-the-pipeline-section-choosing-plug-ins]{4.3}) \\
+\code{-{}-{}settings\ FILE}\simcidx{Command-line options!settings@\code{-{}-{}settings}} & none & a JSON file with the sections \code{materials}, \code{detectors} and \code{corrections} (\hyperref[user_manual-04u5finputs:424-materials-detectors-corrections]{4.2.4}) \\
+\code{-{}-{}tree-{}names\ simc|\allowbreak{}alias|\allowbreak{}branches}\simcidx{Command-line options!tree-names@\code{-{}-{}tree-{}names}} & \code{alias} & analyzer names of the arm columns (\hyperref[user_manual-07u5foutputs:717-spectrometer-names-hcana-podd-and-simcu5finfo]{7.1.7}) \\
+\code{-{}-{}tree-{}layout\ upstream}\simcidx{Command-line options!tree-layout@\code{-{}-{}tree-{}layout}} & \code{upstream} & accepted for old scripts; \code{upstream} is the only tree layout (\hyperref[user_manual-04u5finputs:423-output]{4.2.3}) \\
+\code{-{}-{}data-{}dir\ DIR}\simcidx{Command-line options!data-dir@\code{-{}-{}data-{}dir}} & none & directory of the spectral-function files and of the target-field maps (\hyperref[user_manual-02u5finstallation:25-where-the-data-files-are-found]{2.5}) \\
+\code{-{}-{}infiles-{}dir\ DIR}\simcidx{Command-line options!infiles-dir@\code{-{}-{}infiles-{}dir}} & the directory of the input file & where the \hyperref[param:extrau5fdbaseu5ffile]{\code{extra\_\allowbreak{}dbase\_\allowbreak{}file}}\simcidx{Parameters!extra_dbase_file@\code{extra\_dbase\_file}} is looked for (\hyperref[user_manual-04u5finputs:412-extrau5fdbaseu5ffile]{4.1.2}) \\
+\code{-{}-{}quiet}\simcidx{Command-line options!quiet@\code{-{}-{}quiet}} & off & silences the messages of the plug-ins (\hyperref[user_manual-08u5frunningu5fandu5freproducibility:86-other-run-options]{8.6}) \\
+\code{-{}-{}print-{}pipeline}\simcidx{Command-line options!print-pipeline@\code{-{}-{}print-{}pipeline}} & off & prints the chosen plug-ins, then runs (\hyperref[user_manual-04u5finputs:43-the-pipeline-section-choosing-plug-ins]{4.3}) \\
+\code{-{}-{}print-{}data-{}dir}\simcidx{Command-line options!print-data-dir@\code{-{}-{}print-{}data-{}dir}} & — & prints the data directory and exits (\hyperref[user_manual-02u5finstallation:25-where-the-data-files-are-found]{2.5}) \\
+\code{-{}h}, \code{-{}-{}help}\simcidx{Command-line options!help@\code{-{}-{}help}} & — & prints the usage and exits \\
 \end{simctable}
-Both modes and the other run options (seeds, generators, threads) are described in
-\hyperref[user_manual-08u5frunningu5fandu5freproducibility]{chapter 8}. The log line \code{\ SIMC++:\ fortran\_\allowbreak{}compat\ =\ false\ (\allowbreak{}.\allowbreak{}.\allowbreak{}.\allowbreak{})} tells which mode a run
-used.
+Two options were removed after the release \code{v2.\allowbreak{}1-{}fortran59ccdf6}: \code{-{}-{}compat-{}target}\simcidx{Command-line options!compat-target@\code{-{}-{}compat-{}target}} and \code{-{}-{}tree-{}layout\ legacy}\simcidx{Command-line options!tree-layout@\code{-{}-{}tree-{}layout}}. They
+are refused with exit status 2 (\hyperref[user_manual-08u5frunningu5fandu5freproducibility:83-default-mode-and-compat-mode]{8.3}).
 
-\section{\texorpdfstring{Validation in one paragraph}{Validation in one paragraph}}\label{user_manual-01u5fintroduction:14-validation-in-one-paragraph}
-Every physics routine was checked number for number against the original code, and complete runs of all the example
-inputs distributed with SIMC reproduce the original output files exactly in the legacy-compatible mode. Default-mode runs
-agree statistically,\allowbreak{} except where a known bug of the original is corrected. The test suite keeps this true for every
-change (\hyperref[user_manual-02u5finstallation:26-running-the-tests]{2.6}); the evidence is in \code{docs/\allowbreak{}translation/}.
+\begin{simcnote}
+the developers of SIMC++ run the program through a wrapper script, \code{run\_\allowbreak{}simc.\allowbreak{}sh}, which is not part of the
+source tree. It builds \code{simc++}, runs one input, optionally runs the test suite, and keeps the logs of every run in a
+dated folder. You do not need it: the commands of this manual call \code{simc++} directly.
+\end{simcnote}
+\section{\texorpdfstring{Two run modes: default and compat}{Two run modes: default and compat}}\label{user_manual-01u5fintroduction:15-two-run-modes-default-and-compat}
+SIMC++ has two run modes. They differ only where the Fortran has a documented mistake.
+
+\begin{itemize}
+\item \textbf{Default mode}: the mode of every run unless you ask for the other one. SIMC++ corrects the documented mistakes of
+the Fortran (bugs that the project found while translating it). This manual calls it the "improved" mode only here.
+Its results are \textbf{consistent with the Fortran}: they agree within the statistical errors. Where a correction changes
+a result, the change is an \textbf{intended difference}, whose size has been measured.
+\item \textbf{Compat mode}: chosen with \code{-{}-{}fortran-{}compat}\simcidx{Command-line options!fortran-compat@\code{-{}-{}fortran-{}compat}}, or \code{"run":\ \{"fortran\_\allowbreak{}compat":\ true\}} in a JSON input. SIMC++ then
+keeps every Fortran mistake. With the Fortran random-number generator (RANLUX) and one thread, its output files are
+\textbf{identical} to those of SIMC (October 2026) for the same input and seed. Use it to reproduce or check an existing
+Fortran result.
+\end{itemize}
+Each correction of the default mode has its own switch, \code{corrections.\allowbreak{}<key>}, so that you can turn one correction off
+and see its effect (\hyperref[user_manual-04u5finputs:424-materials-detectors-corrections]{4.2.4}). The run log says which mode a run used:
+\code{\ SIMC++:\ fortran\_\allowbreak{}compat\ =\ false\ (\allowbreak{}.\allowbreak{}.\allowbreak{}.\allowbreak{})} for the default mode. \hyperref[user_manual-08u5frunningu5fandu5freproducibility]{Chapter 8} describes
+both modes, the seeds, the random-number generators and the threads.
+
+\section{\texorpdfstring{Validation in brief}{Validation in brief}}\label{user_manual-01u5fintroduction:16-validation-in-brief}
+The project checked SIMC++ against the Fortran at three levels. Each physics routine was compared number for number
+with the Fortran routine on fixed inputs. Complete runs of the example inputs distributed with the Fortran give
+identical output files in the compat mode. Default-mode runs were compared statistically with Fortran runs. The test
+suite repeats these checks after every change (\hyperref[user_manual-02u5finstallation:26-running-the-tests]{2.6}). The last complete
+comparison, of December 2026, is summarised in \hyperref[user_manual-08u5frunningu5fandu5freproducibility:87-how-simc-compares-with-the-fortran]{8.7}:
+the compat mode was identical in all 24 runs, and the default mode was consistent with the Fortran, with one intended
+difference. The details of the validation are in the translation report (\code{docs/\allowbreak{}translation/}).
 
 \begin{figure}[htbp]
 \simcfigure{validation_ladder}
 \caption[The validation ladder]{The validation ladder: single routines on fixed inputs, the whole event chain on the random numbers of the original program, complete runs identical bit for bit, and complete runs compared statistically}\label{fig:validationu5fladder}
 \end{figure}
-\section{\texorpdfstring{Limitations}{Limitations}}\label{user_manual-01u5fintroduction:15-limitations}
+\section{\texorpdfstring{Limitations}{Limitations}}\label{user_manual-01u5fintroduction:17-limitations}
 \begin{itemize}
-\item \textbf{Delta-region runs have no cross section in the weight} (no Delta model is implemented): the weight is phase space ×
-virtual-photon flux × a jacobian, so Delta yields are not physical rates (\hyperref[user_manual-05u5freactions:55-eepu3c0-in-the-delta-region-doingu5fdelta]{5.5}).
-\item \textbf{Acceptance runs on hydrogen} keep the elastic kinematics, and radiation stays on unless \code{using\_\allowbreak{}rad\ =\ 0}
+\item \textbf{Delta-region runs have no cross section in the weight.} No Delta model is implemented. The weight is phase space
+× virtual-photon flux × a jacobian, so Delta yields are not physical rates
+(\hyperref[user_manual-05u5freactions:55-eepu3c0-in-the-delta-region-doingu5fdelta]{5.5}).
+\item \textbf{Acceptance runs on hydrogen keep the elastic kinematics.} Radiation also stays on unless \code{using\_\allowbreak{}rad\ =\ 0}
 (\hyperref[user_manual-05u5freactions:58-phase-space-and-acceptance-runs-doingu5fphsp]{5.8}).
-\item \textbf{Model limitations}, for example: coherent pion and kaon production use the nucleon models; the ρ0 on D/³He has no
-Fermi motion; a π0 sent into the HMS/SHMS is transported like a charged particle. Each reaction section of
-\hyperref[user_manual-05u5freactions]{chapter 5} lists them.
-\item No \code{.\allowbreak{}bin} file and no PAW ntuple: the ROOT tree is written directly.
-\item The \code{debug(\allowbreak{}2.\allowbreak{}.\allowbreak{}6)} diagnostic print-outs are not implemented (\hyperref[user_manual-04u5finputs:46-parameter-reference]{4.6}).
+\item \textbf{Some physics models are simplified.} For example, coherent pion and kaon production use the nucleon models, and
+the ρ0 on D or ³He has no Fermi motion. A π0 sent into the HMS or the SHMS is transported like a charged particle.
+Each reaction section of \hyperref[user_manual-05u5freactions]{chapter 5} lists its limitations.
+\item \textbf{No \code{.\allowbreak{}bin} file and no PAW ntuple.} SIMC++ writes the ROOT tree directly.
+\item \textbf{The \code{debug(\allowbreak{}2.\allowbreak{}.\allowbreak{}6)} diagnostic print-outs are not implemented} (\hyperref[user_manual-04u5finputs:46-parameter-reference]{4.6}).
 \end{itemize}

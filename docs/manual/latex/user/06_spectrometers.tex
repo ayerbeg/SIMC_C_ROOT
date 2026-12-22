@@ -8,6 +8,9 @@
 %   titlesec, titletoc, fancyhdr, makeidx, preview, ...); fonts TeX Gyre Pagella, TeX Gyre Heros, DejaVu Sans
 %   Mono. The figures are built first from docs/{manual,translation}/figures/*.tex (preview.sty) into PDFs.
 \chapter{\texorpdfstring{Spectrometers}{Spectrometers}}\label{user_manual-06u5fspectrometers}
+\simcabstract{The spectrometer numbers, what happens to a particle in each spectrometer,\allowbreak{} and the material it crosses. The terms arm,
+hut, try, success, acceptance, \code{SPedge} limits, slop, \code{wtcontr} and the \code{hs}/\code{ss} columns are defined in
+\hyperref[user_manual-01u5fintroduction:12-terms-used-in-this-manual]{1.2}.}
 \section{\texorpdfstring{Spectrometer numbers}{Spectrometer numbers}}\label{user_manual-06u5fspectrometers:61-spectrometer-numbers}
 \hyperref[param:electronu5farm]{\code{electron\_\allowbreak{}arm}}\simcidx{Parameters!electron_arm@\code{electron\_arm}} and \hyperref[param:hadronu5farm]{\code{hadron\_\allowbreak{}arm}}\simcidx{Parameters!hadron_arm@\code{hadron\_arm}} take \textbf{one number per spectrometer} (\code{include/\allowbreak{}simc/\allowbreak{}core/\allowbreak{}Spectrometer\allowbreak{}Id.\allowbreak{}h}):
 
@@ -47,7 +50,7 @@ raster position if \code{correct\_\allowbreak{}raster\ =\ 1}).
 The optics maps are in the data directory's \code{matrices/\allowbreak{}simc\_\allowbreak{}fortran/} (md5-checked). Where a try is lost is counted in the
 stop counters (\hyperref[user_manual-07u5foutputs:73-geni-gen-and-genroot]{7.3}).
 
-Collimators: \hyperref[param:usingu5fHMScoll]{\code{using\_\allowbreak{}HMScoll}}\simcidx{Parameters!using_HMScoll@\code{using\_HMScoll}} / \hyperref[param:usingu5fSHMScoll]{\code{using\_\allowbreak{}SHMScoll}}\simcidx{Parameters!using_SHMScoll@\code{using\_SHMScoll}} step pions and muons through the HMS / SHMS collimator (absorption,\allowbreak{} energy
+Collimators: \hyperref[param:usingu5fHMScoll]{\code{using\_\allowbreak{}HMScoll}}\simcidx{Parameters!using_HMScoll@\code{using\_HMScoll}} and \hyperref[param:usingu5fSHMScoll]{\code{using\_\allowbreak{}SHMScoll}}\simcidx{Parameters!using_SHMScoll@\code{using\_SHMScoll}} step pions and muons through the HMS and the SHMS collimator (absorption,\allowbreak{} energy
 loss, scattering). The \code{.\allowbreak{}geni} then has a \code{Collimator\ stops\ (\allowbreak{}pi/\allowbreak{}mu)} line, and each slit counter counts a ray at most once.
 
 \begin{figure}[htbp]

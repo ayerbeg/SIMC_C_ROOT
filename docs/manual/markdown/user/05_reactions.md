@@ -1,5 +1,8 @@
 # 5. Reactions
 
+What each reaction generates and computes, and its limitations. The terms arm, try, success, generation volume
+(`genvol`), `normfac`, event weight and the input flags are defined in [1.2](01_introduction.md#12-terms-used-in-this-manual).
+
 ## 5.1 How the reaction is chosen
 
 The reaction follows from the reaction flags and from `targ%A`. SIMC++ then picks the reaction and physics-model plug-ins
@@ -18,7 +21,7 @@ The reaction follows from the reaction flags and from `targ%A`. SIMC++ then pick
 | `doing_semi` + `doing_pion` or `doing_kaon` | any | `sidis_production` | `sidis` | SIDIS, 64 (76 with π0) |
 | `doing_rho` | A = 1, 2, 3 | `rho_production` | `rho` | rho, 67 |
 
-The column counts are those of the tree layout of SIMC (October 2026). `doing_semi` takes priority: `doing_pion`/`doing_kaon` then only select the SIDIS
+The column counts are those of the tree layout of SIMC (October 2026). `doing_semi` takes priority: `doing_pion` or `doing_kaon` then only selects the SIDIS
 hadron. With `using_tgt_field`, 8
 polarized-target columns are added ([7.1.5](07_outputs.md#715-polarized-target-columns-using_tgt_field)). The log shows
 the reaction title (for example ` ****--------  H(e,e'pi+)X  --------****`).
@@ -46,22 +49,23 @@ reaction note sits in the source folder of its physics model (`src/physics/<reac
   off-shell cross section (`deForest_flag`: σcc1, σcc2 or σcc1 on-shell) times a spectral function:
   * **theory files** (default): `h2.theory`, `c12.theory`, `fe56.theory`, `au197.theory` in the data directory's
     `spectral/`, chosen from A (2, 12, 56, 197). Any other A uses the C-12 file, with a WARNING;
-  * **Benhar spectral functions** (`use_benhar_sf = 1`): `benharsf_*.dat` (A = 3, 4, 12, 56, 64, 197; Cu-64 since upstream
-    SIMC a85dc6b), weighted by `transparency`.
+  * **Benhar spectral functions** (`use_benhar_sf = 1`): `benharsf_*.dat` (A = 3, 4, 12, 56, 64, 197), weighted by `transparency`.
+    The Cu-64 file is new in SIMC (October 2026).
 
   In a JSON input, `"pipeline": {"reaction": {"spectral_function": {"type": "benhar", "file": "benharsf_12.dat",
   "transparency": 0.6}}}` chooses the file explicitly (`--data-dir` sets its directory). `cuts%Em` limits the generated
   missing energy. Physics note: [02 D(e,e'p) and A(e,e'p)](../../../physics/pdf/SIMCpp_Physics_02_quasielastic_eep.pdf).
 
-* **A(e,e')A nuclear elastic** (`doing_nuc_elast = 1`, `nuclear_elastic`, model `nuc_elastic`; upstream SIMC commit
-  4df7351): elastic scattering from the whole nucleus, the "hadron" is the recoiling nucleus (mass `targ%mass_amu`).
+* **A(e,e')A nuclear elastic** (`doing_nuc_elast = 1`, `nuclear_elastic`, model `nuc_elastic`): elastic scattering
+  from the whole nucleus. The "hadron" is the recoiling nucleus (mass `targ%mass_amu`).
   Only the electron angles are generated, as for H(e,e'p). Cross section σ_Mott · (Z·F(Q²))² · recoil factor with a
   charge form factor F, a fixed Gaussian (2.4 fm) times a monopole in R (R = 1.07 A^1/3 fm; de Vries radii for A = 27,
   28, 56, 205), and no magnetic term (spin-0
   nuclei). W and the ntuple columns `corrsing`, `Pmx/y/z` follow the (e,e'p) formulas with the proton mass (`corrsing`
   and `Pmx/y/z` are 0). `doing_nuc_elast` cannot be combined with another `doing_*` reaction flag or `doing_phsp`.
-  Upstream SIMC 59ccdf6 lost this reaction in commit e4dd175 (0 successes); SIMC++ runs the code of commit 20d46fc
-  (FORTRAN_DIFFERENCES U-A1). Physics note:
+  SIMC (October 2026) lost this reaction by mistake: its runs never get a success. SIMC++ runs the Fortran code as it
+  was before that loss, in both modes; the appendix [Changes relative to Fortran SIMC](CHANGES_FROM_FORTRAN.md) lists
+  the change. Physics note:
   [03 A(e,e')A nuclear elastic](../../../physics/pdf/SIMCpp_Physics_03_nuclear_elastic.pdf).
 
 Limitations: the D(e,e'p) weight has no hadron-angle jacobian while A(e,e'p) has one (a ≤ 1.5 % effect at the corners of
@@ -155,15 +159,16 @@ recomputes the event.
 ## 5.8 Phase-space and acceptance runs (`doing_phsp`)
 
 `doing_phsp = 1` sets the cross section to 1 and normfac to 1, for acceptance studies: the weight is then the generation
-weight only. Two properties to know:
-Physics note: [09 Phase-space runs](../../../physics/pdf/SIMCpp_Physics_09_phase_space.pdf).
+weight only. Physics note: [09 Phase-space runs](../../../physics/pdf/SIMCpp_Physics_09_phase_space.pdf). Two
+properties to know:
 
 * **On hydrogen the kinematics stay elastic.** The proton is still computed from the elastic kinematics, so the run is an
   elastic acceptance run, not a flat phase space.
 * **Radiation stays on** if `using_rad = 1`, with the photon limits computed for a target mass of 0. At high energy this
   can give zero accepted events. Set `using_rad = 0` for a pure acceptance run.
 
-`doing_phsp` switches off the pion, kaon, Delta and rho physics but keeps the hadron mass that these flags selected.
+In the Fortran, `doing_phsp` switches off the pion, kaon, Delta and rho physics but keeps the hadron mass that these
+flags selected. Such runs reach no spectrometer, so SIMC++ refuses them (next paragraph).
 
 **Scope in SIMC++: hydrogen only, without another reaction flag.** On deuterium or A ≥ 3 the run is refused at start-up
 (configuration error, exit status 2), and so is `doing_phsp` together with `doing_pion`, `doing_kaon`, `doing_delta` or
@@ -173,5 +178,5 @@ Physics note: [09 Phase-space runs](../../../physics/pdf/SIMCpp_Physics_09_phase
 To measure the acceptance of one spectrometer, or to throw events at a spectrometer without simulating it, see
 `spect_mode` ([6.4](06_spectrometers.md#64-spect_mode-switching-the-spectrometer-monte-carlo-off)).
 
-(How each reaction behaves in the legacy-compatible mode, and what the default mode corrects, is listed in
-`docs/translation/markdown/user_differences.md`.)
+How each reaction behaves in the compat mode, and what the default mode corrects, is listed in
+`docs/translation/markdown/user_differences.md`.

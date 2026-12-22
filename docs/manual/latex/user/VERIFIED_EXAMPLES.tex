@@ -11,6 +11,15 @@
 \simcabstract{Every command shown in this manual was run as recorded below. Code and manual text: commit \code{b045ce6} (branch
 \code{translation}); this transcript file was added in the next commit. Toolchain: GCC 16.2.1, ROOT 6.40.04, glibc 2.43,
 Release build installed with \code{cmake\ -{}-{}install}.}
+\textbf{Re-run on 22 December 2026.} The default mode, the tree layout and the command line changed after that commit, so
+these blocks were re-run on the development branch \code{dev} of that date (Release build, same toolchain), and their
+outputs replace the old ones below: \code{simc++\ -{}-{}help}; chapter 3 (the \code{.\allowbreak{}hist} numbers, the \code{peek\_\allowbreak{}h10.\allowbreak{}C} output, the leaf
+count of \code{simc\_\allowbreak{}root\_\allowbreak{}identity}); the converted \code{legacy\_\allowbreak{}names.\allowbreak{}inp}; the two runs of the stored Fortran run, now the
+reference run of SIMC (October 2026), \code{u59\_\allowbreak{}eep\_\allowbreak{}h\_\allowbreak{}test\_\allowbreak{}pctnames}; the \code{-{}-{}threads\ 4}\simcidx{Command-line options!threads@\code{-{}-{}threads}} run. These blocks gave the same
+output as before: the ignored \code{.} names, \code{data/\allowbreak{}config/\allowbreak{}h\_\allowbreak{}elastic\_\allowbreak{}rad.\allowbreak{}json}, the refused \code{-{}-{}threads\ 4\ -{}-{}fortran-{}compat}\simcidx{Command-line options!threads@\code{-{}-{}threads}},
+the ideal-box pipeline, \code{arm6.\allowbreak{}json} and the edited JSON. The data-directory,\allowbreak{} comparison-tool and \code{ctest} blocks were not
+re-run.
+
 \textbf{Later wording change.} Three diagnostic messages were reworded afterwards ("Fortran STOP during the setup" → "STOP during setup (legacy SIMC behaviour)",\allowbreak{} "IGNORED, as by the Fortran" → "IGNORED (legacy SIMC behaviour; ...)", and the corrected-mode banner). Those lines below show the current wording; they were re-run on the final commit. No result changed.
 
 \textbf{Paths.} The outputs are real, but the machine-specific paths of the run were rewritten into the layout of
@@ -38,9 +47,16 @@ $ simc++ --help
 usage: simc++ <file.inp|file.json> [-o OUTDIR] [--seed N] [--ngen N] [--pipeline FILE]
                [--run-name NAME] [--data-dir DIR] [--infiles-dir DIR] [--quiet] [--print-pipeline]
                [--fortran-compat] [--threads N] [--print-data-dir]
-  --fortran-compat  exact Fortran behaviour (known Fortran bugs kept; bitwise validation)
+               [--tree-names simc|alias|branches] [--settings FILE]
+  --print-pipeline  print the resolved pipeline (JSON), then run
+  --fortran-compat  exact behaviour of SIMC (October 2026), upstream 59ccdf6 (known Fortran bugs kept;
+                    bitwise validation)
   --threads N       event loop on N threads (independent mt64 streams per thread; a given seed and N
                     always give the same output; not with --fortran-compat or rng ranlux). Default 1.
+  --tree-names N    hcana-style names of the hs*/ss* columns (H.gtr.dp, P.dc.x_fp, ...): alias (default,
+                    TTree aliases), branches (real Double_t branches, for uproot/RDataFrame) or simc (none)
+  --settings FILE   JSON with the sections "materials", "detectors", "corrections" (material
+                    model, detector configuration, MSC.1 corrections), read after the input's own
   --print-data-dir  print the default data directory (env SIMC_DATA_DIR overrides it) and exit
 
 $ simc++ --print-data-dir
@@ -67,10 +83,10 @@ $ grep -E "fortran_compat|random seed" out.log
 
 $ grep -E "^ *(Ngen|Ntried|Ncontribute)|wtcontr|normfac" out/h_elastic_rad.hist
             Ngen (request) =       5000
-            Ntried         =     102995
+            Ntried         =     105153
             Ncontribute    =       5000
-               MeV: wtcontr=   0.20906661E+03
-                   normfac =     0.407176E+06       
+               MeV: wtcontr=   0.20404995E+03
+                   normfac =     0.398819E+06       
 
 $ cat > peek_h10.C <<'MACRO'
   // peek_h10.C: open a SIMC++ tree, print its size and the weighted Em distribution
@@ -86,17 +102,17 @@ $ cat > peek_h10.C <<'MACRO'
   MACRO
   root -l -b -q peek_h10.C
 Processing peek_h10.C...
-5000 events, 46 branches
+5000 events, 53 branches
 ************************************************************************
 *    Row   *   hsdelta *   ssdelta *         W *        Em *    Weight *
 ************************************************************************
-*        0 * 6.8000464 * -2.967325 * 1.0069015 * 0.0488890 * 0.0002927 *
-*        1 * 2.4381718 * -0.939918 * 0.9532427 * 0.0063532 * 0.0004068 *
-*        2 * -2.744465 * -9.402965 * 1.4675965 * 0.8642277 * 0.0004998 *
-*        3 * -1.449645 * 0.4658077 * 0.9453506 * 0.0016173 * 0.0005580 *
-*        4 * 0.9987937 * -1.216251 * 0.9978361 * 0.0712616 * 0.0004664 *
+*        0 * 6.8000464 * -2.976511 * 0.9873931 * 0.0496569 * 0.0002927 *
+*        1 * -2.744465 * -9.423458 * 1.4552797 * 0.8659409 * 0.0004998 *
+*        2 * 4.4045887 * -1.482762 * 0.9711990 * -0.005449 * 0.0003684 *
+*        3 * 0.8542715 * -0.342475 * 0.9602257 * 0.0023997 * 0.0004803 *
+*        4 * 0.9987937 * -1.192270 * 0.9957998 * 0.0692565 * 0.0004664 *
 ************************************************************************
-sum of weights in [-0.02, 0.2] GeV: 2.24626, mean Em 0.0176472 GeV
+sum of weights in [-0.02, 0.2] GeV: 2.23639, mean Em 0.0178782 GeV
 
 $ inp2json -o run.json $EX/h_elastic_rad.inp && head -c 300 run.json; echo
 {
@@ -112,7 +128,7 @@ $ simc++ run.json -o out_json --ngen 5000 > out_json.log && diff <(sed 2,3d out/
 .hist identical (apart from the time lines)
 
 $ simc_root_identity out/h_elastic_rad.root out_json/run.root
-  h10                      TTree  5000 entries x 46 leaves: identical
+  h10                      TTree  5000 entries x 53 leaves: identical
 out/h_elastic_rad.root vs out_json/run.root: IDENTICAL
 
 $ simc++ $SIMCPP_PREFIX/share/simc/data/config/h_elastic_rad.json -o out_cfg --ngen 5000 > out_cfg.log; echo "exit status $?"; ls out_cfg | head -3
@@ -126,7 +142,7 @@ exit status 0
 
 $ simc++ run.json -o out_t4 --ngen 5000 --threads 4 > out_t4.log; echo "exit status $?"; grep -E "Ntried|Ncontribute" out_t4/run.hist
 exit status 0
-            Ntried         =     102516
+            Ntried         =     103084
             Ncontribute    =       5000
 
 $ simc++ run.json -o out_t4b --ngen 5000 --threads 4 > /dev/null && simc_root_identity out_t4/run.root out_t4b/run.root | tail -1
@@ -171,11 +187,11 @@ $ sed -E ':a; s/^(\s*(targ|spec|SPedge|gen|cuts|EXPER)[A-Za-z_%]*)\./\1%/; ta' $
   simc++ converted.inp -o converted_out > converted.log 2>&1; echo "exit status $?"; grep -c "IGNORED" converted.log; grep -E "Ntried|Ncontribute" converted_out/converted.hist
 exit status 0
 0
-            Ntried         =    4158458
+            Ntried         =    4151888
             Ncontribute    =     200000
 
 $ echo '{"pipeline": {"rng": {"type": "ranlux"}}}' > ranlux.json
-  R=$SIMC_REFERENCE/runs/eep_h_test_pctnames
+  R=$SIMC_REFERENCE/runs/u59_eep_h_test_pctnames
   simc++ $R/eep_h_test_pctnames.inp -o exact --fortran-compat --pipeline ranlux.json > exact.log; echo "exit status $?"
   diff <(sed 2,3d exact/eep_h_test_pctnames.hist) <(sed 2,3d $R/eep_h_test_pctnames.hist) && echo ".hist: identical apart from the time lines"
   cmp exact/eep_h_test_pctnames.geni $R/eep_h_test_pctnames.geni && cmp exact/eep_h_test_pctnames.gen $R/eep_h_test_pctnames.gen && echo ".geni, .gen: identical"
@@ -183,18 +199,22 @@ $ echo '{"pipeline": {"rng": {"type": "ranlux"}}}' > ranlux.json
 exit status 0
 .hist: identical apart from the time lines
 .geni, .gen: identical
-exact/eep_h_test_pctnames.root vs ~/simc_reference/runs/eep_h_test_pctnames/eep_h_test_pctnames.root: IDENTICAL
+exact/eep_h_test_pctnames.root vs ~/simc_reference/runs/u59_eep_h_test_pctnames/eep_h_test_pctnames.root: IDENTICAL
 
-$ R=$SIMC_REFERENCE/runs/eep_h_test_pctnames
+$ R=$SIMC_REFERENCE/runs/u59_eep_h_test_pctnames
   simc++ $R/eep_h_test_pctnames.inp -o exact_corr --pipeline ranlux.json > /dev/null; diff <(sed 2,3d exact_corr/eep_h_test_pctnames.hist) <(sed 2,3d $R/eep_h_test_pctnames.hist) | head -12
-65c65
+66c66
 <                using_Eloss= T        using_Coulomb= F        deForest_flag= 0
 ---
 >                using_Eloss= T        using_Coulomb= F        deForest_flag= F
-79c79
-<       use_expon=  0   include_hard=  T    calc_spence=  T
+72c72
+<             Ntried         =       3954
 ---
->       use_expon=  F   include_hard=  T    calc_spence=  T
+>             Ntried         =       3874
+78c78
+<                MeV: wtcontr=   0.25348141E+03
+---
+>                MeV: wtcontr=   0.25432983E+03
 
 $ cat > arm6.json <<'JSON'
   {"parameters": {"electron_arm": 6, "hadron_arm": 1}}

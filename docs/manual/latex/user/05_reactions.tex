@@ -8,6 +8,8 @@
 %   titlesec, titletoc, fancyhdr, makeidx, preview, ...); fonts TeX Gyre Pagella, TeX Gyre Heros, DejaVu Sans
 %   Mono. The figures are built first from docs/{manual,translation}/figures/*.tex (preview.sty) into PDFs.
 \chapter{\texorpdfstring{Reactions}{Reactions}}\label{user_manual-05u5freactions}
+\simcabstract{What each reaction generates and computes, and its limitations. The terms arm, try, success, generation volume
+(\code{genvol}), \code{normfac}, event weight and the input flags are defined in \hyperref[user_manual-01u5fintroduction:12-terms-used-in-this-manual]{1.2}.}
 \section{\texorpdfstring{How the reaction is chosen}{How the reaction is chosen}}\label{user_manual-05u5freactions:51-how-the-reaction-is-chosen}
 The reaction follows from the reaction flags and from \hyperref[param:targu25A]{\code{targ\%\allowbreak{}A}}\simcidx{Parameters!targ.A@\code{targ\%A}}. SIMC++ then picks the reaction and physics-model plug-ins
 (\code{Pipeline\allowbreak{}Config::\allowbreak{}Defaults}\simcidx{Classes and interfaces!PipelineConfig@\code{PipelineConfig}}, \code{src/\allowbreak{}driver/\allowbreak{}Pipeline.\allowbreak{}cpp}). The first matching row wins:
@@ -29,7 +31,7 @@ none & A ≥ 3 & \code{nucleus\_\allowbreak{}eep} & \code{deforest} & (e,e'p), 5
 \hyperref[param:doingu5fsemi]{\code{doing\_\allowbreak{}semi}}\simcidx{Parameters!doing_semi@\code{doing\_semi}} + \hyperref[param:doingu5fpion]{\code{doing\_\allowbreak{}pion}}\simcidx{Parameters!doing_pion@\code{doing\_pion}} or \hyperref[param:doingu5fkaon]{\code{doing\_\allowbreak{}kaon}}\simcidx{Parameters!doing_kaon@\code{doing\_kaon}} & any & \code{sidis\_\allowbreak{}production} & \code{sidis} & SIDIS, 64 (76 with π0) \\
 \hyperref[param:doingu5frho]{\code{doing\_\allowbreak{}rho}}\simcidx{Parameters!doing_rho@\code{doing\_rho}} & A = 1, 2, 3 & \code{rho\_\allowbreak{}production} & \code{rho} & rho, 67 \\
 \end{simctable}
-The column counts are those of the tree layout of SIMC (October 2026). \hyperref[param:doingu5fsemi]{\code{doing\_\allowbreak{}semi}}\simcidx{Parameters!doing_semi@\code{doing\_semi}} takes priority: \hyperref[param:doingu5fpion]{\code{doing\_\allowbreak{}pion}}\simcidx{Parameters!doing_pion@\code{doing\_pion}}/\hyperref[param:doingu5fkaon]{\code{doing\_\allowbreak{}kaon}}\simcidx{Parameters!doing_kaon@\code{doing\_kaon}} then only select the SIDIS
+The column counts are those of the tree layout of SIMC (October 2026). \hyperref[param:doingu5fsemi]{\code{doing\_\allowbreak{}semi}}\simcidx{Parameters!doing_semi@\code{doing\_semi}} takes priority: \hyperref[param:doingu5fpion]{\code{doing\_\allowbreak{}pion}}\simcidx{Parameters!doing_pion@\code{doing\_pion}} or \hyperref[param:doingu5fkaon]{\code{doing\_\allowbreak{}kaon}}\simcidx{Parameters!doing_kaon@\code{doing\_kaon}} then only selects the SIDIS
 hadron. With \hyperref[param:usingu5ftgtu5ffield]{\code{using\_\allowbreak{}tgt\_\allowbreak{}field}}\simcidx{Parameters!using_tgt_field@\code{using\_tgt\_field}}, 8
 polarized-target columns are added (\hyperref[user_manual-07u5foutputs:715-polarized-target-columns-usingu5ftgtu5ffield]{7.1.5}). The log shows
 the reaction title (for example \code{\ ****-{}-{}-{}-{}-{}-{}-{}-{}\ \ H(\allowbreak{}e,\allowbreak{}e'pi+)X\ \ -{}-{}-{}-{}-{}-{}-{}-{}****}).
@@ -58,19 +60,21 @@ off-shell cross section (\hyperref[param:deForestu5fflag]{\code{deForest\_\allow
 \begin{itemize}
 \item \textbf{theory files} (default): \code{h2.\allowbreak{}theory}, \code{c12.\allowbreak{}theory}, \code{fe56.\allowbreak{}theory}, \code{au197.\allowbreak{}theory} in the data directory's
 \code{spectral/}, chosen from A (2, 12, 56, 197). Any other A uses the C-12 file, with a WARNING;
-\item \textbf{Benhar spectral functions} (\code{use\_\allowbreak{}benhar\_\allowbreak{}sf\ =\ 1}): \code{benharsf\_\allowbreak{}*.\allowbreak{}dat} (A = 3, 4, 12, 56, 64, 197; Cu-64 since upstream
-SIMC a85dc6b), weighted by \hyperref[param:transparency]{\code{transparency}}\simcidx{Parameters!transparency@\code{transparency}}.
+\item \textbf{Benhar spectral functions} (\code{use\_\allowbreak{}benhar\_\allowbreak{}sf\ =\ 1}): \code{benharsf\_\allowbreak{}*.\allowbreak{}dat} (A = 3, 4, 12, 56, 64, 197), weighted by \hyperref[param:transparency]{\code{transparency}}\simcidx{Parameters!transparency@\code{transparency}}.
+The Cu-64 file is new in SIMC (October 2026).
 \end{itemize}
 In a JSON input, \code{"pipeline":\ \{"reaction":\ \{"spectral\_\allowbreak{}function":\ \{"type":\ "benhar",\ "file":\ "benharsf\_\allowbreak{}12.\allowbreak{}dat",\ "transparency":\ 0.\allowbreak{}6\}\}\}} chooses the file explicitly (\code{-{}-{}data-{}dir}\simcidx{Command-line options!data-dir@\code{-{}-{}data-{}dir}} sets its directory). \code{cuts\%\allowbreak{}Em} limits the generated
-missing energy. Physics note 02, D(e,e'p) and A(e,e'p)\footnote{\code{docs/physics/pdf/SIMCpp\_\allowbreak{}Physics\_\allowbreak{}02\_\allowbreak{}quasielastic\_\allowbreak{}eep.\allowbreak{}pdf}}.
-\item \textbf{A(e,e')A nuclear elastic} (\code{doing\_\allowbreak{}nuc\_\allowbreak{}elast\ =\ 1}, \code{nuclear\_\allowbreak{}elastic}, model \code{nuc\_\allowbreak{}elastic}; upstream SIMC commit
-4df7351): elastic scattering from the whole nucleus, the "hadron" is the recoiling nucleus (mass \hyperref[param:targu25massu5famu]{\code{targ\%\allowbreak{}mass\_\allowbreak{}amu}}\simcidx{Parameters!targ.mass_amu@\code{targ\%mass\_amu}}).
+missing energy. Physics note 02, D(e,e'p) and A(e,e'p)\footnote{\code{docs/\allowbreak{}physics/\allowbreak{}pdf/\allowbreak{}SIMCpp\_\allowbreak{}Physics\_\allowbreak{}02\_\allowbreak{}quasielastic\_\allowbreak{}eep.\allowbreak{}pdf}}.
+\item \textbf{A(e,e')A nuclear elastic} (\code{doing\_\allowbreak{}nuc\_\allowbreak{}elast\ =\ 1}, \code{nuclear\_\allowbreak{}elastic}, model \code{nuc\_\allowbreak{}elastic}): elastic scattering
+from the whole nucleus. The "hadron" is the recoiling nucleus (mass \hyperref[param:targu25massu5famu]{\code{targ\%\allowbreak{}mass\_\allowbreak{}amu}}\simcidx{Parameters!targ.mass_amu@\code{targ\%mass\_amu}}).
 Only the electron angles are generated, as for H(e,e'p). Cross section σ\_Mott · (Z·F(Q²))² · recoil factor with a
-charge form factor F, a fixed Gaussian (2.4 fm) times a monopole in R (R = 1.07 A\textasciicircum{}1/\allowbreak{}3 fm; de Vries radii for A = 27, 28, 56, 205), and no magnetic term (spin-0
+charge form factor F, a fixed Gaussian (2.4 fm) times a monopole in R (R = 1.07 A\textasciicircum{}1/\allowbreak{}3 fm; de Vries radii for A = 27,
+28, 56, 205), and no magnetic term (spin-0
 nuclei). W and the ntuple columns \code{corrsing}, \code{Pmx/\allowbreak{}y/\allowbreak{}z} follow the (e,e'p) formulas with the proton mass (\code{corrsing}
 and \code{Pmx/\allowbreak{}y/\allowbreak{}z} are 0). \hyperref[param:doingu5fnucu5felast]{\code{doing\_\allowbreak{}nuc\_\allowbreak{}elast}}\simcidx{Parameters!doing_nuc_elast@\code{doing\_nuc\_elast}} cannot be combined with another \code{doing\_\allowbreak{}*} reaction flag or \hyperref[param:doingu5fphsp]{\code{doing\_\allowbreak{}phsp}}\simcidx{Parameters!doing_phsp@\code{doing\_phsp}}.
-Upstream SIMC 59ccdf6 lost this reaction in commit e4dd175 (0 successes); SIMC++ runs the code of commit 20d46fc
-(FORTRAN\_\allowbreak{}DIFFERENCES U-A1). Physics note 03, A(e,e')A nuclear elastic\footnote{\code{docs/physics/pdf/SIMCpp\_\allowbreak{}Physics\_\allowbreak{}03\_\allowbreak{}nuclear\_\allowbreak{}elastic.\allowbreak{}pdf}}.
+SIMC (October 2026) lost this reaction by mistake: its runs never get a success. SIMC++ runs the Fortran code as it
+was before that loss, in both modes; the appendix \hyperref[user_manual-CHANGESu5fFROMu5fFORTRAN]{Changes relative to Fortran SIMC} lists
+the change. Physics note 03, A(e,e')A nuclear elastic\footnote{\code{docs/\allowbreak{}physics/\allowbreak{}pdf/\allowbreak{}SIMCpp\_\allowbreak{}Physics\_\allowbreak{}03\_\allowbreak{}nuclear\_\allowbreak{}elastic.\allowbreak{}pdf}}.
 \end{itemize}
 Limitations: the D(e,e'p) weight has no hadron-angle jacobian while A(e,e'p) has one (a ≤ 1.5 \% effect at the corners of
 the generated solid angle); He-3 and He-4 use the C-12 spectral function unless you give a file.
@@ -169,9 +173,8 @@ recomputes the event.
 
 \section{\texorpdfstring{Phase-space and acceptance runs (\code{doing\_\allowbreak{}phsp})}{Phase-space and acceptance runs (doing\_\allowbreak{}phsp)}}\label{user_manual-05u5freactions:58-phase-space-and-acceptance-runs-doingu5fphsp}
 \code{doing\_\allowbreak{}phsp\ =\ 1} sets the cross section to 1 and normfac to 1, for acceptance studies: the weight is then the generation
-weight only. Two properties to know:
-Physics note 09 Phase-space runs\footnote{\code{docs/physics/pdf/SIMCpp\_\allowbreak{}Physics\_\allowbreak{}09\_\allowbreak{}phase\_\allowbreak{}space.\allowbreak{}pdf}}.
-
+weight only. Physics note 09, Phase-space runs\footnote{\code{docs/\allowbreak{}physics/\allowbreak{}pdf/\allowbreak{}SIMCpp\_\allowbreak{}Physics\_\allowbreak{}09\_\allowbreak{}phase\_\allowbreak{}space.\allowbreak{}pdf}}. Two
+properties to know:
 
 \begin{itemize}
 \item \textbf{On hydrogen the kinematics stay elastic.} The proton is still computed from the elastic kinematics, so the run is an
@@ -179,7 +182,8 @@ elastic acceptance run, not a flat phase space.
 \item \textbf{Radiation stays on} if \code{using\_\allowbreak{}rad\ =\ 1}, with the photon limits computed for a target mass of 0. At high energy this
 can give zero accepted events. Set \code{using\_\allowbreak{}rad\ =\ 0} for a pure acceptance run.
 \end{itemize}
-\hyperref[param:doingu5fphsp]{\code{doing\_\allowbreak{}phsp}}\simcidx{Parameters!doing_phsp@\code{doing\_phsp}} switches off the pion, kaon, Delta and rho physics but keeps the hadron mass that these flags selected.
+In the Fortran, \hyperref[param:doingu5fphsp]{\code{doing\_\allowbreak{}phsp}}\simcidx{Parameters!doing_phsp@\code{doing\_phsp}} switches off the pion, kaon, Delta and rho physics but keeps the hadron mass that these
+flags selected. Such runs reach no spectrometer,\allowbreak{} so SIMC++ refuses them (next paragraph).
 
 \textbf{Scope in SIMC++: hydrogen only, without another reaction flag.} On deuterium or A ≥ 3 the run is refused at
 start-up (configuration error, exit status 2), and so is \code{doing\_\allowbreak{}phsp} together with \code{doing\_\allowbreak{}pion}, \code{doing\_\allowbreak{}kaon},
@@ -190,6 +194,6 @@ start-up (configuration error, exit status 2), and so is \code{doing\_\allowbrea
 To measure the acceptance of one spectrometer,\allowbreak{} or to throw events at a spectrometer without simulating it, see
 \hyperref[param:spectu5fmode]{\code{spect\_\allowbreak{}mode}}\simcidx{Parameters!spect_mode@\code{spect\_mode}} (\hyperref[user_manual-06u5fspectrometers:64-spectu5fmode-switching-the-spectrometer-monte-carlo-off]{6.4}).
 
-(How each reaction behaves in the legacy-compatible mode, and what the default mode corrects, is listed in
-\code{docs/\allowbreak{}translation/\allowbreak{}markdown/\allowbreak{}user\_\allowbreak{}differences.\allowbreak{}md}.)
+How each reaction behaves in the compat mode, and what the default mode corrects, is listed in
+\code{docs/\allowbreak{}translation/\allowbreak{}markdown/\allowbreak{}user\_\allowbreak{}differences.\allowbreak{}md}.
 

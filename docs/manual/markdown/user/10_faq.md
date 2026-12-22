@@ -61,16 +61,18 @@ ROOT or libtbb (for example `/usr/local/lib`) ([2.2](02_installation.md#22-requi
 | `xcal_gamma*` = −1e10 | π0 runs | the photon missed the calorimeter |
 | `Weight`, `siglab` without cross section | Delta runs | no Delta model ([5.5](05_reactions.md#55-eepπ-in-the-delta-region-doing_delta)) |
 
-With `--fortran-compat` a few more columns carry the legacy program's NaN or meaningless values (`pfermi`, Delta `sigcm`,
+In the compat mode (`--fortran-compat`) a few more columns carry the Fortran's NaN or meaningless values (`pfermi`, Delta `sigcm`,
 kaon `saghai`; see `docs/translation/markdown/user_differences.md`).
 
 `simc_compare` counts and excludes non-finite entries.
 
-## My numbers differ from a legacy SIMC run
+## My numbers differ from a Fortran SIMC run
 
-The default mode corrects known bugs of the legacy program and uses another random-number generator, so a default run is
-statistically equivalent, not identical, apart from the corrections. To reproduce the legacy result exactly use `ranlux`,
-`--fortran-compat` and one thread ([8.4](08_running_and_reproducibility.md#84-reproducing-legacy-simc-results-exactly)).
+That is expected in the default mode. The default mode corrects known bugs of the Fortran and uses another
+random-number generator. A default run is therefore consistent with the Fortran within statistics, not identical to
+it. Where a correction changes a result, the change is an intended difference
+([8.7](08_running_and_reproducibility.md#87-how-simc-compares-with-the-fortran)). To reproduce the Fortran result
+exactly, use `ranlux`, `--fortran-compat` and one thread ([8.4](08_running_and_reproducibility.md#84-reproducing-legacy-simc-results-exactly)).
 The statistical comparison and the list of expected differences are in `docs/translation/`.
 
 ## Two runs with `--threads` give different numbers than without
@@ -81,7 +83,7 @@ sequential run ([8.5](08_running_and_reproducibility.md#85-threads---threads-n))
 ## Warnings about `pt_b_param`, `sigc_*`, `random_state_file`, unknown names
 
 These inputs are read and ignored (`random_state_file` is not supported; use the `ranlux` `"state"` option). Remove them from the
-input to silence the warnings. Unknown names are usually typos or legacy names.
+input to silence the warnings. Unknown names are usually typos or old `.` names ([4.1.3](04_inputs.md#413-old--names)).
 
 ## The `.hist` "Input Spectrometer Limits" differ from my input
 

@@ -10,6 +10,9 @@ export EX=$SIMCPP_PREFIX/share/simc/docs/manual/markdown/user/examples    # the 
 
 > **Tip:** without installing, use `$SIMCPP_BUILD/bin/simc++` and `EX=$SIMCPP_SRC/docs/manual/markdown/user/examples`.
 
+The terms try, success, `Ntried`, `Ncontribute`, `nevent`, `genvol`, `normfac`, `wtcontr`, arm and the `hs`/`ss` columns
+are defined in [1.2](01_introduction.md#12-terms-used-in-this-manual).
+
 ## 3.1 Run an input file
 
 [`examples/h_elastic_rad.inp`](examples/h_elastic_rad.inp) is H(e,e'p) at Ebeam = 10.6 GeV with the SHMS on the electron
@@ -26,7 +29,7 @@ $ grep -E "fortran_compat|random seed" out.log
 
 The log shows the set-up messages and progress lines ("Generating Event ... successes so far - Monitor: ...") and ends
 with `Come back soon!`. A run takes about 16 µs per try on one core for this input; here
-102995 tries gave 5000 accepted events ([chapter 9](09_performance.md)).
+105153 tries gave 5000 accepted events ([chapter 9](09_performance.md)).
 
 ## 3.2 What it writes
 
@@ -54,10 +57,10 @@ The normalisation is in the `.hist`:
 ```
 $ grep -E "^ *(Ngen|Ntried|Ncontribute)|wtcontr|normfac" out/h_elastic_rad.hist
             Ngen (request) =       5000
-            Ntried         =     102995
+            Ntried         =     105153
             Ncontribute    =       5000
-               MeV: wtcontr=   0.20906661E+03
-                   normfac =     0.407176E+06
+               MeV: wtcontr=   0.20404995E+03
+                   normfac =     0.398819E+06
 ```
 
 [Chapter 7](07_outputs.md) explains every output and every branch.
@@ -83,21 +86,21 @@ void peek_h10(const char* file = "out/h_elastic_rad.root") {
 ```
 $ root -l -b -q peek_h10.C
 Processing peek_h10.C...
-5000 events, 46 branches
+5000 events, 53 branches
 ************************************************************************
 *    Row   *   hsdelta *   ssdelta *         W *        Em *    Weight *
 ************************************************************************
-*        0 * 6.8000464 * -2.967325 * 1.0069015 * 0.0488890 * 0.0002927 *
-*        1 * 2.4381718 * -0.939918 * 0.9532427 * 0.0063532 * 0.0004068 *
-*        2 * -2.744465 * -9.402965 * 1.4675965 * 0.8642277 * 0.0004998 *
-*        3 * -1.449645 * 0.4658077 * 0.9453506 * 0.0016173 * 0.0005580 *
-*        4 * 0.9987937 * -1.216251 * 0.9978361 * 0.0712616 * 0.0004664 *
+*        0 * 6.8000464 * -2.976511 * 0.9873931 * 0.0496569 * 0.0002927 *
+*        1 * -2.744465 * -9.423458 * 1.4552797 * 0.8659409 * 0.0004998 *
+*        2 * 4.4045887 * -1.482762 * 0.9711990 * -0.005449 * 0.0003684 *
+*        3 * 0.8542715 * -0.342475 * 0.9602257 * 0.0023997 * 0.0004803 *
+*        4 * 0.9987937 * -1.192270 * 0.9957998 * 0.0692565 * 0.0004664 *
 ************************************************************************
-sum of weights in [-0.02, 0.2] GeV: 2.24626, mean Em 0.0176472 GeV
+sum of weights in [-0.02, 0.2] GeV: 2.23639, mean Em 0.0178782 GeV
 ```
 
 Here the electron is in the SHMS (`electron_arm = 5`, a beam-left spectrometer), so `hs*` holds the proton (HMS) and `ss*`
-the electron ([7.1.2](07_outputs.md#712-arm-prefixes-hs-and-ss)). Event 2 has radiated: W = 1.47 GeV, Em = 0.86 GeV.
+the electron ([7.1.2](07_outputs.md#712-arm-prefixes-hs-and-ss)). Event 1 has radiated: W = 1.46 GeV, Em = 0.87 GeV.
 
 ## 3.4 The same run from JSON
 
@@ -106,13 +109,13 @@ $ inp2json -o run.json $EX/h_elastic_rad.inp
 $ simc++ run.json -o out_json --ngen 5000 > out_json.log && diff <(sed 2,3d out/h_elastic_rad.hist) <(sed 2,3d out_json/run.hist) && echo ".hist identical (apart from the time lines)"
 .hist identical (apart from the time lines)
 $ simc_root_identity out/h_elastic_rad.root out_json/run.root
-  h10                      TTree  5000 entries x 46 leaves: identical
+  h10                      TTree  5000 entries x 53 leaves: identical
 out/h_elastic_rad.root vs out_json/run.root: IDENTICAL
 ```
 
 (The output names follow the input file name, here `run`; use `--run-name` or `"run": {"name": ...}` to change them.)
 Edit `run.json` to change parameters, add a `pipeline` section to change plug-ins, or add `"run": {"fortran_compat":
-true}` for the legacy-compatible mode ([chapter 4](04_inputs.md)).
+true}` for the compat mode ([chapter 4](04_inputs.md), [1.5](01_introduction.md#15-two-run-modes-default-and-compat)).
 
 The same run is also shipped as a ready JSON configuration, `$SIMCPP_PREFIX/share/simc/data/config/h_elastic_rad.json`, with the
 plug-in choice written out; `simc++ $SIMCPP_PREFIX/share/simc/data/config/h_elastic_rad.json -o out_cfg --ngen 5000` runs it.
@@ -120,5 +123,5 @@ plug-in choice written out; `simc++ $SIMCPP_PREFIX/share/simc/data/config/h_elas
 ## 3.5 Next steps
 
 * More events, faster: `--threads N` ([chapter 8](08_running_and_reproducibility.md), [chapter 9](09_performance.md)).
-* Reproduce results of the legacy SIMC exactly: [8.4](08_running_and_reproducibility.md#84-reproducing-legacy-simc-results-exactly).
+* Reproduce the results of a Fortran run exactly: [8.4](08_running_and_reproducibility.md#84-reproducing-legacy-simc-results-exactly).
 * An old input stops with `bad targ.can value`: [4.1.3](04_inputs.md#413-old--names).

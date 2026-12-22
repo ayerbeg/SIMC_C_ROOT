@@ -6,7 +6,10 @@
 simc++ <file.inp | file.json> [options]
 ```
 
-Both formats set the same 106 input variables, with the same names, units and defaults ([4.6](#46-parameter-reference)).
+The terms arm, try, success, `SPedge` limits, slop, `wtcontr`, default mode and compat mode are defined in
+[1.2](01_introduction.md#12-terms-used-in-this-manual).
+
+Both formats set the same 107 input variables, with the same names, units and defaults ([4.6](#46-parameter-reference)).
 The JSON format can also choose the plug-ins and the random-number generator, and set the run options.
 
 ## 4.1 The `.inp` format
@@ -35,7 +38,7 @@ end parm debug
 * Values may be expressions (`+ - * / ( )`). A real value given to an integer variable is rounded.
 * Flags such as `doing_pion` are integers in the file; a value > 0 means true.
 * **Every real value is stored as a 32-bit float first.** For example `ctau = 780.4` becomes 780.4000244140625. This keeps
-  the inputs identical to those of the legacy program. `inp2json` writes the rounded values.
+  the inputs identical to those of the Fortran. `inp2json` writes the rounded values.
 
 The example inputs of this manual are in [examples/](examples/) (installed in `$SIMCPP_PREFIX/share/simc/docs/manual/markdown/user/examples/`).
 
@@ -74,7 +77,7 @@ The converted file runs normally (`simc++ converted.inp`).
 
 ### 4.1.4 Unknown names
 
-Any name that is not one of the 106 variables, such as a typo or an old name, is reported once per name
+Any name that is not one of the 107 variables, such as a typo or an old name, is reported once per name
 (`<name> not registered, registering as int`) and ignored. `inp2json --strict` turns these names into an error (exit
 status 3).
 
@@ -110,7 +113,7 @@ inp2json -o run.json $EX/h_elastic_rad.inp
 simc++ run.json -o out_json
 ```
 
-The converted file holds all 106 variables (with `extra_dbase_file` already merged) and a `_source` block that records
+The converted file holds all 107 variables (with `extra_dbase_file` already merged) and a `_source` block that records
 the converted files and any names that were not recognised. A `.inp` and its conversion give identical outputs
 ([3.4](03_quick_start.md#34-the-same-run-from-json); CTest `cli_json_vs_inp_*`).
 
@@ -127,8 +130,8 @@ Example configurations come with SIMC++ in `data/config/` (installed in `$SIMCPP
 |---|---|---|---|
 | `name` | `--run-name NAME` | the input file name without its extension | stem of the output files `<name>.root`, `<name>.hist`, ... |
 | `output_dir` | `-o DIR`, `--output-dir DIR` | `.` | output directory (created if needed) |
-| `fortran_compat` | `--fortran-compat` | `false` | `true`: the legacy-compatible mode ([8.3](08_running_and_reproducibility.md#83-default-and-legacy-compatible-mode)) |
-| `compat_target` | `--compat-target` | none | **removed**: refused with exit status 2. The legacy-compatible mode always reproduces SIMC (October 2026); the releases that still reproduce SIMC (January 2026) are listed in [8.3](08_running_and_reproducibility.md#83-default-and-legacy-compatible-mode) |
+| `fortran_compat` | `--fortran-compat` | `false` | `true`: the compat mode ([8.3](08_running_and_reproducibility.md#83-default-mode-and-compat-mode)) |
+| `compat_target` | `--compat-target` | none | **removed**: refused with exit status 2. The compat mode always reproduces SIMC (October 2026). The releases that still reproduce SIMC (January 2026) are listed in [8.3](08_running_and_reproducibility.md#83-default-mode-and-compat-mode) |
 
 A command-line option wins over the JSON value. A `.inp` input runs in the default mode unless you give `--fortran-compat`.
 
@@ -136,7 +139,7 @@ A command-line option wins over the JSON value. A `.inp` input runs in the defau
 
 | key | command-line equivalent | default | meaning |
 |---|---|---|---|
-| `layout` | `--tree-layout upstream` | `upstream` | column layout of the tree `h10`: `upstream`, the layout of SIMC (October 2026), is the only one ([7.1](07_outputs.md#71-the-event-tree-h10)). The value `legacy` (the layout of SIMC (January 2026)) was removed and is refused with exit status 2 ([8.3](08_running_and_reproducibility.md#83-default-and-legacy-compatible-mode)) |
+| `layout` | `--tree-layout upstream` | `upstream` | column layout of the tree `h10`: `upstream`, the layout of SIMC (October 2026), is the only one ([7.1](07_outputs.md#71-the-event-tree-h10)). The value `legacy` (the layout of SIMC (January 2026)) was removed and is refused with exit status 2 ([8.3](08_running_and_reproducibility.md#83-default-mode-and-compat-mode)) |
 | `tree_names` | `--tree-names simc\|alias\|branches` | `alias` | hcana/Podd names of the arm columns (`H.gtr.dp`, `P.dc.x_fp`, ...): `alias` = TTree aliases, `branches` = extra `Double_t` branches, `simc` = none ([7.1.7](07_outputs.md#717-spectrometer-names-hcana-podd-and-simc_info)) |
 
 Example: `"output": {"tree_names": "branches"}`. Any other value is an input error (exit 2; on the command line
@@ -144,10 +147,12 @@ exit 1). Neither key changes the events, the weights or any other output file.
 
 ### 4.2.4 `materials`, `detectors`, `corrections`
 
-Three optional sections (task MSC.1) configure the material that multiple scattering acts on. They can be at the top
-level of a JSON input, or in a separate file given with `--settings FILE` (any input, also a `.inp`; a section of the
-file replaces the input's section of the same name). **Without them nothing changes**: every default is the value of
-the Fortran SIMC.
+Three optional sections set what has no `.inp` variable. `materials` and `detectors` describe the material that
+multiple scattering acts on. `corrections` turns single corrections of the default mode off
+([1.5](01_introduction.md#15-two-run-modes-default-and-compat)). The sections can be at the top level of a JSON input.
+They can also be in a separate file given with `--settings FILE`, for any input, including a `.inp`. A section of that
+file replaces the input's section of the same name. **Without these sections nothing changes**: every default is the
+value of the Fortran SIMC.
 
 ```json
 {
@@ -193,19 +198,20 @@ the SHMS heavy-gas value 1202.5 cm is commented "2 atm of Freon" but equals 4810
 (14680 cm) does not follow X0(P) = 18310/P either. An unknown key, gas or layer id is an input error (exit 2). The run
 log lists every value that was set (` SIMC++: detectors...`).
 
-**`corrections`** (default mode only; `--fortran-compat` always keeps the Fortran)
+**`corrections`** (default mode only; the compat mode always keeps the Fortran)
 
-Every bug of the Fortran SIMC that the default mode corrects has a key in this section. Each key is `true` by default.
-`false` restores the Fortran behaviour of that one point and leaves the other corrections on, for studies of the
-effect of one correction. `--fortran-compat` turns every correction off and ignores the section. An unknown key, or a
-value that is not `true` or `false`, is an input error (exit 2). The run log lists every key set to `false`
+Every Fortran bug that the default mode corrects has a key in this section, 60 keys in all. Each key is `true` by
+default, which means "corrected". `false` restores the Fortran behaviour of that one point and leaves the other
+corrections on. Use it to measure the effect of one correction, or to get a Fortran number in the default mode. The
+compat mode (`--fortran-compat`) turns every correction off and ignores the section. An unknown key, or a value that is
+not `true` or `false`, is an input error (exit status 2). The run log lists every key set to `false`
 (` SIMC++: corrections.<key> = false`). The three keys that change the most common runs come first:
 
 | key | default | `false` gives | meaning |
 |---|---|---|---|
 | `ytar_truth_sign_from_arm` | `true` | the Fortran | the true y_tar columns (`hsytari`, `ssytari`) take their sign (+z sinθ beam right, −z sinθ beam left) from the side of the arm that fills them; the Fortran ties the sign to the column (results_write.f). The values are the same for every pair with one arm on each side of the beam (all real configurations); they differ only when both arms are on the same side. |
-| `hms_cherenkov_gas` | `true` | the Fortran | HMS Cherenkov: the 35 cm of gas between the mirror and the exit window are scattered (musc_ext with the Cherenkov gas radiation length) and the exit foil once. The Fortran (mc_hms_hut.f:523-529) skips the gas and scatters the exit foil twice. After the drift chambers: only the S2 hodoscope / calorimeter acceptance edges change. |
-| `pass_cuts_hadron_delta` | `true` | the Fortran | the `.hist` wtcontr window (pass_cuts): the upper cut of the hadron-arm delta uses the hadron-arm limit `SPedge%p%delta%max`; the Fortran (simc.f:237) uses the electron-arm limit `SPedge%e%delta%max`. Only the `.hist` wtcontr and the resolutions of the `.hist` change; the events, the tree and the other outputs do not. |
+| `hms_cherenkov_gas` | `true` | the Fortran | HMS Cherenkov: the 35 cm of gas between the mirror and the exit window are scattered (musc_ext with the Cherenkov gas radiation length) and the exit foil once. The Fortran skips the gas and scatters the exit foil twice (mc_hms_hut.f:523-529). The Cherenkov is after the drift chambers, so the reconstructed values do not change; only the acceptance edges of the S2 hodoscope and the calorimeter do. The extra scattering uses random numbers, so the events of the run differ one by one from those with `false`, but not statistically. |
+| `pass_cuts_hadron_delta` | `true` | the Fortran | the pass-cuts window of the `.hist` wtcontr: the upper cut of the hadron-arm delta uses the hadron-arm limit `SPedge%p%delta%max`. The Fortran uses the electron-arm limit `SPedge%e%delta%max` (simc.f:244). Only the `.hist` wtcontr and the resolutions of the `.hist` change; the events, the tree and the other outputs do not. Measured effect: [8.7](08_running_and_reproducibility.md#87-how-simc-compares-with-the-fortran). |
 
 The other keys. Each one is `true` by default, and `false` gives the Fortran behaviour of that point. The appendix
 [Changes relative to Fortran SIMC](CHANGES_FROM_FORTRAN.md) and the guide
@@ -214,7 +220,7 @@ of each correction on the outputs.
 
 | key | what the default mode does |
 |---|---|
-| `rotate_exact_raddeg` | the aperture rotations of the HMS dipole and the SHMS use the exact π/180; the Fortran uses 0.017453292 |
+| `rotate_exact_raddeg` | the rotated aperture tests of the HMS, SHMS, SOS and HRS use the exact π/180; the Fortran uses 0.017453292 |
 | `coll_slit_count_once` | the HMS and SHMS collimator slit stops are counted once per particle, not once per step |
 | `coll_ranged_out_stops` | a particle that loses all its energy in a collimator stops there |
 | `decay_drift_parent_slopes` | after a decay in flight, the rest of the drift ends at the right plane |
@@ -280,7 +286,7 @@ choice when the run starts (the run then continues). Each entry is a plug-in nam
 
 | key | default (from the flags) | registered plug-ins |
 |---|---|---|
-| `rng` | `mt64`, seeded with `random_seed` | `mt64` (std::mt19937_64), `ranlux` (the legacy SIMC generator); options `"seed"`, and for `ranlux` `"state"` (25 integers) ([chapter 8](08_running_and_reproducibility.md)) |
+| `rng` | `mt64`, seeded with `random_seed` | `mt64` (std::mt19937_64), `ranlux` (the generator of the Fortran); options `"seed"`, and for `ranlux` `"state"` (25 integers) ([chapter 8](08_running_and_reproducibility.md)) |
 | `target` | `hallc_cryo` | `hallc_cryo` (cryotarget and solid targets: windows, energy loss, multiple scattering) |
 | `beam` | `standard` | `standard` |
 | `reaction` | from the flags ([chapter 5](05_reactions.md)) | `hydrogen_elastic`, `deuterium_eep`, `nucleus_eep`, `pion_production`, `kaon_production`, `delta_production`, `sidis_production`, `rho_production`, `phase_space` |
@@ -338,11 +344,11 @@ spectrometer object, so they share one set of stop counters.
 * Spectrometer angles are taken as their absolute value. The side of the beam is fixed by the spectrometer number
   ([6.1](06_spectrometers.md#61-spectrometer-numbers)).
 * Target coordinates: +x = beam right, +y = up, +z = downstream.
-* Defaults: 0 / false / blank, except the `SPedge%*` limits and `cuts%Em` (±1e10).
+* Defaults: 0, false or blank, except the `SPedge%*` limits and `cuts%Em` (±1e10).
 
 ## 4.6 Parameter reference
 
-All 106 input variables, grouped by topic. **Name** is the `.inp` name. The JSON path is the same name with `%` replaced
+All 107 input variables, grouped by topic. **Name** is the `.inp` name. The JSON path is the same name with `%` replaced
 by nested objects ([4.2.1](#421-parameters)). **Default** is the value used when the variable is absent. **Used by**
 says which runs read it: *all*, *eep* (H/D/A(e,e'p)), *D/A eep*, *pion*, *kaon*, *delta*, *semi* (SIDIS), *rho*,
 *phsp*, *rad* (with `using_rad`), *calo* (arms 7/8), *field* (`using_tgt_field`). The test
@@ -366,7 +372,7 @@ says which runs read it: *all*, *eep* (H/D/A(e,e'p)), *D/A eep*, *pion*, *kaon*,
 | Name | Units | Default | Meaning | Used by |
 |---|---|---|---|---|
 | `doing_phsp` | flag | F | phase-space (acceptance) run: the cross section is 1 and normfac = 1. On hydrogen the elastic kinematics are kept ([5.8](05_reactions.md#58-phase-space-and-acceptance-runs-doing_phsp)) | phsp |
-| `doing_nuc_elast` | flag | F | A(e,e')A nuclear elastic scattering on the target nucleus (upstream SIMC 4df7351; [5.2](05_reactions.md#52-heep-elastic-deep-aeep-and-aeea)). Not together with another `doing_*` flag | nuclear elastic |
+| `doing_nuc_elast` | flag | F | A(e,e')A nuclear elastic scattering on the target nucleus ([5.2](05_reactions.md#52-heep-elastic-deep-aeep-and-aeea)). Not together with another `doing_*` flag | nuclear elastic |
 | `doing_pion` | flag | F | exclusive pion production; with `doing_semi`: SIDIS pions | pion, semi |
 | `which_pion` | code | 0 | 0: π+ (π0 with `doing_pizero`) on a proton, quasifree; 1: π− (π0 from the neutron), on a neutron; 2: π+Δ0 (π0Δ+); 3: π−Δ++ (π0Δ0 from the neutron); 10: coherent π+ A→A'; 11: coherent π− | pion |
 | `doing_pizero` | flag | F | the pion is a π0 (decays to γγ, detected in the calorimeter arm 7/8 or transported as a π0 through the HMS/SHMS, [6.6](06_spectrometers.md#66-π0-in-the-hms-or-shms)) | pion, semi |
@@ -467,12 +473,14 @@ Reconstructed events inside the unwidened limits count in the `.hist` wtcontr (p
 also the only accepted events. The defaults (±1e10) are wide open: **set them** in every input. A delta minimum
 ≤ −100 % is changed to −99.99 %.
 
-> **Legacy SIMC:** the legacy program (and `--fortran-compat`) tests the hadron delta against the **electron**
-> `SPedge%e%delta%max` (finding D-006). When the electron delta maximum is the smaller one, its `wtcontr` is too low as
-> soon as accepted hadrons reach the hadron window: 1.755 % (no radiation) and 1.488 % (radiation) for an H(e,e'p) run
-> with the HMS electron arm at ±10 % and the SOS proton arm at ±15 %, `hard_cuts = 0`. To avoid it in a legacy run, set
-> `SPedge%e%delta%max` ≥ `SPedge%p%delta%max` (0.5 % more for an SOS hadron arm). The default mode of SIMC++ uses the
-> hadron limit; all cases are in `docs/translation/markdown/user_differences.md`.
+> **Legacy SIMC:** the Fortran, and the compat mode, test the upper limit of the hadron delta against the
+> **electron** limit `SPedge%e%delta%max`. When the electron delta maximum is the smaller one, the Fortran `wtcontr` is
+> too low as soon as accepted hadrons reach the hadron limit. An example is an H(e,e'p) run at 5750 MeV with the HMS
+> electron arm at ±10 %, the SOS proton arm at ±15 % and `hard_cuts = 0`. There the default mode of SIMC++ reports a
+> `wtcontr` higher by 1.49 % with radiation and by 1.79 % without
+> ([8.7](08_running_and_reproducibility.md#87-how-simc-compares-with-the-fortran)). To avoid the problem in a Fortran
+> run, set `SPedge%e%delta%max` ≥ `SPedge%p%delta%max` (0.5 % more for an SOS hadron arm). The default mode of SIMC++
+> uses the hadron limit. All cases are in `docs/translation/markdown/user_differences.md`.
 
 | Name | Units | Default | Meaning | Used by |
 |---|---|---|---|---|
@@ -483,7 +491,7 @@ also the only accepted events. The defaults (±1e10) are wide open: **set them**
 | `SPedge%e%xptar%min` | mrad | −1e10 | electron arm xptar lower limit | all |
 | `SPedge%e%xptar%max` | mrad | 1e10 | electron arm xptar upper limit | all |
 | `SPedge%p%delta%min` | % | −1e10 | hadron arm delta lower limit | all |
-| `SPedge%p%delta%max` | % | 1e10 | hadron arm delta upper limit (the legacy-compatible mode uses `SPedge%e%delta%max` here, see [8.3](08_running_and_reproducibility.md#83-default-and-legacy-compatible-mode)) | all |
+| `SPedge%p%delta%max` | % | 1e10 | hadron arm delta upper limit (the compat mode uses `SPedge%e%delta%max` here, see [8.3](08_running_and_reproducibility.md#83-default-mode-and-compat-mode)) | all |
 | `SPedge%p%yptar%min` | mrad | −1e10 | hadron arm yptar lower limit | all |
 | `SPedge%p%yptar%max` | mrad | 1e10 | hadron arm yptar upper limit | all |
 | `SPedge%p%xptar%min` | mrad | −1e10 | hadron arm xptar lower limit | all |
@@ -526,8 +534,8 @@ These have no `.inp` counterpart:
 
 | setting | JSON | command line | default |
 |---|---|---|---|
-| legacy-compatible mode | `run.fortran_compat` | `--fortran-compat` | off |
-| legacy SIMC version reproduced by that mode | none (`run.compat_target` removed) | none (`--compat-target` removed) | SIMC (October 2026) |
+| compat mode | `run.fortran_compat` | `--fortran-compat` | off (default mode) |
+| Fortran version reproduced by the compat mode | none (`run.compat_target` removed) | none (`--compat-target` removed) | SIMC (October 2026) |
 | tree `h10` column layout | `output.layout` | `--tree-layout upstream` | `upstream` (the only layout) |
 | hcana/Podd names in the tree | `output.tree_names` | `--tree-names simc\|alias\|branches` | `alias` |
 | output name and directory | `run.name`, `run.output_dir` | `--run-name NAME`, `-o DIR` | input stem, `.` |
