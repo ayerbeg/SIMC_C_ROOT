@@ -266,7 +266,7 @@ int main(int argc, char** argv) {
     for (const auto& m : s.stops) std::printf("  setup STOP: %s\n", m.c_str());
     if (!s.ok()) return 1;
 
-    const RunSwitches& sw = s.sw;
+    const RadSetup& rad = s.rad;
     const ReactionFlags& f = s.flags;
     const TargetInfo& t = s.targ;
     const double degrad = constants::degrad;
@@ -383,14 +383,14 @@ int main(int argc, char** argv) {
     C.defer("counters: Ntried, Ncontribute, Nco_no_rad_prot, %no_rad_prot, wtcontr [event loop]");
 
     // ---- RADIATIVE CORRECTIONS (simc.f:918-944)
-    C.item("radiative", "using_rad", L(sw.using_rad));
-    if (sw.using_rad) {
+    C.item("radiative", "using_rad", L(rad.using_rad));
+    if (rad.using_rad) {
         C.item("radiative", "use_expon", L(s.params.use_expon != 0));   // integer printed with L3
-        C.item("radiative", "include_hard", L(sw.include_hard));
-        C.item("radiative", "calc_spence", L(sw.calculate_spence));
+        C.item("radiative", "include_hard", L(rad.include_hard));
+        C.item("radiative", "calc_spence", L(rad.calculate_spence));
         C.item("radiative", "use_offshell_r", L(s.params.use_offshell_rad));
-        C.item("radiative", "rad_flag", std::to_string(sw.rad_flag));
-        C.item("radiative", "extrad_flag", std::to_string(sw.extrad_flag));
+        C.item("radiative", "rad_flag", std::to_string(rad.rad_flag));
+        C.item("radiative", "extrad_flag", std::to_string(rad.extrad_flag));
         C.item("radiative", "one_tail", std::to_string(s.params.one_tail));
         C.item("radiative", "intcor_mode", std::to_string(s.params.intcor_mode));
         C.item("radiative", "dE_edge_test", fmtF(s.params.dE_edge_test, 11, 3));
@@ -471,7 +471,7 @@ int main(int argc, char** argv) {
          Dep::None);
 
     // ---- Limiting RADIATION values (simc.f:1101-1113)
-    if (sw.using_rad) {
+    if (rad.using_rad) {
         pair("radiation", "Egamma(1)", 0., s.rad.Egamma1_max, LO);
         pair("radiation", "Egamma(2)", 0., s.rad.Egamma2_max, LO);
         pair("radiation", "Egamma(3)", 0., s.rad.Egamma3_max, LO);

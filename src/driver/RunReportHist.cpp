@@ -186,9 +186,9 @@ void writeRadiativeCorrections(Out& o, const RunSetup& s, const RunReport& r) {
     const SimcParameters& p = s.params;
     const CentralEvent& central = r.central;
     o.list("RADIATIVE CORRECTIONS:");
-    if (!s.sw.using_rad) {
+    if (!s.rad.using_rad) {
         Record x;
-        x.x(1).a("using_rad", 14).lit("=").l(s.sw.using_rad, 3);
+        x.x(1).a("using_rad", 14).lit("=").l(s.rad.using_rad, 3);
         o.line(x);
     } else {
         {
@@ -197,25 +197,25 @@ void writeRadiativeCorrections(Out& o, const RunSetup& s, const RunReport& r) {
             // -- an integer written with L; corrected: i3 (corrections.hist_integer_flags = false keeps L).
             if (s.corrections.hist_integer_flags) x.x(1).a("use_expon", 14).lit("=").i(p.use_expon, 3);
             else x.x(1).a("use_expon", 14).lit("=").l(p.use_expon != 0, 3);
-            x.x(1).a("include_hard", 14).lit("=").l(s.sw.include_hard, 3);
-            x.x(1).a("calc_spence", 14).lit("=").l(s.sw.calculate_spence, 3);
+            x.x(1).a("include_hard", 14).lit("=").l(s.rad.include_hard, 3);
+            x.x(1).a("calc_spence", 14).lit("=").l(s.rad.calculate_spence, 3);
             o.line(x);
         }
         {
             Record x;
-            x.x(1).a("using_rad", 14).lit("=").l(s.sw.using_rad, 3);
+            x.x(1).a("using_rad", 14).lit("=").l(s.rad.using_rad, 3);
             x.x(1).a("use_offshell_rad", 14).lit("=").l(p.use_offshell_rad, 3);
             o.line(x);
         }
         {
             Record x;
-            x.x(1).a("rad_flag", 14).lit("=").i(s.sw.rad_flag, 3);
-            x.x(1).a("extrad_flag", 14).lit("=").i(s.sw.extrad_flag, 3);
+            x.x(1).a("rad_flag", 14).lit("=").i(s.rad.rad_flag, 3);
+            x.x(1).a("extrad_flag", 14).lit("=").i(s.rad.extrad_flag, 3);
             x.x(1).a("one_tail", 14).lit("=").i(p.one_tail, 3);
             x.x(1).a("intcor_mode", 14).lit("=").i(p.intcor_mode, 3);
             o.line(x);
         }
-        { Record x; x.x(1).a("dE_edge_test", 14).lit("=").f(s.params.dE_edge_test, 11, 3); o.line(x); }
+        { Record x; x.x(1).a("dE_edge_test", 14).lit("=").f(s.rad.dE_edge_test, 11, 3); o.line(x); }
         { Record x; x.x(1).a("Egamma_max", 14).lit("=").f(s.rad.Egamma_tot_max, 11, 3); o.line(x); }
         const CentralRad& cr = central.rad;
         o.list("Central Values:");
@@ -314,7 +314,7 @@ void writeVertexLimits(Out& o, const RunSetup& s, const RunReport& r) {
     o.line(lim("Trec", V.Trec.min, V.Trec.max, c.vertex.Trec.lo, c.vertex.Trec.hi, "MeV"));
     o.line(lim("Em", V.Em.min, V.Em.max, c.vertex.Em.lo, c.vertex.Em.hi, "MeV"));
     o.line(lim("Pm", V.Pm.min, V.Pm.max, c.vertex.Pm.lo, c.vertex.Pm.hi, "MeV/c"));
-    if ((f.doing_deuterium || f.doing_pion || f.doing_kaon || f.doing_delta) && s.sw.using_rad)
+    if ((f.doing_deuterium || f.doing_pion || f.doing_kaon || f.doing_delta) && s.rad.using_rad)
         o.list("      *** NOTE: sumEgen.min only used in GENERATE_RAD");
 }
 
@@ -359,7 +359,7 @@ void writeSpectrometerLimits(Out& o, const RunSetup& s, const RunReport& r) {
 // Fortran: simc.f:report (l.1100-1113): radiation limits
 void writeRadiationLimits(Out& o, const RunSetup& s, const RunReport& r) {
     const reactions::Contrib& c = r.totals.contrib;
-    if (s.sw.using_rad) {
+    if (s.rad.using_rad) {
         o.list("Limiting RADIATION values CONTRIBUTING to the (Em,Pm) distributions:");
         o.line(limHeader1());
         o.line(limHeader2());

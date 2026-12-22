@@ -105,14 +105,14 @@ void checkDecayingHadron(const RunSetup& s, const SimcParameters& p, const React
 
 // Fortran: dbase.f:dbase_read (l.227-228): run switches (convert_to_logical values)
 void copyRunSwitches(RunSetup& s, const SimcParameters& p) {
-    RunSwitches& sw = s.sw;
+    RadSetup& rad = s.rad;
     // (targ.using_Eloss, correct_Eloss, using_Coulomb: RunSetup::FromParameters, STYLE.R9)
     s.spectrometers.mc_smear = p.mc_smear;
-    sw.using_rad = p.using_rad;
-    sw.rad_flag = p.rad_flag;
-    sw.extrad_flag = p.extrad_flag;
+    rad.using_rad = p.using_rad;
+    rad.rad_flag = p.rad_flag;
+    rad.extrad_flag = p.extrad_flag;
     // FORTRAN-OPEN(D-031 flag 1, D-009): only rad_flag is zeroed; using_rad stays on in acceptance (phsp) mode.
-    if (p.doing_phsp) sw.rad_flag = 0;           // dbase.f:227-228
+    if (p.doing_phsp) rad.rad_flag = 0;           // dbase.f:227-228
 }
 
 // Fortran: dbase.f:dbase_read (l.238-245, kinematics_main): offsets of one arm (code, momentum and angle: RunSetup::
@@ -347,18 +347,18 @@ void offsetsAndEdges(RunSetup& s, const SimcParameters& p) {
 
 // Fortran: dbase.f:dbase_read (l.494-518): radiation tails
 bool radiationTails(RunSetup& s, const SimcParameters& p) {
-    RunSwitches& sw = s.sw;
+    RadSetup& rad = s.rad;
     const int ot = p.one_tail;
-    sw.doing_tail[0] = ot == 0 || ot == 1 || ot == -2 || ot == -3;
-    sw.doing_tail[1] = ot == 0 || ot == 2 || ot == -3 || ot == -1;
-    sw.doing_tail[2] = ot == 0 || ot == 3 || ot == -1 || ot == -2;
-    if (!sw.doing_tail[0] || !sw.doing_tail[1]) note(s, "**WARNING: Shutting off tails 1 or 2 not well defined");
+    rad.doing_tail[0] = ot == 0 || ot == 1 || ot == -2 || ot == -3;
+    rad.doing_tail[1] = ot == 0 || ot == 2 || ot == -3 || ot == -1;
+    rad.doing_tail[2] = ot == 0 || ot == 3 || ot == -1 || ot == -2;
+    if (!rad.doing_tail[0] || !rad.doing_tail[1]) note(s, "**WARNING: Shutting off tails 1 or 2 not well defined");
     if (std::abs(ot) > 3 && p.using_rad) {
         stopRun(s, "Moron! one_tail>3 turns radiation off, but using_rad wants it on.");
         return false;
     }
-    if (!p.using_rad) sw.doing_tail = {false, false, false};
-    sw.hardwired_rad = p.Egamma_gen_max > 0.01;
+    if (!p.using_rad) rad.doing_tail = {false, false, false};
+    rad.hardwired_rad = p.Egamma_gen_max > 0.01;
     return true;
 }
 

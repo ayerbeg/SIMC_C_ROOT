@@ -92,7 +92,7 @@ bool HydrogenElastic::generate(MainEvent& main, Event& vertex, Event& orig, IRan
     // l.400-415
     // FORTRAN-DIFF-CANDIDATE(D-024): when generate_rad fails, orig is not written and keeps the previous try's values
     // (event.f:400-415); harmless for the results (the try is rejected), visible only in per-try outputs.
-    if (s.sw.using_rad) {
+    if (s.rad.using_rad) {
         success = radiator_->radiate(main, vertex, orig, rng, completeEvFn());
     } else {
         success = true;   // (the doing_heavy VERTEXedge test is not reachable here)

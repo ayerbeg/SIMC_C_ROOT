@@ -270,7 +270,6 @@ void recoilLimits(RunSetup& s, double Ebeam_max) {
 // Fortran: init.f:limits_init (l.415-432): radiation limits
 void radiationLimits(RunSetup& s, const SimcParameters& p, double Ebeam_max) {
     const ReactionFlags& f = s.flags;
-    const RunSwitches& sw = s.sw;
     const TargetInfo& t = s.targ;
     const EdgeTrue& edge = s.edge;
     EdgeTrue& V = s.VERTEXedge;
@@ -281,11 +280,11 @@ void radiationLimits(RunSetup& s, const SimcParameters& p, double Ebeam_max) {
         const double t2 = (edge.Em.max - V.Em.min) + (V.Trec.max - V.Trec.min);
         rad.Egamma_tot_max = std::min(rad.Egamma_tot_max, t2);
     }
-    if (sw.hardwired_rad) rad.Egamma_tot_max = p.Egamma_gen_max;
-    if (!sw.using_rad) rad.Egamma_tot_max = 0.0;
-    if (sw.doing_tail[0]) rad.Egamma1_max = rad.Egamma_tot_max;
-    if (sw.doing_tail[1]) rad.Egamma2_max = rad.Egamma_tot_max;
-    if (sw.doing_tail[2]) rad.Egamma3_max = rad.Egamma_tot_max;
+    if (rad.hardwired_rad) rad.Egamma_tot_max = p.Egamma_gen_max;
+    if (!rad.using_rad) rad.Egamma_tot_max = 0.0;
+    if (rad.doing_tail[0]) rad.Egamma1_max = rad.Egamma_tot_max;
+    if (rad.doing_tail[1]) rad.Egamma2_max = rad.Egamma_tot_max;
+    if (rad.doing_tail[2]) rad.Egamma3_max = rad.Egamma_tot_max;
     if (f.doing_heavy) {
         V.Em.min = std::max(V.Em.min, edge.Em.min - rad.Egamma_tot_max);
         V.Em.max = std::min(V.Em.max, edge.Em.max);

@@ -120,7 +120,7 @@ bool SidisProduction::generate(MainEvent& main, Event& vertex, Event& orig, IRan
     main.Trec = vertex.Trec;
 
     // l.400-415
-    if (s.sw.using_rad) {
+    if (s.rad.using_rad) {
         success = radiator_->radiate(main, vertex, orig, rng, completeEvFn());
     } else {
         success = true;

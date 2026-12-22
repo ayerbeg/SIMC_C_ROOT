@@ -770,7 +770,7 @@ int runEepState(const std::string& dir, const std::string& inpdir, const std::st
         o["doing_heavy"] = f.doing_heavy;
         o["use_benhar_sf"] = s.params.use_benhar_sf;
         o["transparency"] = s.params.transparency;
-        o["using_rad"] = s.sw.using_rad;
+        o["using_rad"] = s.rad.using_rad;
         o["using_Eloss"] = s.targ.using_Eloss;
         o["using_Coulomb"] = s.targ.using_Coulomb;
         o["deForest_flag"] = s.params.deForest_flag;

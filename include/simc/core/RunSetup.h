@@ -296,21 +296,6 @@ struct Slops {
     } MC;           ///< Monte Carlo (resolution) slops per arm.
 };
 
-/// Run-level logicals and codes after dbase.f/init.f adjustments (simulate.inc, radc.inc, brem.inc).
-/// Where the Fortran overwrites an input variable, the effective value is here; params keeps the raw one.
-struct RunSwitches {
-    bool using_rad{false};               ///< Radiative corrections are on (input using_rad).
-    int rad_flag{0};                     ///< dbase.f:228 forced 0 by doing_phsp
-    int extrad_flag{0};                  ///< init.f:radc_init l.619-627 default 3 (rad_flag 0) or 1 (1..3)
-    std::array<bool, 3> doing_tail{};    ///< dbase.f:500-519
-    bool hardwired_rad{false};           ///< dbase.f:521-525 Egamma_gen_max > 0.01
-    // brem.inc flags set by radc_init (init.f:634-645)
-    bool produce_output{false};          ///< = debug(1)
-    bool exponentiate{false};            ///< use_expon == 1
-    bool include_hard{true};             ///< Include the hard-photon correction in the radiative weight (always true).
-    bool calculate_spence{true};         ///< Evaluate the Spence function in the radiative weight (always true).
-};
-
 /// Fortran: theory_init (init.f:828-920) — spectral-function table for D(e,e'p) / A(e,e'p).
 struct TheoryData {
     /// Missing-momentum axis of one distribution (structures.inc axis).
@@ -345,11 +330,36 @@ struct MomentumDistribution {
     std::vector<double> pval /**< @copydoc mprob */, mprob;    ///< mprob normalised to mprob(nump)
 };
 
-/// Fortran: radc.inc quantities fixed by radc_init / limits_init (per-event ones live elsewhere).
+/**
+ * @brief The radiative corrections (STYLE.R9 group): switches, input values and constants fixed before the event
+ *        loop (was RadSetup + the radiative part of RunSwitches).
+ *
+ * one_tail, intcor_mode, use_expon, use_offshell_rad, Egamma_gen_max and dE_edge_test are copied by
+ * RunSetup::FromParameters; the rest is set by simc::BuildRunSetup.
+ * @note Origin: Fortran SIMC radc.inc / brem.inc quantities set by dbase.f:228, 494-525 and init.f:radc_init,
+ *       limits_init (the per-event ones live in the radiator).
+ */
 struct RadSetup {
-    double etatzai{0};                  ///< init.f:630 (12+(Z+1)/(Z*L1+L2))/9
-    double Egamma_tot_max{0};           ///< init.f:limits_init l.408-418
-    double Egamma1_max{0} /**< @copydoc Egamma3_max */, Egamma2_max{0} /**< @copydoc Egamma3_max */, Egamma3_max{0};   ///< init.f:419-421 (0 if tail off)
+    bool using_rad{false};              ///< Radiative corrections are on (input). Fortran: using_rad
+    int rad_flag{0};                    ///< dbase.f:228 forced 0 by doing_phsp. Fortran: rad_flag
+    int extrad_flag{0};                 ///< init.f:radc_init l.619-627 default 3 (rad_flag 0) or 1 (1..3). Fortran: extrad_flag
+    std::array<bool, 3> doing_tail{};   ///< dbase.f:500-519. Fortran: doing_tail(1:3)
+    bool hardwired_rad{false};          ///< dbase.f:521-525 Egamma_gen_max > 0.01. Fortran: hardwired_rad
+    int one_tail{0};                    ///< Tail selection (input; doing_tail derives from it). Fortran: one_tail
+    int intcor_mode{0};                 ///< Internal-correction mode (input). Fortran: intcor_mode
+    int use_expon{0};                   ///< Exponentiation switch (input, tested == 0/1). Fortran: use_expon
+    bool use_offshell_rad{false};       ///< Off-shell radiation (input). Fortran: use_offshell_rad
+    double Egamma_gen_max{0};           ///< [MeV] generated photon energy limit (input). Fortran: Egamma_gen_max
+    double dE_edge_test{0};             ///< [MeV] edge test of the radiative weight (input). Fortran: dE_edge_test
+    bool produce_output{false};         ///< = debug(1), radc_init (init.f:634-645). Fortran: produce_output (brem.inc)
+    bool exponentiate{false};           ///< use_expon == 1, radc_init. Fortran: exponentiate (brem.inc)
+    bool include_hard{true};            ///< Hard-photon correction in the weight (always true). Fortran: include_hard
+    bool calculate_spence{true};        ///< Spence function in the weight (always true). Fortran: calculate_spence
+    double etatzai{0};                  ///< init.f:630 (12+(Z+1)/(Z*L1+L2))/9. Fortran: etatzai
+    double Egamma_tot_max{0};           ///< [MeV] init.f:limits_init l.408-418. Fortran: Egamma_tot_max
+    double Egamma1_max{0};              ///< [MeV] init.f:419 (0 if tail 1 off). Fortran: Egamma1_max
+    double Egamma2_max{0};              ///< [MeV] init.f:420 (0 if tail 2 off). Fortran: Egamma2_max
+    double Egamma3_max{0};              ///< [MeV] init.f:421 (0 if tail 3 off). Fortran: Egamma3_max
 };
 
 /**
@@ -443,7 +453,6 @@ struct RunSetup {
     EdgeTrue VERTEXedge;                  ///< init.f:limits_init
     GenLimits gen;                        ///< init.f:limits_init (+ dbase.f:524-531 /1000 of the ±1e10 defaults)
     Slops slop;                           ///< init.f:limits_init
-    RunSwitches sw;                       ///< Effective run switches (after the set-up adjustments).
     RadSetup rad;                         ///< Run constants of the radiative corrections.
     TheoryData theory;                    ///< only for doing_deuterium / doing_heavy (no Benhar SF)
     SpectralFunctionChoice sf;            ///< D(e,e'p) / A(e,e'p) spectral function (type, file)

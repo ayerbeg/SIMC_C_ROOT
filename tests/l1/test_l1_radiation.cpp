@@ -712,9 +712,9 @@ int runRadcState(const std::string& dir, double tol, const std::string& fortran_
                            // central%rad (simc.f:1263-1277), filled only if using_rad
                            Outputs cr;
                            RadcState zero;
-                           putRadcCommon(s.sw.using_rad ? st : zero, cr, "cr_");
+                           putRadcCommon(s.rad.using_rad ? st : zero, cr, "cr_");
                            for (const auto& kv : cr) o[kv.first] = kv.second;
-                           o["cr_etatzai"] = s.sw.using_rad ? run.etatzai : 0.0;
+                           o["cr_etatzai"] = s.rad.using_rad ? run.etatzai : 0.0;
                        }, err);
     if (!err.empty()) {
         std::printf("L1 radc_state: ERROR %s\n", err.c_str());

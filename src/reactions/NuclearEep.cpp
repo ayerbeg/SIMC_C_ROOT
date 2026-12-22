@@ -139,7 +139,7 @@ bool NuclearEep::generate(MainEvent& main, Event& vertex, Event& orig, IRandom& 
     main.Trec = vertex.Trec;
 
     // l.400-415
-    if (s.sw.using_rad) {
+    if (s.rad.using_rad) {
         // FORTRAN-DIFF-CANDIDATE(D-024): orig keeps the previous try's values when generate_rad fails.
         success = radiator_->radiate(main, vertex, orig, rng, completeEvFn());
     } else {

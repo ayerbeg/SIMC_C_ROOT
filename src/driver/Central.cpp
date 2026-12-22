@@ -89,7 +89,7 @@ CentralResult calculateCentral(const RunSetup& s, IReaction& reaction, IRadiator
     main0.target.radiationLengths[2] = s.targ.radiationLengths[2].ave;
     radiator.initEvent(main0, vertex0);
     // l.1268-1281
-    if (s.sw.using_rad) central.rad = radiator.currentValues();
+    if (s.rad.using_rad) central.rad = radiator.currentValues();
 
     // --- 5. its cross section through the event chain's complete_main
     // l.1288-1290: recon0 = vertex0; complete_main(.true., main0, vertex0, vertex0, recon0, success)

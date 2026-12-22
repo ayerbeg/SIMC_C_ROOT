@@ -153,6 +153,12 @@ RunSetup RunSetup::FromParameters(const SimcParameters& p, const std::string& ru
     s.targ.correct_Eloss = p.correct_Eloss;
     s.targ.using_Coulomb = p.using_Coulomb;
     s.targ.field_file = p.tgt_field_file;
+    s.rad.one_tail = p.one_tail;
+    s.rad.intcor_mode = p.intcor_mode;
+    s.rad.use_expon = p.use_expon;
+    s.rad.use_offshell_rad = p.use_offshell_rad;
+    s.rad.Egamma_gen_max = p.Egamma_gen_max;
+    s.rad.dE_edge_test = p.dE_edge_test;
     return s;
 }
 

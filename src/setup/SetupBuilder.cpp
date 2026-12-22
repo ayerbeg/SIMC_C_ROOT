@@ -112,23 +112,23 @@ std::string reactionStop(const RunSetup& s, const SimcParameters& p) {
 
 // Fortran: init.f:radc_init (l.576-654), called at simc.f:84. False on the EXTRAD_FLAG STOP (recorded in s.stops).
 bool radcInit(RunSetup& s, const SimcParameters& p) {
-    RunSwitches& sw = s.sw;
+    RadSetup& rad = s.rad;
     const TargetInfo& t = s.targ;
-    if (sw.extrad_flag == 0) {
-        if (sw.rad_flag == 0) {
-            sw.extrad_flag = 3;
-        } else if (sw.rad_flag == 1 || sw.rad_flag == 2 || sw.rad_flag == 3) {
-            sw.extrad_flag = 1;
+    if (rad.extrad_flag == 0) {
+        if (rad.rad_flag == 0) {
+            rad.extrad_flag = 3;
+        } else if (rad.rad_flag == 1 || rad.rad_flag == 2 || rad.rad_flag == 3) {
+            rad.extrad_flag = 1;
         }
-    } else if (sw.extrad_flag < 0) {
+    } else if (rad.extrad_flag < 0) {
         s.stops.push_back("STOP Imbecile! check your stupid setting of EXTRAD_FLAG");
         return false;
     }
     s.rad.etatzai = (12.0 + (t.Z + 1.) / (t.Z * t.L1 + t.L2)) / 9.0;
-    sw.produce_output = p.debug[0];
-    sw.exponentiate = p.use_expon == 1;
-    sw.include_hard = true;
-    sw.calculate_spence = true;
+    rad.produce_output = p.debug[0];
+    rad.exponentiate = p.use_expon == 1;
+    rad.include_hard = true;
+    rad.calculate_spence = true;
     return true;
 }
 

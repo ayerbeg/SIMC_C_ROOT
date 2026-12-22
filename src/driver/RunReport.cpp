@@ -124,9 +124,9 @@ Json targetJson(const TargetInfo& tg) {
 
 // The radiative block (using_rad): flags and the central radiative quantities
 Json radiativeJson(const RunSetup& s, const CentralRad& cr) {
-    return {{"rad_flag", s.sw.rad_flag}, {"extrad_flag", s.sw.extrad_flag}, {"one_tail", s.params.one_tail},
-            {"intcor_mode", s.params.intcor_mode},
-            {"dE_edge_test", s.params.dE_edge_test},
+    return {{"rad_flag", s.rad.rad_flag}, {"extrad_flag", s.rad.extrad_flag}, {"one_tail", s.rad.one_tail},
+            {"intcor_mode", s.rad.intcor_mode},
+            {"dE_edge_test", s.rad.dE_edge_test},
             {"Egamma_max", s.rad.Egamma_tot_max},
             {"central", {{"hardcorfac", cr.hardcorfac}, {"etatzai", cr.etatzai},
                          {"frac", {cr.frac[0], cr.frac[1], cr.frac[2]}},
@@ -194,7 +194,7 @@ Json limitsJson(const RunSetup& s, const reactions::Contrib& cb) {
         row("P arm delta", SE.p.delta.min, SE.p.delta.max, cb.SP.p.delta.lo, cb.SP.p.delta.hi, "%"),
         row("P arm yptar", SE.p.yptar.min * 1000., SE.p.yptar.max * 1000., cb.SP.p.yptar.lo * 1000., cb.SP.p.yptar.hi * 1000., "mr"),
         row("P arm xptar", SE.p.xptar.min * 1000., SE.p.xptar.max * 1000., cb.SP.p.xptar.lo * 1000., cb.SP.p.xptar.hi * 1000., "mr")});
-    if (s.sw.using_rad) {
+    if (s.rad.using_rad) {
         l["radiation"] = Json::array({
             row("Egamma(1)", 0., s.rad.Egamma1_max, cb.rad.Egamma[0].lo, cb.rad.Egamma[0].hi, "MeV"),
             row("Egamma(2)", 0., s.rad.Egamma2_max, cb.rad.Egamma[1].lo, cb.rad.Egamma[1].hi, "MeV"),
@@ -282,7 +282,7 @@ RunSummary MakeRunSummary(const RunSetup& s, const RunReport& r) {
     Json& x = sum.extra;
     x["central"] = centralJson(r.central);
     x["target"] = targetJson(s.targ);
-    if (s.sw.using_rad) x["radiative"] = radiativeJson(s, r.central.rad);
+    if (s.rad.using_rad) x["radiative"] = radiativeJson(s, r.central.rad);
     x["recon_summary"] = reconSummaryJson(n);
     x["limits"] = limitsJson(s, t.contrib);
     x["slop"] = slopJson(t.slop);

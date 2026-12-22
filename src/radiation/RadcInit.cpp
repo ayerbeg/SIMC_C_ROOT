@@ -17,26 +17,25 @@ namespace radiation {
 // The run constants the radiation kernel needs (a flat copy, so the kernel does not depend on RunSetup).
 RadcRun RadcRun::FromSetup(const RunSetup& s) {
     RadcRun r;
-    const SimcParameters& p = s.params;
-    r.rad_flag = s.sw.rad_flag;
-    r.extrad_flag = s.sw.extrad_flag;   // after the radc_init default (SetupBuilder, init.f:621-626)
-    r.intcor_mode = p.intcor_mode;
-    r.use_expon = p.use_expon;
-    r.one_tail = p.one_tail;
-    r.use_offshell_rad = p.use_offshell_rad;
-    r.hardwired_rad = s.sw.hardwired_rad;
-    for (int i = 1; i <= 3; ++i) r.doing_tail[i] = s.sw.doing_tail[i - 1];
+    r.rad_flag = s.rad.rad_flag;
+    r.extrad_flag = s.rad.extrad_flag;   // after the radc_init default (SetupBuilder, init.f:621-626)
+    r.intcor_mode = s.rad.intcor_mode;
+    r.use_expon = s.rad.use_expon;
+    r.one_tail = s.rad.one_tail;
+    r.use_offshell_rad = s.rad.use_offshell_rad;
+    r.hardwired_rad = s.rad.hardwired_rad;
+    for (int i = 1; i <= 3; ++i) r.doing_tail[i] = s.rad.doing_tail[i - 1];
     r.etatzai = s.rad.etatzai;
     r.Egamma_tot_max = s.rad.Egamma_tot_max;
     r.Egamma1_max = s.rad.Egamma1_max;
     r.Egamma2_max = s.rad.Egamma2_max;
     r.Egamma3_max = s.rad.Egamma3_max;
-    r.brem.produce_output = s.sw.produce_output;
-    r.brem.exponentiate = s.sw.exponentiate;
-    r.brem.include_hard = s.sw.include_hard;
-    r.brem.calculate_spence = s.sw.calculate_spence;
-    r.Egamma_gen_max = p.Egamma_gen_max;
-    r.dE_edge_test = p.dE_edge_test;
+    r.brem.produce_output = s.rad.produce_output;
+    r.brem.exponentiate = s.rad.exponentiate;
+    r.brem.include_hard = s.rad.include_hard;
+    r.brem.calculate_spence = s.rad.calculate_spence;
+    r.Egamma_gen_max = s.rad.Egamma_gen_max;
+    r.dE_edge_test = s.rad.dE_edge_test;
     r.doing_eep = s.flags.doing_eep;
     r.doing_hyd_elast = s.flags.doing_hyd_elast;
     r.doing_deuterium = s.flags.doing_deuterium;
