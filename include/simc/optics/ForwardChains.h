@@ -15,7 +15,9 @@
  * Each step reports the track, the accumulated path and the (xt, yt) the corresponding mc_* aperture test uses
  * (rotated/offset coordinates where the Fortran rotates, otherwise xs, ys). A step callback returning false
  * stops the chain (hook for the apertures of P6.2/P6.3).
- * The mc_* constants are copied verbatim (they also define the reference tables transp_{hms,shms}_chain).
+ * The steps are the rows of the kernels' aperture tables (spectrometers/{hms,shms}/kernel/{Hms,Shms}ApertureSteps.h, task
+ * STYLE.R6) run with the tests off, so the chains and the kernels share one geometry (the same sequence defines the
+ * reference tables transp_{hms,shms}_chain).
  * FORTRAN-DIFF-CANDIDATE (D-015 F5): the SHMS drifts use hard-coded lengths (39.47, 60.68, 307.95) that differ from the
  * COSY drift classes (39.4715, 60.68058, 307.9514).
  */

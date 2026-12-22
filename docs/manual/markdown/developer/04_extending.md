@@ -159,6 +159,23 @@ struct and a result struct for the routine, an `enum class StopCode` with the co
 also needs reference ray tables and a full-run identity test (translation report). For the target-field tracking
 implement `reconstructLastTrack(fry)`, which returns a `ReconTarget`.
 
+**Adding an aperture to an arm.** The apertures between the target and the hut are rows of the arm's table
+(`<arm>/kernel/<Arm>ApertureSteps.h`, §3.5 "Aperture tables"). To add one:
+
+1. Put its numbers in the arm's geometry header (`<Arm>Geometry.h`), as the Fortran writes them. The unit test
+   `lint_geometry` rejects a geometry number typed elsewhere.
+2. Choose the shape. The generic predicates are in `optics/ApertureChain.h`: half gaps in x and y, octagon, circle
+   (radius or squared radius), circle tested on the radius, off-centre circle, rectangle. A new shape is a function
+   `bool outsideX(const Aperture& ap, double x, double y)` next to the table, which returns true when the point is
+   outside. It holds the Fortran expression unchanged: the same comparisons, the same order of the x and y tests.
+3. Insert the row at the place of the Fortran block, with a comment `// Fortran: <file> (l.a-b)`. Give the move, the
+   plane (with the rotation angle and offset of the Fortran), the aperture and the stop code. A test that the Fortran
+   makes in the same plane as the previous one is a further row with no move.
+4. Use the counter the Fortran increments. A new counter is a new slot of the arm's `StopCode`. It changes the `.geni`
+   lines and the columns of the reference tables, so it needs new references.
+5. Run the L1 kernel tests and the identity tests. An aperture changes the acceptance, so a new aperture needs a
+   Fortran reference that has it.
+
 ## 4.5 A new reaction (`IReaction`)
 
 A reaction is the largest plug-in: it owns the generation, the vertex completion and the weight. Steps:

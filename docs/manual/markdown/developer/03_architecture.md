@@ -252,6 +252,20 @@ Per interface: header, call points, contract. Built-in plug-ins are listed in AR
     ok and the number of iterations).
   * The order and number of random draws, and the point at which each counter is incremented, are those of the Fortran
     routine; the interface carries no numerics.
+  * **Aperture tables.** The path of a ray from the target to the detector hut is a table of steps per arm
+    (`<arm>/kernel/<Arm>ApertureSteps.h`), run by one loop, `optics::aperture::run` (optics/ApertureChain.h). Each row
+    is one block of the Fortran routine, in the Fortran order, with the Fortran file:line in a comment. A row holds four
+    things. The first is the move: a drift (`project`), a drift to the end of a COSY drift class, a COSY map (`transp`),
+    or no move for a second test in the same plane. The second is the plane of the test: the track itself, or a plane
+    rotated with `rotate_haxis` or `rotate_vaxis` and shifted by an offset. The third is the aperture, a named predicate
+    that keeps the Fortran expression (`outsideOctagon`, `outsideCircle`, the HMS `outsideDipole`, ...) with its
+    numbers from the arm's geometry header. The fourth is the stop code of the counter. Two optional fields hold the
+    SHMS `stop_id` or the HRS stop position tag, and the SHMS trace slot. The loop returns the first row whose test
+    fails, and the kernel counts that stop. The aperture-free forward chains (optics/ForwardChains.h) run the HMS and
+    SHMS tables with the tests switched off.
+  * What is not a row stays as code in the kernel body: the mock sieve, the collimator stepping of the HMS and SHMS and
+    the choice between the collimator variants, the drift into the hut, the hut itself (drift chambers, multiple
+    scattering, track fit, hodoscope trigger) and the reconstruction.
 * **`IOutputSink`** (stages/IOutputSink.h): `beginRun(setup)` (after `initialise`), `fill(main, vertex, orig, recon,
   success)` (every try), `endRun(summary)` (in `finish`). Optional capability interfaces:
   **`driver::IReportSink`** (driver/ReportSink.h: `writeReport(setup, RunReport)`, called after `endRun`; used by
@@ -508,6 +522,7 @@ private header of a module, not installed.
 | `simc/radiation/kernel/RadcState.h` | kernel: radiation state per event and per run, tgamma memo |
 | `simc/optics/CosyEngine.h` | COSY transport engine (transp, project, recon, rotate_*axis, `powi`) |
 | `simc/optics/ForwardChains.h` | aperture-free forward chains (L1 tests) |
+| `simc/optics/ApertureChain.h` | the aperture-chain stepper (`optics::aperture::run`, the row type `Step`, the generic aperture predicates) |
 | `simc/optics/Lfit.h` | CERNLIB LFIT in real*4 |
 | `simc/optics/TargetField.h` | polarized-target field tracking |
 | `simc/optics/TransportTrace.h` | optional per-step diagnostics of the transport kernels (L1 tests) |
@@ -568,6 +583,10 @@ private header of a module, not installed.
 | `simc/spectrometers/shms/kernel/ShmsLayers.h` | kernel: the SHMS scattering-layer table |
 | `simc/spectrometers/sos/kernel/SosLayers.h` | kernel: the SOS scattering-layer table |
 | `simc/spectrometers/hrs/kernel/HrsLayers.h` | kernel: the HRS scattering-layer table (HRS-L = HRS-R) |
+| `simc/spectrometers/hms/kernel/HmsApertureSteps.h` | kernel: the HMS aperture tables (entrance, fixed slit, magnets and pipes; `hms::steps`) |
+| `simc/spectrometers/shms/kernel/ShmsApertureSteps.h` | kernel: the SHMS aperture tables (HB, collimator, Q1 entrance, magnets; `shms::steps`) |
+| `simc/spectrometers/sos/kernel/SosApertureSteps.h` | kernel: the SOS aperture table (`sos::steps`) |
+| `simc/spectrometers/hrs/kernel/HrsApertureSteps.h` | kernel: the HRS aperture table of one side (`hrs::steps::apertureSteps`) |
 | `simc/spectrometers/hms/HmsGeometry.h` | HMS geometry (`hms::geometry`): apertures, collimator, aperture z-positions, transp lengths, dipole plane angles; used by McHms, McHmsColl, HmsLayers and the optics `ForwardChains` |
 | `simc/spectrometers/shms/ShmsGeometry.h` | SHMS geometry (`shms::geometry`): apertures, collimator, 2017-ME drift lengths, rotated HB/D1 aperture planes; used by McShms, McShmsColl, ShmsLayers and `ForwardChains` |
 | `simc/spectrometers/sos/SosGeometry.h` | SOS geometry (`sos::geometry`): apertures, collimator, transp lengths, aperture-plane angles |

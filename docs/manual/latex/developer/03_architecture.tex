@@ -257,6 +257,20 @@ kernel's \code{counterName(\allowbreak{}slot)}, so the \code{.\allowbreak{}geni}
 ok and the number of iterations).
 \item The order and number of random draws, and the point at which each counter is incremented,\allowbreak{} are those of the Fortran
 routine; the interface carries no numerics.
+\item \textbf{Aperture tables.} The path of a ray from the target to the detector hut is a table of steps per arm
+(\code{<arm>\allowbreak{}/\allowbreak{}kernel/\allowbreak{}<Arm>\allowbreak{}Aperture\allowbreak{}Steps.\allowbreak{}h}), run by one loop, \code{optics::\allowbreak{}aperture::\allowbreak{}run} (optics/\allowbreak{}ApertureChain.\allowbreak{}h). Each row
+is one block of the Fortran routine, in the Fortran order, with the Fortran file:line in a comment. A row holds four
+things. The first is the move: a drift (\code{project}), a drift to the end of a COSY drift class, a COSY map (\code{transp}),
+or no move for a second test in the same plane. The second is the plane of the test: the track itself, or a plane
+rotated with \code{rotate\_\allowbreak{}haxis} or \code{rotate\_\allowbreak{}vaxis} and shifted by an offset. The third is the aperture, a named predicate
+that keeps the Fortran expression (\code{outsideOctagon}, \code{outsideCircle}, the HMS \code{outsideDipole}, ...) with its
+numbers from the arm's geometry header. The fourth is the stop code of the counter. Two optional fields hold the
+SHMS \code{stop\_\allowbreak{}id} or the HRS stop position tag, and the SHMS trace slot. The loop returns the first row whose test
+fails, and the kernel counts that stop. The aperture-free forward chains (optics/\allowbreak{}ForwardChains.\allowbreak{}h) run the HMS and
+SHMS tables with the tests switched off.
+\item What is not a row stays as code in the kernel body: the mock sieve, the collimator stepping of the HMS and SHMS and
+the choice between the collimator variants, the drift into the hut, the hut itself (drift chambers, multiple
+scattering, track fit, hodoscope trigger) and the reconstruction.
 \end{itemize}
 \item \textbf{\code{IOutputSink}\simcidx{Classes and interfaces!IOutputSink@\code{IOutputSink}}} (stages/\allowbreak{}IOutputSink.\allowbreak{}h): \code{beginRun(\allowbreak{}setup)} (after \code{initialise}), \code{fill(\allowbreak{}main,\ vertex,\ orig,\ recon,\ success)} (every try), \code{endRun(\allowbreak{}summary)} (in \code{finish}). Optional capability interfaces:
 \textbf{\code{driver::\allowbreak{}IReport\allowbreak{}Sink}\simcidx{Classes and interfaces!IReportSink@\code{IReportSink}}} (driver/\allowbreak{}ReportSink.\allowbreak{}h: \code{write\allowbreak{}Report(\allowbreak{}setup,\ Run\allowbreak{}Report)}, called after \code{endRun}; used by
@@ -530,6 +544,7 @@ private header of a module, not installed.
 \code{simc/\allowbreak{}radiation/\allowbreak{}kernel/\allowbreak{}Radc\allowbreak{}State.\allowbreak{}h} & kernel: radiation state per event and per run, tgamma memo \\
 \code{simc/\allowbreak{}optics/\allowbreak{}Cosy\allowbreak{}Engine.\allowbreak{}h} & COSY transport engine (transp, project, recon, rotate\_\allowbreak{}*axis,\allowbreak{} \code{powi}) \\
 \code{simc/\allowbreak{}optics/\allowbreak{}Forward\allowbreak{}Chains.\allowbreak{}h} & aperture-free forward chains (L1 tests) \\
+\code{simc/\allowbreak{}optics/\allowbreak{}Aperture\allowbreak{}Chain.\allowbreak{}h} & the aperture-chain stepper (\code{optics::\allowbreak{}aperture::\allowbreak{}run}, the row type \code{Step}\simcidx{Classes and interfaces!Step@\code{Step}}, the generic aperture predicates) \\
 \code{simc/\allowbreak{}optics/\allowbreak{}Lfit.\allowbreak{}h} & CERNLIB LFIT in real*4 \\
 \code{simc/\allowbreak{}optics/\allowbreak{}Target\allowbreak{}Field.\allowbreak{}h} & polarized-target field tracking \\
 \code{simc/\allowbreak{}optics/\allowbreak{}Transport\allowbreak{}Trace.\allowbreak{}h} & optional per-step diagnostics of the transport kernels (L1 tests) \\
@@ -599,6 +614,10 @@ private header of a module, not installed.
 \code{simc/\allowbreak{}spectrometers/\allowbreak{}shms/\allowbreak{}kernel/\allowbreak{}Shms\allowbreak{}Layers.\allowbreak{}h} & kernel: the SHMS scattering-layer table \\
 \code{simc/\allowbreak{}spectrometers/\allowbreak{}sos/\allowbreak{}kernel/\allowbreak{}Sos\allowbreak{}Layers.\allowbreak{}h} & kernel: the SOS scattering-layer table \\
 \code{simc/\allowbreak{}spectrometers/\allowbreak{}hrs/\allowbreak{}kernel/\allowbreak{}Hrs\allowbreak{}Layers.\allowbreak{}h} & kernel: the HRS scattering-layer table (HRS-L = HRS-R) \\
+\code{simc/\allowbreak{}spectrometers/\allowbreak{}hms/\allowbreak{}kernel/\allowbreak{}Hms\allowbreak{}Aperture\allowbreak{}Steps.\allowbreak{}h} & kernel: the HMS aperture tables (entrance, fixed slit, magnets and pipes; \code{hms::\allowbreak{}steps}) \\
+\code{simc/\allowbreak{}spectrometers/\allowbreak{}shms/\allowbreak{}kernel/\allowbreak{}Shms\allowbreak{}Aperture\allowbreak{}Steps.\allowbreak{}h} & kernel: the SHMS aperture tables (HB, collimator, Q1 entrance, magnets; \code{shms::\allowbreak{}steps}) \\
+\code{simc/\allowbreak{}spectrometers/\allowbreak{}sos/\allowbreak{}kernel/\allowbreak{}Sos\allowbreak{}Aperture\allowbreak{}Steps.\allowbreak{}h} & kernel: the SOS aperture table (\code{sos::\allowbreak{}steps}) \\
+\code{simc/\allowbreak{}spectrometers/\allowbreak{}hrs/\allowbreak{}kernel/\allowbreak{}Hrs\allowbreak{}Aperture\allowbreak{}Steps.\allowbreak{}h} & kernel: the HRS aperture table of one side (\code{hrs::\allowbreak{}steps::\allowbreak{}aperture\allowbreak{}Steps}) \\
 \code{simc/\allowbreak{}spectrometers/\allowbreak{}hms/\allowbreak{}Hms\allowbreak{}Geometry.\allowbreak{}h} & HMS geometry (\code{hms::\allowbreak{}geometry}): apertures, collimator, aperture z-positions,\allowbreak{} transp lengths, dipole plane angles; used by McHms, McHmsColl, HmsLayers and the optics \code{ForwardChains} \\
 \code{simc/\allowbreak{}spectrometers/\allowbreak{}shms/\allowbreak{}Shms\allowbreak{}Geometry.\allowbreak{}h} & SHMS geometry (\code{shms::\allowbreak{}geometry}): apertures, collimator, 2017-ME drift lengths, rotated HB/D1 aperture planes; used by McShms, McShmsColl, ShmsLayers and \code{ForwardChains} \\
 \code{simc/\allowbreak{}spectrometers/\allowbreak{}sos/\allowbreak{}Sos\allowbreak{}Geometry.\allowbreak{}h} & SOS geometry (\code{sos::\allowbreak{}geometry}): apertures, collimator, transp lengths, aperture-plane angles \\
