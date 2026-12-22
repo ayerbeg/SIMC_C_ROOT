@@ -279,8 +279,8 @@ int main(int argc, char** argv) {
     // ---- KINEMATICS (simc.f:791-812)
     C.kv("kinematics", "Ebeam", 0, fmtF(s.beam.Ebeam, 15, 4));
     C.kv("kinematics", "(dE/E)beam", 0, fmtF(s.beam.dEbeam / s.beam.Ebeam, 15, 4));
-    C.kv("kinematics", "x-width", 0, fmtF(s.gen.xwid, 15, 4));
-    C.kv("kinematics", "y-width", 0, fmtF(s.gen.ywid, 15, 4));
+    C.kv("kinematics", "x-width", 0, fmtF(s.limits.gen.xwid, 15, 4));
+    C.kv("kinematics", "y-width", 0, fmtF(s.limits.gen.ywid, 15, 4));
     C.kv("kinematics", "fr_pattern", 0, std::to_string(t.fr_pattern));
     C.kv("kinematics", "fr1", 0, fmtF(t.fr1, 15, 4));
     C.kv("kinematics", "fr2", 0, fmtF(t.fr2, 15, 4));
@@ -419,8 +419,8 @@ int main(int argc, char** argv) {
         C.kv("spedge", "SPedge." + a + ".xptar.min/max", 0, fmtF(c.xptar.min, 15, 4));
         C.kv("spedge", "SPedge." + a + ".xptar.min/max", 1, fmtF(c.xptar.max, 15, 4));
     };
-    spe("e", s.acceptanceEdges.e);
-    spe("p", s.acceptanceEdges.p);
+    spe("e", s.limits.acceptanceEdges.e);
+    spe("p", s.limits.acceptanceEdges.p);
     // The same numbers through the run-summary JSON echo (SummaryJson.cpp, P2.2)
     {
         const Json sj = BuildSummaryJson(s, RunSummary{});
@@ -436,7 +436,7 @@ int main(int argc, char** argv) {
         C.row(sec, label, 0, fmtF(a, 12, 3), d);
         C.row(sec, label, 1, fmtF(b, 12, 3), d);
     };
-    const GenLimits& g = s.gen;
+    const GenLimits& g = s.limits.gen;
     pair("vertex", "E arm delta", g.e.delta.min, g.e.delta.max, LO);
     pair("vertex", "E arm yptar", g.e.yptar.min * 1000., g.e.yptar.max * 1000., LO);
     pair("vertex", "E arm xptar", g.e.xptar.min * 1000., g.e.xptar.max * 1000., LO);
@@ -444,12 +444,12 @@ int main(int argc, char** argv) {
     pair("vertex", "P arm yptar", g.p.yptar.min * 1000., g.p.yptar.max * 1000., LO);
     pair("vertex", "P arm xptar", g.p.xptar.min * 1000., g.p.xptar.max * 1000., LO);
     pair("vertex", "sumEgen", g.sumEgen.min, g.sumEgen.max, LO);
-    pair("vertex", "Trec", s.VERTEXedge.Trec.min, s.VERTEXedge.Trec.max, LO);
-    pair("vertex", "Em", s.VERTEXedge.Em.min, s.VERTEXedge.Em.max, LO);
-    pair("vertex", "Pm", s.VERTEXedge.Pm.min, s.VERTEXedge.Pm.max, LO);
+    pair("vertex", "Trec", s.limits.VERTEXedge.Trec.min, s.limits.VERTEXedge.Trec.max, LO);
+    pair("vertex", "Em", s.limits.VERTEXedge.Em.min, s.limits.VERTEXedge.Em.max, LO);
+    pair("vertex", "Pm", s.limits.VERTEXedge.Pm.min, s.limits.VERTEXedge.Pm.max, LO);
 
     // ---- Limiting ORIGINAL values (simc.f:1045-1066)
-    const EdgeTrue& e = s.edge;
+    const EdgeTrue& e = s.limits.edge;
     pair("original", "E arm E", e.e.E.min, e.e.E.max, LO);
     pair("original", "E arm yptar", e.e.yptar.min * 1000., e.e.yptar.max * 1000., LO);
     pair("original", "E arm xptar", e.e.xptar.min * 1000., e.e.xptar.max * 1000., LO);
@@ -459,15 +459,15 @@ int main(int argc, char** argv) {
     pair("original", "Em", std::max(-999999.999e0, e.Em.min), std::min(999999.999e0, e.Em.max), LO);
 
     // ---- Limiting SPECTROMETER values (simc.f:1070-1093)
-    pair("spectrometer", "E arm delta", s.acceptanceEdges.e.delta.min, s.acceptanceEdges.e.delta.max, Dep::None);
-    pair("spectrometer", "E arm yptar", s.acceptanceEdges.e.yptar.min * 1000., s.acceptanceEdges.e.yptar.max * 1000.,
+    pair("spectrometer", "E arm delta", s.limits.acceptanceEdges.e.delta.min, s.limits.acceptanceEdges.e.delta.max, Dep::None);
+    pair("spectrometer", "E arm yptar", s.limits.acceptanceEdges.e.yptar.min * 1000., s.limits.acceptanceEdges.e.yptar.max * 1000.,
          Dep::None);
-    pair("spectrometer", "E arm xptar", s.acceptanceEdges.e.xptar.min * 1000., s.acceptanceEdges.e.xptar.max * 1000.,
+    pair("spectrometer", "E arm xptar", s.limits.acceptanceEdges.e.xptar.min * 1000., s.limits.acceptanceEdges.e.xptar.max * 1000.,
          Dep::None);
-    pair("spectrometer", "P arm delta", s.acceptanceEdges.p.delta.min, s.acceptanceEdges.p.delta.max, Dep::None);
-    pair("spectrometer", "P arm yptar", s.acceptanceEdges.p.yptar.min * 1000., s.acceptanceEdges.p.yptar.max * 1000.,
+    pair("spectrometer", "P arm delta", s.limits.acceptanceEdges.p.delta.min, s.limits.acceptanceEdges.p.delta.max, Dep::None);
+    pair("spectrometer", "P arm yptar", s.limits.acceptanceEdges.p.yptar.min * 1000., s.limits.acceptanceEdges.p.yptar.max * 1000.,
          Dep::None);
-    pair("spectrometer", "P arm xptar", s.acceptanceEdges.p.xptar.min * 1000., s.acceptanceEdges.p.xptar.max * 1000.,
+    pair("spectrometer", "P arm xptar", s.limits.acceptanceEdges.p.xptar.min * 1000., s.limits.acceptanceEdges.p.xptar.max * 1000.,
          Dep::None);
 
     // ---- Limiting RADIATION values (simc.f:1101-1113)
@@ -480,7 +480,7 @@ int main(int argc, char** argv) {
     C.defer("all 'found' lo/hi columns of the limit tables and the slop min/max columns [event loop]");
 
     // ---- slops (simc.f:1116-1136), format 9918 f10.3 (used column)
-    const Slops& sl = s.slop;
+    const Slops& sl = s.limits.slop;
     C.row("slop", "E arm delta", 0, fmtF(sl.MC.e.delta.used, 10, 3));
     C.row("slop", "E arm yptar", 0, fmtF(sl.MC.e.yptar.used * 1000., 10, 3));
     C.row("slop", "E arm xptar", 0, fmtF(sl.MC.e.xptar.used * 1000., 10, 3));

@@ -683,10 +683,10 @@ int runRadcState(const std::string& dir, double tol, const std::string& fortran_
                            o["edge_Em_max"] = run.edge_Em.max;
                            o["VERTEXedge_Trec_min"] = run.VERTEXedge_Trec.min;
                            o["VERTEXedge_Trec_max"] = run.VERTEXedge_Trec.max;
-                           o["gen_e_E_min"] = s.gen.e.E.min;
-                           o["gen_e_E_max"] = s.gen.e.E.max;
-                           o["gen_p_E_min"] = s.gen.p.E.min;
-                           o["gen_p_E_max"] = s.gen.p.E.max;
+                           o["gen_e_E_min"] = s.limits.gen.e.E.min;
+                           o["gen_e_E_max"] = s.limits.gen.e.E.max;
+                           o["gen_p_E_min"] = s.limits.gen.p.E.min;
+                           o["gen_p_E_max"] = s.limits.gen.p.E.max;
                            o["spec_e_P"] = run.spec_e_P;
                            o["spec_p_P"] = run.spec_p_P;
                            o["targ_A"] = run.targ_A;

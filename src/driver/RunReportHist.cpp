@@ -41,8 +41,8 @@ void writeKinematics(Out& o, const RunSetup& s, const RunReport& r) {
     reactionLines(o, s);
     o.line(kin1("Ebeam", s.beam.Ebeam, "MeV"));
     o.line(kin1("(dE/E)beam", s.beam.dEbeam / s.beam.Ebeam, "(full wid)"));
-    o.line(kin1("x-width", s.gen.xwid, "cm"));
-    o.line(kin1("y-width", s.gen.ywid, "cm"));
+    o.line(kin1("x-width", s.limits.gen.xwid, "cm"));
+    o.line(kin1("y-width", s.limits.gen.ywid, "cm"));
     { Record x; x.x(9).a("fr_pattern", 12).lit(" = ").i(s.targ.fr_pattern, 15).x(2).a("1=square,2=circ", 16); o.line(x); }
     o.line(kin1("fr1", s.targ.fr1, "cm"));
     o.line(kin1("fr2", s.targ.fr2, "cm"));
@@ -286,19 +286,19 @@ void writeReconSummary(Out& o, const RunSetup& /*s*/, const RunReport& r) {
 // Fortran: simc.f:report (l.991-1003): input spectrometer limits (SPedge)
 void writeInputLimits(Out& o, const RunSetup& s, const RunReport& /*r*/) {
     o.list("Input Spectrometer Limits:");
-    o.line(spedge("SPedge.e.delta.min/max", s.acceptanceEdges.e.delta, "%"));
-    o.line(spedge("SPedge.e.yptar.min/max", s.acceptanceEdges.e.yptar, "rad"));
-    o.line(spedge("SPedge.e.xptar.min/max", s.acceptanceEdges.e.xptar, "rad"));
-    o.line(spedge("SPedge.p.delta.min/max", s.acceptanceEdges.p.delta, "%"));
-    o.line(spedge("SPedge.p.yptar.min/max", s.acceptanceEdges.p.yptar, "rad"));
-    o.line(spedge("SPedge.p.xptar.min/max", s.acceptanceEdges.p.xptar, "rad"));
+    o.line(spedge("SPedge.e.delta.min/max", s.limits.acceptanceEdges.e.delta, "%"));
+    o.line(spedge("SPedge.e.yptar.min/max", s.limits.acceptanceEdges.e.yptar, "rad"));
+    o.line(spedge("SPedge.e.xptar.min/max", s.limits.acceptanceEdges.e.xptar, "rad"));
+    o.line(spedge("SPedge.p.delta.min/max", s.limits.acceptanceEdges.p.delta, "%"));
+    o.line(spedge("SPedge.p.yptar.min/max", s.limits.acceptanceEdges.p.yptar, "rad"));
+    o.line(spedge("SPedge.p.xptar.min/max", s.limits.acceptanceEdges.p.xptar, "rad"));
 }
 
 // Fortran: simc.f:report (l.1010-1050): generation and VERTEXedge limits
 void writeVertexLimits(Out& o, const RunSetup& s, const RunReport& r) {
     const ReactionFlags& f = s.flags;
     const reactions::Contrib& c = r.totals.contrib;
-    const GenLimits& g = s.gen;
+    const GenLimits& g = s.limits.gen;
     o.list("Limiting VERTEX values (vertex.e/p.*,Em,Pm,Trec)");
     o.list("   USED limits are gen.e/p.*, and VERTEXedge.Em,Pm,Trec");
     o.line(limHeader1());
@@ -310,7 +310,7 @@ void writeVertexLimits(Out& o, const RunSetup& s, const RunReport& r) {
     o.line(lim("P arm  yptar", g.p.yptar.min * 1000., g.p.yptar.max * 1000., c.gen.p.yptar.lo * 1000., c.gen.p.yptar.hi * 1000., "mr"));
     o.line(lim("P arm  xptar", g.p.xptar.min * 1000., g.p.xptar.max * 1000., c.gen.p.xptar.lo * 1000., c.gen.p.xptar.hi * 1000., "mr"));
     o.line(lim("sumEgen", g.sumEgen.min, g.sumEgen.max, c.gen.sumEgen.lo, c.gen.sumEgen.hi, "MeV"));
-    const EdgeTrue& V = s.VERTEXedge;
+    const EdgeTrue& V = s.limits.VERTEXedge;
     o.line(lim("Trec", V.Trec.min, V.Trec.max, c.vertex.Trec.lo, c.vertex.Trec.hi, "MeV"));
     o.line(lim("Em", V.Em.min, V.Em.max, c.vertex.Em.lo, c.vertex.Em.hi, "MeV"));
     o.line(lim("Pm", V.Pm.min, V.Pm.max, c.vertex.Pm.lo, c.vertex.Pm.hi, "MeV/c"));
@@ -321,7 +321,7 @@ void writeVertexLimits(Out& o, const RunSetup& s, const RunReport& r) {
 // Fortran: simc.f:report (l.1053-1075): limits of the original (true) quantities
 void writeOriginalLimits(Out& o, const RunSetup& s, const RunReport& r) {
     const reactions::Contrib& c = r.totals.contrib;
-    const EdgeTrue& trueEdges = s.edge;
+    const EdgeTrue& trueEdges = s.limits.edge;
     o.list("Limiting ORIGINAL values: orig.e/p.*,Em,Pm,Trec (no edge.* limits for Pm,Trec)");
     o.line(limHeader1());
     o.line(limHeader2());
@@ -347,7 +347,7 @@ void writeSpectrometerLimits(Out& o, const RunSetup& s, const RunReport& r) {
     o.list("Limiting SPECTROMETER values");
     o.line(limHeader1());
     o.line(limHeader2());
-    const auto& SE = s.acceptanceEdges;
+    const auto& SE = s.limits.acceptanceEdges;
     o.line(lim("E arm delta", SE.e.delta.min, SE.e.delta.max, c.SP.e.delta.lo, c.SP.e.delta.hi, "%"));
     o.line(lim("E arm  yptar", SE.e.yptar.min * 1000., SE.e.yptar.max * 1000., c.SP.e.yptar.lo * 1000., c.SP.e.yptar.hi * 1000., "mr"));
     o.line(lim("E arm  xptar", SE.e.xptar.min * 1000., SE.e.xptar.max * 1000., c.SP.e.xptar.lo * 1000., c.SP.e.xptar.hi * 1000., "mr"));

@@ -403,8 +403,8 @@ Every branch of the code that depends on the mode reads exactly one field, so a 
 \simcsource{src/\allowbreak{}driver/\allowbreak{}Simc\allowbreak{}Run.\allowbreak{}cpp}
 \begin{simccode}[basicstyle=\ttfamily\scriptsize,style=simccpp]
 bool PassCuts(const RunSetup& runSetup, const Event& r) {
-    const auto& acceptance = runSetup.acceptanceEdges;
-    const auto& slopMC = runSetup.slop.MC;
+    const auto& acceptance = runSetup.limits.acceptanceEdges;
+    const auto& slopMC = runSetup.limits.slop.MC;
     const double p_delta_max =
         runSetup.corrections.pass_cuts_hadron_delta ? acceptance.p.delta.max : acceptance.e.delta.max;
 \end{simccode}

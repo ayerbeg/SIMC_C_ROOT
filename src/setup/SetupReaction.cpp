@@ -341,8 +341,8 @@ void offsetsAndEdges(RunSetup& s, const SimcParameters& p) {
     s.arms.e.offset.yptar = s.arms.e.offset.yptar / units::kMradPerRad;
     s.arms.p.offset.xptar = s.arms.p.offset.xptar / units::kMradPerRad;
     s.arms.p.offset.yptar = s.arms.p.offset.yptar / units::kMradPerRad;
-    armEdge(p.SPedge.e, s.acceptanceEdges.e);
-    armEdge(p.SPedge.p, s.acceptanceEdges.p);
+    armEdge(p.SPedge.e, s.limits.acceptanceEdges.e);
+    armEdge(p.SPedge.p, s.limits.acceptanceEdges.p);
 }
 
 // Fortran: dbase.f:dbase_read (l.494-518): radiation tails
@@ -364,7 +364,7 @@ bool radiationTails(RunSetup& s, const SimcParameters& p) {
 
 // Fortran: dbase.f:dbase_read (l.521-528): gen angles /1000 (only the +-1e10 min_max_init values at this point)
 void generationAngles(RunSetup& s, const SimcParameters& p) {
-    GenLimits& gen = s.gen;
+    GenLimits& gen = s.limits.gen;
     gen.xwid = p.gen.xwid;
     gen.ywid = p.gen.ywid;
     gen.e.yptar.min = gen.e.yptar.min / units::kMradPerRad;
@@ -388,11 +388,11 @@ bool finalFlags(RunSetup& s, const SimcParameters& p, const ReactionFlags& f) {
         p.spect_mode != -2)
         note(s, "WARNING (simc++): spect_mode = " + std::to_string(p.spect_mode) +
             " is not one of 0, 1, -1, -2: running with BOTH arm Monte Carlos ON, as the Fortran does (dbase.f:531-532)");
-    s.cuts.Em.min = p.cuts.Em.min;
-    s.cuts.Em.max = p.cuts.Em.max;
-    if (f.doing_pion || f.doing_kaon || f.doing_delta || (s.cuts.Em.min == s.cuts.Em.max)) {
-        s.cuts.Em.min = -1.e6;
-        s.cuts.Em.max = 1.e6;
+    s.limits.cuts.Em.min = p.cuts.Em.min;
+    s.limits.cuts.Em.max = p.cuts.Em.max;
+    if (f.doing_pion || f.doing_kaon || f.doing_delta || (s.limits.cuts.Em.min == s.limits.cuts.Em.max)) {
+        s.limits.cuts.Em.min = -1.e6;
+        s.limits.cuts.Em.max = 1.e6;
     }
     if (std::abs(p.deForest_flag) > 1) {
         stopRun(s, "Idiot! check setting of deForest_flag");

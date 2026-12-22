@@ -58,7 +58,7 @@ bool RhoProduction::generate(MainEvent& main, Event& vertex, Event& orig, IRando
     using constants::pi;
     const RunSetup& s = setup();
     const ReactionFlags& f = s.flags;
-    const GenLimits& gen = s.gen;
+    const GenLimits& gen = s.limits.gen;
     initHadronMass(main);
     main.hadronMass.Mh2_final = main.hadronMass.Mh2;   // simc.f:174 (per try, before generate)
 

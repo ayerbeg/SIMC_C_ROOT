@@ -296,6 +296,36 @@ struct Slops {
     } MC;           ///< Monte Carlo (resolution) slops per arm.
 };
 
+/// The acceptance edges of both arms. Fortran: type double_arm_cuts (SPedge).
+struct DoubleArmCuts {
+    ArmCuts e;   ///< Electron arm. Fortran: SPedge%e
+    ArmCuts p;   ///< Hadron arm. Fortran: SPedge%p
+};
+
+/// Cuts on the missing quantities. Fortran: cuts (cuts%Em, cuts%Pm).
+struct MissingCuts {
+    Cut Em;   ///< [MeV] dbase.f:536-540 (+-1e6 for pion/kaon/delta or Em.min=Em.max). Fortran: cuts%Em
+    Cut Pm;   ///< [MeV/c] Fortran: cuts%Pm
+};
+
+/**
+ * @brief Generation limits, acceptance edges, cuts and slops (STYLE.R9 group).
+ *
+ * Set by simc::BuildRunSetup, except hard_cuts (input copy, RunSetup::FromParameters).
+ * @note Origin: Fortran SIMC dbase.f:479-490, 521-540; init.f:limits_init (l.98-512), min_max_init.
+ */
+struct LimitsSetup {
+    /// Acceptance edges of the spectrometer target coordinates (pass_cuts): dbase.f:479-490, then + slop%MC
+    /// (init.f:209-220). Fortran: SPedge (type double_arm_cuts).
+    DoubleArmCuts acceptanceEdges;
+    MissingCuts cuts;             ///< Missing-energy / missing-momentum cuts. Fortran: cuts
+    EdgeTrue edge;                ///< Limits of the reconstructed quantities, init.f:limits_init. Fortran: edge
+    EdgeTrue VERTEXedge;          ///< Limits of the vertex quantities, init.f:limits_init. Fortran: VERTEXedge
+    GenLimits gen;                ///< init.f:limits_init (+ dbase.f:524-531 /1000 of the +-1e10 defaults). Fortran: gen
+    Slops slop;                   ///< init.f:limits_init. Fortran: slop
+    bool hard_cuts{false};        ///< Events that fail pass_cuts are rejected (input). Fortran: hard_cuts
+};
+
 /// Fortran: theory_init (init.f:828-920) — spectral-function table for D(e,e'p) / A(e,e'p).
 struct TheoryData {
     /// Missing-momentum axis of one distribution (structures.inc axis).
@@ -488,17 +518,7 @@ struct RunSetup {
     ArmPair arms;                         ///< The two arms (dbase.f:238-262, 472-475, 533-534). Fortran: spec
     SpectrometerOptions spectrometers;    ///< Options shared by the arm Monte Carlos.
     TargetSetup targ;                     ///< The target after the dbase.f/init.f conversions. Fortran: targ
-    /// Acceptance edges of the spectrometer target coordinates (pass_cuts): dbase.f:479-490, then + slop%MC
-    /// (init.f:209-220). Fortran: SPedge (type double_arm_cuts).
-    struct {
-        ArmCuts e;   ///< Electron arm. Fortran: SPedge%e.
-        ArmCuts p;   ///< Hadron arm. Fortran: SPedge%p.
-    } acceptanceEdges;
-    struct { Cut Em, Pm; } cuts;          ///< [MeV] dbase.f:536-540 (±1e6 for pion/kaon/delta or Em.min=Em.max)
-    EdgeTrue edge;                        ///< init.f:limits_init
-    EdgeTrue VERTEXedge;                  ///< init.f:limits_init
-    GenLimits gen;                        ///< init.f:limits_init (+ dbase.f:524-531 /1000 of the ±1e10 defaults)
-    Slops slop;                           ///< init.f:limits_init
+    LimitsSetup limits;                   ///< Generation limits, acceptance edges, cuts and slops.
     RadSetup rad;                         ///< Run constants of the radiative corrections.
     ReactionSetup reaction;               ///< The hadron, the final-state choices, the decay, the nuclear inputs.
 

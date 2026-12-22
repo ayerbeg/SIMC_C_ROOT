@@ -20,8 +20,8 @@ void StandardBeam::configure(const Json&, const RunSetup&) {}
 void StandardBeam::init(const StageContext& ctx) {
     const RunSetup& s = ctx.setup;
     target_ = &ctx.requireTarget("beam 'standard'");
-    xwid_ = s.gen.xwid;
-    ywid_ = s.gen.ywid;
+    xwid_ = s.limits.gen.xwid;
+    ywid_ = s.limits.gen.ywid;
     xoffset_ = s.targ.xoffset;
     yoffset_ = s.targ.yoffset;
     fr1_ = s.targ.fr1;

@@ -215,7 +215,7 @@ void addSpedge(Json& j, const RunSetup& s, const RunSummary& r) {
                         {"yptar", {a.yptar.min, a.yptar.max}},
                         {"xptar", {a.xptar.min, a.xptar.max}}};
         };
-        j["spedge"] = {{"e", edge(s.acceptanceEdges.e)}, {"p", edge(s.acceptanceEdges.p)}};
+        j["spedge"] = {{"e", edge(s.limits.acceptanceEdges.e)}, {"p", edge(s.limits.acceptanceEdges.p)}};
     } else {
         auto edge = [](const SimcParameters::ArmEdge& a) {
             const double dmin = a.delta.min <= -100.0 ? -99.99 : a.delta.min;   // dbase.f:479-480

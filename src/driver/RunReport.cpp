@@ -157,10 +157,10 @@ Json limitsJson(const RunSetup& s, const reactions::Contrib& cb) {
     auto row = [](const char* label, double umin, double umax, double lo, double hi, const char* u) {
         return Json{{"label", label}, {"used", {umin, umax}}, {"found", {lo, hi}}, {"units", u}};
     };
-    const GenLimits& g = s.gen;
-    const EdgeTrue& V = s.VERTEXedge;
-    const EdgeTrue& trueEdges = s.edge;
-    const auto& SE = s.acceptanceEdges;
+    const GenLimits& g = s.limits.gen;
+    const EdgeTrue& V = s.limits.VERTEXedge;
+    const EdgeTrue& trueEdges = s.limits.edge;
+    const auto& SE = s.limits.acceptanceEdges;
     l["vertex"] = Json::array({
         row("E arm delta", g.e.delta.min, g.e.delta.max, cb.gen.e.delta.lo, cb.gen.e.delta.hi, "%"),
         row("E arm yptar", g.e.yptar.min * 1000., g.e.yptar.max * 1000., cb.gen.e.yptar.lo * 1000., cb.gen.e.yptar.hi * 1000., "mr"),
@@ -228,8 +228,8 @@ Json kinematicsJson(const RunSetup& s) {
         return Json{{"angle_deg", a.theta * degrad}, {"momentum", a.P}, {"offset_x", a.offset.x}, {"offset_y", a.offset.y},
                     {"offset_z", a.offset.z}, {"offset_xptar_mr", a.offset.xptar}, {"offset_yptar_mr", a.offset.yptar}};
     };
-    return {{"Ebeam", s.beam.Ebeam}, {"dE_over_E", s.beam.dEbeam / s.beam.Ebeam}, {"x_width", s.gen.xwid},
-            {"y_width", s.gen.ywid}, {"fr_pattern", s.targ.fr_pattern}, {"fr1", s.targ.fr1},
+    return {{"Ebeam", s.beam.Ebeam}, {"dE_over_E", s.beam.dEbeam / s.beam.Ebeam}, {"x_width", s.limits.gen.xwid},
+            {"y_width", s.limits.gen.ywid}, {"fr_pattern", s.targ.fr_pattern}, {"fr1", s.targ.fr1},
             {"fr2", s.targ.fr2}, {"e", arm(s.arms.e)}, {"p", arm(s.arms.p)}};
 }
 

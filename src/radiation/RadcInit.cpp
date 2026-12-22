@@ -53,13 +53,13 @@ RadcRun RadcRun::FromSetup(const RunSetup& s) {
     r.Mh2 = s.reaction.Mh2;
     r.spec_e_P = s.arms.e.P;
     r.spec_p_P = s.arms.p.P;
-    r.edge_e_E = s.edge.e.E;
-    r.edge_p_E = s.edge.p.E;
-    r.edge_Em = s.edge.Em;
-    r.VERTEXedge_Em = s.VERTEXedge.Em;
-    r.VERTEXedge_Pm = s.VERTEXedge.Pm;
-    r.VERTEXedge_Trec = s.VERTEXedge.Trec;
-    r.gen_sumEgen = s.gen.sumEgen;
+    r.edge_e_E = s.limits.edge.e.E;
+    r.edge_p_E = s.limits.edge.p.E;
+    r.edge_Em = s.limits.edge.Em;
+    r.VERTEXedge_Em = s.limits.VERTEXedge.Em;
+    r.VERTEXedge_Pm = s.limits.VERTEXedge.Pm;
+    r.VERTEXedge_Trec = s.limits.VERTEXedge.Trec;
+    r.gen_sumEgen = s.limits.gen.sumEgen;
     return r;
 }
 

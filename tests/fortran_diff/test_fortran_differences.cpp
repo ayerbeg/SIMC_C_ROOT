@@ -147,8 +147,8 @@ bool sameBits(double a, double b) { return std::memcmp(&a, &b, sizeof a) == 0; }
 // simc.f:237 tests the hadron delta against SPedge%e%delta%max.
 int testPassCuts() {
     RunSetup s;
-    s.acceptanceEdges.e.delta = {-10.0, 22.0};   // SHMS-like electron arm
-    s.acceptanceEdges.p.delta = {-10.0, 10.0};   // HMS-like hadron arm
+    s.limits.acceptanceEdges.e.delta = {-10.0, 22.0};   // SHMS-like electron arm
+    s.limits.acceptanceEdges.p.delta = {-10.0, 10.0};   // HMS-like hadron arm
     Event r;                            // every other recon value is 0: inside the +-1e10 defaults
     r.p.delta = 15.0;                   // above the hadron limit, below the electron limit
     s.setFortranCompat(true);
@@ -1371,10 +1371,10 @@ int testDeltaDAStop() {
             } else {
                 const bool d = std::lround(p.targ.A) == 2;
                 expect(s.ok() && (d ? s.flags.doing_deutdelta : s.flags.doing_hedelta) && !s.reaction.pdist.pval.empty() &&
-                           s.VERTEXedge.Pm.max == s.reaction.pdist.pval.back() && (d || s.VERTEXedge.Em.max > 0),
+                           s.limits.VERTEXedge.Pm.max == s.reaction.pdist.pval.back() && (d || s.limits.VERTEXedge.Em.max > 0),
                        std::string(nm) + " corrected: set up (" + (d ? "doing_deutdelta" : "doing_hedelta") +
                            ", momentum distribution " + s.reaction.pdist.file + ", nump " + std::to_string(s.reaction.pdist.pval.size()) +
-                           (d ? "" : ", spectral function " + s.reaction.sf.file + ", Em max " + std::to_string(s.VERTEXedge.Em.max)) +
+                           (d ? "" : ", spectral function " + s.reaction.sf.file + ", Em max " + std::to_string(s.limits.VERTEXedge.Em.max)) +
                            ")");
             }
         }

@@ -149,7 +149,7 @@ bool PionProduction::generate(MainEvent& main, Event& vertex, Event& orig, IRand
     using constants::pi;
     const RunSetup& s = setup();
     const ReactionFlags& f = s.flags;
-    const GenLimits& gen = s.gen;
+    const GenLimits& gen = s.limits.gen;
 
     // l.216-217
     bool success = false;
@@ -376,7 +376,7 @@ bool PionProduction::solveHadronEnergy(MainEvent& main, Event& vertex, bool deut
         // gen_weight or the jacobian, so when both roots are physical each is generated at half rate with full weight.
         // Question: is a factor 2 missing? Kept in both modes (one grnd, the Fortran random-number order).
         if (rng.uniform() > 0.5) vertex.p.E = Ehad2;
-    } else if (Ehad2 > s.edge.p.E.min && Ehad2 < s.edge.p.E.max && ntried_ <= 5000 && log_) {
+    } else if (Ehad2 > s.limits.edge.p.E.min && Ehad2 < s.limits.edge.p.E.max && ntried_ <= 5000 && log_) {
         // verify that 'backwards' soln. is no good (l.685-689)
         *log_ << " The low-momentum solution to E_hadron is within the spectrometer generation\n"
               << " limits.  If it is in the acceptance, Its the end of the world as we know it!!!\n"

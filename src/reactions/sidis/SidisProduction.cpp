@@ -35,7 +35,7 @@ bool SidisProduction::generate(MainEvent& main, Event& vertex, Event& orig, IRan
     using constants::pi;
     const RunSetup& s = setup();
     const ReactionFlags& f = s.flags;
-    const GenLimits& gen = s.gen;
+    const GenLimits& gen = s.limits.gen;
 
     bool success = false;
     main.weights.gen_weight = 1.0;

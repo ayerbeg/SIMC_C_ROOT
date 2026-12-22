@@ -103,7 +103,7 @@ bool deuteriumHadron(const RunSetup& s, MainEvent& main, Event& vertex, long ntr
     vertex.p.E = (-QB - std::sqrt(radical)) / 2. / QA;
     // Check for two solutions, but only print warning if both are within event generation limits (l.588-593).
     const double Ehad2 = (-QB + std::sqrt(radical)) / 2. / QA;
-    if (Ehad2 > s.edge.p.E.min && Ehad2 < s.edge.p.E.max && ntried <= 5000 && log) {
+    if (Ehad2 > s.limits.edge.p.E.min && Ehad2 < s.limits.edge.p.E.max && ntried <= 5000 && log) {
         *log << " The low-momentum solution to E_hadron is within the spectrometer generation\n"
              << " limits.  If it is in the acceptance, Its the end of the world as we know it!!!\n"
              << " E_hadron solns=" << fortran::listReal(vertex.p.E) << fortran::listReal(Ehad2) << "\n";
@@ -503,17 +503,17 @@ double EepReactionBase::genVolume() const {
     using constants::pi;
     const RunSetup& s = setup();
     const ReactionFlags& f = s.flags;
-    const double domega_e = (s.gen.e.yptar.max - s.gen.e.yptar.min) * (s.gen.e.xptar.max - s.gen.e.xptar.min);
+    const double domega_e = (s.limits.gen.e.yptar.max - s.limits.gen.e.yptar.min) * (s.limits.gen.e.xptar.max - s.limits.gen.e.xptar.min);
     double domega_p;
     if (f.doing_rho)
         domega_p = 4. * pi;
     else
-        domega_p = (s.gen.p.yptar.max - s.gen.p.yptar.min) * (s.gen.p.xptar.max - s.gen.p.xptar.min);
+        domega_p = (s.limits.gen.p.yptar.max - s.limits.gen.p.yptar.min) * (s.limits.gen.p.xptar.max - s.limits.gen.p.xptar.min);
     double genvol = domega_e;
     if (f.doing_deuterium || f.doing_heavy || f.doing_pion || f.doing_kaon || f.doing_delta || f.doing_rho ||
         f.doing_semi)
-        genvol = genvol * domega_p * (s.gen.e.E.max - s.gen.e.E.min);
-    if (f.doing_heavy || f.doing_semi) genvol = genvol * (s.gen.p.E.max - s.gen.p.E.min);
+        genvol = genvol * domega_p * (s.limits.gen.e.E.max - s.limits.gen.e.E.min);
+    if (f.doing_heavy || f.doing_semi) genvol = genvol * (s.limits.gen.p.E.max - s.limits.gen.p.E.min);
     return genvol;
 }
 

@@ -973,7 +973,7 @@ int runPionState(const std::string& dir, const std::string& inpdir, double tol) 
         o["Ebeam_vertex_ave"] = s.beam.Ebeam_vertex_ave;
         o["nump"] = static_cast<double>(s.reaction.pdist.pval.size());
         o["pval_nump"] = s.reaction.pdist.pval.empty() ? 0.0 : s.reaction.pdist.pval.back();
-        const EdgeTrue& V = s.VERTEXedge;
+        const EdgeTrue& V = s.limits.VERTEXedge;
         auto cut = [&](const std::string& n, const Cut& x) {
             o[n + "_min"] = x.min;
             o[n + "_max"] = x.max;
@@ -983,18 +983,18 @@ int runPionState(const std::string& dir, const std::string& inpdir, double tol) 
         cut("VE_Mrec", V.Mrec);
         cut("VE_Trec", V.Trec);
         cut("VE_Trec_struck", V.Trec_struck);
-        cut("edge_e_E", s.edge.e.E);
-        cut("edge_p_E", s.edge.p.E);
-        cut("cuts_Em", s.cuts.Em);
-        cut("gen_sumEgen", s.gen.sumEgen);
-        cut("gen_e_E", s.gen.e.E);
-        cut("gen_e_delta", s.gen.e.delta);
-        cut("gen_e_yptar", s.gen.e.yptar);
-        cut("gen_e_xptar", s.gen.e.xptar);
-        cut("gen_p_E", s.gen.p.E);
-        cut("gen_p_delta", s.gen.p.delta);
-        cut("gen_p_yptar", s.gen.p.yptar);
-        cut("gen_p_xptar", s.gen.p.xptar);
+        cut("edge_e_E", s.limits.edge.e.E);
+        cut("edge_p_E", s.limits.edge.p.E);
+        cut("cuts_Em", s.limits.cuts.Em);
+        cut("gen_sumEgen", s.limits.gen.sumEgen);
+        cut("gen_e_E", s.limits.gen.e.E);
+        cut("gen_e_delta", s.limits.gen.e.delta);
+        cut("gen_e_yptar", s.limits.gen.e.yptar);
+        cut("gen_e_xptar", s.limits.gen.e.xptar);
+        cut("gen_p_E", s.limits.gen.p.E);
+        cut("gen_p_delta", s.limits.gen.p.delta);
+        cut("gen_p_yptar", s.limits.gen.p.yptar);
+        cut("gen_p_xptar", s.limits.gen.p.xptar);
         o["Egamma_tot_max"] = s.rad.Egamma_tot_max;
         o["Egamma1_max"] = s.rad.Egamma1_max;
         o["Egamma2_max"] = s.rad.Egamma2_max;
@@ -1033,10 +1033,10 @@ int runPionState(const std::string& dir, const std::string& inpdir, double tol) 
         o["spec_p_P"] = s.arms.p.P;
         o["spec_p_theta"] = s.arms.p.theta;
         o["spec_p_phi"] = s.arms.p.phi;
-        o["SPedge_p_delta_min"] = s.acceptanceEdges.p.delta.min;
-        o["SPedge_p_delta_max"] = s.acceptanceEdges.p.delta.max;
-        o["SPedge_e_delta_min"] = s.acceptanceEdges.e.delta.min;
-        o["SPedge_e_delta_max"] = s.acceptanceEdges.e.delta.max;
+        o["SPedge_p_delta_min"] = s.limits.acceptanceEdges.p.delta.min;
+        o["SPedge_p_delta_max"] = s.limits.acceptanceEdges.p.delta.max;
+        o["SPedge_e_delta_min"] = s.limits.acceptanceEdges.e.delta.min;
+        o["SPedge_e_delta_max"] = s.limits.acceptanceEdges.e.delta.max;
         o["dE_edge_test"] = s.params.dE_edge_test;
         if (isKaon()) {   // spot values of /sigkaon/ (the kaon model's tables)
             const kaon::SaghaiTables& T = dynamic_cast<const kaon::KaonModel&>(run.model()).tables();

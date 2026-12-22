@@ -47,8 +47,8 @@ Json withVerbose(Json cfg, bool quiet) {
 // other five hadron-arm tests (copy-paste of l.231). corrections.pass_cuts_hadron_delta = false (compat mode, or the
 // key of that name in the default mode, task RT2.C1) keeps the electron-arm limit.
 bool PassCuts(const RunSetup& runSetup, const Event& r) {
-    const auto& acceptance = runSetup.acceptanceEdges;
-    const auto& slopMC = runSetup.slop.MC;
+    const auto& acceptance = runSetup.limits.acceptanceEdges;
+    const auto& slopMC = runSetup.limits.slop.MC;
     const double p_delta_max =
         runSetup.corrections.pass_cuts_hadron_delta ? acceptance.p.delta.max : acceptance.e.delta.max;
     return !(r.e.delta <= (acceptance.e.delta.min + slopMC.e.delta.used) ||
@@ -241,7 +241,7 @@ void SimcRun::beginReport() {
     report_.rng_type = rngPtr_ ? rngPtr_->name() : std::string();
     report_.random_state_file = setup_.run.random_state_file;
     report_.central = central_.central;
-    report_.totals.slop = setup_.slop;   // slop%*%used from limits_init, lo/hi accumulated by limits_update
+    report_.totals.slop = setup_.limits.slop;   // slop%*%used from limits_init, lo/hi accumulated by limits_update
 
     for (auto& s : sinks_) s->beginRun(setup_);
 
@@ -330,9 +330,9 @@ void SimcRun::step() {
     // l.226-238 pass_cuts (PassCuts, top of this file; FORTRAN-BUG(D-006) there)
     ev.pass_cuts = PassCuts(runSetup, ev.recon);
     // l.240-243
-    if (params_.hard_cuts) {
+    if (runSetup.limits.hard_cuts) {
         if (!ev.pass_cuts) success = false;
-        if (runSetup.flags.doing_eep && (ev.recon.Em > runSetup.cuts.Em.max)) success = false;
+        if (runSetup.flags.doing_eep && (ev.recon.Em > runSetup.limits.cuts.Em.max)) success = false;
     }
     ev.success = success;
     // l.245

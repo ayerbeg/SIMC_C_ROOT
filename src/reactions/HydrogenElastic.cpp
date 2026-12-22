@@ -66,8 +66,8 @@ bool HydrogenElastic::generate(MainEvent& main, Event& vertex, Event& orig, IRan
     main.weights.gen_weight = 1.0;
 
     // Generate Electron Angles (all cases) (l.276-277)
-    vertex.e.yptar = s.gen.e.yptar.min + rng.uniform() * (s.gen.e.yptar.max - s.gen.e.yptar.min);
-    vertex.e.xptar = s.gen.e.xptar.min + rng.uniform() * (s.gen.e.xptar.max - s.gen.e.xptar.min);
+    vertex.e.yptar = s.limits.gen.e.yptar.min + rng.uniform() * (s.limits.gen.e.yptar.max - s.limits.gen.e.yptar.min);
+    vertex.e.xptar = s.limits.gen.e.xptar.min + rng.uniform() * (s.limits.gen.e.xptar.max - s.limits.gen.e.xptar.min);
     // (hadron angles, hadron and electron energies: not generated for H(e,e'p) / phsp, l.280-313)
 
     // l.320-325. FORTRAN-QUIRK(D-024): the hadron call uses the previous try's p%xptar/yptar for H elastic;

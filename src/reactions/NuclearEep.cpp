@@ -78,7 +78,7 @@ double NuclearEep::spectralWeight(const Event& vertex) {
 bool NuclearEep::generate(MainEvent& main, Event& vertex, Event& orig, IRandom& rng) {
     const RunSetup& s = setup();
     const ReactionFlags& f = s.flags;
-    const GenLimits& gen = s.gen;
+    const GenLimits& gen = s.limits.gen;
 
     // l.216-217
     bool success = false;
@@ -145,8 +145,8 @@ bool NuclearEep::generate(MainEvent& main, Event& vertex, Event& orig, IRandom& 
     } else {
         success = true;
         if (f.doing_heavy)
-            success = (vertex.Em >= s.VERTEXedge.Em.min && vertex.Em <= s.VERTEXedge.Em.max &&
-                       vertex.Pm >= s.VERTEXedge.Pm.min && vertex.Pm <= s.VERTEXedge.Pm.max);
+            success = (vertex.Em >= s.limits.VERTEXedge.Em.min && vertex.Em <= s.limits.VERTEXedge.Em.max &&
+                       vertex.Pm >= s.limits.VERTEXedge.Pm.min && vertex.Pm <= s.limits.VERTEXedge.Pm.max);
         if (success) orig = vertex;
     }
     return success;
