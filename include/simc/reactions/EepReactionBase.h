@@ -46,11 +46,6 @@ namespace reactions {
 /// @addtogroup reactions
 /// @{
 
-/// Fortran COMMON /pfermi/ (simulate.inc): Fermi momentum of the struck nucleon (0 for (e,e'p)) and its energy.
-struct FermiMomentum {
-    double pfer{0} /**< @copydoc efer */, pferx{0} /**< @copydoc efer */, pfery{0} /**< @copydoc efer */, pferz{0} /**< @copydoc efer */, efer{0};  ///< |p|, px, py, pz [MeV] and energy [MeV] of the struck nucleon.
-};
-
 /// ntup%mm, mmA, t written by complete_recon_ev for pion/kaon/delta/rho/semi (event.f:1257-1266).
 struct ReconNtup {
     double mm{0} /**< @copydoc t */, mmA{0} /**< @copydoc t */, t{0};  ///< missing mass, missing mass of the nucleus, Mandelstam t (ntuple units).
@@ -83,7 +78,7 @@ public:
     /// @param os stream for the warnings (not owned), or nullptr.
     void setLog(std::ostream* os) { log_ = os; }
     /// @return COMMON /pfermi/ after the last completeEv().
-    const FermiMomentum& fermi() const { return fermi_; }
+    const simc::FermiMomentum& fermi() const { return fermi_; }
     /// @return the relative momentum krel of the last completeEv() [MeV].
     double krel() const { return krel_; }
     /// @return the ntuple values written by the last completeRecon().
@@ -157,7 +152,7 @@ protected:
     IRadiator* radiator_{nullptr};      ///< not owned (StageContext::radiator)
     IPhysicsModel* physics_{nullptr};   ///< not owned (StageContext::physics)
     std::ostream* log_;  ///< stream for the warnings (not owned).
-    FermiMomentum fermi_;      ///< COMMON /pfermi/
+    simc::FermiMomentum fermi_;   ///< COMMON /pfermi/ (core/Event.h; 0 for (e,e'p))
     double krel_{0};           ///< complete_ev SAVEd local krel (-fno-automatic)
     ReconNtup reconNtup_;  ///< ntuple values of the last completeRecon().
     double targ_pol_{0};  ///< target polarization.
