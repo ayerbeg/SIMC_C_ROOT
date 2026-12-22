@@ -279,6 +279,14 @@ public:
 private:
     StopCode body(const McHmsInput& in, McHmsResult& r, optics::DecayState& d, IRandom& rng);
     bool mcHmsColl(optics::DecayState& d, double p_spec, double& pathlen, IRandom& rng);
+    /// mc_hms_coll.f stop-counter flags of one ray (D-021: at most one count per kind unless perStep).
+    struct CollSlitFlags {
+        bool perStep{false}, h{false}, v{false}, o{false};
+    };
+    /// mc_hms_coll.f:83-104: is the ray outside the opening at this step (counters, thick_temp)?
+    bool collStepOutside(double h_step, double v_step, CollSlitFlags& f);
+    /// mc_hms_coll.f:106-128: absorption, multiple scattering and energy loss in one step of material; false = stopped.
+    bool collStepMaterial(optics::DecayState& d, double p_spec, double thick, IRandom& rng);
     /// Returns Success (ok_hut) or the StopCode of the hut counter incremented (Dc1, Dc2, Scin).
     StopCode mcHmsHut(optics::DecayState& d, const McHmsInput& in, McHmsResult& r, double zinit, IRandom& rng);
     void ensureForward();

@@ -92,37 +92,94 @@ void traceEloss(optics::CollTrace& c, double len, double epart, double mpart, do
     if (c.calls) c.calls->push_back({2, {len, epart, mpart, eloss, 0.}});
 }
 
+// Fortran: hms/mc_hms_coll.f (l.83-104): the ray against the octagon opening at this step. Outside: the slit counters
+// (see FORTRAN-BUG(D-021) in mcHmsColl) and thick_temp = the step size.
+bool McHms::collStepOutside(double h_step, double v_step, CollSlitFlags& f) {
+    using geometry::x_off;
+    using geometry::y_off;
+    const optics::Track& t = track_;
+    const double step_size = geometry::coll_step_size;
+    auto count = [&](StopCode code, bool& flag) {
+        if (f.perStep || !flag) cnt_.count(code);
+        flag = true;
+    };
+    bool step_flag = false;
+    if (std::fabs(t.ys - y_off) > h_step) {
+        step_flag = true;
+        count(StopCode::SlitHor, f.h);
+        thick_temp_ = step_size;
+    }
+    if (std::fabs(t.xs - x_off) > v_step) {
+        step_flag = true;
+        count(StopCode::SlitVert, f.v);
+        thick_temp_ = step_size;
+    }
+    if (std::fabs(t.xs - x_off) > (-v_step / h_step * std::fabs(t.ys - y_off) + 3 * v_step / 2)) {
+        step_flag = true;
+        count(StopCode::SlitOct, f.o);
+        thick_temp_ = step_size;
+    }
+    return step_flag;
+}
+
+// Fortran: hms/mc_hms_coll.f (l.106-128): in the collimator material: hadronic absorption (pions), multiple
+// scattering and energy loss. False when the particle is absorbed or ranges out.
+bool McHms::collStepMaterial(optics::DecayState& d, double p_spec, double thick, IRandom& rng) {
+    using material::collimator::acoll;
+    using material::collimator::coll_dens;
+    using material::collimator::zcoll;
+    optics::Track& t = track_;
+    double& m2 = d.m2;
+    double& p = d.ph;
+    if (m2 > 12000. && m2 < 20000.) {   // pion - if muon, don't check for hadronic interaction
+        const double trans = pionCollAbsorb(p, thick);
+        const double rantemp = rng.uniform();
+        if (collTrace_) traceAbsorb(*collTrace_, p, thick, trans, rantemp);
+        if (rantemp > trans) return false;
+    }
+    // FORTRAN-DIFF-CANDIDATE(D-037 F3): hms/mc_hms_coll.f:115-118: musc (2 gauss1) and the Landau-sampled enerloss_new
+    // (typeflag 1, 1 gauss1) are called whatever ms_flag / mc_smear say, so the collimator scatters and
+    // straggles even with mc_smear = 0. Question: is the collimator scattering intended physics (it is the
+    // purpose of the stepping) or should it follow ms_flag? Kept in both modes.
+    // task MSC.1: coll_radw = thick/coll_radl through the layer table (HmsLayers.cpp: the same coll_radl)
+    const double coll_radw = layers_.radw(kLColl, thick);
+    const MuscAngles sc = mat_->muscLayer(layers_.spec(kLColl), m2, p, coll_radw, {t.dydzs, t.dxdzs}, rng);
+    t.dydzs = sc.dth;
+    t.dxdzs = sc.dph;
+    double epart = std::sqrt(p * p + m2);
+    const double eloss = mat_->energyLoss(thick, coll_dens, zcoll, acoll, epart, std::sqrt(m2), 1, rng);
+    if (collTrace_) traceEloss(*collTrace_, thick, epart, std::sqrt(m2), eloss);
+    epart = epart - eloss;
+    if (epart < std::sqrt(m2)) return false;
+    // FORTRAN-BUG(D-037 F4): original Fortran hms/mc_hms_coll.f:121-124: `if(epart.lt.sqrt(m2)) goto 500` is
+    // never true, because enerloss_new (enerloss_new.f:75-77) clamps the loss to (E-m)-1e-7: a particle that
+    // ranges out in the collimator continues with p = sqrt((m+1e-7)**2-m**2) ~ 5e-3 MeV/c (up to a path of
+    // 4.65e9 cm in the Fortran reference tables). Corrected: a clamped loss stops the particle (counted in hSTOP_coll), as
+    // the branch intends. coll_ranged_out_stops = false keeps the Fortran.
+    if (corrections().coll_ranged_out_stops && mat_->lastEnergyLossClamped()) {
+        if (collTrace_) collTrace_->ranged_out = true;
+        return false;
+    }
+    p = std::sqrt(epart * epart - m2);
+    t.dpps = 100. * (p / p_spec - 1.);
+    return true;
+}
+
 // Fortran: hms/mc_hms_coll.f:mc_hms_coll(m2,p,p_spec,decay_flag,dflag,success,coll_flag,pathlen)
 // m2 = d.m2, p = d.ph (mc_hms's local p, modified in place). Returns `success`.
 bool McHms::mcHmsColl(optics::DecayState& d, double p_spec, double& pathlen, IRandom& rng) {
     // mc_hms_coll.f:20-39 PARAMETERs. The octagon repeats the mc_hms.f collimator (same values): HmsGeometry.h; the
-    // collimator alloy (coll_dens, zcoll, acoll): DetectorMaterials.h.
+    // collimator alloy (coll_dens, zcoll, acoll): DetectorMaterials.h. coll_radl = 0.41753 (mc_hms_coll.f:40,
+    // material::x0::hms::collimator): in the layer table, HmsLayers.cpp (row hms.collimator). The unused locals
+    // coll_flag and eloss_tot of the Fortran are not kept.
     using geometry::h_entr;
     using geometry::h_exit;
     using geometry::v_entr;
     using geometry::v_exit;
-    using geometry::x_off;
-    using geometry::y_off;
     constexpr int nstep = geometry::coll_nstep;
-    using material::collimator::acoll;
-    using material::collimator::coll_dens;
-    using material::collimator::zcoll;
-    // coll_radl = 0.41753 (mc_hms_coll.f:40, material::x0::hms::collimator): in the layer table, HmsLayers.cpp (row
-    // hms.collimator)
-
-    optics::Track& t = track_;
-    double& m2 = d.m2;
-    double& p = d.ph;
-
-    double eloss_tot = 0.;
-    double eloss = 0.;
     const double step_size = geometry::coll_step_size;   // 6.30/nstep (mc_hms_coll.f:53)
-    bool coll_flag = false;   // (argument; not used by mc_hms)
     double h_step = h_entr;
     double v_step = v_entr;
-    double epart = std::sqrt(p * p + m2);
-    (void)coll_flag;
-    (void)eloss_tot;
 
     // FORTRAN-BUG(D-021): original Fortran hms/mc_hms_coll.f:83-104: `hSTOP_slit_hor = hSTOP_slit_hor + 1` (and _vert,
     // _oct) inside the 20-step loop, for EVERY step outside the opening; corrected because these are per-ray stop
@@ -130,73 +187,17 @@ bool McHms::mcHmsColl(optics::DecayState& d, double p_spec, double& pathlen, IRa
     // counter, even when it finally passed. The corrected code counts each kind at most once per ray, using the
     // slit_h_flag/slit_v_flag/slit_o_flag flags that the Fortran sets but never reads. coll_slit_count_once = false
     // counts per step.
-    const bool perStep = !corrections().coll_slit_count_once;
-    bool slit_h_flag = false, slit_v_flag = false, slit_o_flag = false;
-    auto count = [&](StopCode code, bool& flag) {
-        if (perStep || !flag) cnt_.count(code);
-        flag = true;
-    };
+    CollSlitFlags flags;
+    flags.perStep = !corrections().coll_slit_count_once;
 
     // Now start stepping
     for (int n = 1; n <= nstep; ++n) {
-        bool step_flag = false;
-        if (std::fabs(t.ys - y_off) > h_step) {
-            coll_flag = true;
-            step_flag = true;
-            count(StopCode::SlitHor, slit_h_flag);
-            thick_temp_ = step_size;
-        }
-        if (std::fabs(t.xs - x_off) > v_step) {
-            coll_flag = true;
-            step_flag = true;
-            count(StopCode::SlitVert, slit_v_flag);
-            thick_temp_ = step_size;
-        }
-        if (std::fabs(t.xs - x_off) > (-v_step / h_step * std::fabs(t.ys - y_off) + 3 * v_step / 2)) {
-            coll_flag = true;
-            step_flag = true;
-            count(StopCode::SlitOct, slit_o_flag);
-            thick_temp_ = step_size;
-        }
+        const bool step_flag = collStepOutside(h_step, v_step, flags);
         const double thick = thick_temp_;
-
         // If we hit the collimator, check for hadronic reaction, do eloss, mult. scat. for first step
-        if (step_flag) {
-            if (m2 > 12000. && m2 < 20000.) {   // pion - if muon, don't check for hadronic interaction
-                const double trans = pionCollAbsorb(p, thick);
-                const double rantemp = rng.uniform();
-                if (collTrace_) traceAbsorb(*collTrace_, p, thick, trans, rantemp);
-                if (rantemp > trans) return false;
-            }
-            // FORTRAN-DIFF-CANDIDATE(D-037 F3): hms/mc_hms_coll.f:115-118: musc (2 gauss1) and the Landau-sampled enerloss_new
-            // (typeflag 1, 1 gauss1) are called whatever ms_flag / mc_smear say, so the collimator scatters and
-            // straggles even with mc_smear = 0. Question: is the collimator scattering intended physics (it is the
-            // purpose of the stepping) or should it follow ms_flag? Kept in both modes.
-            // task MSC.1: coll_radw = thick/coll_radl through the layer table (HmsLayers.cpp: the same coll_radl)
-            const double coll_radw = layers_.radw(kLColl, thick);
-            const MuscAngles sc = mat_->muscLayer(layers_.spec(kLColl), m2, p, coll_radw, {t.dydzs, t.dxdzs}, rng);
-            t.dydzs = sc.dth;
-            t.dxdzs = sc.dph;
-            epart = std::sqrt(p * p + m2);
-            eloss = mat_->energyLoss(thick, coll_dens, zcoll, acoll, epart, std::sqrt(m2), 1, rng);
-            if (collTrace_) traceEloss(*collTrace_, thick, epart, std::sqrt(m2), eloss);
-            epart = epart - eloss;
-            eloss_tot = eloss_tot + eloss;
-            if (epart < std::sqrt(m2)) return false;
-            // FORTRAN-BUG(D-037 F4): original Fortran hms/mc_hms_coll.f:121-124: `if(epart.lt.sqrt(m2)) goto 500` is
-            // never true, because enerloss_new (enerloss_new.f:75-77) clamps the loss to (E-m)-1e-7: a particle that
-            // ranges out in the collimator continues with p = sqrt((m+1e-7)**2-m**2) ~ 5e-3 MeV/c (up to a path of
-            // 4.65e9 cm in the Fortran reference tables). Corrected: a clamped loss stops the particle (counted in hSTOP_coll), as
-            // the branch intends. coll_ranged_out_stops = false keeps the Fortran.
-            if (corrections().coll_ranged_out_stops && mat_->lastEnergyLossClamped()) {
-                if (collTrace_) collTrace_->ranged_out = true;
-                return false;
-            }
-            p = std::sqrt(epart * epart - m2);
-            t.dpps = 100. * (p / p_spec - 1.);
-        }
+        if (step_flag && !collStepMaterial(d, p_spec, thick, rng)) return false;
 
-        optics::project(t, step_size, pathlen, &d);   // drift and decay
+        optics::project(track_, step_size, pathlen, &d);   // drift and decay
 
         h_step = h_step + (h_exit - h_entr) / nstep;
         v_step = v_step + (v_exit - v_entr) / nstep;
