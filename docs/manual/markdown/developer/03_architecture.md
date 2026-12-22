@@ -600,7 +600,7 @@ private header of a module, not installed.
 | `simc/input/InpReader.h` | CTP `.inp` reader → `SimcParameters` |
 | `simc/input/EffectiveValues.h` | the effective (converted) value of every input (inp2json, tests) |
 | `simc/output/RootTreeSink.h` | sink `root_tree`: TTree `h10`, Float_t branches |
-| `simc/output/NtupleLayout.h` | the ntuple column layout per reaction |
+| `simc/output/NtupleLayout.h` | the ntuple column layout per reaction: one `NtupleColumn` (tag, source, units, Fortran line, fill function) per column; `FillNtupleColumns` fills a row |
 | `simc/output/HcanaNames.h` | hcana/Podd names of the `hs*`/`ss*` columns (`BuildOutputNaming`, `TreeNames` modes) and the run metadata (`OutputInfoJson`: ROOT `simc_info`, summary `output_info`) |
 | `simc/output/GenHistSink.h` | sink `gen_hist`: H%geni/H%gen/H%RECON as `.gen.root` |
 | `simc/output/RunSummarySink.h` | sink `run_summary`: `.summary.json/.txt` |

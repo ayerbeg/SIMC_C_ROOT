@@ -617,7 +617,7 @@ private header of a module, not installed.
 \code{simc/\allowbreak{}driver/\allowbreak{}Detector\allowbreak{}Config.\allowbreak{}h} & \code{Parse\allowbreak{}Detector\allowbreak{}Options} (the JSON sections \code{materials}, \code{detectors}, \code{corrections}; \code{-{}-{}settings\ FILE}\simcidx{Command-line options!settings@\code{-{}-{}settings}}) \\
 \end{simctable}
 \subsection*{\texorpdfstring{input, output, setup}{input, output, setup}}\label{developer_manual-03u5farchitecture:input-output-setup}
-\begin{simctable}{small}{2}{>{\raggedright\arraybackslash}p{\dimexpr 0.337\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.616\linewidth-2\tabcolsep\relax}}
+\begin{simctable}{small}{2}{>{\raggedright\arraybackslash}p{\dimexpr 0.314\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.639\linewidth-2\tabcolsep\relax}}
 \caption{input, output, setup}\\%
 \toprule\rowcolor{simchead}\simcth{header} & \simcth{content} \\\midrule\endfirsthead
 \multicolumn{2}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{header} & \simcth{content} \\\midrule\endhead
@@ -626,7 +626,7 @@ private header of a module, not installed.
 \code{simc/\allowbreak{}input/\allowbreak{}Inp\allowbreak{}Reader.\allowbreak{}h} & CTP \code{.\allowbreak{}inp} reader → \code{SimcParameters}\simcidx{Classes and interfaces!SimcParameters@\code{SimcParameters}} \\
 \code{simc/\allowbreak{}input/\allowbreak{}Effective\allowbreak{}Values.\allowbreak{}h} & the effective (converted) value of every input (inp2json, tests) \\
 \code{simc/\allowbreak{}output/\allowbreak{}Root\allowbreak{}Tree\allowbreak{}Sink.\allowbreak{}h} & sink \code{root\_\allowbreak{}tree}: TTree \code{h10}, Float\_t branches \\
-\code{simc/\allowbreak{}output/\allowbreak{}Ntuple\allowbreak{}Layout.\allowbreak{}h} & the ntuple column layout per reaction \\
+\code{simc/\allowbreak{}output/\allowbreak{}Ntuple\allowbreak{}Layout.\allowbreak{}h} & the ntuple column layout per reaction: one \code{NtupleColumn}\simcidx{Classes and interfaces!NtupleColumn@\code{NtupleColumn}} (tag, source, units, Fortran line, fill function) per column; \code{FillNtupleColumns} fills a row \\
 \code{simc/\allowbreak{}output/\allowbreak{}Hcana\allowbreak{}Names.\allowbreak{}h} & hcana/Podd names of the \code{hs*}/\code{ss*} columns (\code{BuildOutputNaming}, \code{TreeNames} modes) and the run metadata (\code{OutputInfoJson}: ROOT \code{simc\_\allowbreak{}info}, summary \code{output\_\allowbreak{}info}) \\
 \code{simc/\allowbreak{}output/\allowbreak{}Gen\allowbreak{}Hist\allowbreak{}Sink.\allowbreak{}h} & sink \code{gen\_\allowbreak{}hist}: H\%\allowbreak{}geni/\allowbreak{}H\%\allowbreak{}gen/\allowbreak{}H\%\allowbreak{}RECON as \code{.\allowbreak{}gen.\allowbreak{}root} \\
 \code{simc/\allowbreak{}output/\allowbreak{}Run\allowbreak{}Summary\allowbreak{}Sink.\allowbreak{}h} & sink \code{run\_\allowbreak{}summary}: \code{.\allowbreak{}summary.\allowbreak{}json/\allowbreak{}.\allowbreak{}txt} \\

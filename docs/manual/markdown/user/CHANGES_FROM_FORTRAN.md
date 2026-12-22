@@ -37,10 +37,10 @@ Rows per type and release:
 | default (default-mode choices) | 6 | 0 | 0 | 0 | 6 |
 | input (refused or validated inputs) | 8 | 1 | 1 | 2 | 12 |
 | output (output additions and changes) | 4 | 2 | 0 | 2 | 8 |
-| feature (SIMC++-native features) | 6 | 0 | 0 | 5 | 11 |
+| feature (SIMC++-native features) | 6 | 0 | 0 | 6 | 12 |
 | compat (changes of --fortran-compat) | 1 | 3 | 0 | 1 | 5 |
 | kept (Fortran behaviours kept on purpose) | 13 | 1 | 0 | 0 | 14 |
-| all rows | 102 | 10 | 1 | 12 | 125 |
+| all rows | 102 | 10 | 1 | 13 | 126 |
 <!-- END GENERATED: counts -->
 
 ## Changes, by release
@@ -164,6 +164,7 @@ Rows per type and release:
 | STYLE.R4 plug-in API | feature | Plug-in interfaces return structs instead of writing reference arguments. `ISpectrometer::reconstructLastTrack(fry)` returns a `ReconTarget`. `IMaterialModel::musc` and `muscExt` (and `muscLayer`, `muscExtLayer`) take and return `MuscAngles` and `MuscExtRay`. The target-field tracking `trackFromTgt` and `trackToTgt` takes and returns the structs `TgtTrack`, `TgtTrackResult` and `TgtReconResult`. | new | source change for plug-in authors only (a plug-in written for v2.1 must be adapted: developer manual §4.9); no output changes | STYLE.R4, 2026-12-21, `20ebefd` |
 | STYLE.R8 event data | feature | The event record that the stages and the plug-ins receive (`MainEvent`) is grouped by owner: `main.weights`, `main.target`, `main.arms`, `main.reaction`, `main.output`, `main.fermi` and `main.hadronMass`. In the run set-up, `SPedge` is now `acceptanceEdges` and `targ.teff` is `targ.radiationLengths`; the spectrometer track fields `xs` to `dpps` are now `x` to `dpp`. | new | source change for plug-in authors only (a plug-in written for v2.1 must be adapted: developer manual §4.9); input keys, tree columns and reports unchanged; no output changes | STYLE.R8, 2026-12-22, `b550a35` |
 | STYLE.R9 run set-up | feature | The run set-up that the stages and the plug-ins read (`RunSetup`) is grouped by owner: `run`, `beam`, `arms`, `spectrometers`, `targ`, `limits`, `rad`, `reaction`. `IStage::configure` now receives the `RunSetup` instead of the raw input parameters; the stages read the input values they need from these groups (`run.ngen`, `beam.Ebeam`, `reaction.ctau`, `targ.pol`, ...). | new | source change for plug-in authors only (a plug-in written for v2.1 must be adapted: developer manual §4.9); input keys, tree columns and reports unchanged; no output changes | STYLE.R9, 2026-12-22, `60cb6ad` |
+| STYLE.R12 tree columns | feature | Each column of the tree `h10` is one entry of its layout (`NtupleColumn`) that carries its name, units, Fortran origin and the function that computes its value (`NtupleEventView`, `FillNtupleColumns`); adding a column is one entry in src/output/NtupleLayout.cpp. | new | source change only (`NtupleColumn` has the new member `fill`: developer manual §4.4.1, §4.9); tree columns, their order and their values unchanged; no output changes | STYLE.R12, 2026-12-22, `5b34efe` |
 <!-- END GENERATED: changes -->
 
 ## Known Fortran behaviours kept on purpose

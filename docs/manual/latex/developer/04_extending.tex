@@ -166,6 +166,37 @@ with \code{Simc\allowbreak{}Run::\allowbreak{}add\allowbreak{}Sink(\allowbreak{}
 limits) also implements \code{driver::\allowbreak{}IReport\allowbreak{}Sink::\allowbreak{}write\allowbreak{}Report}\simcidx{Classes and interfaces!IReportSink@\code{IReportSink}}. Templates: src/\allowbreak{}output/\allowbreak{}RunSummarySink.\allowbreak{}cpp (simplest),
 RootTreeSink.\allowbreak{}cpp (worker temporary files), GenHistSink.\allowbreak{}cpp (histograms summed).
 
+\subsection{\texorpdfstring{A new column of the tree \code{h10}}{A new column of the tree h10}}\label{developer_manual-04u5fextending:441-a-new-column-of-the-tree-h10}
+The sink \code{root\_\allowbreak{}tree} writes the layout of the run (\code{Ntuple\allowbreak{}Columns\allowbreak{}For(\allowbreak{}setup)}, output/\allowbreak{}NtupleLayout.\allowbreak{}h). A layout is an
+ordered \code{std::\allowbreak{}vector<Ntuple\allowbreak{}Column>}, and each entry is one whole column: the tag (the branch name), the C++ source and
+the units (for the documentation and the summary), the Fortran line, and the fill function that computes the value of
+the column for one event. The position in the vector is the column number; no code addresses a column by index.
+
+\simcsource{src/\allowbreak{}output/\allowbreak{}Ntuple\allowbreak{}Layout.\allowbreak{}cpp}
+\begin{simccode}[basicstyle=\ttfamily\tiny,style=simccpp]
+{"thetapq", "recon.theta_pq", "rad", "results_write.f:198", [](const View& v) { return v.recon.theta_pq; }},
+\end{simccode}
+\code{View} is \code{NtupleEventView}\simcidx{Classes and interfaces!NtupleEventView@\code{NtupleEventView}}: the run set-up and the four event records \code{main}, \code{vertex}, \code{orig}, \code{recon}, as
+\code{IOutputSink::\allowbreak{}fill}\simcidx{Classes and interfaces!IOutputSink@\code{IOutputSink}} receives them. To add a column:
+
+\begin{enumerate}
+\item Add the entry to the block that holds it, at the place where the column goes: \code{Ntuple\allowbreak{}Common\allowbreak{}Columns(\allowbreak{})} (columns 1-40,
+every reaction), \code{EepBlockColumns(\allowbreak{})} (the (e,e'p) family), \code{Upstream\allowbreak{}Meson\allowbreak{}Columns(\allowbreak{})} (pion, kaon, Delta, SIDIS, rho;
+the reaction-specific columns are added there under the reaction's flag), \code{PhotonColumns(\allowbreak{})} or
+\code{Target\allowbreak{}Field\allowbreak{}Ntuple\allowbreak{}Columns(\allowbreak{})}. The columns after it move by one; nothing else changes.
+\item The fill function returns the value in double precision; the tree stores it as \code{Float\_\allowbreak{}t}. Return \code{std::\allowbreak{}nullopt} when
+the column is not written for this event: the row then keeps its previous value. The Fortran row is a static array,
+and only the arm columns 1-24 use this (unknown electron arm). The function only reads its arguments. It keeps no
+state, because the tables are shared by the worker threads of \code{-{}-{}threads\ N}\simcidx{Command-line options!threads@\code{-{}-{}threads}}.
+\item A new column changes the tree. Update the column table of
+OUTPUT\_\allowbreak{}FORMAT.md\footnote{\code{docs/\allowbreak{}manual/\allowbreak{}markdown/\allowbreak{}reference/\allowbreak{}OUTPUT\_\allowbreak{}FORMAT.\allowbreak{}md}} §1u, the column counts in the user manual chapter 7, the
+regression baselines (the tree identity tests compare every branch), and add a row of type \code{output} to the history
+table. An arm column also needs its analyzer-style name in output/\allowbreak{}HcanaNames.\allowbreak{}cpp.
+\end{enumerate}
+\code{Fill\allowbreak{}Ntuple\allowbreak{}Columns(\allowbreak{}cols,\ view,\ row)} fills one row from any layout; \code{Ntuple\allowbreak{}Common\allowbreak{}Columns(\allowbreak{})} is the block that every
+layout starts with. The layout is chosen today from the \code{doing\_\allowbreak{}*} flags (\code{Upstream\allowbreak{}Ntuple\allowbreak{}Columns}). The plan (§4.1) is
+that a reaction declares its own block as such a vector, appended to \code{Ntuple\allowbreak{}Common\allowbreak{}Columns(\allowbreak{})}.
+
 \section{\texorpdfstring{A new spectrometer (\code{ISpectrometer})}{A new spectrometer (ISpectrometer)}}\label{developer_manual-04u5fextending:45-a-new-spectrometer-ispectrometer}
 The input is the track in the TRANSPORT frame at z = 0 (cm, slopes, delta \%, central momentum MeV/c, mass² MeV²);
 return \code{SpecResult}\simcidx{Classes and interfaces!SpecResult@\code{SpecResult}} with \code{ok}/\code{stop\_\allowbreak{}reason}, the reconstructed target quantities, the focal plane, the path length,
@@ -267,7 +298,7 @@ false when the event cannot contribute unless \code{force\_\allowbreak{}sigcc} (
 it with \code{\{"pipeline":\ \{"reaction":\ "my\_\allowbreak{}reaction",\ "physics":\ "my\_\allowbreak{}model"\}\}}. \code{Pipeline\allowbreak{}Config::\allowbreak{}Defaults}\simcidx{Classes and interfaces!PipelineConfig@\code{PipelineConfig}} picks the
 built-in reactions from the \code{doing\_\allowbreak{}*} flags. A new reaction is selected through the JSON, or you add its flag rule to
 \code{Defaults} in src/\allowbreak{}driver/\allowbreak{}Pipeline.\allowbreak{}cpp. The tree layout follows the reaction flags (output/\allowbreak{}NtupleLayout.\allowbreak{}h),\allowbreak{} so a
-reaction with new columns needs a layout there (§4.1).
+reaction with new columns needs a layout there (§4.1, §4.4.1).
 \item \textbf{Tests}: a run through the driver (like \code{example\_\allowbreak{}dev\_\allowbreak{}manual\_\allowbreak{}plugins}), tests of the kernels on fixed inputs (with a
 \code{ScriptedRandom}\simcidx{Classes and interfaces!ScriptedRandom@\code{ScriptedRandom}}), a regression baseline in both modes (\code{tests/\allowbreak{}regression}) and a statistical comparison with
 \code{simc\_\allowbreak{}compare}. A reaction ported from the Fortran needs the reference tests of the translation report.
@@ -300,7 +331,8 @@ headers are available (no \code{kernel/} headers). Plug-ins are linked, not load
 \item \textbf{No global or static mutable state.} Values kept between calls become members of the object; caches
 are members too. With \code{-{}-{}threads\ N}\simcidx{Command-line options!threads@\code{-{}-{}threads}} every worker builds its own instance of every stage, so a \code{static} cache would be
 shared between threads (a data race) and between runs. The only process-wide mutable state is the Registry (filled at
-static initialisation,\allowbreak{} read-only afterwards) and the column lists of \code{NtupleLayout} (under a mutex).
+static initialisation,\allowbreak{} read-only afterwards) and the column lists of \code{NtupleLayout} (under a mutex; their fill
+functions keep no state).
 \item A stage takes its collaborators from the \code{StageContext}\simcidx{Classes and interfaces!StageContext@\code{StageContext}} and never casts them to concrete classes.
 \item All random numbers come from the \code{IRandom}\simcidx{Classes and interfaces!IRandom@\code{IRandom}} passed to the call, never from another generator.
 \item A worker sink sees only the \code{fill} arguments; it must not write the run's files or use the master's collaborators.
@@ -314,7 +346,7 @@ The public interfaces changed after the release \code{v2.\allowbreak{}1-{}fortra
 against the current code only after these changes. The random draws and the numbers are the same; only the way the
 values travel changed. The history table of the user manual has one row for them.
 
-\begin{simctable}{footnotesize}{3}{>{\raggedright\arraybackslash}p{\dimexpr 0.208\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.410\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.320\linewidth-2\tabcolsep\relax}}
+\begin{simctable}{footnotesize}{3}{>{\raggedright\arraybackslash}p{\dimexpr 0.207\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.400\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.332\linewidth-2\tabcolsep\relax}}
 \caption{Interface changes for plug-in authors}\\%
 \toprule\rowcolor{simchead}\simcth{function} & \simcth{in \code{v2.\allowbreak{}1-{}fortran59ccdf6}} & \simcth{now} \\\midrule\endfirsthead
 \multicolumn{3}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{function} & \simcth{in \code{v2.\allowbreak{}1-{}fortran59ccdf6}} & \simcth{now} \\\midrule\endhead
@@ -341,6 +373,7 @@ values travel changed. The history table of the user manual has one row for them
 \code{RunSetup}\simcidx{Classes and interfaces!RunSetup@\code{RunSetup}} groups & \code{run\_\allowbreak{}name}; \code{spec.\allowbreak{}e}, \code{spec.\allowbreak{}p} (\code{SpecArm}), \code{e\_\allowbreak{}theta}, \code{e\_\allowbreak{}cos\_\allowbreak{}th}, \code{e\_\allowbreak{}sin\_\allowbreak{}th}, \code{p\_\allowbreak{}theta}, \code{p\_\allowbreak{}cos\_\allowbreak{}th}, \code{p\_\allowbreak{}sin\_\allowbreak{}th}; \code{sw} (\code{RunSwitches}); \code{targ} (\code{TargetInfo}\simcidx{Classes and interfaces!TargetInfo@\code{TargetInfo}}), \code{targ\_\allowbreak{}Bangle}\simcidx{Parameters!targ_Bangle@\code{targ\_Bangle}}, \code{targ\_\allowbreak{}Bphi}\simcidx{Parameters!targ_Bphi@\code{targ\_Bphi}}; \code{acceptanceEdges}, \code{cuts}, \code{edge}, \code{VERTEXedge}, \code{gen}, \code{slop}; \code{Mh}, \code{Mh2}, \code{Mh2\_\allowbreak{}final}, \code{sign\_\allowbreak{}hadron}, \code{theory}, \code{sf}, \code{pdist} & \code{run.\allowbreak{}name}; \code{arms.\allowbreak{}e}, \code{arms.\allowbreak{}p} (\code{ArmSetup}\simcidx{Classes and interfaces!ArmSetup@\code{ArmSetup}}, with \code{theta}, \code{cos\_\allowbreak{}th}, \code{sin\_\allowbreak{}th}, \code{code}); \code{sw} split into \code{spectrometers.\allowbreak{}mc\_\allowbreak{}smear}, \code{targ.\allowbreak{}using\_\allowbreak{}Eloss} / \code{correct\_\allowbreak{}Eloss}\simcidx{Parameters!correct_Eloss@\code{correct\_Eloss}} / \code{using\_\allowbreak{}Coulomb}\simcidx{Parameters!using_Coulomb@\code{using\_Coulomb}}, \code{rad.\allowbreak{}*}; \code{targ} (\code{TargetSetup}\simcidx{Classes and interfaces!TargetSetup@\code{TargetSetup}}), \code{targ.\allowbreak{}Bangle}, \code{targ.\allowbreak{}Bphi}; \code{limits.\allowbreak{}*}; \code{reaction.\allowbreak{}*} \\
 input values read by stages & \code{params.\allowbreak{}ngen}, \code{random\_\allowbreak{}seed}\simcidx{Parameters!random_seed@\code{random\_seed}}, \code{Ebeam}\simcidx{Parameters!Ebeam@\code{Ebeam}}, \code{ctau}\simcidx{Parameters!ctau@\code{ctau}}, \code{doing\_\allowbreak{}decay}\simcidx{Parameters!doing_decay@\code{doing\_decay}}, \code{which\_\allowbreak{}pion}\simcidx{Parameters!which_pion@\code{which\_pion}}, \code{targ\_\allowbreak{}pol}\simcidx{Parameters!targ_pol@\code{targ\_pol}}, \code{one\_\allowbreak{}tail}\simcidx{Parameters!one_tail@\code{one\_tail}}, \code{hard\_\allowbreak{}cuts}\simcidx{Parameters!hard_cuts@\code{hard\_cuts}}, ... & the copies \code{run.\allowbreak{}ngen}, \code{run.\allowbreak{}random\_\allowbreak{}seed}, \code{beam.\allowbreak{}Ebeam}, \code{reaction.\allowbreak{}ctau}, \code{reaction.\allowbreak{}doing\_\allowbreak{}decay}, \code{reaction.\allowbreak{}which\_\allowbreak{}pion}, \code{targ.\allowbreak{}pol}, \code{rad.\allowbreak{}one\_\allowbreak{}tail}, \code{limits.\allowbreak{}hard\_\allowbreak{}cuts}, ... (developer manual §3.4) \\
 \code{optics::\allowbreak{}Track}\simcidx{Classes and interfaces!Track@\code{Track}} (optics/\allowbreak{}CosyEngine.\allowbreak{}h) & \code{xs}, \code{ys}, \code{zs}, \code{dxdzs}, \code{dydzs}, \code{dpps} & \code{x}, \code{y}, \code{z}, \code{dxdz}, \code{dydz}, \code{dpp} \\
+\code{NtupleColumn}\simcidx{Classes and interfaces!NtupleColumn@\code{NtupleColumn}} (output/\allowbreak{}NtupleLayout.\allowbreak{}h) & \code{\{name,\ source,\ units,\ fortran\}} & \code{\{name,\ source,\ units,\ fortran,\ fill\}}: \code{fill} is an \code{NtupleFill}, \code{std::\allowbreak{}function<std::\allowbreak{}optional<double>\allowbreak{}(\allowbreak{}const\ Ntuple\allowbreak{}Event\allowbreak{}View\&)>}; new: \code{NtupleEventView}\simcidx{Classes and interfaces!NtupleEventView@\code{NtupleEventView}}, \code{Ntuple\allowbreak{}Common\allowbreak{}Columns(\allowbreak{})}, \code{Fill\allowbreak{}Ntuple\allowbreak{}Columns(\allowbreak{})} (§4.4.1) \\
 \end{simctable}
 The structs keep the order of the old arguments: \code{Recon\allowbreak{}Target\ \{delta,\ dydz,\ dxdz,\ y\}} (core/\allowbreak{}ReconTarget.\allowbreak{}h),\allowbreak{}
 \code{Musc\allowbreak{}Angles\ \{dth,\ dph\}} and \code{Musc\allowbreak{}Ext\allowbreak{}Ray\ \{dph,\ dth,\ y,\ x\}} (stages/\allowbreak{}IMaterialModel.\allowbreak{}h),\allowbreak{} \code{Tgt\allowbreak{}Track\ \{x,\ y,\ z,\ dx,\ dy\}}

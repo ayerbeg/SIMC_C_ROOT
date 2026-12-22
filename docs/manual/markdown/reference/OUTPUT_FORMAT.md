@@ -22,13 +22,14 @@ Each sink accepts an optional JSON config `{"file": "..."}`.
 - Only successful events are written (results_write.f:34).
 - Each value is computed in double precision and stored as `Float_t`, like make_root_tree's `real*4 ntup_out`.
 - **One layout**: the NtupleInit.f/results_write.f of upstream SIMC 59ccdf6 (rewritten by e4dd175), §1u
-  (`NtupleColumnsFor(setup)`, `FillNtuple`, src/output/NtupleLayout.cpp). The layout of SIMC 294f662, selected before by
-  `--tree-layout legacy` / `"output": {"layout": "legacy"}`, was removed (task STYLE.RET, D-097): both are refused with
-  exit 2, and `--tree-layout upstream` / `"layout": "upstream"` are accepted and change nothing. The column table below
-  (columns 1-46) and §1b-§1g describe that **removed** 294f662 layout. They are kept because §1u refers to them for the
-  formulas (columns 1-24, the (e,e'p) values, the π0 photon and field columns, which are computed the same way) and as
-  the column map of the releases that still write it (v1.0-fortran294f662, v2.0/v2.1-fortran59ccdf6 with
-  `--tree-layout legacy`). Their column numbers are not those of the current tree.
+  (`NtupleColumnsFor(setup)`, `FillNtuple`, src/output/NtupleLayout.cpp; every column is one `NtupleColumn` entry that
+  carries its tag, source, units, Fortran line and fill function, developer manual §4.4.1). The layout of SIMC 294f662,
+  selected before by `--tree-layout legacy` / `"output": {"layout": "legacy"}`, was removed (task STYLE.RET, D-097):
+  both are refused with exit 2, and `--tree-layout upstream` / `"layout": "upstream"` are accepted and change nothing.
+  The column table below (columns 1-46) and §1b-§1g describe that **removed** 294f662 layout. They are kept because §1u
+  refers to them for the formulas (columns 1-24, the (e,e'p) values, the π0 photon and field columns, which are computed
+  the same way) and as the column map of the releases that still write it (v1.0-fortran294f662, v2.0/v2.1-fortran59ccdf6
+  with `--tree-layout legacy`). Their column numbers are not those of the current tree.
 - Column counts (§1u): (e,e'p) family (`doing_hyd_elast`, `doing_deuterium`, `doing_heavy`, `doing_nuc_elast`, and
   `doing_phsp`, which keeps `doing_hyd_elast`) 53; pion and Delta 64 (76 with `doing_pizero`); kaon 66; SIDIS 64 (76);
   rho 67; `using_tgt_field` +8 for every meson reaction. The layout is chosen from the run flags.

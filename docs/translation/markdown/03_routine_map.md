@@ -72,7 +72,7 @@ The main entry points, from the Fortran routine to the C++ function or class:
 | trg_track.f | `optics::TargetField` (`init`, `field`, `deriv`, `rk4`, `trackToPlane`, `trackFromTgt`, `trackToTgt`) |
 | call_ranlux.f, cern/ranlux.f | `RanluxRandom` (`seed` is RLUXGO, `uniform` is grnd, which skips every 1000th number) |
 | gauss1.f | `gauss1Polar` and `Gauss1` (core/random/Gauss1.h) |
-| results_write.f, NtupleInit.f, util/root_tree | `NtupleLayout` (`NtupleColumnsFor`, `FillNtuple`, `FillUpstreamNtuple`), `RootTreeSink` |
+| results_write.f, NtupleInit.f, util/root_tree | `NtupleLayout` (`NtupleColumnsFor`, `FillNtuple`, `FillUpstreamNtuple`; one `NtupleColumn` per tag with its fill function, `FillNtupleColumns`), `RootTreeSink` |
 | histograms.inc and simc.f l.257-294 | `FortranHistSink` (the text `.gen`), `GenHistSink` (`.gen.root`) |
 
 ## 3.3 COMMON blocks and SAVEd locals
@@ -93,6 +93,7 @@ The main entry points, from the Fortran routine to the C++ function or class:
 | histograms.inc `H` | `FortranHistSink::HistSet` |
 | the main-program locals `main`, `vertex`, `orig`, `recon` | `driver::EventState` (one per run) |
 | the SAVEd local `tmpfact` of montecarlo (simc.f:1341) | `MonteCarlo::tmpfact_` |
+| the SAVEd array `ntu(80)` of results_ntu_write (results_write.f:10) | `RootTreeSink::ntu_` (one row per run, layout size); `FillNtupleColumns` writes each column from its fill function, and a column that the Fortran does not assign for the event (columns 1-24 for an unknown electron arm) keeps its value |
 | other SAVEd locals | members of the kernel object that represents the Fortran routine (`EepReactionBase::krel_`, `HallCCryoTarget::thCan_`, ...) |
 
 The Fortran COMMON blocks start at zero. The C++ reproduces this with value-initialised members (`{0}`, `{}`).

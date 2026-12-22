@@ -28,7 +28,7 @@ none is "not cited". \textbf{Re-run the script after a port} and check that no r
 \section{\texorpdfstring{Map by subsystem}{Map by subsystem}}\label{translation_report-03u5froutineu5fmap:32-map-by-subsystem}
 The main entry points, from the Fortran routine to the C++ function or class:
 
-\begin{simctable}{small}{2}{>{\raggedright\arraybackslash}p{\dimexpr 0.362\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.591\linewidth-2\tabcolsep\relax}}
+\begin{simctable}{small}{2}{>{\raggedright\arraybackslash}p{\dimexpr 0.359\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.594\linewidth-2\tabcolsep\relax}}
 \caption{Map by subsystem}\\%
 \toprule\rowcolor{simchead}\simcth{Fortran} & \simcth{C++} \\\midrule\endfirsthead
 \multicolumn{2}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{Fortran} & \simcth{C++} \\\midrule\endhead
@@ -80,11 +80,11 @@ calo/\allowbreak{}mc\_\allowbreak{}calo.\allowbreak{}f,\allowbreak{} mc\_\allowb
 trg\_\allowbreak{}track.\allowbreak{}f & \code{optics::\allowbreak{}Target\allowbreak{}Field}\simcidx{Classes and interfaces!TargetField@\code{TargetField}} (\code{init}, \code{field}, \code{deriv}, \code{rk4}, \code{trackToPlane}, \code{trackFromTgt}, \code{trackToTgt}) \\
 call\_\allowbreak{}ranlux.\allowbreak{}f,\allowbreak{} cern/\allowbreak{}ranlux.\allowbreak{}f & \code{RanluxRandom}\simcidx{Classes and interfaces!RanluxRandom@\code{RanluxRandom}} (\code{seed} is RLUXGO, \code{uniform} is grnd, which skips every 1000th number) \\
 gauss1.f & \code{gauss1Polar} and \code{Gauss1} (core/\allowbreak{}random/\allowbreak{}Gauss1.h) \\
-results\_\allowbreak{}write.\allowbreak{}f,\allowbreak{} NtupleInit.\allowbreak{}f,\allowbreak{} util/\allowbreak{}root\_\allowbreak{}tree & \code{NtupleLayout} (\code{NtupleColumnsFor}, \code{FillNtuple}, \code{Fill\allowbreak{}Upstream\allowbreak{}Ntuple}), \code{RootTreeSink}\simcidx{Classes and interfaces!RootTreeSink@\code{RootTreeSink}} \\
+results\_\allowbreak{}write.\allowbreak{}f,\allowbreak{} NtupleInit.\allowbreak{}f,\allowbreak{} util/\allowbreak{}root\_\allowbreak{}tree & \code{NtupleLayout} (\code{NtupleColumnsFor}, \code{FillNtuple}, \code{Fill\allowbreak{}Upstream\allowbreak{}Ntuple}; one \code{NtupleColumn}\simcidx{Classes and interfaces!NtupleColumn@\code{NtupleColumn}} per tag with its fill function, \code{FillNtupleColumns}), \code{RootTreeSink}\simcidx{Classes and interfaces!RootTreeSink@\code{RootTreeSink}} \\
 histograms.\allowbreak{}inc and simc.f l.257-294 & \code{FortranHistSink}\simcidx{Classes and interfaces!FortranHistSink@\code{FortranHistSink}} (the text \code{.\allowbreak{}gen}), \code{GenHistSink}\simcidx{Classes and interfaces!GenHistSink@\code{GenHistSink}} (\code{.\allowbreak{}gen.\allowbreak{}root}) \\
 \end{simctable}
 \section{\texorpdfstring{COMMON blocks and SAVEd locals}{COMMON blocks and SAVEd locals}}\label{translation_report-03u5froutineu5fmap:33-common-blocks-and-saved-locals}
-\begin{simctable}{small}{2}{>{\raggedright\arraybackslash}p{\dimexpr 0.343\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.610\linewidth-2\tabcolsep\relax}}
+\begin{simctable}{small}{2}{>{\raggedright\arraybackslash}p{\dimexpr 0.338\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.615\linewidth-2\tabcolsep\relax}}
 \caption{COMMON blocks and SAVEd locals}\\%
 \toprule\rowcolor{simchead}\simcth{Fortran} & \simcth{C++ owner} \\\midrule\endfirsthead
 \multicolumn{2}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{Fortran} & \simcth{C++ owner} \\\midrule\endhead
@@ -104,6 +104,7 @@ histograms.\allowbreak{}inc and simc.f l.257-294 & \code{FortranHistSink}\simcid
 histograms.\allowbreak{}inc \code{H} & \code{Fortran\allowbreak{}Hist\allowbreak{}Sink::\allowbreak{}Hist\allowbreak{}Set}\simcidx{Classes and interfaces!FortranHistSink@\code{FortranHistSink}} \\
 the main-program locals \code{main}, \code{vertex}, \code{orig}, \code{recon} & \code{driver::\allowbreak{}Event\allowbreak{}State}\simcidx{Classes and interfaces!EventState@\code{EventState}} (one per run) \\
 the SAVEd local \code{tmpfact} of montecarlo (simc.\allowbreak{}f:\allowbreak{}1341) & \code{Monte\allowbreak{}Carlo::\allowbreak{}tmpfact\_}\simcidx{Classes and interfaces!MonteCarlo@\code{MonteCarlo}} \\
+the SAVEd array \code{ntu(\allowbreak{}80)} of results\_\allowbreak{}ntu\_\allowbreak{}write (results\_\allowbreak{}write.\allowbreak{}f:\allowbreak{}10) & \code{Root\allowbreak{}Tree\allowbreak{}Sink::\allowbreak{}ntu\_}\simcidx{Classes and interfaces!RootTreeSink@\code{RootTreeSink}} (one row per run, layout size); \code{FillNtupleColumns} writes each column from its fill function, and a column that the Fortran does not assign for the event (columns 1-24 for an unknown electron arm) keeps its value \\
 other SAVEd locals & members of the kernel object that represents the Fortran routine (\code{Eep\allowbreak{}Reaction\allowbreak{}Base::\allowbreak{}krel\_}\simcidx{Classes and interfaces!EepReactionBase@\code{EepReactionBase}}, \code{Hall\allowbreak{}CCryo\allowbreak{}Target::\allowbreak{}th\allowbreak{}Can\_}\simcidx{Classes and interfaces!HallCCryoTarget@\code{HallCCryoTarget}}, ...) \\
 \end{simctable}
 The Fortran COMMON blocks start at zero. The C++ reproduces this with value-initialised members (\code{\{0\}}, \code{\{\}}).

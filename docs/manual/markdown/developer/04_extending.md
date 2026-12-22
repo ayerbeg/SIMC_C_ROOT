@@ -159,6 +159,38 @@ with `SimcRun::addSink(std::make_unique<MySink>())` (no registration). A sink th
 limits) also implements `driver::IReportSink::writeReport`. Templates: src/output/RunSummarySink.cpp (simplest),
 RootTreeSink.cpp (worker temporary files), GenHistSink.cpp (histograms summed).
 
+### 4.4.1 A new column of the tree `h10`
+
+The sink `root_tree` writes the layout of the run (`NtupleColumnsFor(setup)`, output/NtupleLayout.h). A layout is an
+ordered `std::vector<NtupleColumn>`, and each entry is one whole column: the tag (the branch name), the C++ source and
+the units (for the documentation and the summary), the Fortran line, and the fill function that computes the value of
+the column for one event. The position in the vector is the column number; no code addresses a column by index.
+
+<!-- from: src/output/NtupleLayout.cpp -->
+```cpp
+{"thetapq", "recon.theta_pq", "rad", "results_write.f:198", [](const View& v) { return v.recon.theta_pq; }},
+```
+
+`View` is `NtupleEventView`: the run set-up and the four event records `main`, `vertex`, `orig`, `recon`, as
+`IOutputSink::fill` receives them. To add a column:
+
+1. Add the entry to the block that holds it, at the place where the column goes: `NtupleCommonColumns()` (columns 1-40,
+   every reaction), `EepBlockColumns()` (the (e,e'p) family), `UpstreamMesonColumns()` (pion, kaon, Delta, SIDIS, rho;
+   the reaction-specific columns are added there under the reaction's flag), `PhotonColumns()` or
+   `TargetFieldNtupleColumns()`. The columns after it move by one; nothing else changes.
+2. The fill function returns the value in double precision; the tree stores it as `Float_t`. Return `std::nullopt` when
+   the column is not written for this event: the row then keeps its previous value. The Fortran row is a static array,
+   and only the arm columns 1-24 use this (unknown electron arm). The function only reads its arguments. It keeps no
+   state, because the tables are shared by the worker threads of `--threads N`.
+3. A new column changes the tree. Update the column table of
+   [OUTPUT_FORMAT.md](../reference/OUTPUT_FORMAT.md) §1u, the column counts in the user manual chapter 7, the
+   regression baselines (the tree identity tests compare every branch), and add a row of type `output` to the history
+   table. An arm column also needs its analyzer-style name in output/HcanaNames.cpp.
+
+`FillNtupleColumns(cols, view, row)` fills one row from any layout; `NtupleCommonColumns()` is the block that every
+layout starts with. The layout is chosen today from the `doing_*` flags (`UpstreamNtupleColumns`). The plan (§4.1) is
+that a reaction declares its own block as such a vector, appended to `NtupleCommonColumns()`.
+
 ## 4.5 A new spectrometer (`ISpectrometer`)
 
 The input is the track in the TRANSPORT frame at z = 0 (cm, slopes, delta %, central momentum MeV/c, mass² MeV²);
@@ -262,7 +294,7 @@ A reaction is the largest plug-in: it owns the generation, the vertex completion
    it with `{"pipeline": {"reaction": "my_reaction", "physics": "my_model"}}`. `PipelineConfig::Defaults` picks the
    built-in reactions from the `doing_*` flags. A new reaction is selected through the JSON, or you add its flag rule to
    `Defaults` in src/driver/Pipeline.cpp. The tree layout follows the reaction flags (output/NtupleLayout.h), so a
-   reaction with new columns needs a layout there (§4.1).
+   reaction with new columns needs a layout there (§4.1, §4.4.1).
 10. **Tests**: a run through the driver (like `example_dev_manual_plugins`), tests of the kernels on fixed inputs (with a
     `ScriptedRandom`), a regression baseline in both modes (`tests/regression`) and a statistical comparison with
     `simc_compare`. A reaction ported from the Fortran needs the reference tests of the translation report.
@@ -299,7 +331,8 @@ headers are available (no `kernel/` headers). Plug-ins are linked, not loaded at
 * **No global or static mutable state.** Values kept between calls become members of the object; caches
   are members too. With `--threads N` every worker builds its own instance of every stage, so a `static` cache would be
   shared between threads (a data race) and between runs. The only process-wide mutable state is the Registry (filled at
-  static initialisation, read-only afterwards) and the column lists of `NtupleLayout` (under a mutex).
+  static initialisation, read-only afterwards) and the column lists of `NtupleLayout` (under a mutex; their fill
+  functions keep no state).
 * A stage takes its collaborators from the `StageContext` and never casts them to concrete classes.
 * All random numbers come from the `IRandom` passed to the call, never from another generator.
 * A worker sink sees only the `fill` arguments; it must not write the run's files or use the master's collaborators.
@@ -337,6 +370,7 @@ values travel changed. The history table of the user manual has one row for them
 | `RunSetup` groups | `run_name`; `spec.e`, `spec.p` (`SpecArm`), `e_theta`, `e_cos_th`, `e_sin_th`, `p_theta`, `p_cos_th`, `p_sin_th`; `sw` (`RunSwitches`); `targ` (`TargetInfo`), `targ_Bangle`, `targ_Bphi`; `acceptanceEdges`, `cuts`, `edge`, `VERTEXedge`, `gen`, `slop`; `Mh`, `Mh2`, `Mh2_final`, `sign_hadron`, `theory`, `sf`, `pdist` | `run.name`; `arms.e`, `arms.p` (`ArmSetup`, with `theta`, `cos_th`, `sin_th`, `code`); `sw` split into `spectrometers.mc_smear`, `targ.using_Eloss` / `correct_Eloss` / `using_Coulomb`, `rad.*`; `targ` (`TargetSetup`), `targ.Bangle`, `targ.Bphi`; `limits.*`; `reaction.*` |
 | input values read by stages | `params.ngen`, `random_seed`, `Ebeam`, `ctau`, `doing_decay`, `which_pion`, `targ_pol`, `one_tail`, `hard_cuts`, ... | the copies `run.ngen`, `run.random_seed`, `beam.Ebeam`, `reaction.ctau`, `reaction.doing_decay`, `reaction.which_pion`, `targ.pol`, `rad.one_tail`, `limits.hard_cuts`, ... (developer manual §3.4) |
 | `optics::Track` (optics/CosyEngine.h) | `xs`, `ys`, `zs`, `dxdzs`, `dydzs`, `dpps` | `x`, `y`, `z`, `dxdz`, `dydz`, `dpp` |
+| `NtupleColumn` (output/NtupleLayout.h) | `{name, source, units, fortran}` | `{name, source, units, fortran, fill}`: `fill` is an `NtupleFill`, `std::function<std::optional<double>(const NtupleEventView&)>`; new: `NtupleEventView`, `NtupleCommonColumns()`, `FillNtupleColumns()` (§4.4.1) |
 
 The structs keep the order of the old arguments: `ReconTarget {delta, dydz, dxdz, y}` (core/ReconTarget.h),
 `MuscAngles {dth, dph}` and `MuscExtRay {dph, dth, y, x}` (stages/IMaterialModel.h), `TgtTrack {x, y, z, dx, dy}`
