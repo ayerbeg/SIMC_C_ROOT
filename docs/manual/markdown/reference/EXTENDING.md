@@ -174,10 +174,10 @@ class IReaction : public IStage {
   `ctx.radiator->radiate(main, vertex, orig, rng, completeEvFn)` or copies `orig = vertex`. Keep the radiator and
   target pointers from `init(ctx)`.
 * `completeEv` must compute the target traversal of the outgoing particles with `ctx.target->tripThruTarget(...)`
-  (`main.target.Eloss/teff[1..2]`) and call `radiator->initEvent(main, vertex)` at the end, like event.f:1045.
-* `completeMain` (task P8.2, D-030) owns the event weight: set `main.SF_weight` (the reaction's spectral function, 1 if
+  (`main.target.Eloss[1..2]` and `main.target.radiationLengths[1..2]`) and call `radiator->initEvent(main, vertex)` at the end, like event.f:1045.
+* `completeMain` (task P8.2, D-030) owns the event weight: set `main.weights.SF_weight` (the reaction's spectral function, 1 if
   none), return false if the event cannot contribute (unless `force_sigcc`, the central event), and assemble
-  `main.sigcc`, `main.sigcc_recon` and `main.weight` with the run's physics model `ctx.physics`. The kernel
+  `main.weights.sigcc`, `main.weights.sigcc_recon` and `main.weights.weight` with the run's physics model `ctx.physics`. The kernel
   `reactions::assembleWeight(force_sigcc, main, vertex, vertex0, recon, model, MainContext::FromSetup(setup))` does the
   Fortran part after the SF weight (cross section, Coulomb focusing factor, weight).
 * `genVolume()` is the generated phase-space volume used in the normalisation.
@@ -197,7 +197,7 @@ The (e,e'p) plug-ins share `reactions::EepReactionBase` (complete_ev, complete_r
 event.f/simc.f); a new (e,e'p)-like reaction can derive from it and implement `generate()` and `spectralWeight()`.
 `assembleWeight` serves the (e,e'p) family; the other reactions assemble their own weight. The exclusive pion reaction `pion_production` (P9.2, `include/simc/reactions/PionProduction.h`)
 also derives from `EepReactionBase` (it reuses complete_recon_ev and genvol) and overrides `generate`, `completeEv` and
-`completeMain`: an example of a reaction with its own kinematics, Fermi motion (`MainEvent::pfermi`), extra random
+`completeMain`: an example of a reaction with its own kinematics, Fermi motion (`MainEvent::fermi`), extra random
 numbers (Delta mass, pi0 decay) and its own weight assembly. Its JSON keys: `data_dir` (delta_relativistic_bw.inp),
 `verbose`.
 
@@ -217,7 +217,7 @@ cross section (other PDFs or fragmentation functions) is a new `IPhysicsModel` s
 
 The exclusive-rho reaction `rho_production` (P13.2, `include/simc/reactions/RhoProduction.h`) generates the rho in 4π in the
 photon-nucleon CM (`rho::generateRho`), decays it into the detected pion before the spectrometers (`rho::rhoDecay`) and
-changes the hadron mass per try (`MainEvent::gnrl`, which the radiator and the montecarlo read); its weight uses the run's
+changes the hadron mass per try (`MainEvent::hadronMass`, which the radiator and the montecarlo read); its weight uses the run's
 model (`rho` = peerho) and tgtweight Z+N.
 
 Templates: `include/simc/reactions/HydrogenElastic.h`, `include/simc/reactions/NuclearEep.h`,
@@ -301,7 +301,7 @@ class IOutputSink : public IStage {
 ```
 
 `fill` sees every try, including failed ones (the Fortran fills its `geni` histograms with them). Use `success`
-to select the contributing events and `main.weight` as their weight. A sink that needs the complete driver report
+to select the contributing events and `main.weights.weight` as their weight. A sink that needs the complete driver report
 (central event, limits, resolutions) can also implement `driver::IReportSink::writeReport(setup, report)`
 (`include/simc/driver/ReportSink.h`). The pipeline key `sinks` **replaces** the default list:
 

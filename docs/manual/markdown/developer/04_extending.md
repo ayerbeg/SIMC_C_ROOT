@@ -97,7 +97,7 @@ SIMC_REGISTER(simc::IPhysicsModel, "example_flat", mylab::FlatModel)
 
 Select it with `{"pipeline": {"physics": {"type": "example_flat", "value": 2.5}}}`. The test runs H(e,e'p) with it and
 checks that every success has `sigcc = 2.5`. A model that must also write event fields (CM angles, jacobians,
-`ntup.sigcm`, as the `pion` model does) overrides `sigccMain(vertex, main&)`; the reactions call that one. Models
+`output.sigcm`, as the `pion` model does) overrides `sigccMain(vertex, main&)`; the reactions call that one. Models
 that read tables take a `data_dir` key and default to `simc::DataDir("<sub>")`, and read the tables in `init()` (a missing
 file is a start-up error). Templates: src/physics/proton/ProtonModels.cpp, src/physics/pion/PionModel.cpp.
 
@@ -116,7 +116,7 @@ every formula of the model, each display citing the C++ function and, for a port
 
 ## 4.4 A new output sink (`IOutputSink`, `IParallelSink`)
 
-`fill` sees **every** try (use `success` to select contributing events, `main.weight` as their weight); `endRun` gets
+`fill` sees **every** try (use `success` to select contributing events, `main.weights.weight` as their weight); `endRun` gets
 the `RunSummary`. To work with `--threads N`, also implement `IParallelSink`: `makeWorkerSink` returns a new, configured
 sink (it gets `beginRun` and `fill`, never `endRun`; return `nullptr` if `fill` does nothing) and `mergeWorkerSink` adds a
 worker's content, called in the worker order 0..N−1 before `endRun`:
@@ -244,16 +244,16 @@ A reaction is the largest plug-in: it owns the generation, the vertex completion
 
    A reaction with its own kinematics derives from `IReaction` directly or from `PionProduction` (its own `completeEv`
    and `completeMain`), like the kaon, Delta and SIDIS reactions; rho is the example of a reaction that changes the hadron
-   mass per try (`MainEvent::gnrl`).
+   mass per try (`MainEvent::hadronMass`).
 2. **`init(ctx)`**: refuse set-ups it cannot handle (check `ctx.setup.flags`, throw `std::invalid_argument` or
    `NotPorted`), keep `ctx.target`, `ctx.radiator`, `ctx.physics` (`requireTarget(name())` ...).
-3. **`generate`** (called after `IBeam::generate`): set `main.gen_weight`, draw the generated variables from the
+3. **`generate`** (called after `IBeam::generate`): set `main.weights.gen_weight`, draw the generated variables from the
    generation limits in `RunSetup::gen` (every draw through `rng`, in a fixed order), call `completeEv`, then
    `radiator->radiate(main, vertex, orig, rng, completeEvFn)` when `using_rad`, else `orig = vertex`.
-4. **`completeEv`**: the vertex kinematics, `target->tripThruTarget` for arms 2 and 3 (`main.target.Eloss/teff`), and
+4. **`completeEv`**: the vertex kinematics, `target->tripThruTarget` for arms 2 and 3 (`main.target.Eloss` and `main.target.radiationLengths`), and
    finally `radiator->initEvent(main, vertex)`.
 5. **`completeRecon`**: the reconstructed kinematics from the spectrometer quantities in `recon`.
-6. **`completeMain`**: `main.SF_weight`, then `sigcc`/`sigcc_recon`/`weight` with the model (for the (e,e'p) family
+6. **`completeMain`**: `main.weights.SF_weight`, then `sigcc`/`sigcc_recon`/`weight` with the model (for the (e,e'p) family
    `reactions::assembleWeight(force_sigcc, main, vertex, vertex0, recon, model, MainContext::FromSetup(setup))`); return
    false when the event cannot contribute unless `force_sigcc` (the central event).
 7. **`genVolume`**: the generated phase-space volume.
@@ -325,6 +325,14 @@ values travel changed. The history table of the user manual has one row for them
 | `optics::TargetField::trackToTgt` | `void trackToTgt(double& delta, double& y, double& dx, double& dy, double frx, double fry, double& mom, double mass, double ctheta, double stheta, int spect, bool& ok, int arm, const ReconFn& recon, int* n_recon = nullptr)` | `TgtReconResult trackToTgt(const ReconTarget& start, double frx, double fry, double mom, double mass, double ctheta, double stheta, int spect, bool ok, int arm, const ReconFn& recon)` |
 | `optics::TargetField::ReconFn` | `std::function<void(double fry, double& delta, double& dy, double& dx, double& y)>` | `std::function<ReconTarget(double fry)>` |
 | `ExtremeTripArgs` (stages/ITargetLossProvider.h) | member `bool fortran_compat` | member `CompatPolicy corrections` |
+| `MainEvent` (core/Event.h), the `main` argument of the stages | flat fields `weight`, `SF_weight`, `gen_weight`, `jacobian`, `sigcc`, `sigcc_recon`, `sigcent` | the same names in `main.weights` (`Weights`) |
+| `MainEvent` | `target` (`EventTarget`) with `teff[3]`; flat `Ein_shift`, `Ee_shift` | `target` (`TargetPath`) with `radiationLengths[3]`, `Ein_shift`, `Ee_shift` |
+| `MainEvent` | flat `SP`, `RECON`, `FP` | `main.arms.SP`, `main.arms.RECON`, `main.arms.FP` (`ArmCoordinates`) |
+| `MainEvent` | flat `epsilon`, `theta_pq`, `theta_tarq`, `phi_pq`, `phi_targ`, `beta`, `w`, `t`, `tmin`, `q2`, `pcm`, `thetacm`, `phicm`, `wcm`, `davejac`, `johnjac` | the same names in `main.reaction` (`ReactionExtras`) |
+| `MainEvent` | `ntup` (`NtupVars`), `pfermi`, `gnrl`, `gnrl_per_event` | `output` (`OutputExtras`), `fermi`, `hadronMass`, `hadronMassPerTry` |
+| `RhoProduction::initGnrl` | `void initGnrl(MainEvent& main) const` | `void initHadronMass(MainEvent& main) const` |
+| `RunSetup` (core/RunSetup.h) | `SPedge`; `targ.teff` | `acceptanceEdges`; `targ.radiationLengths` |
+| `optics::Track` (optics/CosyEngine.h) | `xs`, `ys`, `zs`, `dxdzs`, `dydzs`, `dpps` | `x`, `y`, `z`, `dxdz`, `dydz`, `dpp` |
 
 The structs keep the order of the old arguments: `ReconTarget {delta, dydz, dxdz, y}` (core/ReconTarget.h),
 `MuscAngles {dth, dph}` and `MuscExtRay {dph, dth, y, x}` (stages/IMaterialModel.h), `TgtTrack {x, y, z, dx, dy}`
@@ -336,6 +344,10 @@ void musc(double m2, double p, double rad_len, double& dth, double& dph, simc::I
 // now: the start angles come in by value and the result is returned; draw the random numbers in the same order
 simc::MuscAngles musc(double m2, double p, double rad_len, simc::MuscAngles s, simc::IRandom& rng) override;
 ```
+
+The event and set-up fields only moved or got a new name: the values, their order inside each struct and the
+moments at which the stages write them are those of `v2.1-fortran59ccdf6`. A plug-in that read `main.weight` now reads
+`main.weights.weight`.
 
 Four methods are new and have a default, so a plug-in may ignore them: `muscLayer` and `muscExtLayer` (they also pass
 the layer descriptor and call `musc`/`muscExt` by default), `lastEnergyLossClamped` and `setLog`. The other stage

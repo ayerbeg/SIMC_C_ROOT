@@ -235,16 +235,16 @@ order (`MergeTotals`, `IParallelSink` sinks), refused with `--fortran-compat` / 
   The pion reaction (P9.2) assembles its weight itself (`PionProduction::completeMain`: peepi, Delta factors,
   tgtweight Z/N, Coulomb factor), the kaon reaction (P10.2) too (`KaonProduction::completeMain`: peeK, tgtweight,
   Coulomb factor, the survival probability for decay-OFF runs, which the "kaon" model leaves in the COMMON decdist,
-  `main.ntup.decdist`, as physics_kaon.f:164), the Delta reaction (P11.1) too (`DeltaProduction::completeMain`: peedelta,
+  `main.output.decdist`, as physics_kaon.f:164), the Delta reaction (P11.1) too (`DeltaProduction::completeMain`: peedelta,
   tgtweight 1, Coulomb factor).
 * COMMON /gnrl/ (Mh, Mh2, Mh2_final) is a set-up constant except for doing_rho, where generate_rho (the Breit-Wigner rho
-  mass) and rho_decay (the decay pion) change it per try: `MainEvent::gnrl` with `gnrl_per_event` (set by `rho_production`)
+  mass) and rho_decay (the decay pion) change it per try: `MainEvent::hadronMass` with `hadronMassPerTry` (set by `rho_production`)
   is then used by the radiator (generate_rad), the montecarlo (spectrometer mass, recon energy, energy-loss correction) and
   complete_recon_ev (P13.2).
 * Two optional `IReaction` hooks exist for Fortran COMMON state that the driver otherwise would not see (P9.2):
   `prepareCentral(main0, vertex0)` (calculate_central: the pion reaction fills main0 epsilon/t/phi_pq in corrected
   mode, D-038 F5) and `finalTargetState(targ)` (the report prints targ%Mrec_struck as the run leaves it, the last
-  Breit-Wigner Delta mass, simc.f:844). COMMON /pfermi/ is `MainEvent::pfermi`, set by the reaction's generate (and
+  Breit-Wigner Delta mass, simc.f:844). COMMON /pfermi/ is `MainEvent::fermi`, set by the reaction's generate (and
   by calculate_central for the central event).
 * The spectral-function file of D/A(e,e'p) is chosen before the set-up (the set-up reads the theory file, which also
   fixes the generation limits): `SimcRun` reads `pipeline.reaction.spectral_function` and passes it to

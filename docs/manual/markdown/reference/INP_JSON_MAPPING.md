@@ -180,4 +180,4 @@ rho_physics.f:peerho). The inputs are the standard ones; no rho-specific variabl
 The rho model and reaction have no data files and no options besides `verbose`: `"pipeline": {"reaction": "rho_production",
 "physics": {"type": "rho"}}` (the default for doing_rho). Random numbers: `"rng": {"type": "ranlux"}` (optionally `"seed"` or
 `"state"`) reproduces the Fortran RANLUX stream; with `--fortran-compat` such a run is identical to the Fortran run of the same input. The fort.222 diagnostics of peerho are kept in the model (`RhoModel::diagnostics()`) and printed when
-verbose. The ntuple columns `Mrho` and `Thrho` (results_write.f:221-228) come from `NtupVars::rhomass/rhotheta`.
+verbose. The ntuple columns `Mrho` and `Thrho` (results_write.f:221-228) come from `OutputExtras::rhomass/rhotheta`.

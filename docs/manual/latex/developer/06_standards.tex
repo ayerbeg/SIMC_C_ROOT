@@ -13,7 +13,9 @@
 \item \textbf{C++20}, \code{-{}Wall\ -{}Wextra\ -{}pedantic}, zero warnings. 4-space indentation,\allowbreak{} lines up to 120 characters, \code{\#ifndef\ SIMC\_\allowbreak{}<PATH>\allowbreak{}\_\allowbreak{}H} include guards, the file path as the first comment line of every file.
 \item \textbf{Namespaces} \code{simc} and one sub-namespace per module (\code{simc::\allowbreak{}driver}, \code{simc::\allowbreak{}optics}, \code{simc::\allowbreak{}radiation}, ...).
 Classes \code{PascalCase}, functions and members \code{camelCase}, private members with a trailing \code{\_}. Physics quantities keep
-their established short names (\code{main.\allowbreak{}SP.\allowbreak{}p.\allowbreak{}delta}, \code{targ.\allowbreak{}Eloss}), so that code and documents use the same words.
+their established short names (\code{delta}, \code{xptar}, \code{Em}, \code{sigcc}, \code{targ.\allowbreak{}Eloss}), so that code and documents use the
+same words; the containers that hold them have descriptive names (\code{main.\allowbreak{}arms.\allowbreak{}SP.\allowbreak{}p.\allowbreak{}delta}, \code{main.\allowbreak{}weights.\allowbreak{}sigcc}),
+and each field's comment names its Fortran variable.
 \item \textbf{Ownership}: \code{std::\allowbreak{}unique\_\allowbreak{}ptr} for stages, value types for events and settings, references for collaborators that
 outlive the user, raw pointers only for optional non-owning collaborators (\code{StageContext}\simcidx{Classes and interfaces!StageContext@\code{StageContext}}). RAII for files.
 \item \textbf{No global mutable state} (chapter 4 §4.8). Constants are \code{constexpr} (\code{SimcConstants.\allowbreak{}h}, \code{Units.\allowbreak{}h}).

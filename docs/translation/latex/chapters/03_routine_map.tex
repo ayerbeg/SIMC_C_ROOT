@@ -84,22 +84,22 @@ results\_\allowbreak{}write.\allowbreak{}f,\allowbreak{} NtupleInit.\allowbreak{
 histograms.\allowbreak{}inc and simc.f l.257-294 & \code{FortranHistSink}\simcidx{Classes and interfaces!FortranHistSink@\code{FortranHistSink}} (the text \code{.\allowbreak{}gen}), \code{GenHistSink}\simcidx{Classes and interfaces!GenHistSink@\code{GenHistSink}} (\code{.\allowbreak{}gen.\allowbreak{}root}) \\
 \end{simctable}
 \section{\texorpdfstring{COMMON blocks and SAVEd locals}{COMMON blocks and SAVEd locals}}\label{translation_report-03u5froutineu5fmap:33-common-blocks-and-saved-locals}
-\begin{simctable}{small}{2}{>{\raggedright\arraybackslash}p{\dimexpr 0.379\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.574\linewidth-2\tabcolsep\relax}}
+\begin{simctable}{small}{2}{>{\raggedright\arraybackslash}p{\dimexpr 0.368\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.585\linewidth-2\tabcolsep\relax}}
 \caption{COMMON blocks and SAVEd locals}\\%
 \toprule\rowcolor{simchead}\simcth{Fortran} & \simcth{C++ owner} \\\midrule\endfirsthead
 \multicolumn{2}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{Fortran} & \simcth{C++ owner} \\\midrule\endhead
 \midrule\multicolumn{2}{r@{}}{\simccontinues}\\\endfoot
 \bottomrule\endlastfoot
-\code{/\allowbreak{}gnrl/} (simulate.\allowbreak{}inc:\allowbreak{}92) & \code{RunSetup}\simcidx{Classes and interfaces!RunSetup@\code{RunSetup}} (Mh, Ebeam, ...); per try for the rho reaction: \code{MainEvent::\allowbreak{}gnrl}\simcidx{Classes and interfaces!MainEvent@\code{MainEvent}} with \code{gnrl\_\allowbreak{}per\_\allowbreak{}event} \\
+\code{/\allowbreak{}gnrl/} (simulate.\allowbreak{}inc:\allowbreak{}92) & \code{RunSetup}\simcidx{Classes and interfaces!RunSetup@\code{RunSetup}} (Mh, Ebeam, ...); per try for the rho reaction: \code{Main\allowbreak{}Event::\allowbreak{}hadron\allowbreak{}Mass}\simcidx{Classes and interfaces!MainEvent@\code{MainEvent}} (\code{HadronMass}\simcidx{Classes and interfaces!HadronMass@\code{HadronMass}}) with \code{hadronMassPerTry} \\
 \code{/\allowbreak{}target\_\allowbreak{}info/\ targ} & \code{RunSetup::\allowbreak{}targ}\simcidx{Classes and interfaces!RunSetup@\code{RunSetup}} (\code{TargetInfo}\simcidx{Classes and interfaces!TargetInfo@\code{TargetInfo}}) \\
-\code{/\allowbreak{}ntuple\_\allowbreak{}variables/\ ntup,\ decdist} & \code{MainEvent::\allowbreak{}ntup}\simcidx{Classes and interfaces!MainEvent@\code{MainEvent}} (\code{NtupVars}\simcidx{Classes and interfaces!NtupVars@\code{NtupVars}}) \\
-\code{/\allowbreak{}pfermi/} & \code{MainEvent::\allowbreak{}pfermi}\simcidx{Classes and interfaces!MainEvent@\code{MainEvent}} (\code{FermiMomentum}\simcidx{Classes and interfaces!FermiMomentum@\code{FermiMomentum}}); the tables \code{eval}, \code{pval}, \code{mprob} in \code{RunSetup}\simcidx{Classes and interfaces!RunSetup@\code{RunSetup}} \\
+\code{/\allowbreak{}ntuple\_\allowbreak{}variables/\ ntup,\ decdist} & \code{MainEvent::\allowbreak{}output}\simcidx{Classes and interfaces!MainEvent@\code{MainEvent}} (\code{OutputExtras}\simcidx{Classes and interfaces!OutputExtras@\code{OutputExtras}}) \\
+\code{/\allowbreak{}pfermi/} & \code{MainEvent::\allowbreak{}fermi}\simcidx{Classes and interfaces!MainEvent@\code{MainEvent}} (\code{FermiMomentum}\simcidx{Classes and interfaces!FermiMomentum@\code{FermiMomentum}}); the tables \code{eval}, \code{pval}, \code{mprob} in \code{RunSetup}\simcidx{Classes and interfaces!RunSetup@\code{RunSetup}} \\
 \code{/\allowbreak{}theory/} & \code{RunSetup}\simcidx{Classes and interfaces!RunSetup@\code{RunSetup}} (theory tables read by the set-up) \\
 \code{/\allowbreak{}decd/} & \code{RunSetup}\simcidx{Classes and interfaces!RunSetup@\code{RunSetup}} (ctau, doing\_\allowbreak{}decay) and \code{Spec\allowbreak{}Input::\allowbreak{}decay\_\allowbreak{}flag}\simcidx{Classes and interfaces!SpecInput@\code{SpecInput}} \\
 \code{/\allowbreak{}sigkaon/} & \code{kaon::\allowbreak{}Saghai\allowbreak{}Tables}\simcidx{Classes and interfaces!SaghaiTables@\code{SaghaiTables}}, the kaon model \\
 \code{/\allowbreak{}radccom/}, \code{/\allowbreak{}radctest/}, brem.inc \code{/\allowbreak{}bremcom/} & \code{radiation::\allowbreak{}Radc\allowbreak{}State}\simcidx{Classes and interfaces!RadcState@\code{RadcState}}, \code{RadcRun}\simcidx{Classes and interfaces!RadcRun@\code{RadcRun}} (kernel/\allowbreak{}RadcState.\allowbreak{}h) \\
 \code{/\allowbreak{}sftable/} and the SAVEd locals of sf\_lookup & \code{nuclear::\allowbreak{}SfTable}\simcidx{Classes and interfaces!SfTable@\code{SfTable}} \\
-\code{/\allowbreak{}track/}, \code{/\allowbreak{}driftdistances/} & the spectrometer kernels (\code{optics::\allowbreak{}Track}\simcidx{Classes and interfaces!Track@\code{Track}}, \code{CosyEngine}\simcidx{Classes and interfaces!CosyEngine@\code{CosyEngine}}) \\
+\code{/\allowbreak{}track/}, \code{/\allowbreak{}driftdistances/} & the spectrometer kernels (\code{optics::\allowbreak{}Track}\simcidx{Classes and interfaces!Track@\code{Track}} with \code{x}, \code{y}, \code{z}, \code{dxdz}, \code{dydz}, \code{dpp} for \code{xs} .. \code{dpps}; \code{CosyEngine}\simcidx{Classes and interfaces!CosyEngine@\code{CosyEngine}}) \\
 \code{/\allowbreak{}spectrometer1/}, \code{/\allowbreak{}spectrometer\_\allowbreak{}shms/}, the SOS, HRS and calorimeter counters & one \code{StopCounterBlock}\simcidx{Classes and interfaces!StopCounterBlock@\code{StopCounterBlock}} per arm kernel, indexed by the arm's \code{enum\ class\ Stop\allowbreak{}Code} (one value per counter, in the order of the COMMON block); exposed by \code{ISpectrometer::\allowbreak{}stop\allowbreak{}Counters(\allowbreak{})}\simcidx{Classes and interfaces!ISpectrometer@\code{ISpectrometer}} \\
 histograms.\allowbreak{}inc \code{H} & \code{Fortran\allowbreak{}Hist\allowbreak{}Sink::\allowbreak{}Hist\allowbreak{}Set}\simcidx{Classes and interfaces!FortranHistSink@\code{FortranHistSink}} \\
 the main-program locals \code{main}, \code{vertex}, \code{orig}, \code{recon} & \code{driver::\allowbreak{}Event\allowbreak{}State}\simcidx{Classes and interfaces!EventState@\code{EventState}} (one per run) \\
@@ -108,6 +108,21 @@ other SAVEd locals & members of the kernel object that represents the Fortran ro
 \end{simctable}
 The Fortran COMMON blocks start at zero. The C++ reproduces this with value-initialised members (\code{\{0\}}, \code{\{\}}).
 
+The derived type \code{event\_\allowbreak{}main} of structures.\allowbreak{}inc (the main-program local \code{main}) is one \code{MainEvent}\simcidx{Classes and interfaces!MainEvent@\code{MainEvent}} (core/\allowbreak{}Event.\allowbreak{}h),\allowbreak{}
+grouped by owner. Inside each group the fields keep their Fortran names and order.
+
+\begin{simctable}{small}{2}{>{\raggedright\arraybackslash}p{\dimexpr 0.583\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.370\linewidth-2\tabcolsep\relax}}
+%
+\toprule\rowcolor{simchead}\simcth{Fortran \code{event\_\allowbreak{}main} fields} & \simcth{C++} \\\midrule\endfirsthead
+\multicolumn{2}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{Fortran \code{event\_\allowbreak{}main} fields} & \simcth{C++} \\\midrule\endhead
+\midrule\multicolumn{2}{r@{}}{\simccontinues}\\\endfoot
+\bottomrule\endlastfoot
+\code{weight}, \code{SF\_\allowbreak{}weight}, \code{gen\_\allowbreak{}weight}, \code{jacobian}, \code{sigcc}, \code{sigcc\_\allowbreak{}recon}, \code{sigcent} & \code{main.\allowbreak{}weights} (\code{Weights}\simcidx{Classes and interfaces!Weights@\code{Weights}}) \\
+\code{target} (type \code{event\_\allowbreak{}target}: \code{x} .. \code{rastery}, \code{teff(\allowbreak{}3)}, \code{Eloss(\allowbreak{}3)}, \code{Coulomb}), \code{Ein\_\allowbreak{}shift}, \code{Ee\_\allowbreak{}shift} & \code{main.\allowbreak{}target} (\code{TargetPath}\simcidx{Classes and interfaces!TargetPath@\code{TargetPath}}; \code{teff} is \code{radiationLengths}) \\
+\code{SP}, \code{RECON}, \code{FP} & \code{main.\allowbreak{}arms} (\code{ArmCoordinates}\simcidx{Classes and interfaces!ArmCoordinates@\code{ArmCoordinates}}) \\
+\code{epsilon} .. \code{beta}, \code{w}, \code{t}, \code{tmin}, \code{q2}, \code{pcm}, \code{thetacm}, \code{phicm}, \code{wcm}, \code{davejac}, \code{johnjac} & \code{main.\allowbreak{}reaction} (\code{ReactionExtras}\simcidx{Classes and interfaces!ReactionExtras@\code{ReactionExtras}}) \\
+\code{Trec} & \code{main.\allowbreak{}Trec} \\
+\end{simctable}
 \section{\texorpdfstring{Naming and comment conventions}{Naming and comment conventions}}\label{translation_report-03u5froutineu5fmap:34-naming-and-comment-conventions}
 \begin{itemize}
 \item \textbf{Origin comment.} Every ported function or block carries one at its definition:
@@ -125,8 +140,11 @@ lines.
 \code{trip\_\allowbreak{}thru\_\allowbreak{}target} → \code{tripThruTarget}), in one namespace per module (\code{simc::\allowbreak{}radiation}, \code{simc::\allowbreak{}optics},
 \code{simc::\allowbreak{}pion}, ...). A kernel keeps the Fortran argument names and splits them into the inputs and the outputs of the
 routine (\code{McHmsInput}\simcidx{Classes and interfaces!McHmsInput@\code{McHmsInput}}, \code{McHmsResult}\simcidx{Classes and interfaces!McHmsResult@\code{McHmsResult}}). Fortran 1-based arrays are either shifted to 0-based with a comment
-(\code{teff(\allowbreak{}1:\allowbreak{}3)\ →\ [0.\allowbreak{}.\allowbreak{}2]}) or kept 1-based with an unused element 0 where the index arithmetic matters
+(\code{teff(\allowbreak{}1:\allowbreak{}3)\ →\ radiation\allowbreak{}Lengths[0.\allowbreak{}.\allowbreak{}2]}) or kept 1-based with an unused element 0 where the index arithmetic matters
 (\code{Fortran\allowbreak{}Hist\allowbreak{}Sink::\allowbreak{}Hist::\allowbreak{}buf[1.\allowbreak{}.\allowbreak{}50]}).
-\item Structure fields keep their Fortran names in C++ (\code{main.\allowbreak{}SP.\allowbreak{}p.\allowbreak{}delta}, \code{targ.\allowbreak{}Eloss[i].\allowbreak{}ave}), so a reader can search both
-sources for the same word.
+\item Structure fields keep their Fortran names in C++ (\code{delta}, \code{sigcc}, \code{targ.\allowbreak{}Eloss[i].\allowbreak{}ave}), so a reader can search both
+sources for the same word. The containers are grouped by owner and named after what they hold
+(\code{main.\allowbreak{}arms.\allowbreak{}SP.\allowbreak{}p.\allowbreak{}delta} for \code{main\%\allowbreak{}SP\%\allowbreak{}p\%\allowbreak{}delta}, \code{main.\allowbreak{}weights.\allowbreak{}sigcc} for \code{main\%\allowbreak{}sigcc}), and the comment of each field
+in the header gives its Fortran name. The COMMON-block names became physics names: /track/ \code{xs} is \code{Track::\allowbreak{}x}\simcidx{Classes and interfaces!Track@\code{Track}},
+\code{SPedge} is \code{Run\allowbreak{}Setup::\allowbreak{}acceptance\allowbreak{}Edges}\simcidx{Classes and interfaces!RunSetup@\code{RunSetup}}, \code{teff} is \code{radiationLengths}.
 \end{itemize}

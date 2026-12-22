@@ -6,7 +6,9 @@
   SIMC_<PATH>_H` include guards, the file path as the first comment line of every file.
 * **Namespaces** `simc` and one sub-namespace per module (`simc::driver`, `simc::optics`, `simc::radiation`, ...).
   Classes `PascalCase`, functions and members `camelCase`, private members with a trailing `_`. Physics quantities keep
-  their established short names (`main.SP.p.delta`, `targ.Eloss`), so that code and documents use the same words.
+  their established short names (`delta`, `xptar`, `Em`, `sigcc`, `targ.Eloss`), so that code and documents use the
+  same words; the containers that hold them have descriptive names (`main.arms.SP.p.delta`, `main.weights.sigcc`),
+  and each field's comment names its Fortran variable.
 * **Ownership**: `std::unique_ptr` for stages, value types for events and settings, references for collaborators that
   outlive the user, raw pointers only for optional non-owning collaborators (`StageContext`). RAII for files.
 * **No global mutable state** (chapter 4 §4.8). Constants are `constexpr` (`SimcConstants.h`, `Units.h`).

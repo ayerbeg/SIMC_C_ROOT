@@ -106,7 +106,7 @@ SIMC_REGISTER(simc::IPhysicsModel, "example_flat", mylab::FlatModel)
 \end{simccode}
 Select it with \code{\{"pipeline":\ \{"physics":\ \{"type":\ "example\_\allowbreak{}flat",\ "value":\ 2.\allowbreak{}5\}\}\}}. The test runs H(e,e'p) with it and
 checks that every success has \code{sigcc\ =\ 2.\allowbreak{}5}. A model that must also write event fields (CM angles, jacobians,
-\code{ntup.\allowbreak{}sigcm}, as the \code{pion} model does) overrides \code{sigcc\allowbreak{}Main(\allowbreak{}vertex,\ main\&)}; the reactions call that one. Models
+\code{output.\allowbreak{}sigcm}, as the \code{pion} model does) overrides \code{sigcc\allowbreak{}Main(\allowbreak{}vertex,\ main\&)}; the reactions call that one. Models
 that read tables take a \code{data\_\allowbreak{}dir} key and default to \code{simc::\allowbreak{}Data\allowbreak{}Dir(\allowbreak{}"<sub>\allowbreak{}")}, and read the tables in \code{init(\allowbreak{})} (a missing
 file is a start-up error). Templates: src/\allowbreak{}physics/\allowbreak{}proton/\allowbreak{}ProtonModels.\allowbreak{}cpp,\allowbreak{} src/\allowbreak{}physics/\allowbreak{}pion/\allowbreak{}PionModel.\allowbreak{}cpp.
 
@@ -124,7 +124,7 @@ every formula of the model, each display citing the C++ function and, for a port
 \code{docs\_\allowbreak{}physics\_\allowbreak{}*} check it (docs/\allowbreak{}physics/\allowbreak{}README.md\footnote{\code{docs/\allowbreak{}physics/\allowbreak{}README.\allowbreak{}md}}).
 
 \section{\texorpdfstring{A new output sink (\code{IOutputSink}, \code{IParallelSink})}{A new output sink (IOutputSink,\allowbreak{} IParallelSink)}}\label{developer_manual-04u5fextending:44-a-new-output-sink-ioutputsink-iparallelsink}
-\code{fill} sees \textbf{every} try (use \code{success} to select contributing events, \code{main.\allowbreak{}weight} as their weight); \code{endRun} gets
+\code{fill} sees \textbf{every} try (use \code{success} to select contributing events, \code{main.\allowbreak{}weights.\allowbreak{}weight} as their weight); \code{endRun} gets
 the \code{RunSummary}\simcidx{Classes and interfaces!RunSummary@\code{RunSummary}}. To work with \code{-{}-{}threads\ N}\simcidx{Command-line options!threads@\code{-{}-{}threads}}, also implement \code{IParallelSink}\simcidx{Classes and interfaces!IParallelSink@\code{IParallelSink}}: \code{makeWorkerSink} returns a new, configured
 sink (it gets \code{beginRun} and \code{fill}, never \code{endRun}; return \code{nullptr} if \code{fill} does nothing) and \code{mergeWorkerSink} adds a
 worker's content, called in the worker order 0..N−1 before \code{endRun}:
@@ -249,16 +249,16 @@ public:
 \end{simccode}
 A reaction with its own kinematics derives from \code{IReaction}\simcidx{Classes and interfaces!IReaction@\code{IReaction}} directly or from \code{PionProduction}\simcidx{Classes and interfaces!PionProduction@\code{PionProduction}} (its own \code{completeEv}
 and \code{completeMain}), like the kaon, Delta and SIDIS reactions; rho is the example of a reaction that changes the hadron
-mass per try (\code{MainEvent::\allowbreak{}gnrl}\simcidx{Classes and interfaces!MainEvent@\code{MainEvent}}).
+mass per try (\code{Main\allowbreak{}Event::\allowbreak{}hadron\allowbreak{}Mass}\simcidx{Classes and interfaces!MainEvent@\code{MainEvent}}).
 \item \textbf{\code{init(\allowbreak{}ctx)}}: refuse set-ups it cannot handle (check \code{ctx.\allowbreak{}setup.\allowbreak{}flags}, throw \code{std::\allowbreak{}invalid\_\allowbreak{}argument} or
 \code{NotPorted}\simcidx{Classes and interfaces!NotPorted@\code{NotPorted}}), keep \code{ctx.\allowbreak{}target}, \code{ctx.\allowbreak{}radiator}, \code{ctx.\allowbreak{}physics} (\code{require\allowbreak{}Target(\allowbreak{}name(\allowbreak{}))} ...).
-\item \textbf{\code{generate}} (called after \code{IBeam::\allowbreak{}generate}\simcidx{Classes and interfaces!IBeam@\code{IBeam}}): set \code{main.\allowbreak{}gen\_\allowbreak{}weight}, draw the generated variables from the
+\item \textbf{\code{generate}} (called after \code{IBeam::\allowbreak{}generate}\simcidx{Classes and interfaces!IBeam@\code{IBeam}}): set \code{main.\allowbreak{}weights.\allowbreak{}gen\_\allowbreak{}weight}, draw the generated variables from the
 generation limits in \code{RunSetup::\allowbreak{}gen}\simcidx{Classes and interfaces!RunSetup@\code{RunSetup}} (every draw through \code{rng}, in a fixed order), call \code{completeEv}, then
 \code{radiator-{}>\allowbreak{}radiate(\allowbreak{}main,\ vertex,\ orig,\ rng,\ complete\allowbreak{}Ev\allowbreak{}Fn)} when \code{using\_\allowbreak{}rad}\simcidx{Parameters!using_rad@\code{using\_rad}}, else \code{orig\ =\ vertex}.
-\item \textbf{\code{completeEv}}: the vertex kinematics, \code{target-{}>\allowbreak{}trip\allowbreak{}Thru\allowbreak{}Target} for arms 2 and 3 (\code{main.\allowbreak{}target.\allowbreak{}Eloss/\allowbreak{}teff}), and
+\item \textbf{\code{completeEv}}: the vertex kinematics, \code{target-{}>\allowbreak{}trip\allowbreak{}Thru\allowbreak{}Target} for arms 2 and 3 (\code{main.\allowbreak{}target.\allowbreak{}Eloss} and \code{main.\allowbreak{}target.\allowbreak{}radiation\allowbreak{}Lengths}), and
 finally \code{radiator-{}>\allowbreak{}init\allowbreak{}Event(\allowbreak{}main,\ vertex)}.
 \item \textbf{\code{completeRecon}}: the reconstructed kinematics from the spectrometer quantities in \code{recon}.
-\item \textbf{\code{completeMain}}: \code{main.\allowbreak{}SF\_\allowbreak{}weight}, then \code{sigcc}/\code{sigcc\_\allowbreak{}recon}/\code{weight} with the model (for the (e,e'p) family
+\item \textbf{\code{completeMain}}: \code{main.\allowbreak{}weights.\allowbreak{}SF\_\allowbreak{}weight}, then \code{sigcc}/\code{sigcc\_\allowbreak{}recon}/\code{weight} with the model (for the (e,e'p) family
 \code{reactions::\allowbreak{}assemble\allowbreak{}Weight(\allowbreak{}force\_\allowbreak{}sigcc,\ main,\ vertex,\ vertex0,\ recon,\ model,\ Main\allowbreak{}Context::\allowbreak{}From\allowbreak{}Setup(\allowbreak{}setup))}); return
 false when the event cannot contribute unless \code{force\_\allowbreak{}sigcc} (the central event).
 \item \textbf{\code{genVolume}}: the generated phase-space volume.
@@ -314,7 +314,7 @@ The public interfaces changed after the release \code{v2.\allowbreak{}1-{}fortra
 against the current code only after these changes. The random draws and the numbers are the same; only the way the
 values travel changed. The history table of the user manual has one row for them.
 
-\begin{simctable}{footnotesize}{3}{>{\raggedright\arraybackslash}p{\dimexpr 0.213\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.412\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.314\linewidth-2\tabcolsep\relax}}
+\begin{simctable}{footnotesize}{3}{>{\raggedright\arraybackslash}p{\dimexpr 0.217\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.411\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.311\linewidth-2\tabcolsep\relax}}
 \caption{Interface changes for plug-in authors}\\%
 \toprule\rowcolor{simchead}\simcth{function} & \simcth{in \code{v2.\allowbreak{}1-{}fortran59ccdf6}} & \simcth{now} \\\midrule\endfirsthead
 \multicolumn{3}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{function} & \simcth{in \code{v2.\allowbreak{}1-{}fortran59ccdf6}} & \simcth{now} \\\midrule\endhead
@@ -329,6 +329,14 @@ values travel changed. The history table of the user manual has one row for them
 \code{optics::\allowbreak{}Target\allowbreak{}Field::\allowbreak{}track\allowbreak{}To\allowbreak{}Tgt}\simcidx{Classes and interfaces!TargetField@\code{TargetField}} & \code{void\ track\allowbreak{}To\allowbreak{}Tgt(\allowbreak{}double\&\ delta,\ double\&\ y,\ double\&\ dx,\ double\&\ dy,\ double\ frx,\ double\ fry,\ double\&\ mom,\ double\ mass,\ double\ ctheta,\ double\ stheta,\ int\ spect,\ bool\&\ ok,\ int\ arm,\ const\ Recon\allowbreak{}Fn\&\ recon,\ int*\ n\_\allowbreak{}recon\ =\ nullptr)} & \code{Tgt\allowbreak{}Recon\allowbreak{}Result\ track\allowbreak{}To\allowbreak{}Tgt(\allowbreak{}const\ Recon\allowbreak{}Target\&\ start,\ double\ frx,\ double\ fry,\ double\ mom,\ double\ mass,\ double\ ctheta,\ double\ stheta,\ int\ spect,\ bool\ ok,\ int\ arm,\ const\ Recon\allowbreak{}Fn\&\ recon)} \\
 \code{optics::\allowbreak{}Target\allowbreak{}Field::\allowbreak{}Recon\allowbreak{}Fn}\simcidx{Classes and interfaces!TargetField@\code{TargetField}} & \code{std::\allowbreak{}function<void(\allowbreak{}double\ fry,\ double\&\ delta,\ double\&\ dy,\ double\&\ dx,\ double\&\ y)>} & \code{std::\allowbreak{}function<Recon\allowbreak{}Target(\allowbreak{}double\ fry)>} \\
 \code{ExtremeTripArgs}\simcidx{Classes and interfaces!ExtremeTripArgs@\code{ExtremeTripArgs}} (stages/\allowbreak{}ITargetLossProvider.\allowbreak{}h) & member \code{bool\ fortran\_\allowbreak{}compat} & member \code{Compat\allowbreak{}Policy\ corrections} \\
+\code{MainEvent}\simcidx{Classes and interfaces!MainEvent@\code{MainEvent}} (core/\allowbreak{}Event.\allowbreak{}h),\allowbreak{} the \code{main} argument of the stages & flat fields \code{weight}, \code{SF\_\allowbreak{}weight}, \code{gen\_\allowbreak{}weight}, \code{jacobian}, \code{sigcc}, \code{sigcc\_\allowbreak{}recon}, \code{sigcent} & the same names in \code{main.\allowbreak{}weights} (\code{Weights}\simcidx{Classes and interfaces!Weights@\code{Weights}}) \\
+\code{MainEvent}\simcidx{Classes and interfaces!MainEvent@\code{MainEvent}} & \code{target} (\code{EventTarget}) with \code{teff[3]}; flat \code{Ein\_\allowbreak{}shift}, \code{Ee\_\allowbreak{}shift} & \code{target} (\code{TargetPath}\simcidx{Classes and interfaces!TargetPath@\code{TargetPath}}) with \code{radiation\allowbreak{}Lengths[3]}, \code{Ein\_\allowbreak{}shift}, \code{Ee\_\allowbreak{}shift} \\
+\code{MainEvent}\simcidx{Classes and interfaces!MainEvent@\code{MainEvent}} & flat \code{SP}, \code{RECON}, \code{FP} & \code{main.\allowbreak{}arms.\allowbreak{}SP}, \code{main.\allowbreak{}arms.\allowbreak{}RECON}, \code{main.\allowbreak{}arms.\allowbreak{}FP} (\code{ArmCoordinates}\simcidx{Classes and interfaces!ArmCoordinates@\code{ArmCoordinates}}) \\
+\code{MainEvent}\simcidx{Classes and interfaces!MainEvent@\code{MainEvent}} & flat \code{epsilon}, \code{theta\_\allowbreak{}pq}, \code{theta\_\allowbreak{}tarq}, \code{phi\_\allowbreak{}pq}, \code{phi\_\allowbreak{}targ}, \code{beta}, \code{w}, \code{t}, \code{tmin}, \code{q2}, \code{pcm}, \code{thetacm}, \code{phicm}, \code{wcm}, \code{davejac}, \code{johnjac} & the same names in \code{main.\allowbreak{}reaction} (\code{ReactionExtras}\simcidx{Classes and interfaces!ReactionExtras@\code{ReactionExtras}}) \\
+\code{MainEvent}\simcidx{Classes and interfaces!MainEvent@\code{MainEvent}} & \code{ntup} (\code{NtupVars}), \code{pfermi}, \code{gnrl}, \code{gnrl\_\allowbreak{}per\_\allowbreak{}event} & \code{output} (\code{OutputExtras}\simcidx{Classes and interfaces!OutputExtras@\code{OutputExtras}}), \code{fermi}, \code{hadronMass}, \code{hadronMassPerTry} \\
+\code{Rho\allowbreak{}Production::\allowbreak{}init\allowbreak{}Gnrl}\simcidx{Classes and interfaces!RhoProduction@\code{RhoProduction}} & \code{void\ init\allowbreak{}Gnrl(\allowbreak{}Main\allowbreak{}Event\&\ main)\ const} & \code{void\ init\allowbreak{}Hadron\allowbreak{}Mass(\allowbreak{}Main\allowbreak{}Event\&\ main)\ const} \\
+\code{RunSetup}\simcidx{Classes and interfaces!RunSetup@\code{RunSetup}} (core/\allowbreak{}RunSetup.\allowbreak{}h) & \code{SPedge}; \code{targ.\allowbreak{}teff} & \code{acceptanceEdges}; \code{targ.\allowbreak{}radiation\allowbreak{}Lengths} \\
+\code{optics::\allowbreak{}Track}\simcidx{Classes and interfaces!Track@\code{Track}} (optics/\allowbreak{}CosyEngine.\allowbreak{}h) & \code{xs}, \code{ys}, \code{zs}, \code{dxdzs}, \code{dydzs}, \code{dpps} & \code{x}, \code{y}, \code{z}, \code{dxdz}, \code{dydz}, \code{dpp} \\
 \end{simctable}
 The structs keep the order of the old arguments: \code{Recon\allowbreak{}Target\ \{delta,\ dydz,\ dxdz,\ y\}} (core/\allowbreak{}ReconTarget.\allowbreak{}h),\allowbreak{}
 \code{Musc\allowbreak{}Angles\ \{dth,\ dph\}} and \code{Musc\allowbreak{}Ext\allowbreak{}Ray\ \{dph,\ dth,\ y,\ x\}} (stages/\allowbreak{}IMaterialModel.\allowbreak{}h),\allowbreak{} \code{Tgt\allowbreak{}Track\ \{x,\ y,\ z,\ dx,\ dy\}}
@@ -340,6 +348,10 @@ void musc(double m2, double p, double rad_len, double& dth, double& dph, simc::I
 // now: the start angles come in by value and the result is returned; draw the random numbers in the same order
 simc::MuscAngles musc(double m2, double p, double rad_len, simc::MuscAngles s, simc::IRandom& rng) override;
 \end{simccode}
+The event and set-up fields only moved or got a new name: the values, their order inside each struct and the
+moments at which the stages write them are those of \code{v2.\allowbreak{}1-{}fortran59ccdf6}. A plug-in that read \code{main.\allowbreak{}weight} now reads
+\code{main.\allowbreak{}weights.\allowbreak{}weight}.
+
 Four methods are new and have a default, so a plug-in may ignore them: \code{muscLayer} and \code{muscExtLayer} (they also pass
 the layer descriptor and call \code{musc}/\code{muscExt} by default), \code{last\allowbreak{}Energy\allowbreak{}Loss\allowbreak{}Clamped} and \code{setLog}. The other stage
 interfaces (\code{IStage}\simcidx{Classes and interfaces!IStage@\code{IStage}}, \code{IRandom}\simcidx{Classes and interfaces!IRandom@\code{IRandom}}, \code{ITarget}\simcidx{Classes and interfaces!ITarget@\code{ITarget}}, \code{IBeam}\simcidx{Classes and interfaces!IBeam@\code{IBeam}}, \code{IReaction}\simcidx{Classes and interfaces!IReaction@\code{IReaction}}, \code{IPhysicsModel}\simcidx{Classes and interfaces!IPhysicsModel@\code{IPhysicsModel}}, \code{ISpectralFunction}\simcidx{Classes and interfaces!ISpectralFunction@\code{ISpectralFunction}}, \code{IRadiator}\simcidx{Classes and interfaces!IRadiator@\code{IRadiator}},

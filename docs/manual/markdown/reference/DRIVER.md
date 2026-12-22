@@ -116,7 +116,7 @@ finish: Normalise → RunReport → RunSummary → sinks (endRun; IReportSink::w
 * **Quiet.** `--quiet` adds `"verbose": false` to every stage config (stage messages only).
 * **Per-event state.** `EventState {main, vertex, orig, recon, success, pass_cuts, ntried}` is a single object
   passed to every stage on every try. This is deliberate: the Fortran keeps stale values in these structures across
-  tries (orig after a failed generate_rad, main.SP/RECON/FP after an early montecarlo return, ...; D-024) and some of
+  tries (orig after a failed generate_rad, main.arms.SP/RECON/FP after an early montecarlo return, ...; D-024) and some of
   them reach the outputs. `SimcRun::resetForTry` applies the per-try resets of simc.f:174-183. All other Fortran
   state (COMMON blocks and SAVEd locals) is inside the stage objects (radiator: RadcState; spectrometers: stop
   counters and COSY maps; montecarlo: tmpfact; target: enerloss statics and th_can).

@@ -114,7 +114,7 @@ if ok: IReaction::completeRecon(recon)          reconstructed kinematics
 if ok: IReaction::completeMain(false, main, vertex, vertex0, recon)  the weight
 pass_cuts = PassCuts(setup, recon)              acceptance window on the reconstructed event (every try)
 hard_cuts                                       optional: pass_cuts (and the Em cut) required for success
-sum_sigcc += main.sigcc (successes)
+sum_sigcc += main.weights.sigcc (successes)
 IOutputSink::fill(main, vertex, orig, recon, success)   every sink, EVERY try (histograms of failed tries too)
 successes: ncontribute, ncontribute_no_rad_proton (IRadiator::hadronRadiates), and if pass_cuts: npasscuts,
            wtcontribute += weight, the resolution sums; reactions::limitsUpdate (IRadiator::photonEnergies)
@@ -123,7 +123,7 @@ nevent += 1 for a success (ngen > 0) or for every try (ngen < 0)
 \code{done(\allowbreak{})} is \code{nevent\ >\allowbreak{}=\ |\allowbreak{}ngen|}. Every random number is drawn inside the stages, in a fixed order, so a run is fully
 determined by its random stream: a \code{ScriptedRandom}\simcidx{Classes and interfaces!ScriptedRandom@\code{ScriptedRandom}} fed with a recorded stream reproduces a run bit for bit.
 
-\textbf{\code{MonteCarlo::\allowbreak{}run}\simcidx{Classes and interfaces!MonteCarlo@\code{MonteCarlo}}}: \code{beginTry} (beam multiple scattering, \code{ITarget::\allowbreak{}multiple\allowbreak{}Scattering}\simcidx{Classes and interfaces!ITarget@\code{ITarget}} with teff[0], when
+\textbf{\code{MonteCarlo::\allowbreak{}run}\simcidx{Classes and interfaces!MonteCarlo@\code{MonteCarlo}}}: \code{beginTry} (beam multiple scattering, \code{ITarget::\allowbreak{}multiple\allowbreak{}Scattering}\simcidx{Classes and interfaces!ITarget@\code{ITarget}} with radiationLengths[0],\allowbreak{} when
 \code{mc\_\allowbreak{}smear}\simcidx{Parameters!mc_smear@\code{mc\_smear}}; the fast-raster position), then \code{transportArm} for the \textbf{hadron arm first} and then for the \textbf{electron
 arm}, as in the Fortran. A failed arm returns at once. \code{transportArm} runs the same steps for both arms:
 \code{target\allowbreak{}To\allowbreak{}Spectrometer} (spectrometer delta after the energy loss in the target, multiple scattering in the target),
@@ -148,16 +148,31 @@ All in core/\allowbreak{}Event.\allowbreak{}h,\allowbreak{} in the internal unit
 \begin{itemize}
 \item \code{Event}\simcidx{Classes and interfaces!Event@\code{Event}} (\code{vertex}, \code{orig}, \code{recon}): Ein, Em, Pm, nu, q, Q2, W, epsilon, theta\_pq, phi\_pq, ..., the arms \code{e}, \code{p}
 (\code{ArmFull}\simcidx{Classes and interfaces!ArmFull@\code{ArmFull}}: delta, xptar, yptar, z, theta, phi, E, P) and the unit vectors \code{ue}, \code{up}, \code{uq}.
-\item \code{MainEvent}\simcidx{Classes and interfaces!MainEvent@\code{MainEvent}}: weight, SF\_weight, gen\_\allowbreak{}weight,\allowbreak{} jacobian, sigcc, sigcc\_\allowbreak{}recon,\allowbreak{} the CM quantities, the target part
-(\code{EventTarget}\simcidx{Classes and interfaces!EventTarget@\code{EventTarget}}: x, y, z, raster, teff[0..2], Eloss[0..2] for beam / electron / hadron, Coulomb), \code{SP}, \code{RECON} (arm
-quantities at the target), \code{FP} (focal plane), and three per-event blocks: \code{ntup} (\code{NtupVars}\simcidx{Classes and interfaces!NtupVars@\code{NtupVars}}: ntuple-only quantities
-such as radphot, resfac, sigcm, krel, mm, t, decdist, Mh2\_final, π0 photons, rho mass), \code{pfermi} (the struck
-nucleon's Fermi motion) and \code{gnrl} + \code{gnrl\_\allowbreak{}per\_\allowbreak{}event} (the hadron mass when it changes per try: rho).
+\item \code{MainEvent}\simcidx{Classes and interfaces!MainEvent@\code{MainEvent}}: everything else a try produces, grouped by owner. Each field of the header names its Fortran variable
+in its comment (for example "Fortran: main\%\allowbreak{}weight").
+
+\begin{itemize}
+\item \code{weights} (\code{Weights}\simcidx{Classes and interfaces!Weights@\code{Weights}}): weight, SF\_weight, gen\_\allowbreak{}weight,\allowbreak{} jacobian, sigcc, sigcc\_\allowbreak{}recon,\allowbreak{} sigcent.
+\item \code{target} (\code{TargetPath}\simcidx{Classes and interfaces!TargetPath@\code{TargetPath}}): the vertex x, y, z, the raster offsets, the radiation lengths \code{radiation\allowbreak{}Lengths[0.\allowbreak{}.\allowbreak{}2]}
+and the energy losses \code{Eloss[0.\allowbreak{}.\allowbreak{}2]} of the beam, the electron and the hadron, the Coulomb shift, and the energy
+shifts Ein\_shift and Ee\_shift.
+\item \code{arms} (\code{ArmCoordinates}\simcidx{Classes and interfaces!ArmCoordinates@\code{ArmCoordinates}}): \code{SP} and \code{RECON} (the true and the reconstructed arm quantities at the target) and \code{FP}
+(the focal plane).
+\item \code{reaction} (\code{ReactionExtras}\simcidx{Classes and interfaces!ReactionExtras@\code{ReactionExtras}}): the quantities only the meson reactions compute (epsilon, theta\_pq, phi\_pq, the
+polarised-target angles, w, t, tmin, q2, the centre-of-mass quantities pcm, thetacm, phicm, wcm, and the
+jacobians davejac and johnjac).
+\item \code{Trec}, the recoil kinetic energy.
+\item Three blocks that the Fortran keeps in COMMON blocks: \code{output} (\code{OutputExtras}\simcidx{Classes and interfaces!OutputExtras@\code{OutputExtras}}, COMMON /\allowbreak{}ntuple\_\allowbreak{}variables/\allowbreak{}: the
+values only the outputs read, such as radphot, resfac, sigcm, krel, mm, t, decdist, Mh2\_final, the π0 photons and
+the rho mass), \code{fermi} (\code{FermiMomentum}\simcidx{Classes and interfaces!FermiMomentum@\code{FermiMomentum}}, COMMON /pfermi/: the Fermi motion of the struck nucleon) and
+\code{hadronMass} with \code{hadronMassPerTry} (\code{HadronMass}\simcidx{Classes and interfaces!HadronMass@\code{HadronMass}}, the per-try part of COMMON /gnrl/: the hadron mass when it
+changes per try, in rho production).
+\end{itemize}
 \item \code{driver::\allowbreak{}Event\allowbreak{}State}\simcidx{Classes and interfaces!EventState@\code{EventState}} = \code{\{main,\ vertex,\ orig,\ recon\}} plus \code{success}, \code{pass\_\allowbreak{}cuts}, \code{ntried}.
 \end{itemize}
 \textbf{One \code{EventState}\simcidx{Classes and interfaces!EventState@\code{EventState}} lives for the whole run and is handed to every stage on every try.} Several stages write only parts
 of these structures (\code{orig} is not written when the radiation fails; the arm transport returns early on a failed arm and
-leaves \code{main.\allowbreak{}SP/\allowbreak{}RECON/\allowbreak{}FP} from an earlier try; ...), and those values reach outputs (pass\_cuts and the histograms of
+leaves \code{main.\allowbreak{}arms.\allowbreak{}SP/\allowbreak{}RECON/\allowbreak{}FP} from an earlier try; ...), and those values reach outputs (pass\_cuts and the histograms of
 failed tries). State that belongs to one stage (radiation state, spectrometer counters, values kept between calls)
 lives inside the stage objects.
 
@@ -166,7 +181,7 @@ this is defined behaviour, not an accident: never "clean up" by re-creating the 
 \code{Simc\allowbreak{}Run::\allowbreak{}reset\allowbreak{}For\allowbreak{}Try}\simcidx{Classes and interfaces!SimcRun@\code{SimcRun}} resets exactly the fields listed above.
 \end{simcwarning}
 \code{RunSetup}\simcidx{Classes and interfaces!RunSetup@\code{RunSetup}} (core/\allowbreak{}RunSetup.\allowbreak{}h) holds everything derived once before the loop: the raw \code{params} (input units), \code{flags}
-(\code{ReactionFlags}\simcidx{Classes and interfaces!ReactionFlags@\code{ReactionFlags}}: doing\_*), the target (\code{TargetInfo}\simcidx{Classes and interfaces!TargetInfo@\code{TargetInfo}}), spectrometer settings and offsets, cuts (\code{SPedge},
+(\code{ReactionFlags}\simcidx{Classes and interfaces!ReactionFlags@\code{ReactionFlags}}: doing\_*), the target (\code{TargetInfo}\simcidx{Classes and interfaces!TargetInfo@\code{TargetInfo}}), spectrometer settings and offsets, cuts (\code{acceptanceEdges}, the Fortran \code{SPedge};
 \code{VERTEXedge}), generation limits, slops, radiation constants, histogram axes, luminosity, \code{fortran\_\allowbreak{}compat}, messages and
 \code{stops}. Units: internal.
 
@@ -223,7 +238,7 @@ the central event.
 the D/A(e,e'p) reactions, created in their \code{init(\allowbreak{})} from \code{reaction.\allowbreak{}spectral\_\allowbreak{}function}. Plug-ins \code{theory}, \code{benhar}
 (physics/\allowbreak{}nuclear/\allowbreak{}SpectralFunctions.\allowbreak{}h).
 \item \textbf{\code{IRadiator}\simcidx{Classes and interfaces!IRadiator@\code{IRadiator}}} (stages/\allowbreak{}IRadiator.\allowbreak{}h): \code{init\allowbreak{}Event(\allowbreak{}main,\ vertex)} (per-event radiation set-up; called by \code{completeEv}),
-\code{radiate(\allowbreak{}main,\ vertex,\ orig,\ rng,\ complete\allowbreak{}Ev)} (multiplies \code{main.\allowbreak{}gen\_\allowbreak{}weight}, may reduce \code{vertex.\allowbreak{}Ein} and re-call
+\code{radiate(\allowbreak{}main,\ vertex,\ orig,\ rng,\ complete\allowbreak{}Ev)} (multiplies \code{main.\allowbreak{}weights.\allowbreak{}gen\_\allowbreak{}weight}, may reduce \code{vertex.\allowbreak{}Ein} and re-call
 \code{completeEv}); read-back \code{currentValues(\allowbreak{})} (\code{RadiationValues}\simcidx{Classes and interfaces!RadiationValues@\code{RadiationValues}}, central values for the report), \code{photonEnergies(\allowbreak{})}
 (for \code{limitsUpdate}), \code{hadronRadiates(\allowbreak{})}. Plug-in \code{simc\_\allowbreak{}rad} (radiation/\allowbreak{}SimcRadiator.\allowbreak{}h).
 \item \textbf{\code{ISpectrometer}\simcidx{Classes and interfaces!ISpectrometer@\code{ISpectrometer}}} (stages/\allowbreak{}ISpectrometer.\allowbreak{}h): \code{transport(\allowbreak{}Spec\allowbreak{}Input,\ rng)\ →\ Spec\allowbreak{}Result} (the single-arm Monte Carlo:
@@ -344,13 +359,13 @@ Fortran blocks is a named field of \code{Monte\allowbreak{}Carlo::\allowbreak{}A
 \code{resmult\_\allowbreak{}via\_\allowbreak{}saved\_\allowbreak{}local} & false: the arm writes the resolution factor & true: it is added to it \\
 \code{fills\_\allowbreak{}decay\_\allowbreak{}ntuple} & true: decay distance and final mass & false \\
 \end{simctable}
-The other fields say where the arm lives in the event records (\code{orig.\allowbreak{}p} or \code{orig.\allowbreak{}e}, \code{main.\allowbreak{}SP.\allowbreak{}p} or \code{main.\allowbreak{}SP.\allowbreak{}e}, ...),
+The other fields say where the arm lives in the event records (\code{orig.\allowbreak{}p} or \code{orig.\allowbreak{}e}, \code{main.\allowbreak{}arms.\allowbreak{}SP.\allowbreak{}p} or \code{main.\allowbreak{}arms.\allowbreak{}SP.\allowbreak{}e}, ...),
 which plug-in transports it, and the warning texts, which differ between the two Fortran blocks. A difference found
 later between the arms becomes a new field, never an \code{if} on the arm.
 
 \section{\texorpdfstring{The weight and the normalisation}{The weight and the normalisation}}\label{developer_manual-03u5farchitecture:37-the-weight-and-the-normalisation}
 \begin{enumerate}
-\item Per success, \code{IReaction::\allowbreak{}complete\allowbreak{}Main}\simcidx{Classes and interfaces!IReaction@\code{IReaction}} computes \code{main.\allowbreak{}weight}: for the (e,e'p) family \code{SF\_\allowbreak{}weight} from the reaction
+\item Per success, \code{IReaction::\allowbreak{}complete\allowbreak{}Main}\simcidx{Classes and interfaces!IReaction@\code{IReaction}} computes \code{main.\allowbreak{}weights.\allowbreak{}weight}: for the (e,e'p) family \code{SF\_\allowbreak{}weight} from the reaction
 (\code{ISpectralFunction}\simcidx{Classes and interfaces!ISpectralFunction@\code{ISpectralFunction}} for D/A, 1 otherwise), then \code{reactions::\allowbreak{}assemble\allowbreak{}Weight}: \code{sigcc}/\code{sigcc\_\allowbreak{}recon} from the model
 (phase space: 1), the Coulomb focusing factor, and \code{weight\ =\ SF\_\allowbreak{}weight\ *\ jacobian\ *\ gen\_\allowbreak{}weight\ *\ sigcc\ *\ (\allowbreak{}nucleon\ count)}. The other reactions assemble their own weight (cross section, target weight, Coulomb factor, decay survival).
 \item The loop sums \code{wtcontribute\ +=\ weight} over successes that pass \code{pass\_\allowbreak{}cuts}, \code{sum\_\allowbreak{}sigcc\ +=\ sigcc} over successes, and
@@ -511,7 +526,7 @@ Every header under \code{include/\allowbreak{}simc/} (the CTest \code{docs\_\all
 private header of a module, not installed.
 
 \subsection*{\texorpdfstring{core}{core}}\label{developer_manual-03u5farchitecture:core}
-\begin{simctable}{small}{2}{>{\raggedright\arraybackslash}p{\dimexpr 0.318\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.635\linewidth-2\tabcolsep\relax}}
+\begin{simctable}{small}{2}{>{\raggedright\arraybackslash}p{\dimexpr 0.312\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.641\linewidth-2\tabcolsep\relax}}
 \caption{core}\\%
 \toprule\rowcolor{simchead}\simcth{header} & \simcth{content} \\\midrule\endfirsthead
 \multicolumn{2}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{header} & \simcth{content} \\\midrule\endhead
@@ -521,7 +536,7 @@ private header of a module, not installed.
 \code{simc/\allowbreak{}core/\allowbreak{}Data\allowbreak{}Path.\allowbreak{}h} & default data directory (\code{DataRoot}, \code{DataDir}) \\
 \code{simc/\allowbreak{}core/\allowbreak{}Detector\allowbreak{}Options.\allowbreak{}h} & \code{DetectorOptions}\simcidx{Classes and interfaces!DetectorOptions@\code{DetectorOptions}}: material model, detector configuration and the correction switches of a run (JSON \code{materials}, \code{detectors}, \code{corrections}) \\
 \code{simc/\allowbreak{}core/\allowbreak{}Errors.\allowbreak{}h} & \code{Error}\simcidx{Classes and interfaces!Error@\code{Error}}, \code{FortranStop}\simcidx{Classes and interfaces!FortranStop@\code{FortranStop}}, \code{NotPorted}\simcidx{Classes and interfaces!NotPorted@\code{NotPorted}} \\
-\code{simc/\allowbreak{}core/\allowbreak{}Event.\allowbreak{}h} & \code{Event}\simcidx{Classes and interfaces!Event@\code{Event}}, \code{MainEvent}\simcidx{Classes and interfaces!MainEvent@\code{MainEvent}}, \code{NtupVars}\simcidx{Classes and interfaces!NtupVars@\code{NtupVars}}, \code{FermiMomentum}\simcidx{Classes and interfaces!FermiMomentum@\code{FermiMomentum}}, \code{HadronMass}\simcidx{Classes and interfaces!HadronMass@\code{HadronMass}}, \code{Generated\allowbreak{}Hadron\allowbreak{}Arm} \\
+\code{simc/\allowbreak{}core/\allowbreak{}Event.\allowbreak{}h} & \code{Event}\simcidx{Classes and interfaces!Event@\code{Event}}, \code{MainEvent}\simcidx{Classes and interfaces!MainEvent@\code{MainEvent}} and its parts \code{Weights}\simcidx{Classes and interfaces!Weights@\code{Weights}}, \code{TargetPath}\simcidx{Classes and interfaces!TargetPath@\code{TargetPath}}, \code{ArmCoordinates}\simcidx{Classes and interfaces!ArmCoordinates@\code{ArmCoordinates}}, \code{ReactionExtras}\simcidx{Classes and interfaces!ReactionExtras@\code{ReactionExtras}}, \code{OutputExtras}\simcidx{Classes and interfaces!OutputExtras@\code{OutputExtras}}, \code{FermiMomentum}\simcidx{Classes and interfaces!FermiMomentum@\code{FermiMomentum}}, \code{HadronMass}\simcidx{Classes and interfaces!HadronMass@\code{HadronMass}}; \code{Generated\allowbreak{}Hadron\allowbreak{}Arm} \\
 \code{simc/\allowbreak{}core/\allowbreak{}Fortran\allowbreak{}Literals.\allowbreak{}h} & the named Fortran literals that differ from constants.\allowbreak{}inc (truncated pi, GeV masses, ...), each with its Fortran file:line \\
 \code{simc/\allowbreak{}core/\allowbreak{}Fwd.\allowbreak{}h} & forward declarations of the data model \\
 \code{simc/\allowbreak{}core/\allowbreak{}Json.\allowbreak{}h} & the JSON library choice (\code{simc::\allowbreak{}Json} = nlohmann::\allowbreak{}json) \\

@@ -79,16 +79,16 @@ The main entry points, from the Fortran routine to the C++ function or class:
 
 | Fortran | C++ owner |
 |---|---|
-| `/gnrl/` (simulate.inc:92) | `RunSetup` (Mh, Ebeam, ...); per try for the rho reaction: `MainEvent::gnrl` with `gnrl_per_event` |
+| `/gnrl/` (simulate.inc:92) | `RunSetup` (Mh, Ebeam, ...); per try for the rho reaction: `MainEvent::hadronMass` (`HadronMass`) with `hadronMassPerTry` |
 | `/target_info/ targ` | `RunSetup::targ` (`TargetInfo`) |
-| `/ntuple_variables/ ntup, decdist` | `MainEvent::ntup` (`NtupVars`) |
-| `/pfermi/` | `MainEvent::pfermi` (`FermiMomentum`); the tables `eval`, `pval`, `mprob` in `RunSetup` |
+| `/ntuple_variables/ ntup, decdist` | `MainEvent::output` (`OutputExtras`) |
+| `/pfermi/` | `MainEvent::fermi` (`FermiMomentum`); the tables `eval`, `pval`, `mprob` in `RunSetup` |
 | `/theory/` | `RunSetup` (theory tables read by the set-up) |
 | `/decd/` | `RunSetup` (ctau, doing_decay) and `SpecInput::decay_flag` |
 | `/sigkaon/` | `kaon::SaghaiTables`, the kaon model |
 | `/radccom/`, `/radctest/`, brem.inc `/bremcom/` | `radiation::RadcState`, `RadcRun` (kernel/RadcState.h) |
 | `/sftable/` and the SAVEd locals of sf_lookup | `nuclear::SfTable` |
-| `/track/`, `/driftdistances/` | the spectrometer kernels (`optics::Track`, `CosyEngine`) |
+| `/track/`, `/driftdistances/` | the spectrometer kernels (`optics::Track` with `x`, `y`, `z`, `dxdz`, `dydz`, `dpp` for `xs` .. `dpps`; `CosyEngine`) |
 | `/spectrometer1/`, `/spectrometer_shms/`, the SOS, HRS and calorimeter counters | one `StopCounterBlock` per arm kernel, indexed by the arm's `enum class StopCode` (one value per counter, in the order of the COMMON block); exposed by `ISpectrometer::stopCounters()` |
 | histograms.inc `H` | `FortranHistSink::HistSet` |
 | the main-program locals `main`, `vertex`, `orig`, `recon` | `driver::EventState` (one per run) |
@@ -96,6 +96,17 @@ The main entry points, from the Fortran routine to the C++ function or class:
 | other SAVEd locals | members of the kernel object that represents the Fortran routine (`EepReactionBase::krel_`, `HallCCryoTarget::thCan_`, ...) |
 
 The Fortran COMMON blocks start at zero. The C++ reproduces this with value-initialised members (`{0}`, `{}`).
+
+The derived type `event_main` of structures.inc (the main-program local `main`) is one `MainEvent` (core/Event.h),
+grouped by owner. Inside each group the fields keep their Fortran names and order.
+
+| Fortran `event_main` fields | C++ |
+|---|---|
+| `weight`, `SF_weight`, `gen_weight`, `jacobian`, `sigcc`, `sigcc_recon`, `sigcent` | `main.weights` (`Weights`) |
+| `target` (type `event_target`: `x` .. `rastery`, `teff(3)`, `Eloss(3)`, `Coulomb`), `Ein_shift`, `Ee_shift` | `main.target` (`TargetPath`; `teff` is `radiationLengths`) |
+| `SP`, `RECON`, `FP` | `main.arms` (`ArmCoordinates`) |
+| `epsilon` .. `beta`, `w`, `t`, `tmin`, `q2`, `pcm`, `thetacm`, `phicm`, `wcm`, `davejac`, `johnjac` | `main.reaction` (`ReactionExtras`) |
+| `Trec` | `main.Trec` |
 
 ## 3.4 Naming and comment conventions
 
@@ -114,7 +125,10 @@ The Fortran COMMON blocks start at zero. The C++ reproduces this with value-init
   `trip_thru_target` → `tripThruTarget`), in one namespace per module (`simc::radiation`, `simc::optics`,
   `simc::pion`, ...). A kernel keeps the Fortran argument names and splits them into the inputs and the outputs of the
   routine (`McHmsInput`, `McHmsResult`). Fortran 1-based arrays are either shifted to 0-based with a comment
-  (`teff(1:3) → [0..2]`) or kept 1-based with an unused element 0 where the index arithmetic matters
+  (`teff(1:3) → radiationLengths[0..2]`) or kept 1-based with an unused element 0 where the index arithmetic matters
   (`FortranHistSink::Hist::buf[1..50]`).
-* Structure fields keep their Fortran names in C++ (`main.SP.p.delta`, `targ.Eloss[i].ave`), so a reader can search both
-  sources for the same word.
+* Structure fields keep their Fortran names in C++ (`delta`, `sigcc`, `targ.Eloss[i].ave`), so a reader can search both
+  sources for the same word. The containers are grouped by owner and named after what they hold
+  (`main.arms.SP.p.delta` for `main%SP%p%delta`, `main.weights.sigcc` for `main%sigcc`), and the comment of each field
+  in the header gives its Fortran name. The COMMON-block names became physics names: /track/ `xs` is `Track::x`,
+  `SPedge` is `RunSetup::acceptanceEdges`, `teff` is `radiationLengths`.

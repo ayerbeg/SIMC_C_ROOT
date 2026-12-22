@@ -233,9 +233,9 @@ particles radiate, each along its own direction: the incoming electron (\emph{ta
 \bottomrule\endlastfoot
 \code{vertex} & no mark ($E'$, $\nu$, \ldots) & kinematics at the scattering vertex, used for the cross section and the spectral function. The photon of tail 1 has already been emitted; those of tails 2 and 3 not yet\\
 \code{orig} & superscript ``orig'' & the particles leaving the vertex: the vertex event with the energies of the photons of tails 2 and 3 subtracted, and with the beam energy before tail 1. Without radiation it equals \code{vertex}\\
-\code{main.SP} & superscript ``SP'' & the particles at the spectrometer entrance, after energy loss, Coulomb deceleration and multiple scattering in the target and the windows\\
-\code{main.FP} & -- & the track at the focal plane (the detector plane) given by the spectrometer model\\
-\code{main.RECON} & -- & the target quantities reconstructed by the spectrometer model. Equal to SP when the arm is not simulated by a model\\
+\code{main.arms.SP} & superscript ``SP'' & the particles at the spectrometer entrance, after energy loss, Coulomb deceleration and multiple scattering in the target and the windows\\
+\code{main.arms.FP} & -- & the track at the focal plane (the detector plane) given by the spectrometer model\\
+\code{main.arms.RECON} & -- & the target quantities reconstructed by the spectrometer model. Equal to SP when the arm is not simulated by a model\\
 \code{recon} & superscript ``rec'' & the reconstructed event: momenta and angles from the reconstruction, corrected for the most probable energy loss, completed by \code{completeRecon}\\
 \end{simctable}
 
@@ -320,11 +320,11 @@ $E_{\gamma i}$ & energy of the photon radiated by tail $i$ & MeV & \code{Egamma\
 $E_\gamma^\mathrm{tot,max}$ & largest total photon energy & MeV & \code{Egamma\_tot\_max}\\
 $V_\mathrm{gen}$ & generation volume & sr$^k$ MeV$^l$ & \code{genvol}\\
 $\mathcal L$ & luminosity & $\mu$b$^{-1}$ & \code{luminosity}\\
-$J$ & jacobian of the event & -- & \code{main.jacobian}\\
-$w_\mathrm{gen}$ & generation and radiative weight of the event & -- & \code{main.gen\_weight}\\
-$S$ & spectral-function weight & MeV$^{-3}$ or MeV$^{-4}$ & \code{main.SF\_weight}\\
-$\sigma$ & cross section at the vertex & per reaction & \code{main.sigcc}\\
-$w$ & event weight & per reaction & \code{main.weight}\\
+$J$ & jacobian of the event & -- & \code{main.weights.jacobian}\\
+$w_\mathrm{gen}$ & generation and radiative weight of the event & -- & \code{main.weights.gen\_weight}\\
+$S$ & spectral-function weight & MeV$^{-3}$ or MeV$^{-4}$ & \code{main.weights.SF\_weight}\\
+$\sigma$ & cross section at the vertex & per reaction & \code{main.weights.sigcc}\\
+$w$ & event weight & per reaction & \code{main.weights.weight}\\
 \end{simctable}
 
 \subsection{Glossary}\lbl{sec:glossary}

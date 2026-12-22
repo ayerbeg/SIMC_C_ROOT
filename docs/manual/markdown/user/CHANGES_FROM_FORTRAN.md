@@ -37,10 +37,10 @@ Rows per type and release:
 | default (default-mode choices) | 6 | 0 | 0 | 0 | 6 |
 | input (refused or validated inputs) | 8 | 1 | 1 | 2 | 12 |
 | output (output additions and changes) | 4 | 2 | 0 | 2 | 8 |
-| feature (SIMC++-native features) | 6 | 0 | 0 | 3 | 9 |
+| feature (SIMC++-native features) | 6 | 0 | 0 | 4 | 10 |
 | compat (changes of --fortran-compat) | 1 | 3 | 0 | 1 | 5 |
 | kept (Fortran behaviours kept on purpose) | 13 | 1 | 0 | 0 | 14 |
-| all rows | 102 | 10 | 1 | 10 | 123 |
+| all rows | 102 | 10 | 1 | 11 | 124 |
 <!-- END GENERATED: counts -->
 
 ## Changes, by release
@@ -162,6 +162,7 @@ Rows per type and release:
 | RT2.C1 pass_cuts switch | feature | The default-mode correction of the `pass_cuts` hadron-delta window can be switched off for one run: `corrections.pass_cuts_hadron_delta = false` keeps the Fortran window (the summary JSON then records `run.pass_cuts_window = "fortran"`). | new | `.hist` wtcontr only, and only when the key is set; JSON `corrections.pass_cuts_hadron_delta` | RT2.C1, 2026-12-21, `77ccd25` |
 | STYLE.R3 corrections keys | input | Every default-mode correction of the Fortran can be switched off for one run: the settings section `corrections` takes one key per correction (57 new keys beside `ytar_truth_sign_from_arm`, `hms_cherenkov_gas` and `pass_cuts_hadron_delta`; list in the user manual §4); all keys `false` reproduce `--fortran-compat`. | new | `--settings` / JSON `corrections.<key>`; an unknown key is refused (exit 2); each switched-off key is noted in the run log | STYLE.R3, 2026-12-21, `dba9a31` |
 | STYLE.R4 plug-in API | feature | Plug-in interfaces return structs instead of writing reference arguments. `ISpectrometer::reconstructLastTrack(fry)` returns a `ReconTarget`. `IMaterialModel::musc` and `muscExt` (and `muscLayer`, `muscExtLayer`) take and return `MuscAngles` and `MuscExtRay`. The target-field tracking `trackFromTgt` and `trackToTgt` takes and returns the structs `TgtTrack`, `TgtTrackResult` and `TgtReconResult`. | new | source change for plug-in authors only (a plug-in written for v2.1 must be adapted: developer manual §4.9); no output changes | STYLE.R4, 2026-12-21, `20ebefd` |
+| STYLE.R8 event data | feature | The event record that the stages and the plug-ins receive (`MainEvent`) is grouped by owner: `main.weights`, `main.target`, `main.arms`, `main.reaction`, `main.output`, `main.fermi` and `main.hadronMass`. In the run set-up, `SPedge` is now `acceptanceEdges` and `targ.teff` is `targ.radiationLengths`; the spectrometer track fields `xs` to `dpps` are now `x` to `dpp`. | new | source change for plug-in authors only (a plug-in written for v2.1 must be adapted: developer manual §4.9); input keys, tree columns and reports unchanged; no output changes | STYLE.R8, 2026-12-22, `b550a35` |
 <!-- END GENERATED: changes -->
 
 ## Known Fortran behaviours kept on purpose

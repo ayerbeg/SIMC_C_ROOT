@@ -110,7 +110,7 @@ if ok: IReaction::completeRecon(recon)          reconstructed kinematics
 if ok: IReaction::completeMain(false, main, vertex, vertex0, recon)  the weight
 pass_cuts = PassCuts(setup, recon)              acceptance window on the reconstructed event (every try)
 hard_cuts                                       optional: pass_cuts (and the Em cut) required for success
-sum_sigcc += main.sigcc (successes)
+sum_sigcc += main.weights.sigcc (successes)
 IOutputSink::fill(main, vertex, orig, recon, success)   every sink, EVERY try (histograms of failed tries too)
 successes: ncontribute, ncontribute_no_rad_proton (IRadiator::hadronRadiates), and if pass_cuts: npasscuts,
            wtcontribute += weight, the resolution sums; reactions::limitsUpdate (IRadiator::photonEnergies)
@@ -120,7 +120,7 @@ nevent += 1 for a success (ngen > 0) or for every try (ngen < 0)
 `done()` is `nevent >= |ngen|`. Every random number is drawn inside the stages, in a fixed order, so a run is fully
 determined by its random stream: a `ScriptedRandom` fed with a recorded stream reproduces a run bit for bit.
 
-**`MonteCarlo::run`**: `beginTry` (beam multiple scattering, `ITarget::multipleScattering` with teff[0], when
+**`MonteCarlo::run`**: `beginTry` (beam multiple scattering, `ITarget::multipleScattering` with radiationLengths[0], when
 `mc_smear`; the fast-raster position), then `transportArm` for the **hadron arm first** and then for the **electron
 arm**, as in the Fortran. A failed arm returns at once. `transportArm` runs the same steps for both arms:
 `targetToSpectrometer` (spectrometer delta after the energy loss in the target, multiple scattering in the target),
@@ -143,16 +143,28 @@ All in core/Event.h, in the internal units (MeV, MeV/c, cm, rad, delta in %, slo
 
 * `Event` (`vertex`, `orig`, `recon`): Ein, Em, Pm, nu, q, Q2, W, epsilon, theta_pq, phi_pq, ..., the arms `e`, `p`
   (`ArmFull`: delta, xptar, yptar, z, theta, phi, E, P) and the unit vectors `ue`, `up`, `uq`.
-* `MainEvent`: weight, SF_weight, gen_weight, jacobian, sigcc, sigcc_recon, the CM quantities, the target part
-  (`EventTarget`: x, y, z, raster, teff[0..2], Eloss[0..2] for beam / electron / hadron, Coulomb), `SP`, `RECON` (arm
-  quantities at the target), `FP` (focal plane), and three per-event blocks: `ntup` (`NtupVars`: ntuple-only quantities
-  such as radphot, resfac, sigcm, krel, mm, t, decdist, Mh2_final, π0 photons, rho mass), `pfermi` (the struck
-  nucleon's Fermi motion) and `gnrl` + `gnrl_per_event` (the hadron mass when it changes per try: rho).
+* `MainEvent`: everything else a try produces, grouped by owner. Each field of the header names its Fortran variable
+  in its comment (for example "Fortran: main%weight").
+  * `weights` (`Weights`): weight, SF_weight, gen_weight, jacobian, sigcc, sigcc_recon, sigcent.
+  * `target` (`TargetPath`): the vertex x, y, z, the raster offsets, the radiation lengths `radiationLengths[0..2]`
+    and the energy losses `Eloss[0..2]` of the beam, the electron and the hadron, the Coulomb shift, and the energy
+    shifts Ein_shift and Ee_shift.
+  * `arms` (`ArmCoordinates`): `SP` and `RECON` (the true and the reconstructed arm quantities at the target) and `FP`
+    (the focal plane).
+  * `reaction` (`ReactionExtras`): the quantities only the meson reactions compute (epsilon, theta_pq, phi_pq, the
+    polarised-target angles, w, t, tmin, q2, the centre-of-mass quantities pcm, thetacm, phicm, wcm, and the
+    jacobians davejac and johnjac).
+  * `Trec`, the recoil kinetic energy.
+  * Three blocks that the Fortran keeps in COMMON blocks: `output` (`OutputExtras`, COMMON /ntuple_variables/: the
+    values only the outputs read, such as radphot, resfac, sigcm, krel, mm, t, decdist, Mh2_final, the π0 photons and
+    the rho mass), `fermi` (`FermiMomentum`, COMMON /pfermi/: the Fermi motion of the struck nucleon) and
+    `hadronMass` with `hadronMassPerTry` (`HadronMass`, the per-try part of COMMON /gnrl/: the hadron mass when it
+    changes per try, in rho production).
 * `driver::EventState` = `{main, vertex, orig, recon}` plus `success`, `pass_cuts`, `ntried`.
 
 **One `EventState` lives for the whole run and is handed to every stage on every try.** Several stages write only parts
 of these structures (`orig` is not written when the radiation fails; the arm transport returns early on a failed arm and
-leaves `main.SP/RECON/FP` from an earlier try; ...), and those values reach outputs (pass_cuts and the histograms of
+leaves `main.arms.SP/RECON/FP` from an earlier try; ...), and those values reach outputs (pass_cuts and the histograms of
 failed tries). State that belongs to one stage (radiation state, spectrometer counters, values kept between calls)
 lives inside the stage objects.
 
@@ -160,7 +172,7 @@ lives inside the stage objects.
 > `SimcRun::resetForTry` resets exactly the fields listed above.
 
 `RunSetup` (core/RunSetup.h) holds everything derived once before the loop: the raw `params` (input units), `flags`
-(`ReactionFlags`: doing_*), the target (`TargetInfo`), spectrometer settings and offsets, cuts (`SPedge`,
+(`ReactionFlags`: doing_*), the target (`TargetInfo`), spectrometer settings and offsets, cuts (`acceptanceEdges`, the Fortran `SPedge`;
 `VERTEXedge`), generation limits, slops, radiation constants, histogram axes, luminosity, `fortran_compat`, messages and
 `stops`. Units: internal.
 
@@ -219,7 +231,7 @@ Per interface: header, call points, contract. Built-in plug-ins are listed in AR
   the D/A(e,e'p) reactions, created in their `init()` from `reaction.spectral_function`. Plug-ins `theory`, `benhar`
   (physics/nuclear/SpectralFunctions.h).
 * **`IRadiator`** (stages/IRadiator.h): `initEvent(main, vertex)` (per-event radiation set-up; called by `completeEv`),
-  `radiate(main, vertex, orig, rng, completeEv)` (multiplies `main.gen_weight`, may reduce `vertex.Ein` and re-call
+  `radiate(main, vertex, orig, rng, completeEv)` (multiplies `main.weights.gen_weight`, may reduce `vertex.Ein` and re-call
   `completeEv`); read-back `currentValues()` (`RadiationValues`, central values for the report), `photonEnergies()`
   (for `limitsUpdate`), `hadronRadiates()`. Plug-in `simc_rad` (radiation/SimcRadiator.h).
 * **`ISpectrometer`** (stages/ISpectrometer.h): `transport(SpecInput, rng) → SpecResult` (the single-arm Monte Carlo:
@@ -337,13 +349,13 @@ Fortran blocks is a named field of `MonteCarlo::ArmRole`, with the Fortran lines
 | `resmult_via_saved_local` | false: the arm writes the resolution factor | true: it is added to it |
 | `fills_decay_ntuple` | true: decay distance and final mass | false |
 
-The other fields say where the arm lives in the event records (`orig.p` or `orig.e`, `main.SP.p` or `main.SP.e`, ...),
+The other fields say where the arm lives in the event records (`orig.p` or `orig.e`, `main.arms.SP.p` or `main.arms.SP.e`, ...),
 which plug-in transports it, and the warning texts, which differ between the two Fortran blocks. A difference found
 later between the arms becomes a new field, never an `if` on the arm.
 
 ## 3.7 The weight and the normalisation
 
-1. Per success, `IReaction::completeMain` computes `main.weight`: for the (e,e'p) family `SF_weight` from the reaction
+1. Per success, `IReaction::completeMain` computes `main.weights.weight`: for the (e,e'p) family `SF_weight` from the reaction
    (`ISpectralFunction` for D/A, 1 otherwise), then `reactions::assembleWeight`: `sigcc`/`sigcc_recon` from the model
    (phase space: 1), the Coulomb focusing factor, and `weight = SF_weight * jacobian * gen_weight * sigcc * (nucleon
    count)`. The other reactions assemble their own weight (cross section, target weight, Coulomb factor, decay survival).
@@ -511,7 +523,7 @@ private header of a module, not installed.
 | `simc/core/DataPath.h` | default data directory (`DataRoot`, `DataDir`) |
 | `simc/core/DetectorOptions.h` | `DetectorOptions`: material model, detector configuration and the correction switches of a run (JSON `materials`, `detectors`, `corrections`) |
 | `simc/core/Errors.h` | `Error`, `FortranStop`, `NotPorted` |
-| `simc/core/Event.h` | `Event`, `MainEvent`, `NtupVars`, `FermiMomentum`, `HadronMass`, `GeneratedHadronArm` |
+| `simc/core/Event.h` | `Event`, `MainEvent` and its parts `Weights`, `TargetPath`, `ArmCoordinates`, `ReactionExtras`, `OutputExtras`, `FermiMomentum`, `HadronMass`; `GeneratedHadronArm` |
 | `simc/core/FortranLiterals.h` | the named Fortran literals that differ from constants.inc (truncated pi, GeV masses, ...), each with its Fortran file:line |
 | `simc/core/Fwd.h` | forward declarations of the data model |
 | `simc/core/Json.h` | the JSON library choice (`simc::Json` = nlohmann::json) |

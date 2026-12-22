@@ -138,7 +138,7 @@ checks that they are the Fortran files. The JSON input can override the model or
 \code{pipeline.physics.verbose} & print the table messages and the model warnings & \code{true}\\
 \end{simctable}
 A replacement model must return the five-fold cross section of \secr{sec:xsec} in $\mu$b/(MeV\,sr$^2$). When the
-decay is not simulated, it must also store the survival probability in the event (\code{main.ntup.decdist}), as
+decay is not simulated, it must also store the survival probability in the event (\code{main.output.decdist}), as
 \code{kaon} does.
 
 \subsection{Event flow}
@@ -293,7 +293,7 @@ The function \code{KaonProduction::completeMain} sets the spectral-function weig
 $\mathrm{d}^5\sigma/\mathrm{d}E'\mathrm{d}\Omega_e\mathrm{d}\Omega_h$ in $\mu$b/(MeV\,sr$^2$) in the laboratory. It may
 write the centre-of-mass quantities and the diagnostic cross sections into the event, for the tree columns
 \code{sigcm}, \code{saghai} and \code{factor}. When \code{doing\_decay} = 0 the model must also store the survival
-probability in \code{main.ntup.decdist}, and the reaction multiplies the weight by it. The model reads the vertex values
+probability in \code{main.output.decdist}, and the reaction multiplies the weight by it. The model reads the vertex values
 $E_\mathrm{in}$, $E'$, $\nu$, $Q^2$, $\vec q$, the kaon four-momentum, $\varepsilon$, $\theta_{pq}$, $\varphi_{pq}$,
 $-t$ and the Fermi momentum, and the focal-plane path and slopes of the kaon.
 

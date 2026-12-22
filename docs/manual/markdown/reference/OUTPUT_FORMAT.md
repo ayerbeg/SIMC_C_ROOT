@@ -60,10 +60,10 @@ Removed 294f662 (e,e'p) layout, 46 columns (columns 1-24 are also those of §1u)
 | 2 | `hsyptar` | `recon.R.yptar` | slope (rad) | results_write.f:66/92 |
 | 3 | `hsxptar` | `recon.R.xptar` | slope (rad) | results_write.f:67/93 |
 | 4 | `hsytar` | `recon.R.z` | cm | results_write.f:68/94 |
-| 5 | `hsxfp` | `main.FP.R.x` | cm | results_write.f:69/95 |
-| 6 | `hsxpfp` | `main.FP.R.dx` | slope (rad) | results_write.f:70/96 |
-| 7 | `hsyfp` | `main.FP.R.y` | cm | results_write.f:71/97 |
-| 8 | `hsypfp` | `main.FP.R.dy` | slope (rad) | results_write.f:72/98 |
+| 5 | `hsxfp` | `main.arms.FP.R.x` | cm | results_write.f:69/95 |
+| 6 | `hsxpfp` | `main.arms.FP.R.dx` | slope (rad) | results_write.f:70/96 |
+| 7 | `hsyfp` | `main.arms.FP.R.y` | cm | results_write.f:71/97 |
+| 8 | `hsypfp` | `main.arms.FP.R.dy` | slope (rad) | results_write.f:72/98 |
 | 9 | `hsdeltai` | `orig.R.delta` | % | results_write.f:73/102 |
 | 10 | `hsyptari` | `orig.R.yptar` | slope (rad) | results_write.f:74/103 |
 | 11 | `hsxptari` | `orig.R.xptar` | slope (rad) | results_write.f:75/104 |
@@ -72,10 +72,10 @@ Removed 294f662 (e,e'p) layout, 46 columns (columns 1-24 are also those of §1u)
 | 14 | `ssyptar` | `recon.L.yptar` | slope (rad) | results_write.f:78/107 |
 | 15 | `ssxptar` | `recon.L.xptar` | slope (rad) | results_write.f:79/108 |
 | 16 | `ssytar` | `recon.L.z` | cm | results_write.f:80/109 |
-| 17 | `ssxfp` | `main.FP.L.x` | cm | results_write.f:81/110 |
-| 18 | `ssxpfp` | `main.FP.L.dx` | slope (rad) | results_write.f:82/111 |
-| 19 | `ssyfp` | `main.FP.L.y` | cm | results_write.f:83/112 |
-| 20 | `ssypfp` | `main.FP.L.dy` | slope (rad) | results_write.f:84/113 |
+| 17 | `ssxfp` | `main.arms.FP.L.x` | cm | results_write.f:81/110 |
+| 18 | `ssxpfp` | `main.arms.FP.L.dx` | slope (rad) | results_write.f:82/111 |
+| 19 | `ssyfp` | `main.arms.FP.L.y` | cm | results_write.f:83/112 |
+| 20 | `ssypfp` | `main.arms.FP.L.dy` | slope (rad) | results_write.f:84/113 |
 | 21 | `ssdeltai` | `orig.L.delta` | % | results_write.f:85/114 |
 | 22 | `ssyptari` | `orig.L.yptar` | slope (rad) | results_write.f:86/115 |
 | 23 | `ssxptari` | `orig.L.xptar` | slope (rad) | results_write.f:87/116 |
@@ -97,9 +97,9 @@ Removed 294f662 (e,e'p) layout, 46 columns (columns 1-24 are also those of §1u)
 | 39 | `PmPer` | `recon.PmPer/1000` | GeV/c | results_write.f:252 |
 | 40 | `PmOop` | `recon.PmOop/1000` | GeV/c | results_write.f:253 |
 | 41 | `fry` | `-main.target.rastery` | cm | results_write.f:254 |
-| 42 | `radphot` | `main.ntup.radphot/1000` | GeV | results_write.f:255 |
-| 43 | `sigcc` | `main.sigcc` | ub/sr (H) or ub*MeV^2/sr^2 | results_write.f:256 |
-| 44 | `Weight` | `main.weight` |  | results_write.f:257 |
+| 42 | `radphot` | `main.output.radphot/1000` | GeV | results_write.f:255 |
+| 43 | `sigcc` | `main.weights.sigcc` | ub/sr (H) or ub*MeV^2/sr^2 | results_write.f:256 |
+| 44 | `Weight` | `main.weights.weight` |  | results_write.f:257 |
 | 45 | `theta_e` | `recon.e.theta` | rad | results_write.f:258 |
 | 46 | `theta_p` | `recon.p.theta` | rad | results_write.f:259 |
 
@@ -115,29 +115,29 @@ Columns 1-33 are those of the table above (same arm assignment). Then:
 
 | # | branch | C++ source | units | Fortran |
 |---|---|---|---|---|
-| 34 | `missmass` | `main.ntup.mm/1000` (complete_recon_ev: sign(mm²)·sqrt\|Em²−Pm²\| with Em = ν + Mtar_struck − E_π) | GeV | results_write.f:134 |
-| 35 | `mmnuc` | `main.ntup.mmA/1000` (missing mass on the nucleus, M instead of Mtar_struck) | GeV | results_write.f:135 |
+| 34 | `missmass` | `main.output.mm/1000` (complete_recon_ev: sign(mm²)·sqrt\|Em²−Pm²\| with Em = ν + Mtar_struck − E_π) | GeV | results_write.f:134 |
+| 35 | `mmnuc` | `main.output.mmA/1000` (missing mass on the nucleus, M instead of Mtar_struck) | GeV | results_write.f:135 |
 | 36 | `phad` | `recon.p.P/1000` | GeV/c | results_write.f:136 |
-| 37 | `t` | `main.ntup.t/1e6` (recon; SIMC sign: −t_Mandelstam) | GeV² | results_write.f:137 |
+| 37 | `t` | `main.output.t/1e6` (recon; SIMC sign: −t_Mandelstam) | GeV² | results_write.f:137 |
 | 38 | `pmpar` | `recon.PmPar/1000` | GeV/c | results_write.f:138 |
 | 39 | `pmper` | `recon.PmPer/1000` | GeV/c | results_write.f:139 |
 | 40 | `pmoop` | `recon.PmOop/1000` | GeV/c | results_write.f:140 |
 | 41 | `fry` | `-main.target.rastery` | cm | results_write.f:141 |
-| 42 | `radphot` | `main.ntup.radphot/1000` | GeV | results_write.f:142 |
+| 42 | `radphot` | `main.output.radphot/1000` | GeV | results_write.f:142 |
 | 43 | `pfermi` | `pfer/1000·\|d\|/d`, d = p̂fermi·q̂(vertex) (d = 0 → 1e-20) | GeV/c | results_write.f:143-145 |
-| 44 | `siglab` | `main.sigcc` (d⁵σ incl. Delta factor and Coulomb factor) | µb/MeV/sr² | results_write.f:146 |
-| 45 | `sigcm` | `main.ntup.sigcm` (peepi) | µb/MeV²/rad | results_write.f:147 |
-| 46 | `Weight` | `main.weight` |  | results_write.f:148 |
-| 47 | `decdist` | `main.ntup.decdist` (0 without a decay) | cm | results_write.f:149 |
-| 48 | `Mhadron` | `sqrt(main.ntup.Mh2_final)` (the muon mass after a π decay) | MeV | results_write.f:150 |
+| 44 | `siglab` | `main.weights.sigcc` (d⁵σ incl. Delta factor and Coulomb factor) | µb/MeV/sr² | results_write.f:146 |
+| 45 | `sigcm` | `main.output.sigcm` (peepi) | µb/MeV²/rad | results_write.f:147 |
+| 46 | `Weight` | `main.weights.weight` |  | results_write.f:148 |
+| 47 | `decdist` | `main.output.decdist` (0 without a decay) | cm | results_write.f:149 |
+| 48 | `Mhadron` | `sqrt(main.output.Mh2_final)` (the muon mass after a π decay) | MeV | results_write.f:150 |
 | 49 | `pdotqhat` | `pfer/1000·d` | GeV/c | results_write.f:151 |
 | 50 | `Q2i` | `vertex.Q2/1e6` | GeV² | results_write.f:152 |
-| 51 | `Wi` | `main.w/1000` (vertex, Mtar_struck) | GeV | results_write.f:153 |
-| 52 | `ti` | `main.t/1e6` (vertex) | GeV² | results_write.f:154 |
-| 53 | `phipqi` | `main.phi_pq` (vertex) | rad | results_write.f:155 |
+| 51 | `Wi` | `main.reaction.w/1000` (vertex, Mtar_struck) | GeV | results_write.f:153 |
+| 52 | `ti` | `main.reaction.t/1e6` (vertex) | GeV² | results_write.f:154 |
+| 53 | `phipqi` | `main.reaction.phi_pq` (vertex) | rad | results_write.f:155 |
 | 54-65 | `xcal_gamma1`, `ycal_gamma1`, `Egamma1`, `Pgamma1x/y/z`, `xcal_gamma2`, `ycal_gamma2`, `Egamma2`, `Pgamma2x/y/z` | doing_pizero only: the calorimeter positions (written by the calorimeter arm, P14.3; −1e10 for a missed photon, 0 with HMS/SHMS) and the lab photons of pizero_decay (MeV) | cm, MeV | results_write.f:172-185 |
 
-`pfer`, `pferx..z` are COMMON /pfermi/ (`MainEvent::pfermi`) of the event. The validation captures prove the 53 columns
+`pfer`, `pferx..z` are COMMON /pfermi/ (`MainEvent::fermi`) of the event. The validation captures prove the 53 columns
 bit for bit (`l1_simcrun_replay_pion_*`).
 
 ### 1c. Removed 294f662 layout: Kaon layout (doing_kaon; NtupleInit.f:101-166, results_write.f:131-166)
@@ -146,13 +146,13 @@ Columns 1-53 are those of the pion layout (§1b), with the kaon meanings below, 
 
 | # | branch | C++ source | units | Fortran |
 |---|---|---|---|---|
-| 44 | `siglab` | `main.sigcc` (peeK, incl. the Coulomb factor; without the survival probability) | µb/MeV/sr² | results_write.f:146 |
-| 45 | `sigcm` | `main.ntup.sigcm` (= sig_factorized) | model units | results_write.f:147 |
-| 46 | `Weight` | `main.weight` (× survival probability when doing_decay = 0) |  | results_write.f:148 |
-| 47 | `decdist` | `main.ntup.decdist`: the decay distance [cm] with decay ON; the **survival probability** with decay OFF (physics_kaon.f:164) | cm or 1 | results_write.f:149 |
-| 48 | `Mhadron` | `sqrt(main.ntup.Mh2_final)` (μ or π mass after a K decay; a first-half K→ππ decay in transp gives Mπ, as SIMC (October 2026) transp.f:158, D-006) | MeV | results_write.f:150 |
-| 54 | `saghai` | `main.ntup.sigcm1` (Saghai model; 0 for every event in fortran_compat, D-043 F1) | model units | results_write.f:164 |
-| 55 | `factor` | `main.ntup.sigcm2` (factorized model, = `sigcm`) | model units | results_write.f:165 |
+| 44 | `siglab` | `main.weights.sigcc` (peeK, incl. the Coulomb factor; without the survival probability) | µb/MeV/sr² | results_write.f:146 |
+| 45 | `sigcm` | `main.output.sigcm` (= sig_factorized) | model units | results_write.f:147 |
+| 46 | `Weight` | `main.weights.weight` (× survival probability when doing_decay = 0) |  | results_write.f:148 |
+| 47 | `decdist` | `main.output.decdist`: the decay distance [cm] with decay ON; the **survival probability** with decay OFF (physics_kaon.f:164) | cm or 1 | results_write.f:149 |
+| 48 | `Mhadron` | `sqrt(main.output.Mh2_final)` (μ or π mass after a K decay; a first-half K→ππ decay in transp gives Mπ, as SIMC (October 2026) transp.f:158, D-006) | MeV | results_write.f:150 |
+| 54 | `saghai` | `main.output.sigcm1` (Saghai model; 0 for every event in fortran_compat, D-043 F1) | model units | results_write.f:164 |
+| 55 | `factor` | `main.output.sigcm2` (factorized model, = `sigcm`) | model units | results_write.f:165 |
 
 With `using_tgt_field` the two kaon columns move to 62/63 (§1g). The kaon captures proved the 55 columns bit for
 bit (`l1_simcrun_replay_kaon_*`, removed with the 294f662 target, D-097; no 59ccdf6 reference possible: 59ccdf6 stops on
@@ -168,9 +168,9 @@ The 53 columns of the pion layout (§1b), with these meanings for H/D/A(e,e'p)π
 | 34 | `missmass` | the missing (pion) mass, recon |
 | 36 | `phad` | the proton momentum, recon |
 | 37, 52 | `t`, `ti` | t of the proton vertex (Mh² = Mp²), recon / vertex |
-| 44 | `siglab` | `main.sigcc` = peedelta: **phase space × photon flux × jacobian, NO cross section** (D-048 F4) |
-| 45 | `sigcm` | `main.ntup.sigcm` = sig_blok (the Brauel π fit at the proton CM angles; not in the weight). fortran_compat: the Fortran value read from the low 8 bytes of binary128 arguments, meaningless, NaN/Inf in ~0.4 % of the events (D-048 F3); default: the fit with the intended arguments |
-| 46 | `Weight` | `main.weight` (no cross section, F4) |
+| 44 | `siglab` | `main.weights.sigcc` = peedelta: **phase space × photon flux × jacobian, NO cross section** (D-048 F4) |
+| 45 | `sigcm` | `main.output.sigcm` = sig_blok (the Brauel π fit at the proton CM angles; not in the weight). fortran_compat: the Fortran value read from the low 8 bytes of binary128 arguments, meaningless, NaN/Inf in ~0.4 % of the events (D-048 F3); default: the fit with the intended arguments |
+| 46 | `Weight` | `main.weights.weight` (no cross section, F4) |
 | 47, 48 | `decdist`, `Mhadron` | 0 and Mp (no decay) |
 
 The arm prefixes follow `electron_arm` as for every layout (D1: SHMS e⁻, HMS p → `hs*` = proton). The Delta captures prove the
@@ -182,26 +182,26 @@ Columns 1-33 as the (e,e'p) layout, then:
 
 | # | branch | source | units |
 |---|---|---|---|
-| 34 | `missmass` | `main.ntup.mm/1000` (complete_recon_ev, nucleon) | GeV |
+| 34 | `missmass` | `main.output.mm/1000` (complete_recon_ev, nucleon) | GeV |
 | 35 | `ppi` | `recon.p.P/1000` | GeV/c |
-| 36 | `t` | `main.ntup.t/1e6` (recon) | GeV² |
+| 36 | `t` | `main.output.t/1e6` (recon) | GeV² |
 | 37 | `fry` | `-main.target.rastery` | cm |
-| 38 | `radphot` | `main.ntup.radphot/1000` | GeV |
-| 39 | `siglab` | `main.sigcc` = peepiX | µb/MeV²/sr² |
-| 40 | `sigcent` | `main.sigcent`: never assigned, always 0 (D-051 F5) | |
-| 41 | `Weight` | `main.weight` (× the survival probability for K± with doing_decay = 0) | |
+| 38 | `radphot` | `main.output.radphot/1000` | GeV |
+| 39 | `siglab` | `main.weights.sigcc` = peepiX | µb/MeV²/sr² |
+| 40 | `sigcent` | `main.weights.sigcent`: never assigned, always 0 (D-051 F5) | |
+| 41 | `Weight` | `main.weights.weight` (× the survival probability for K± with doing_decay = 0) | |
 | 42 | `decdist` | decay distance [cm] with doing_decay = 1; the survival probability (peepiX) with doing_decay = 0 | |
 | 43 | `Mhadron` | `sqrt(Mh2_final)` | MeV |
 | 44, 45 | `z`, `zi` | recon / vertex z = E_h/ν | |
 | 46, 47 | `pt2`, `pt2i` | recon / vertex p_T² /1e6 | GeV² |
 | 48, 49 | `xbj`, `xbji` | recon / vertex x_Bj (proton mass) | |
 | 50 | `thqi` | `acos(vertex.uq.z)` (the vertex q angle) | rad |
-| 51 | `sighad` | `main.ntup.sigcm` = peepiX σ_had | GeV⁻² |
-| 52 | `jacobian` | `main.davejac` (peepiX jacobian × 1000) | |
-| 53 | `centjac` | `main.johnjac`: never assigned, always 0 (D-051 F5) | |
+| 51 | `sighad` | `main.output.sigcm` = peepiX σ_had | GeV⁻² |
+| 52 | `jacobian` | `main.reaction.davejac` (peepiX jacobian × 1000) | |
+| 53 | `centjac` | `main.reaction.johnjac`: never assigned, always 0 (D-051 F5) | |
 | 54 | `pfermi` | `pfer/1000 * sign(p̂_fermi·q̂)`: 0 for every event with pfer = 0 (H, A > 2) in both modes (the 294f662 Fortran wrote 0/0 = NaN, D-051 F3, fixed upstream in e4dd175) | GeV/c |
-| 55 | `xfermi` | `main.ntup.xfermi` (x_Bj with Fermi motion; unchanged without do_fermi) | |
-| 56 | `phipqi` | `main.phi_pq` | rad |
+| 55 | `xfermi` | `main.output.xfermi` (x_Bj with Fermi motion; unchanged without do_fermi) | |
+| 56 | `phipqi` | `main.reaction.phi_pq` | rad |
 
 The two SIDIS captures prove the 56 columns bit for bit (`l1_simcrun_replay_semi_{h,d}`).
 
@@ -213,18 +213,18 @@ below, then 3 more (D-057 F14):
 | # | branch | source (rho) | units |
 |---|---|---|---|
 | 9-24 | P-arm `*i` columns | `orig.p`: the detected DECAY PION (rho_decay) | |
-| 36 | `t` | `main.ntup.t/1e6`: the PION t (complete_recon_ev with Mh2 = Mpi2) | GeV² |
-| 39 | `siglab` | `main.sigcc` = peerho of the RHO vertex | µb/MeV/sr² |
+| 36 | `t` | `main.output.t/1e6`: the PION t (complete_recon_ev with Mh2 = Mpi2) | GeV² |
+| 39 | `siglab` | `main.weights.sigcc` = peerho of the RHO vertex | µb/MeV/sr² |
 | 40, 55 | `sigcent`, `xfermi` | never assigned for rho: 0 | |
 | 45, 47 | `zi`, `pt2i` | vertex z = E_h/ν and p_T²/1e6 of the rho (computed for every reaction since upstream e4dd175, event.f:990-991; 0 in the 294f662 Fortran) | , GeV² |
 | 43 | `Mhadron` | `sqrt(Mh2_final)` = Mpi (139.57018) | MeV |
-| 51 | `sighad` | `main.ntup.sigcm` = peerho dσ/dΩ_cm | µb/sr |
-| 52, 53 | `jacobian`, `centjac` | `main.davejac` (not applied), `main.johnjac` (peerho) | |
+| 51 | `sighad` | `main.output.sigcm` = peerho dσ/dΩ_cm | µb/sr |
+| 52, 53 | `jacobian`, `centjac` | `main.reaction.davejac` (not applied), `main.reaction.johnjac` (peerho) | |
 | 54 | `pfermi` | 0 for H (D-051 F3, fixed upstream e4dd175; NaN in the 294f662 Fortran), ±0 for D/³He (pfer = 0, D-057 F4) | GeV/c |
-| 56 | `phipqi` | `main.phi_pq` of the rho | rad |
-| 57 | `Mrho` | `main.ntup.rhomass`: the Breit-Wigner rho mass of the try (generate_rho.f:79) | MeV |
-| 58 | `Thrho` | `main.ntup.rhotheta`: the decay polar angle in the rho rest frame w.r.t. the LAB z axis (rho_decay.f:66; D-057 F8) | rad |
-| 59 | `mmnuc` | `main.ntup.mmA/1000` (missing mass, nucleus) | GeV |
+| 56 | `phipqi` | `main.reaction.phi_pq` of the rho | rad |
+| 57 | `Mrho` | `main.output.rhomass`: the Breit-Wigner rho mass of the try (generate_rho.f:79) | MeV |
+| 58 | `Thrho` | `main.output.rhotheta`: the decay polar angle in the rho rest frame w.r.t. the LAB z axis (rho_decay.f:66; D-057 F8) | rad |
+| 59 | `mmnuc` | `main.output.mmA/1000` (missing mass, nucleus) | GeV |
 
 With `using_tgt_field` the 8 columns of §1g come before Mrho (Mrho, Thrho, mmnuc = 65-67). The two rho captures (and the full-run
 RANLUX replays) prove the 59 columns bit for bit (`l1_simcrun_replay_rho_{h,d}`).
@@ -242,7 +242,7 @@ The shipped example (π+ H, HMS e⁻ + SHMS π+) has 61 columns.
 | 56/59 | `beta` | `recon.beta`: angle between the reaction plane and the transverse polarization | event.f:1189-1290 (complete_recon_ev) |
 | 57/60 | `phis` | `recon.phi_s` = φpq − φtarg (Sivers) | event.f:1189-1290 (complete_recon_ev) |
 | 58/61 | `phic` | `recon.phi_c` = φpq + φtarg (Collins) | event.f:1189-1290 (complete_recon_ev) |
-| 59/62 | `betai` | `main.beta` (vertex) | event.f:796-896 (complete_ev) |
+| 59/62 | `betai` | `main.reaction.beta` (vertex) | event.f:796-896 (complete_ev) |
 | 60/63 | `phisi` | `vertex.phi_s` | event.f:796-896 (complete_ev) |
 | 61/64 | `phici` | `vertex.phi_c` | event.f:796-896 (complete_ev) |
 
@@ -264,9 +264,9 @@ reaction:
 | 29-30 | `xbj epsilon` | `recon.xbj`, `recon.epsilon` | |
 | 31-32 | `Em Pm` | `recon.Em/1000`, `recon.Pm/1000` | GeV, GeV/c |
 | 33-35 | `qi nui Q2i` | `vertex.q/1000`, `vertex.nu/1000`, `vertex.Q2/1e6` | GeV/c, GeV, GeV² |
-| 36 | `Wi` | `main.w/1000`: set only in the meson block of complete_ev, so **0 for (e,e'p)** (U-B1, kept); rho: GeV/1000 (D-056 R5) | GeV |
+| 36 | `Wi` | `main.reaction.w/1000`: set only in the meson block of complete_ev, so **0 for (e,e'p)** (U-B1, kept); rho: GeV/1000 (D-056 R5) | GeV |
 | 37 | `xbji` | `vertex.xbj` | |
-| 38 | `epsiloni` | `main.epsilon`: **0 for (e,e'p)** (U-B1, kept) | |
+| 38 | `epsiloni` | `main.reaction.epsilon`: **0 for (e,e'p)** (U-B1, kept) | |
 | 39-40 | `Emi Pmi` | `vertex.Emiss/1000`, `vertex.Pmiss/1000` | GeV, GeV/c |
 
 (e,e'p) (`doing_hyd_elast`, `doing_deuterium`, `doing_heavy`, so also `doing_phsp`), results_write.f:287-313: 41-53 =
@@ -279,23 +279,23 @@ Meson production (`doing_pion`, `doing_kaon`, `doing_delta`, `doing_semi`, `doin
 
 | # | branch | C++ source | units |
 |---|---|---|---|
-| 41 | `missmass` | `main.ntup.mm/1000` (nucleon) | GeV |
-| 42 | `mmnuc` | `main.ntup.mmA/1000` (nucleus) | GeV |
+| 41 | `missmass` | `main.output.mm/1000` (nucleon) | GeV |
+| 42 | `mmnuc` | `main.output.mmA/1000` (nucleus) | GeV |
 | 43 | `phad` | `recon.p.P/1000` | GeV/c |
-| 44 | `t` | `main.ntup.t/1e6` (recon) | GeV² |
-| 45 | `ti` | `main.t/1e6` (vertex; rho GeV²/1e6, D-056 R5) | GeV² |
+| 44 | `t` | `main.output.t/1e6` (recon) | GeV² |
+| 45 | `ti` | `main.reaction.t/1e6` (vertex; rho GeV²/1e6, D-056 R5) | GeV² |
 | 46-47 | `z zi` | `recon.zhad`, `vertex.zhad` (every reaction since e4dd175) | |
 | 48-49 | `pt2 pt2i` | `recon.pt2/1e6`, `vertex.pt2/1e6` | GeV² |
-| 50-53 | `thetapq phipq thetapqi phipqi` | `recon.theta_pq`, `recon.phi_pq`, `main.theta_pq`, `main.phi_pq` | rad |
+| 50-53 | `thetapq phipq thetapqi phipqi` | `recon.theta_pq`, `recon.phi_pq`, `main.reaction.theta_pq`, `main.reaction.phi_pq` | rad |
 | 54-56 | `pmpar pmper pmoop` | `recon.PmPar/1000`, `recon.PmPer/1000`, `recon.PmOop/1000` | GeV/c |
 | 57 | `fry` | `-main.target.rastery` | cm |
-| 58 | `radphot` | `main.ntup.radphot/1000` | GeV |
+| 58 | `radphot` | `main.output.radphot/1000` | GeV |
 | 59 | `pfermi` | `pfer/1000·sign(p̂fermi·q̂)` with the 1e-20 guard (0 for pfer = 0, every reaction) | GeV/c |
-| 60 | `siglab` | `main.sigcc` | |
-| 61 | `sigcm` / SIDIS `sighad` | `main.ntup.sigcm` | |
-| (kaon) 62-63 | `saghai factor` | `main.ntup.sigcm1`, `main.ntup.sigcm2` | |
-| 62-64 (kaon 64-66) | `Weight decdist Mhadron` | `main.weight`, `main.ntup.decdist`, `sqrt(main.ntup.Mh2_final)` | , cm, MeV |
-| rho +3 | `Mrho Thrho mmnuc` | `main.ntup.rhomass`, `main.ntup.rhotheta`, `main.ntup.mmA/1000` (a second branch named `mmnuc`, as upstream NtupleInit.f:180) | MeV, rad, GeV |
+| 60 | `siglab` | `main.weights.sigcc` | |
+| 61 | `sigcm` / SIDIS `sighad` | `main.output.sigcm` | |
+| (kaon) 62-63 | `saghai factor` | `main.output.sigcm1`, `main.output.sigcm2` | |
+| 62-64 (kaon 64-66) | `Weight decdist Mhadron` | `main.weights.weight`, `main.output.decdist`, `sqrt(main.output.Mh2_final)` | , cm, MeV |
+| rho +3 | `Mrho Thrho mmnuc` | `main.output.rhomass`, `main.output.rhotheta`, `main.output.mmA/1000` (a second branch named `mmnuc`, as upstream NtupleInit.f:180) | MeV, rad, GeV |
 | π0 +12 | `xcal_gamma1` ... `Pgamma2z` | as §1b 54-65 | |
 | field +8 | `th_tarq phitarq beta phis phic betai phisi phici` | as §1g, always the LAST columns (the T14 overwrite of the removed 294f662 layout does not exist here) | rad |
 
@@ -489,7 +489,7 @@ Fortran `.geni` label bugs (simc.f; docs/translation/markdown/FORTRAN_DIFFERENCE
 | set | when | values, weight | Fortran |
 |---|---|---|---|
 | geni | every tried event | vertex e/p delta, yptar, **−xptar**, Em, Pm; weight 1 | simc.f:254-261 |
-| recon | successes | main.RECON e/p delta, yptar, xptar (**not** negated: FORTRAN-DIFF-CANDIDATE) with weight main.weight; recon Em, Pm with weight 1 | simc.f:272-279 |
+| recon | successes | main.arms.RECON e/p delta, yptar, xptar (**not** negated: FORTRAN-DIFF-CANDIDATE) with weight main.weights.weight; recon Em, Pm with weight 1 | simc.f:272-279 |
 | gen | successes | vertex e/p delta, yptar, −xptar, Em; weight 1 (**gen_Pm is never filled**) | simc.f:280-286 |
 
 The Fortran `.gen` text print-out has its own quirks, recorded here for the comparison tool:

@@ -74,8 +74,8 @@ The COMMON blocks become members of the objects that together play the role of o
 
 * `RunSetup` holds the start-up constants: `/gnrl/` except the per-try masses, `/target_info/`, the cuts, the limits;
 * `EventState` holds the main-loop locals `main`, `vertex`, `orig` and `recon`;
-* `MainEvent` holds `/ntuple_variables/` (`ntup`), `/pfermi/` (`pfermi`) and the per-try `/gnrl/` masses of the rho
-  reaction (`gnrl`);
+* `MainEvent` holds `/ntuple_variables/` (`output`), `/pfermi/` (`fermi`) and the per-try `/gnrl/` masses of the rho
+  reaction (`hadronMass`);
 * `radiation::RadcState` holds `/radccom/`;
 * the spectrometer kernels hold `/track/` and the stop counters;
 * `nuclear::SfTable` holds `/sftable/` and the SAVEd locals of sf_lookup;
