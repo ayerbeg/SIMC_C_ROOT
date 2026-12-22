@@ -331,7 +331,11 @@ values travel changed. The history table of the user manual has one row for them
 | `MainEvent` | flat `epsilon`, `theta_pq`, `theta_tarq`, `phi_pq`, `phi_targ`, `beta`, `w`, `t`, `tmin`, `q2`, `pcm`, `thetacm`, `phicm`, `wcm`, `davejac`, `johnjac` | the same names in `main.reaction` (`ReactionExtras`) |
 | `MainEvent` | `ntup` (`NtupVars`), `pfermi`, `gnrl`, `gnrl_per_event` | `output` (`OutputExtras`), `fermi`, `hadronMass`, `hadronMassPerTry` |
 | `RhoProduction::initGnrl` | `void initGnrl(MainEvent& main) const` | `void initHadronMass(MainEvent& main) const` |
-| `RunSetup` (core/RunSetup.h) | `SPedge`; `targ.teff` | `acceptanceEdges`; `targ.radiationLengths` |
+| `RunSetup` (core/RunSetup.h) | `SPedge`; `targ.teff` | `limits.acceptanceEdges`; `targ.radiationLengths` |
+| `IStage::configure` (every stage) | `void configure(const Json& config, const SimcParameters& params)` | `void configure(const Json& config, const RunSetup& setup)`; read the groups of `setup`, not `setup.params` |
+| `Mt64Random::BaseSeed` | `static uint64_t BaseSeed(const Json& config, const SimcParameters& params)` | `static uint64_t BaseSeed(const Json& config, const RunSetup& setup)` |
+| `RunSetup` groups | `run_name`; `spec.e`, `spec.p` (`SpecArm`), `e_theta`, `e_cos_th`, `e_sin_th`, `p_theta`, `p_cos_th`, `p_sin_th`; `sw` (`RunSwitches`); `targ` (`TargetInfo`), `targ_Bangle`, `targ_Bphi`; `acceptanceEdges`, `cuts`, `edge`, `VERTEXedge`, `gen`, `slop`; `Mh`, `Mh2`, `Mh2_final`, `sign_hadron`, `theory`, `sf`, `pdist` | `run.name`; `arms.e`, `arms.p` (`ArmSetup`, with `theta`, `cos_th`, `sin_th`, `code`); `sw` split into `spectrometers.mc_smear`, `targ.using_Eloss` / `correct_Eloss` / `using_Coulomb`, `rad.*`; `targ` (`TargetSetup`), `targ.Bangle`, `targ.Bphi`; `limits.*`; `reaction.*` |
+| input values read by stages | `params.ngen`, `random_seed`, `Ebeam`, `ctau`, `doing_decay`, `which_pion`, `targ_pol`, `one_tail`, `hard_cuts`, ... | the copies `run.ngen`, `run.random_seed`, `beam.Ebeam`, `reaction.ctau`, `reaction.doing_decay`, `reaction.which_pion`, `targ.pol`, `rad.one_tail`, `limits.hard_cuts`, ... (developer manual §3.4) |
 | `optics::Track` (optics/CosyEngine.h) | `xs`, `ys`, `zs`, `dxdzs`, `dydzs`, `dpps` | `x`, `y`, `z`, `dxdz`, `dydz`, `dpp` |
 
 The structs keep the order of the old arguments: `ReconTarget {delta, dydz, dxdz, y}` (core/ReconTarget.h),

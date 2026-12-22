@@ -18,7 +18,7 @@ with its test. Read [ARCHITECTURE.md](ARCHITECTURE.md) first for the layers and 
    ```
 
 The driver (`driver::SimcRun`) creates every stage by name through `Registry<I>::create`, calls
-`configure(config, params)` with the stage's JSON object (without `"type"`) and the input parameters, then
+`configure(config, setup)` with the stage's JSON object (without `"type"`) and the run set-up, then
 `init(StageContext)`. It never casts a stage to a concrete class, so a plug-in has exactly the same possibilities
 as the built-in stages.
 
@@ -77,7 +77,7 @@ keys override it.
 ```cpp
 class IStage {
     virtual std::string name() const = 0;                                   // the registry name
-    virtual void configure(const Json& config, const SimcParameters& params) = 0;   // once
+    virtual void configure(const Json& config, const RunSetup& setup) = 0;   // once
     virtual void init(const StageContext& ctx) = 0;                         // once, after configure
 };
 ```
@@ -85,9 +85,11 @@ class IStage {
 * `config` is the stage's JSON object from the pipeline, merged over the driver's default config for that stage.
   Unknown keys are ignored. Every built-in stage understands `"verbose": false` (the driver adds it for
   `simc++ --quiet`); a plug-in that prints messages should honour it.
-* `params` (`SimcParameters`) are the input variables in **.inp units** (degrees, mrad, mg/cm^2 ...).
-* `ctx.setup` (`RunSetup`) holds the derived run quantities in **internal units** (MeV, MeV/c, cm, rad, delta in %;
-  see `core/Units.h`). Prefer it to `params`.
+* `setup` (`RunSetup`, the same object as `ctx.setup`) holds the derived run quantities in **internal units** (MeV,
+  MeV/c, cm, rad, delta in %; see `core/Units.h`), grouped by owner: `run`, `beam`, `arms`, `spectrometers`, `targ`,
+  `limits`, `rad`, `reaction`, `flags` (developer manual §3.4). Read these groups; `setup.params`, the raw input in
+  .inp units, is for the set-up and the input echo only. `configure` may read `setup` but must not keep a reference
+  to it (keep what it needs, or take `ctx.setup` in `init`).
 * `ctx.target` and `ctx.radiator` are the run's target and radiator, through their interfaces. They are null when
   the target or the radiator itself is initialised. Use `ctx.requireTarget(name())` to get a clear error if missing.
 * Keep the state of one run inside the object. There are no global variables. Fortran COMMON blocks and SAVEd

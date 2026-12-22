@@ -79,12 +79,12 @@ The main entry points, from the Fortran routine to the C++ function or class:
 
 | Fortran | C++ owner |
 |---|---|
-| `/gnrl/` (simulate.inc:92) | `RunSetup` (Mh, Ebeam, ...); per try for the rho reaction: `MainEvent::hadronMass` (`HadronMass`) with `hadronMassPerTry` |
-| `/target_info/ targ` | `RunSetup::targ` (`TargetInfo`) |
+| `/gnrl/` (simulate.inc:92) | `RunSetup` (`reaction.Mh`, `beam.Ebeam`, ...); per try for the rho reaction: `MainEvent::hadronMass` (`HadronMass`) with `hadronMassPerTry` |
+| `/target_info/ targ` | `RunSetup::targ` (`TargetSetup`, derived from `TargetInfo`; also `targ_Bangle`, `targ_Bphi`, `targ_pol`, `using_Eloss`, `correct_Eloss`, `using_Coulomb`) |
 | `/ntuple_variables/ ntup, decdist` | `MainEvent::output` (`OutputExtras`) |
-| `/pfermi/` | `MainEvent::fermi` (`FermiMomentum`); the tables `eval`, `pval`, `mprob` in `RunSetup` |
-| `/theory/` | `RunSetup` (theory tables read by the set-up) |
-| `/decd/` | `RunSetup` (ctau, doing_decay) and `SpecInput::decay_flag` |
+| `/pfermi/` | `MainEvent::fermi` (`FermiMomentum`); the tables `pval`, `mprob` in `RunSetup::reaction.pdist` (`eval` is declared but never filled or read) |
+| `/theory/` | `RunSetup::reaction.theory` (theory tables read by the set-up) |
+| `/decd/` | `RunSetup::reaction` (ctau, doing_decay) and `SpecInput::decay_flag` |
 | `/sigkaon/` | `kaon::SaghaiTables`, the kaon model |
 | `/radccom/`, `/radctest/`, brem.inc `/bremcom/` | `radiation::RadcState`, `RadcRun` (kernel/RadcState.h) |
 | `/sftable/` and the SAVEd locals of sf_lookup | `nuclear::SfTable` |
@@ -131,4 +131,6 @@ grouped by owner. Inside each group the fields keep their Fortran names and orde
   sources for the same word. The containers are grouped by owner and named after what they hold
   (`main.arms.SP.p.delta` for `main%SP%p%delta`, `main.weights.sigcc` for `main%sigcc`), and the comment of each field
   in the header gives its Fortran name. The COMMON-block names became physics names: /track/ `xs` is `Track::x`,
-  `SPedge` is `RunSetup::acceptanceEdges`, `teff` is `radiationLengths`.
+  `SPedge` is `RunSetup::limits.acceptanceEdges`, `teff` is `radiationLengths`. The run set-up is grouped the same
+  way (STYLE.R9): `RunSetup::run`, `beam`, `arms` (`spec%e`, `spec%p`), `spectrometers`, `targ`, `limits`, `rad`,
+  `reaction`; each field's comment names its Fortran variable.

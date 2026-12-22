@@ -44,8 +44,8 @@ static-initialisation order is safe). \code{SIMC\_\allowbreak{}REGISTER(\allowbr
 \code{std::\allowbreak{}out\_\allowbreak{}of\_\allowbreak{}range} with the list of known names); \code{contains}, \code{names} list them. Registration requires the object
 file to be linked (OBJECT libraries, chapter 2 §2.3).
 
-Life cycle of every stage (\code{IStage}\simcidx{Classes and interfaces!IStage@\code{IStage}}): \code{create(\allowbreak{}name)} → \code{configure(\allowbreak{}json,\ params)} (once: the stage's JSON object from the
-pipeline merged over the defaults, without \code{"type"}, plus the raw input \code{SimcParameters}\simcidx{Classes and interfaces!SimcParameters@\code{SimcParameters}}) → \code{init(\allowbreak{}Stage\allowbreak{}Context)} (once:
+Life cycle of every stage (\code{IStage}\simcidx{Classes and interfaces!IStage@\code{IStage}}): \code{create(\allowbreak{}name)} → \code{configure(\allowbreak{}json,\ setup)} (once: the stage's JSON object from the
+pipeline merged over the defaults, without \code{"type"}, plus the run set-up \code{RunSetup}\simcidx{Classes and interfaces!RunSetup@\code{RunSetup}}) → \code{init(\allowbreak{}Stage\allowbreak{}Context)} (once:
 derived tables and the collaborators) → per-event calls.
 
 \textbf{StageContext} (stages/\allowbreak{}StageContext.\allowbreak{}h) is the dependency injection: \code{\{const\ Run\allowbreak{}Setup\&\ setup;\ ITarget*\ target;\ IRadiator*\ radiator;\ IPhysics\allowbreak{}Model*\ physics\}}. It is implicitly constructible from a \code{RunSetup}\simcidx{Classes and interfaces!RunSetup@\code{RunSetup}}, so \code{stage.\allowbreak{}init(\allowbreak{}setup)}
@@ -180,16 +180,36 @@ lives inside the stage objects.
 this is defined behaviour, not an accident: never "clean up" by re-creating the event per try;
 \code{Simc\allowbreak{}Run::\allowbreak{}reset\allowbreak{}For\allowbreak{}Try}\simcidx{Classes and interfaces!SimcRun@\code{SimcRun}} resets exactly the fields listed above.
 \end{simcwarning}
-\code{RunSetup}\simcidx{Classes and interfaces!RunSetup@\code{RunSetup}} (core/\allowbreak{}RunSetup.\allowbreak{}h) holds everything derived once before the loop: the raw \code{params} (input units), \code{flags}
-(\code{ReactionFlags}\simcidx{Classes and interfaces!ReactionFlags@\code{ReactionFlags}}: doing\_*), the target (\code{TargetInfo}\simcidx{Classes and interfaces!TargetInfo@\code{TargetInfo}}), spectrometer settings and offsets, cuts (\code{acceptanceEdges}, the Fortran \code{SPedge};
-\code{VERTEXedge}), generation limits, slops, radiation constants, histogram axes, luminosity, \code{fortran\_\allowbreak{}compat}, messages and
-\code{stops}. Units: internal.
+\code{RunSetup}\simcidx{Classes and interfaces!RunSetup@\code{RunSetup}} (core/\allowbreak{}RunSetup.\allowbreak{}h) holds everything derived once before the loop, grouped by owner (STYLE.R9):
+
+\begin{simctable}{small}{3}{>{\raggedright\arraybackslash}p{\dimexpr 0.184\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.215\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.533\linewidth-2\tabcolsep\relax}}
+\caption{Event structures and the stale-value semantics}\\%
+\toprule\rowcolor{simchead}\simcth{group} & \simcth{type} & \simcth{holds (Fortran)} \\\midrule\endfirsthead
+\multicolumn{3}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{group} & \simcth{type} & \simcth{holds (Fortran)} \\\midrule\endhead
+\midrule\multicolumn{3}{r@{}}{\simccontinues}\\\endfoot
+\bottomrule\endlastfoot
+\code{flags} & \code{ReactionFlags}\simcidx{Classes and interfaces!ReactionFlags@\code{ReactionFlags}} & the doing\_* logicals \\
+\code{run} & \code{RunControl}\simcidx{Classes and interfaces!RunControl@\code{RunControl}} & run name, output and data directories,\allowbreak{} \code{ngen}\simcidx{Parameters!ngen@\code{ngen}}, \code{random\_\allowbreak{}seed}\simcidx{Parameters!random_seed@\code{random\_seed}}, \code{Nntu}\simcidx{Parameters!Nntu@\code{Nntu}}, \code{charge}, \code{targetfac}, \code{luminosity} \\
+\code{beam} & \code{BeamSetup}\simcidx{Classes and interfaces!BeamSetup@\code{BeamSetup}} & \code{Ebeam}\simcidx{Parameters!Ebeam@\code{Ebeam}}, \code{dEbeam}\simcidx{Parameters!dEbeam@\code{dEbeam}}, \code{Ebeam\_\allowbreak{}vertex\_\allowbreak{}ave}, \code{correct\_\allowbreak{}raster}\simcidx{Parameters!correct_raster@\code{correct\_raster}} \\
+\code{arms} & \code{ArmPair}\simcidx{Classes and interfaces!ArmPair@\code{ArmPair}} of \code{ArmSetup}\simcidx{Classes and interfaces!ArmSetup@\code{ArmSetup}} & \code{spec\%\allowbreak{}e}, \code{spec\%\allowbreak{}p}: arm code, \code{P}, \code{theta}, \code{phi}, offsets, \code{using\_\allowbreak{}E/\allowbreak{}P\_\allowbreak{}arm\_\allowbreak{}montecarlo} \\
+\code{spectrometers} & \code{Spectrometer\allowbreak{}Options}\simcidx{Classes and interfaces!SpectrometerOptions@\code{SpectrometerOptions}} & \code{mc\_\allowbreak{}smear}\simcidx{Parameters!mc_smear@\code{mc\_smear}}, \code{using\_\allowbreak{}HMScoll}\simcidx{Parameters!using_HMScoll@\code{using\_HMScoll}}, \code{using\_\allowbreak{}SHMScoll}\simcidx{Parameters!using_SHMScoll@\code{using\_SHMScoll}}, \code{drift\_\allowbreak{}to\_\allowbreak{}cal}\simcidx{Parameters!drift_to_cal@\code{drift\_to\_cal}} \\
+\code{targ} & \code{TargetSetup}\simcidx{Classes and interfaces!TargetSetup@\code{TargetSetup}} & \code{/\allowbreak{}target\_\allowbreak{}info/\ targ} (\code{TargetInfo}\simcidx{Classes and interfaces!TargetInfo@\code{TargetInfo}}), \code{targ\_\allowbreak{}Bangle}\simcidx{Parameters!targ_Bangle@\code{targ\_Bangle}}, \code{targ\_\allowbreak{}Bphi}\simcidx{Parameters!targ_Bphi@\code{targ\_Bphi}}, \code{targ\_\allowbreak{}pol}\simcidx{Parameters!targ_pol@\code{targ\_pol}}, \code{using\_\allowbreak{}Eloss}\simcidx{Parameters!using_Eloss@\code{using\_Eloss}}, \code{correct\_\allowbreak{}Eloss}\simcidx{Parameters!correct_Eloss@\code{correct\_Eloss}}, \code{using\_\allowbreak{}Coulomb}\simcidx{Parameters!using_Coulomb@\code{using\_Coulomb}}, \code{tgt\_\allowbreak{}field\_\allowbreak{}file}\simcidx{Parameters!tgt_field_file@\code{tgt\_field\_file}}, the target input \\
+\code{limits} & \code{LimitsSetup}\simcidx{Classes and interfaces!LimitsSetup@\code{LimitsSetup}} & \code{SPedge} (\code{acceptanceEdges}), \code{cuts}, \code{edge}, \code{VERTEXedge}, \code{gen}, \code{slop}, \code{hard\_\allowbreak{}cuts}\simcidx{Parameters!hard_cuts@\code{hard\_cuts}} \\
+\code{rad} & \code{RadSetup}\simcidx{Classes and interfaces!RadSetup@\code{RadSetup}} & radc.inc / brem.inc switches and constants (\code{using\_\allowbreak{}rad}\simcidx{Parameters!using_rad@\code{using\_rad}}, \code{rad\_\allowbreak{}flag}\simcidx{Parameters!rad_flag@\code{rad\_flag}}, \code{doing\_\allowbreak{}tail}, \code{Egamma*\_\allowbreak{}max}, ...) \\
+\code{reaction} & \code{ReactionSetup}\simcidx{Classes and interfaces!ReactionSetup@\code{ReactionSetup}} & \code{Mh}, \code{sign\_\allowbreak{}hadron}, \code{which\_\allowbreak{}pion}\simcidx{Parameters!which_pion@\code{which\_pion}}, \code{which\_\allowbreak{}kaon}\simcidx{Parameters!which_kaon@\code{which\_kaon}}, \code{doing\_\allowbreak{}decay}\simcidx{Parameters!doing_decay@\code{doing\_decay}}, \code{ctau}\simcidx{Parameters!ctau@\code{ctau}}, \code{deForest\_\allowbreak{}flag}\simcidx{Parameters!deForest_flag@\code{deForest\_flag}}, the theory table, the spectral function, the momentum distribution \\
+\code{hist} & \code{DiagHistAxes}\simcidx{Classes and interfaces!DiagHistAxes@\code{DiagHistAxes}} & the axes of the diagnostic histograms \\
+\end{simctable}
+beside the run options (\code{fortran\_\allowbreak{}compat}, \code{corrections}, \code{tree\_\allowbreak{}names}, \code{detectors}), the messages and the \code{stops}.
+Units: internal. \code{params} keeps the raw input (input units); only the set-up (src/setup, \code{Run\allowbreak{}Setup::\allowbreak{}From\allowbreak{}Parameters}\simcidx{Classes and interfaces!RunSetup@\code{RunSetup}})
+and the input echo of the reports (\code{.\allowbreak{}hist}, summary JSON) read it. An input value that a stage uses without conversion
+is copied once into its group by \code{Run\allowbreak{}Setup::\allowbreak{}From\allowbreak{}Parameters}\simcidx{Classes and interfaces!RunSetup@\code{RunSetup}}, so a stage configured from a partial set-up (tests)
+reads the same value as in a run.
 
 \section{\texorpdfstring{Stage interfaces: contracts and call order}{Stage interfaces: contracts and call order}}\label{developer_manual-03u5farchitecture:35-stage-interfaces-contracts-and-call-order}
 Per interface: header, call points, contract. Built-in plug-ins are listed in ARCHITECTURE.md §3.
 
 \begin{itemize}
-\item \textbf{\code{IStage}\simcidx{Classes and interfaces!IStage@\code{IStage}}} (stages/\allowbreak{}IStage.\allowbreak{}h): \code{name(\allowbreak{})}, \code{configure(\allowbreak{}Json,\ Simc\allowbreak{}Parameters)}, \code{init(\allowbreak{}Stage\allowbreak{}Context)}. Every built-in
+\item \textbf{\code{IStage}\simcidx{Classes and interfaces!IStage@\code{IStage}}} (stages/\allowbreak{}IStage.\allowbreak{}h): \code{name(\allowbreak{})}, \code{configure(\allowbreak{}Json,\ Run\allowbreak{}Setup)}, \code{init(\allowbreak{}Stage\allowbreak{}Context)}. Every built-in
 stage understands \code{"verbose":\ false} (added by the driver for \code{-{}-{}quiet}\simcidx{Command-line options!quiet@\code{-{}-{}quiet}}).
 \item \textbf{\code{IRandom}\simcidx{Classes and interfaces!IRandom@\code{IRandom}}} (stages/\allowbreak{}IRandom.\allowbreak{}h): \code{uniform(\allowbreak{})} in (0,1), \code{gauss1(\allowbreak{}nsig\_\allowbreak{}max)} (standard normal truncated at nsig\_max by
 rejection), \code{seed(\allowbreak{}uint64)}. Called only by the stages, in a fixed order. Implementations: core/\allowbreak{}random/\allowbreak{}Mt64Random.\allowbreak{}h

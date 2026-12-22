@@ -62,7 +62,7 @@ or by the driver. Their headers are public, but they are Fortran-structured (spe
 
 ## 3. Stage interfaces (`include/simc/stages/`)
 
-Life cycle: `Registry<I>::create(name)` → `configure(json, params)` → `init(StageContext)` → per-event calls.
+Life cycle: `Registry<I>::create(name)` → `configure(json, setup)` → `init(StageContext)` → per-event calls.
 
 | Interface | Per-event role (Fortran origin) | Built-in plug-ins |
 |---|---|---|

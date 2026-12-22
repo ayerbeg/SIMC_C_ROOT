@@ -35,7 +35,7 @@ npasscuts, wtcontribute,\allowbreak{} sum\_sigcc and the resolution sums added; 
 \item \textbf{Master} \code{finish(\allowbreak{})}: \code{normfac\ =\ luminosity\ /\ ntried\ *\ nevent\ *\ genvol} (chapter 3 §3.7) from the merged totals,
 then every output exactly as in a one-thread run; the summary gets \code{run.\allowbreak{}threads\ =\ nw}.
 \end{enumerate}
-\textbf{Streams}: \code{Mt64Random::\allowbreak{}seed\allowbreak{}Stream(\allowbreak{}base,\ k)} seeds \code{std::\allowbreak{}mt19937\_\allowbreak{}64} with \code{std::\allowbreak{}seed\_\allowbreak{}seq\{base\ \&\ 0xffffffff,\ base\ >\allowbreak{}>\ 32,\ k,\ 0x53494d43\}}; \code{base\ =\ Mt64Random::\allowbreak{}Base\allowbreak{}Seed(\allowbreak{}config,\ params)} is the seed the one-thread run would use. A stream
+\textbf{Streams}: \code{Mt64Random::\allowbreak{}seed\allowbreak{}Stream(\allowbreak{}base,\ k)} seeds \code{std::\allowbreak{}mt19937\_\allowbreak{}64} with \code{std::\allowbreak{}seed\_\allowbreak{}seq\{base\ \&\ 0xffffffff,\ base\ >\allowbreak{}>\ 32,\ k,\ 0x53494d43\}}; \code{base\ =\ Mt64Random::\allowbreak{}Base\allowbreak{}Seed(\allowbreak{}config,\ setup)} is the seed the one-thread run would use. A stream
 depends only on (base, k), not on N, and differs from the one-thread stream (\code{seed(\allowbreak{}base)}).
 
 \textbf{Determinism}: no result depends on thread timing (fixed split, fixed streams, fixed merge order), so (seed, N) always

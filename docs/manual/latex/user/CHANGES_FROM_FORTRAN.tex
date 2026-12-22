@@ -46,10 +46,10 @@ fix (physics/\allowbreak{}numerics and report corrections) & 64 & 3 & 0 & 2 & 69
 default (default-mode choices) & 6 & 0 & 0 & 0 & 6 \\
 input (refused or validated inputs) & 8 & 1 & 1 & 2 & 12 \\
 output (output additions and changes) & 4 & 2 & 0 & 2 & 8 \\
-feature (SIMC++-native features) & 6 & 0 & 0 & 4 & 10 \\
+feature (SIMC++-native features) & 6 & 0 & 0 & 5 & 11 \\
 compat (changes of -{}-fortran-compat) & 1 & 3 & 0 & 1 & 5 \\
 kept (Fortran behaviours kept on purpose) & 13 & 1 & 0 & 0 & 14 \\
-all rows & 102 & 10 & 1 & 11 & 124 \\
+all rows & 102 & 10 & 1 & 12 & 125 \\
 \end{simctable}
 % END GENERATED: counts
 
@@ -176,6 +176,7 @@ RT2.C1 pass\_cuts switch & feature & The default-mode correction of the \code{pa
 STYLE.R3 corrections keys & input & Every default-mode correction of the Fortran can be switched off for one run: the settings section \code{corrections} takes one key per correction (57 new keys beside \code{ytar\_\allowbreak{}truth\_\allowbreak{}sign\_\allowbreak{}from\_\allowbreak{}arm}, \code{hms\_\allowbreak{}cherenkov\_\allowbreak{}gas} and \code{pass\_\allowbreak{}cuts\_\allowbreak{}hadron\_\allowbreak{}delta}; list in the user manual §4); all keys \code{false} reproduce \code{-{}-{}fortran-{}compat}. & new & \code{-{}-{}settings} / JSON \code{corrections.\allowbreak{}<key>}; an unknown key is refused (exit 2); each switched-off key is noted in the run log & STYLE.R3\newline 2026-12-21\newline \code{dba9a31} \\
 STYLE.R4 plug-in API & feature & Plug-in interfaces return structs instead of writing reference arguments. \code{ISpectrometer::\allowbreak{}reconstruct\allowbreak{}Last\allowbreak{}Track(\allowbreak{}fry)} returns a \code{ReconTarget}. \code{IMaterial\allowbreak{}Model::\allowbreak{}musc} and \code{muscExt} (and \code{muscLayer}, \code{muscExtLayer}) take and return \code{MuscAngles} and \code{MuscExtRay}. The target-field tracking \code{trackFromTgt} and \code{trackToTgt} takes and returns the structs \code{TgtTrack}, \code{TgtTrackResult} and \code{TgtReconResult}. & new & source change for plug-in authors only (a plug-in written for v2.1 must be adapted: developer manual §4.9); no output changes & STYLE.R4\newline 2026-12-21\newline \code{20ebefd} \\
 STYLE.R8 event data & feature & The event record that the stages and the plug-ins receive (\code{MainEvent}) is grouped by owner: \code{main.\allowbreak{}weights}, \code{main.\allowbreak{}target}, \code{main.\allowbreak{}arms}, \code{main.\allowbreak{}reaction}, \code{main.\allowbreak{}output}, \code{main.\allowbreak{}fermi} and \code{main.\allowbreak{}hadronMass}. In the run set-up, \code{SPedge} is now \code{acceptanceEdges} and \code{targ.\allowbreak{}teff} is \code{targ.\allowbreak{}radiation\allowbreak{}Lengths}; the spectrometer track fields \code{xs} to \code{dpps} are now \code{x} to \code{dpp}. & new & source change for plug-in authors only (a plug-in written for v2.1 must be adapted: developer manual §4.9); input keys, tree columns and reports unchanged; no output changes & STYLE.R8\newline 2026-12-22\newline \code{b550a35} \\
+STYLE.R9 run set-up & feature & The run set-up that the stages and the plug-ins read (\code{RunSetup}) is grouped by owner: \code{run}, \code{beam}, \code{arms}, \code{spectrometers}, \code{targ}, \code{limits}, \code{rad}, \code{reaction}. \code{IStage::\allowbreak{}configure} now receives the \code{RunSetup} instead of the raw input parameters; the stages read the input values they need from these groups (\code{run.\allowbreak{}ngen}, \code{beam.\allowbreak{}Ebeam}, \code{reaction.\allowbreak{}ctau}, \code{targ.\allowbreak{}pol}, ...). & new & source change for plug-in authors only (a plug-in written for v2.1 must be adapted: developer manual §4.9); input keys, tree columns and reports unchanged; no output changes & STYLE.R9\newline 2026-12-22\newline \code{60cb6ad} \\
 \end{simctable}
 % END GENERATED: changes
 

@@ -40,8 +40,8 @@ static-initialisation order is safe). `SIMC_REGISTER(Iface, "name", Class)` adds
 `std::out_of_range` with the list of known names); `contains`, `names` list them. Registration requires the object
 file to be linked (OBJECT libraries, chapter 2 §2.3).
 
-Life cycle of every stage (`IStage`): `create(name)` → `configure(json, params)` (once: the stage's JSON object from the
-pipeline merged over the defaults, without `"type"`, plus the raw input `SimcParameters`) → `init(StageContext)` (once:
+Life cycle of every stage (`IStage`): `create(name)` → `configure(json, setup)` (once: the stage's JSON object from the
+pipeline merged over the defaults, without `"type"`, plus the run set-up `RunSetup`) → `init(StageContext)` (once:
 derived tables and the collaborators) → per-event calls.
 
 **StageContext** (stages/StageContext.h) is the dependency injection: `{const RunSetup& setup; ITarget* target;
@@ -171,16 +171,32 @@ lives inside the stage objects.
 > **Warning:** this is defined behaviour, not an accident: never "clean up" by re-creating the event per try;
 > `SimcRun::resetForTry` resets exactly the fields listed above.
 
-`RunSetup` (core/RunSetup.h) holds everything derived once before the loop: the raw `params` (input units), `flags`
-(`ReactionFlags`: doing_*), the target (`TargetInfo`), spectrometer settings and offsets, cuts (`acceptanceEdges`, the Fortran `SPedge`;
-`VERTEXedge`), generation limits, slops, radiation constants, histogram axes, luminosity, `fortran_compat`, messages and
-`stops`. Units: internal.
+`RunSetup` (core/RunSetup.h) holds everything derived once before the loop, grouped by owner (STYLE.R9):
+
+| group | type | holds (Fortran) |
+|---|---|---|
+| `flags` | `ReactionFlags` | the doing_* logicals |
+| `run` | `RunControl` | run name, output and data directories, `ngen`, `random_seed`, `Nntu`, `charge`, `targetfac`, `luminosity` |
+| `beam` | `BeamSetup` | `Ebeam`, `dEbeam`, `Ebeam_vertex_ave`, `correct_raster` |
+| `arms` | `ArmPair` of `ArmSetup` | `spec%e`, `spec%p`: arm code, `P`, `theta`, `phi`, offsets, `using_E/P_arm_montecarlo` |
+| `spectrometers` | `SpectrometerOptions` | `mc_smear`, `using_HMScoll`, `using_SHMScoll`, `drift_to_cal` |
+| `targ` | `TargetSetup` | `/target_info/ targ` (`TargetInfo`), `targ_Bangle`, `targ_Bphi`, `targ_pol`, `using_Eloss`, `correct_Eloss`, `using_Coulomb`, `tgt_field_file`, the target input |
+| `limits` | `LimitsSetup` | `SPedge` (`acceptanceEdges`), `cuts`, `edge`, `VERTEXedge`, `gen`, `slop`, `hard_cuts` |
+| `rad` | `RadSetup` | radc.inc / brem.inc switches and constants (`using_rad`, `rad_flag`, `doing_tail`, `Egamma*_max`, ...) |
+| `reaction` | `ReactionSetup` | `Mh`, `sign_hadron`, `which_pion`, `which_kaon`, `doing_decay`, `ctau`, `deForest_flag`, the theory table, the spectral function, the momentum distribution |
+| `hist` | `DiagHistAxes` | the axes of the diagnostic histograms |
+
+beside the run options (`fortran_compat`, `corrections`, `tree_names`, `detectors`), the messages and the `stops`.
+Units: internal. `params` keeps the raw input (input units); only the set-up (src/setup, `RunSetup::FromParameters`)
+and the input echo of the reports (`.hist`, summary JSON) read it. An input value that a stage uses without conversion
+is copied once into its group by `RunSetup::FromParameters`, so a stage configured from a partial set-up (tests)
+reads the same value as in a run.
 
 ## 3.5 Stage interfaces: contracts and call order
 
 Per interface: header, call points, contract. Built-in plug-ins are listed in ARCHITECTURE.md §3.
 
-* **`IStage`** (stages/IStage.h): `name()`, `configure(Json, SimcParameters)`, `init(StageContext)`. Every built-in
+* **`IStage`** (stages/IStage.h): `name()`, `configure(Json, RunSetup)`, `init(StageContext)`. Every built-in
   stage understands `"verbose": false` (added by the driver for `--quiet`).
 * **`IRandom`** (stages/IRandom.h): `uniform()` in (0,1), `gauss1(nsig_max)` (standard normal truncated at nsig_max by
   rejection), `seed(uint64)`. Called only by the stages, in a fixed order. Implementations: core/random/Mt64Random.h

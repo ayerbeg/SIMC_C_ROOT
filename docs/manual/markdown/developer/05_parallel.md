@@ -29,7 +29,7 @@ The code is `SimcRun::runThreaded` in src/driver/SimcRunParallel.cpp. `SimcRun::
    then every output exactly as in a one-thread run; the summary gets `run.threads = nw`.
 
 **Streams**: `Mt64Random::seedStream(base, k)` seeds `std::mt19937_64` with `std::seed_seq{base & 0xffffffff, base >>
-32, k, 0x53494d43}`; `base = Mt64Random::BaseSeed(config, params)` is the seed the one-thread run would use. A stream
+32, k, 0x53494d43}`; `base = Mt64Random::BaseSeed(config, setup)` is the seed the one-thread run would use. A stream
 depends only on (base, k), not on N, and differs from the one-thread stream (`seed(base)`).
 
 **Determinism**: no result depends on thread timing (fixed split, fixed streams, fixed merge order), so (seed, N) always
