@@ -303,6 +303,34 @@ struct RadSetup {
     double Egamma1_max{0} /**< @copydoc Egamma3_max */, Egamma2_max{0} /**< @copydoc Egamma3_max */, Egamma3_max{0};   ///< init.f:419-421 (0 if tail off)
 };
 
+/**
+ * @brief Run identity, output places, event count, random seed and normalisation (STYLE.R9 group).
+ * @note Origin: Fortran SIMC simc.f:53-101 (base, ngen, random_seed, targetfac, luminosity), dbase.f:119.
+ */
+struct RunControl {
+    std::string name{"simc"};        ///< File stem of the outputs. Fortran: base
+    std::string output_dir{"."};     ///< Directory of the outputs. Fortran: 'outfiles/' and 'worksim/'
+    std::string data_dir;            ///< SetupOptions::data_dir: the Fortran working-directory data files.
+    int ngen{0};                     ///< > 0: successes to generate, < 0: tries. Fortran: ngen
+    int random_seed{0};              ///< Seed (after the driver's -1 -> time() rule, dbase.f:119). Fortran: random_seed
+    std::string random_state_file;   ///< Not used by SIMC++ (D-002), only logged. Fortran: random_state_file
+    int Nntu{0};                     ///< > 0: the tree h10 is written. Fortran: Nntu
+    double charge{0};                ///< [mC] beam charge of the normalisation. Fortran: EXPER%charge
+    double targetfac{0};             ///< Target factor (simc.f:94-95). Fortran: targetfac
+    double luminosity{0};            ///< [ub^-1] EXPER%charge/targetfac (simc.f:101). Fortran: luminosity
+};
+
+/**
+ * @brief The beam (STYLE.R9 group).
+ * @note Origin: Fortran SIMC dbase.f:238 (kinematics_main), init.f:283 (limits_init).
+ */
+struct BeamSetup {
+    double Ebeam{0};                 ///< [MeV] beam energy. Fortran: Ebeam
+    double dEbeam{0};                ///< [MeV] full width, dbase.f:238 Ebeam*dEbeam/100. Fortran: dEbeam
+    double Ebeam_vertex_ave{0};      ///< [MeV] init.f:283 Ebeam + Coulomb.ave - Eloss(1).ave. Fortran: Ebeam_vertex_ave
+    bool correct_raster{false};      ///< Reconstruction corrected for the raster position. Fortran: correct_raster
+};
+
 /// Task OUT.1: the analyzer-style (hcana / Podd) names added to the tree h10 next to the SIMC hs*/ss* columns
 /// (output/HcanaNames.h, docs/manual/markdown/reference/OUTPUT_FORMAT.md). CLI --tree-names simc|alias|branches, JSON
 /// "output": {"tree_names": ...}. The SIMC columns, their order and values are the same in every mode.
@@ -319,10 +347,10 @@ enum class TreeNames {
  * workers (concurrent reads are safe). Copyable value type.
  */
 struct RunSetup {
-    SimcParameters params;          ///< raw input (.inp units)
+    SimcParameters params;          ///< raw input (.inp units); read only by the set-up and the input echo (reports)
     ReactionFlags flags;            ///< Reaction family and target type.
-    std::string run_name{"simc"};   ///< Fortran `base` (file stem)
-    std::string output_dir{"."};    ///< Fortran 'outfiles/' and 'worksim/'
+    RunControl run;                 ///< Run name, output places, event count, seed and normalisation.
+    BeamSetup beam;                 ///< The beam.
     /// Run option `fortran_compat` (D-031, task P7.5). false (default) = the clear Fortran bugs listed in
     /// docs/translation/markdown/FORTRAN_DIFFERENCES.md are CORRECTED (code marked `FORTRAN-BUG(D-xxx)`); true = the exact Fortran
     /// behaviour of upstream SIMC 59ccdf6 (the one compat target since STYLE.RET, D-097), used by the bitwise
@@ -356,9 +384,6 @@ struct RunSetup {
     // ---------------- filled by BuildRunSetup (P2.1) ----------------
     double Mh{0} /**< @copydoc Mh2_final */, Mh2{0} /**< @copydoc Mh2_final */, Mh2_final{0};   ///< [MeV] dbase.f:136-219, 221-222
     double sign_hadron{0};                ///< dbase.f:277-446 (0 if no branch sets it, e.g. doing_phsp)
-    double Ebeam{0};                      ///< [MeV]
-    double dEbeam{0};                     ///< [MeV] dbase.f:238 Ebeam*dEbeam/100 (full width)
-    double Ebeam_vertex_ave{0};           ///< [MeV] init.f:283 Ebeam + Coulomb.ave - Eloss(1).ave
     struct { SpecArm e, p; } spec;        ///< dbase.f:238-262, 472-475
     TargetInfo targ;                      ///< The target after the dbase.f/init.f conversions.
     double targ_Bangle{0} /**< @copydoc targ_Bphi */, targ_Bphi{0};  ///< [rad] dbase.f:455-456
@@ -377,10 +402,7 @@ struct RunSetup {
     RadSetup rad;                         ///< Run constants of the radiative corrections.
     TheoryData theory;                    ///< only for doing_deuterium / doing_heavy (no Benhar SF)
     SpectralFunctionChoice sf;            ///< D(e,e'p) / A(e,e'p) spectral function (type, file)
-    std::string data_dir;                 ///< SetupOptions::data_dir: the Fortran working-directory data files
     MomentumDistribution pdist;           ///< only for deut/he pion, kaon, semi
-    double targetfac{0};                  ///< simc.f:94-95
-    double luminosity{0};                 ///< [ub^-1] simc.f:101 EXPER%charge/targetfac
 
     /// True when filled by BuildRunSetup (false for RunSetup::FromParameters only).
     bool built{false};

@@ -27,9 +27,9 @@ void FortranHistSink::configure(const Json& config, const RunSetup&) {
 
 void FortranHistSink::beginRun(const RunSetup& setup) {
     rhoGenFromOrig_ = setup.flags.doing_rho && setup.corrections.rho_p_arm_report_from_orig;   // D-057 F18
-    if (hist_.empty()) hist_ = setup.output_dir + "/" + setup.run_name + ".hist";
-    if (geniFile_.empty()) geniFile_ = setup.output_dir + "/" + setup.run_name + ".geni";
-    if (genFile_.empty()) genFile_ = setup.output_dir + "/" + setup.run_name + ".gen";
+    if (hist_.empty()) hist_ = setup.run.output_dir + "/" + setup.run.name + ".hist";
+    if (geniFile_.empty()) geniFile_ = setup.run.output_dir + "/" + setup.run.name + ".geni";
+    if (genFile_.empty()) genFile_ = setup.run.output_dir + "/" + setup.run.name + ".gen";
     // init.f:limits_init l.515-570: H%gen, H%geni and H%RECON share the axes
     const DiagHistAxes& H = setup.hist;
     for (HistSet* s : {&RECON_, &gen_, &geni_}) {

@@ -22,7 +22,7 @@ void RunSummarySink::init(const StageContext&) {}
 
 void RunSummarySink::beginRun(const RunSetup& setup) {
     setup_ = setup;
-    if (file_.empty()) file_ = setup.output_dir + "/" + setup.run_name + ".summary.json";
+    if (file_.empty()) file_ = setup.run.output_dir + "/" + setup.run.name + ".summary.json";
 }
 
 void RunSummarySink::endRun(const RunSummary& summary) {

@@ -277,8 +277,8 @@ int main(int argc, char** argv) {
     const Dep MUSC = sw.mc_smear ? PR : Dep::None;
 
     // ---- KINEMATICS (simc.f:791-812)
-    C.kv("kinematics", "Ebeam", 0, fmtF(s.Ebeam, 15, 4));
-    C.kv("kinematics", "(dE/E)beam", 0, fmtF(s.dEbeam / s.Ebeam, 15, 4));
+    C.kv("kinematics", "Ebeam", 0, fmtF(s.beam.Ebeam, 15, 4));
+    C.kv("kinematics", "(dE/E)beam", 0, fmtF(s.beam.dEbeam / s.beam.Ebeam, 15, 4));
     C.kv("kinematics", "x-width", 0, fmtF(s.gen.xwid, 15, 4));
     C.kv("kinematics", "y-width", 0, fmtF(s.gen.ywid, 15, 4));
     C.kv("kinematics", "fr_pattern", 0, std::to_string(t.fr_pattern));
@@ -402,9 +402,9 @@ int main(int argc, char** argv) {
 
     // ---- MISCELLANEOUS (simc.f:948-973)
     C.kv("misc", "charge", 0, fmtE(s.params.EXPER.charge, 16, 6));
-    C.kv("misc", "targetfac", 0, fmtE(s.targetfac, 16, 6));
-    C.kv("misc", "luminosity", 0, fmtE(s.luminosity, 16, 6), Dep::None, 1);
-    C.kv("misc", "luminosity", 0, fmtE(s.luminosity * ((constants::hbarc / 100000.) * (constants::hbarc / 100000.)), 16, 6), Dep::None, 2);
+    C.kv("misc", "targetfac", 0, fmtE(s.run.targetfac, 16, 6));
+    C.kv("misc", "luminosity", 0, fmtE(s.run.luminosity, 16, 6), Dep::None, 1);
+    C.kv("misc", "luminosity", 0, fmtE(s.run.luminosity * ((constants::hbarc / 100000.) * (constants::hbarc / 100000.)), 16, 6), Dep::None, 2);
     if (s.params.random_seed != 0) C.kv("misc", "Random Seed", 0, std::to_string(s.params.random_seed));
     C.defer("misc: CENTRAL.sigcc [calculate_central], AVERAGE.sigcc, genvol, normfac [event loop / generation]");
     C.defer("recon summary: ave.error / resolution [event loop]");

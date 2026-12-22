@@ -36,7 +36,7 @@ MainContext MainContext::FromSetup(const RunSetup& s) {
     c.flags = s.flags;
     c.using_Coulomb = s.sw.using_Coulomb;
     c.Coulomb_ave = s.targ.Coulomb.ave;
-    c.Ebeam = s.Ebeam;
+    c.Ebeam = s.beam.Ebeam;
     return c;
 }
 

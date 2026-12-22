@@ -143,8 +143,8 @@ void targetFactorAndLuminosity(RunSetup& s, const SimcParameters& p) {
     q = q / static_cast<quad>(t.abundancy / 100.);
     q = q * static_cast<quad>(std::abs(std::cos(t.angle)));
     q = q / static_cast<quad>(1000. * t.thick);
-    s.targetfac = static_cast<double>(q);
-    s.luminosity = p.EXPER.charge / s.targetfac;
+    s.run.targetfac = static_cast<double>(q);
+    s.run.luminosity = p.EXPER.charge / s.run.targetfac;
 }
 }  // namespace
 

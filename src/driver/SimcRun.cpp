@@ -123,13 +123,13 @@ void SimcRun::buildSetup() {
         for (const auto& s : setup_.stops) all += (all.empty() ? "" : "; ") + s;
         throw FortranStop("STOP during setup (legacy SIMC behaviour): " + all);
     }
-    setup_.run_name = opt_.run_name;
-    setup_.output_dir = opt_.output_dir;
+    setup_.run.name = opt_.run_name;
+    setup_.run.output_dir = opt_.output_dir;
 }
 
 // The run header of the log: seed, mode, material notes (task MSC.1), the unused random_state_file
 void SimcRun::logRunHeader() {
-    log(" Use random seed = " + std::to_string(params_.random_seed));
+    log(" Use random seed = " + std::to_string(setup_.run.random_seed));
     log(setup_.fortran_compat ? std::string(" SIMC++: fortran_compat = true (exact Fortran behaviour of upstream "
                                             "59ccdf6, known Fortran bugs kept)")
                               : " SIMC++: fortran_compat = false (default mode: known Fortran bugs corrected; each "
@@ -137,8 +137,9 @@ void SimcRun::logRunHeader() {
     for (const auto& n : setup_.detectors.notes) log(" SIMC++: " + n);   // task MSC.1 ("materials", ...)
     // the "corrections" section: one line per key set to false, or in compat mode one line saying it is ignored
     for (const auto& n : CorrectionsLogLines(setup_.detectors, setup_.fortran_compat)) log(" SIMC++: " + n);
-    if (!params_.random_state_file.empty() && params_.random_state_file.find_first_not_of(' ') != std::string::npos)
-        log(" NOTE: random_state_file '" + params_.random_state_file +
+    const std::string& stateFile = setup_.run.random_state_file;
+    if (!stateFile.empty() && stateFile.find_first_not_of(' ') != std::string::npos)
+        log(" NOTE: random_state_file '" + stateFile +
             "' is not used by SIMC++ (the RANLUX state is not portable; D-002)");
 }
 
@@ -235,10 +236,10 @@ void SimcRun::logSidisCentral() {
 void SimcRun::beginReport() {
     report_ = RunReport{};
     report_.run_name = opt_.run_name;
-    report_.ngen = params_.ngen;
-    report_.random_seed = params_.random_seed;
+    report_.ngen = setup_.run.ngen;
+    report_.random_seed = setup_.run.random_seed;
     report_.rng_type = rngPtr_ ? rngPtr_->name() : std::string();
-    report_.random_state_file = params_.random_state_file;
+    report_.random_state_file = setup_.run.random_state_file;
     report_.central = central_.central;
     report_.totals.slop = setup_.slop;   // slop%*%used from limits_init, lo/hi accumulated by limits_update
 
@@ -271,7 +272,7 @@ void SimcRun::initialise() {
 
 bool SimcRun::done() const {
     if (!initialised_) return false;
-    const long n = std::labs(static_cast<long>(params_.ngen));
+    const long n = std::labs(static_cast<long>(setup_.run.ngen));
     return report_.totals.nevent >= n;
 }
 
@@ -308,7 +309,7 @@ void SimcRun::step() {
     if (T.ntried % ninform_ == 1) {
         fortran::Record r;
         r.x(1).lit("Generating Event").i(T.ntried, 9).lit(" ... ").i(T.nevent, 8).lit("  successes so far - Monitor:");
-        r.e(T.wtcontribute * runSetup.luminosity / static_cast<double>(T.ntried), 11, 4);
+        r.e(T.wtcontribute * runSetup.run.luminosity / static_cast<double>(T.ntried), 11, 4);
         log(r.str());
         if (T.ntried >= 5000) ninform_ = 20000;
     }
@@ -386,7 +387,7 @@ void SimcRun::step() {
     }
 
     // l.341-347: ngen > 0 counts successes, ngen < 0 counts tries (|ngen| tries)
-    if (params_.ngen < 0) {
+    if (setup_.run.ngen < 0) {
         T.nevent = T.nevent + 1;
     } else {
         if (success) T.nevent = T.nevent + 1;
@@ -432,7 +433,7 @@ void SimcRun::finish() {
     finished_ = true;
 
     // l.446: if (ngen.eq.0) goto 1000 — no output files
-    if (params_.ngen == 0) {
+    if (setup_.run.ngen == 0) {
         log(" ngen = 0: no output (simc.f:446)");
         return;
     }

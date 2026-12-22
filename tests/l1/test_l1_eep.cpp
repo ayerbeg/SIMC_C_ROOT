@@ -806,8 +806,8 @@ int runEepState(const std::string& dir, const std::string& inpdir, const std::st
         }
         o["Mh"] = s.Mh;
         o["Mh2"] = s.Mh2;
-        o["Ebeam"] = s.Ebeam;
-        o["Ebeam_vertex_ave"] = s.Ebeam_vertex_ave;
+        o["Ebeam"] = s.beam.Ebeam;
+        o["Ebeam_vertex_ave"] = s.beam.Ebeam_vertex_ave;
         o["E_Fermi"] = s.theory.E_Fermi;
         o["nrhoPm"] = s.theory.nrhoPm;
         const EdgeTrue& V = s.VERTEXedge;

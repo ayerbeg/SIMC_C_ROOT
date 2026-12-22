@@ -672,7 +672,7 @@ int runRadcState(const std::string& dir, double tol, const std::string& fortran_
                            o["Egamma1_max"] = run.Egamma1_max;
                            o["Egamma2_max"] = run.Egamma2_max;
                            o["Egamma3_max"] = run.Egamma3_max;
-                           o["Ebeam_vertex_ave"] = s.Ebeam_vertex_ave;
+                           o["Ebeam_vertex_ave"] = s.beam.Ebeam_vertex_ave;
                            for (int i = 1; i <= 3; ++i) o["teff_ave_"
                                                           + std::to_string(i)] = s.targ.radiationLengths[i - 1].ave;
                            o["edge_e_E_min"] = run.edge_e_E.min;
@@ -906,11 +906,11 @@ int runRadDistributions(const std::string& dir, int cfgid, const std::string& ra
     MainEvent m0;
     Event v0;
     double el = 0, tf = 0;
-    P->target.trip(1, 0.0, s.Ebeam, 0.0, el, tf, constants::Me, 4, rng);
+    P->target.trip(1, 0.0, s.beam.Ebeam, 0.0, el, tf, constants::Me, 4, rng);
     m0.target.Eloss[0] = el;
     m0.target.radiationLengths[0] = tf;
     m0.weights.gen_weight = 1.0;
-    v0.Ein = s.Ebeam_vertex_ave;
+    v0.Ein = s.beam.Ebeam_vertex_ave;
     v0.e.theta = s.spec.e.theta;
     v0.e.phi = s.spec.e.phi;
     if (!complete_ev(m0, v0, rng)) {

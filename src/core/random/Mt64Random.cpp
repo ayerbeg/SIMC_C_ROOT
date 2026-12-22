@@ -13,14 +13,14 @@ void Mt64Random::configure(const Json& config, const RunSetup& setup) {
     // Fortran: simc.f:107 sgrnd(random_seed). The Fortran random_seed = -1 (time) is the driver's job.
     if (config.is_object() && config.contains("seed")) {
         seed(config.at("seed").get<std::uint64_t>());
-    } else if (setup.params.random_seed > 0) {
-        seed(static_cast<std::uint64_t>(setup.params.random_seed));
+    } else if (setup.run.random_seed > 0) {
+        seed(static_cast<std::uint64_t>(setup.run.random_seed));
     }
 }
 
-std::uint64_t Mt64Random::BaseSeed(const Json& config, const SimcParameters& params) {
+std::uint64_t Mt64Random::BaseSeed(const Json& config, const RunSetup& setup) {
     if (config.is_object() && config.contains("seed")) return config.at("seed").get<std::uint64_t>();
-    if (params.random_seed > 0) return static_cast<std::uint64_t>(params.random_seed);
+    if (setup.run.random_seed > 0) return static_cast<std::uint64_t>(setup.run.random_seed);
     return kDefaultSeed;
 }
 

@@ -87,7 +87,7 @@ int main(int argc, char** argv) {
 
     // ---- 2. synthetic run
     std::system("mkdir -p output_sinks_tmp");
-    setup.output_dir = "output_sinks_tmp";
+    setup.run.output_dir = "output_sinks_tmp";
     setup.hist.e.delta = {-10, 0.5}; setup.hist.e.yptar = {-0.05, 0.002}; setup.hist.e.xptar = {-0.05, 0.002};
     setup.hist.p.delta = {-10, 0.5}; setup.hist.p.yptar = {-0.05, 0.002}; setup.hist.p.xptar = {-0.05, 0.002};
     setup.hist.Em = {0, 2.0}; setup.hist.Pm = {0, 2.0};

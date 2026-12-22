@@ -120,7 +120,15 @@ RunSetup RunSetup::FromParameters(const SimcParameters& p, const std::string& ru
     RunSetup s;
     s.params = p;
     s.flags = DeriveReactionFlags(p);
-    s.run_name = run_name;
+    s.run.name = run_name;
+    // STYLE.R9: the input values that code outside the set-up reads, copied once here (no conversion)
+    s.run.ngen = p.ngen;
+    s.run.random_seed = p.random_seed;
+    s.run.random_state_file = p.random_state_file;
+    s.run.Nntu = p.Nntu;
+    s.run.charge = p.EXPER.charge;
+    s.beam.Ebeam = p.Ebeam;   // dbase.f:238 (kinematics_main)
+    s.beam.correct_raster = p.correct_raster;
     // dbase.f:239-244: central angles in rad (the input is in degrees; the sign of theta only selects the side of the
     // beam, which is carried by the arm phi)
     s.e_theta = std::abs(p.spec.e.theta) / degrad;

@@ -206,7 +206,7 @@ void targetInit(RunSetup& s, const SimcParameters& p, ITargetLossProvider* losse
     a.thp_cent = s.spec.p.theta;
     a.Pp_cent = s.spec.p.P;
     a.Mh2 = s.Mh2;
-    a.Ebeam = s.Ebeam;
+    a.Ebeam = s.beam.Ebeam;
     a.Pe_cent = s.spec.e.P;
     losses->targetInit(a, s.targ, s.messages);
 }
@@ -326,7 +326,7 @@ bool BuildTargetAndTheory(RunSetup& s, const SimcParameters& p, const SetupOptio
     const ReactionFlags& f = s.flags;
     targetInit(s, p, losses);
 
-    s.data_dir = opt.data_dir;
+    s.run.data_dir = opt.data_dir;
     // ---- dbase.f:555-558 theory_init
     if (f.doing_deuterium || (f.doing_heavy && !p.use_benhar_sf)) {
         if (!theoryInit(s, p, opt)) return false;

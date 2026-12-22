@@ -147,8 +147,8 @@ bool armPhi(RunSetup& s, int code, double& phi, const char* which) {
 
 // Fortran: dbase.f:dbase_read (l.238-263): kinematics_main
 bool kinematicsMain(RunSetup& s, const SimcParameters& p) {
-    s.Ebeam = p.Ebeam;
-    s.dEbeam = p.Ebeam * p.dEbeam / units::kPercent;
+    // (beam.Ebeam = Ebeam: RunSetup::FromParameters, STYLE.R9)
+    s.beam.dEbeam = p.Ebeam * p.dEbeam / units::kPercent;
     armKinematics(p.spec.e, s.spec.e);
     armKinematics(p.spec.p, s.spec.p);
     if (!armPhi(s, p.electron_arm, s.spec.e.phi, "electron")) return false;   // dbase.f:247-254

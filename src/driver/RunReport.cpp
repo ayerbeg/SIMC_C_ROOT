@@ -51,9 +51,9 @@ void MergeTotals(RunTotals& a, const RunTotals& b) {
 // sum(weight) * normfac is a counting rate; plus the mean and r.m.s. of the reconstruction errors (resolutions).
 Normalisation Normalise(const RunSetup& s, const RunTotals& t, double genvol) {
     Normalisation n;
-    n.targetfac = s.targetfac;
-    n.luminosity = s.luminosity;
-    n.charge = s.params.EXPER.charge;
+    n.targetfac = s.run.targetfac;
+    n.luminosity = s.run.luminosity;
+    n.charge = s.run.charge;
     // l.366 normfac = luminosity/ntried*nevent
     n.normfac = n.luminosity / static_cast<double>(t.ntried) * static_cast<double>(t.nevent);
     // l.374-394 (IReaction::genVolume)
@@ -228,7 +228,7 @@ Json kinematicsJson(const RunSetup& s) {
         return Json{{"angle_deg", a.theta * degrad}, {"momentum", a.P}, {"offset_x", a.offset.x}, {"offset_y", a.offset.y},
                     {"offset_z", a.offset.z}, {"offset_xptar_mr", a.offset.xptar}, {"offset_yptar_mr", a.offset.yptar}};
     };
-    return {{"Ebeam", s.Ebeam}, {"dE_over_E", s.dEbeam / s.Ebeam}, {"x_width", s.gen.xwid},
+    return {{"Ebeam", s.beam.Ebeam}, {"dE_over_E", s.beam.dEbeam / s.beam.Ebeam}, {"x_width", s.gen.xwid},
             {"y_width", s.gen.ywid}, {"fr_pattern", s.targ.fr_pattern}, {"fr1", s.targ.fr1},
             {"fr2", s.targ.fr2}, {"e", arm(s.spec.e)}, {"p", arm(s.spec.p)}};
 }

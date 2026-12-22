@@ -66,7 +66,7 @@ PipelineConfig PipelineConfig::Defaults(const RunSetup& s) {
     PipelineConfig p;
     const ReactionFlags& f = s.flags;
     p.rng.type = "mt64";
-    if (s.params.random_seed > 0) p.rng.config["seed"] = static_cast<std::uint64_t>(s.params.random_seed);
+    if (s.run.random_seed > 0) p.rng.config["seed"] = static_cast<std::uint64_t>(s.run.random_seed);
     p.target.type = kDefaultTarget;
     p.target.config["Mh"] = s.Mh;
     // task MSC.1: "materials": {"model"} also chooses the target's model (default: its own "simc_material")
@@ -122,7 +122,7 @@ PipelineConfig PipelineConfig::Defaults(const RunSetup& s) {
     p.electron_arm.type = "";
     // the outputs of the Fortran: the ntuple (only when Nntu > 0, as the Fortran), the .hist/.geni/.gen report, plus
     // the summary JSON and the .gen.root histograms of SIMC++
-    if (s.params.Nntu > 0) p.sinks.push_back({"root_tree", Json::object()});
+    if (s.run.Nntu > 0) p.sinks.push_back({"root_tree", Json::object()});
     p.sinks.push_back({"run_summary", Json::object()});
     p.sinks.push_back({"gen_hist", Json::object()});
     p.sinks.push_back({"fortran_hist", Json::object()});

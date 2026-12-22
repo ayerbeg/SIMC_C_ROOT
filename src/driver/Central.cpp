@@ -27,7 +27,7 @@ CentralResult calculateCentral(const RunSetup& s, IReaction& reaction, IRadiator
     main0.target.Eloss[0] = s.targ.Eloss[0].ave;
     main0.target.Coulomb = s.targ.Coulomb.ave;
     main0.target.radiationLengths[0] = s.targ.radiationLengths[0].ave;
-    vertex0.Ein = s.Ebeam_vertex_ave;
+    vertex0.Ein = s.beam.Ebeam_vertex_ave;
     main0.target.Ein_shift = 0.0;
     main0.target.Ee_shift = 0.0;
     main0.weights.gen_weight = 1.0;

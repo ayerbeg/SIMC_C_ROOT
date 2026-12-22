@@ -165,7 +165,7 @@ ArmSide FillArms(const RunSetup& s, const MainEvent& main, const Event& orig, co
 /// results_write.f:32-40 and 287-313: the (e,e'p) block, columns 41-53 (ntu[at .. at+12]).
 void FillEepBlock(const RunSetup& s, const MainEvent& main, const Event& recon, std::vector<double>& ntu,
                   std::size_t at) {
-    const double Ebeam = s.params.Ebeam;
+    const double Ebeam = s.beam.Ebeam;
     // sin(..)**2 is x*x in gfortran; std::pow(x,2) is NOT folded to x*x by gcc 16 under -fmath-errno (not bitwise)
     const double sinh2 = std::sin(recon.e.theta / 2.);
     const double poftheta = constants::Mp * Ebeam / (2 * Ebeam * (sinh2 * sinh2) + constants::Mp);

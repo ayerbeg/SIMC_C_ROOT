@@ -135,7 +135,7 @@ void PionProduction::init(const StageContext& ctx) {
         sf_->setCorrections(s.corrections);
         std::vector<std::string> msgs;
         std::string err;
-        if (!sf_->load(joinPath(s.data_dir, s.sf.file), s.sf.proton, &msgs, &err))
+        if (!sf_->load(joinPath(s.run.data_dir, s.sf.file), s.sf.proton, &msgs, &err))
             throw std::invalid_argument("reaction '" + name_ + "': spectral function " + s.sf.file + ": " + err);
         if (log_)
             for (const auto& m : msgs) *log_ << m << "\n";

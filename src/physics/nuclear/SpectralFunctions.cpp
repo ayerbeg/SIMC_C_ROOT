@@ -69,7 +69,7 @@ void BenharSpectralFunction::init(const StageContext& ctx) {
     std::vector<std::string> msgs;
     std::string err;
     table_.setCorrections(s.corrections);
-    if (!table_.load(joinPath(s.data_dir, file_), s.sf.proton, &msgs, &err)) throw std::invalid_argument(err);
+    if (!table_.load(joinPath(s.run.data_dir, file_), s.sf.proton, &msgs, &err)) throw std::invalid_argument(err);
     if (log_)
         for (const auto& m : msgs) *log_ << m << "\n";
     Z_ = s.targ.Z;

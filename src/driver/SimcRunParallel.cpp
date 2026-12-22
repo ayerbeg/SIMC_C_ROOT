@@ -176,14 +176,14 @@ void SimcRun::mergeWorkers(const std::vector<Worker>& workers) {
 void SimcRun::runThreaded(int n) {
     initialise();
     if (const std::string why = threadsRefusal(n); !why.empty()) throw std::invalid_argument(why);
-    if (params_.ngen == 0) {   // simc.f:446: no events, no outputs
+    if (setup_.run.ngen == 0) {   // simc.f:446: no events, no outputs
         finish();
         return;
     }
-    const long total = std::labs(static_cast<long>(params_.ngen));
+    const long total = std::labs(static_cast<long>(setup_.run.ngen));
     const int nw = static_cast<int>(std::min<long>(n, total));   // (no idle worker when ngen < n)
-    const long sign = params_.ngen < 0 ? -1 : 1;
-    const std::uint64_t base = Mt64Random::BaseSeed(pipe_.rng.config, params_);
+    const long sign = setup_.run.ngen < 0 ? -1 : 1;
+    const std::uint64_t base = Mt64Random::BaseSeed(pipe_.rng.config, setup_);
     log(" SIMC++: event loop on " + std::to_string(nw) + " threads (mt64 streams seed_seq(" + std::to_string(base) +
         ", worker); docs/manual/markdown/reference/PERFORMANCE.md)");
 

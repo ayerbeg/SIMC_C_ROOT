@@ -94,7 +94,7 @@ void targetExtremes(RunSetup& s, const SimcParameters& p, ITargetLossProvider* l
     xa.electron_arm = p.electron_arm;
     xa.hadron_arm = p.hadron_arm;
     xa.corrections = s.corrections;
-    xa.Ebeam = s.Ebeam;
+    xa.Ebeam = s.beam.Ebeam;
     {
         const ArmCuts& a = s.acceptanceEdges.e;
         xa.the.max = std::acos((se.cos_th - se.sin_th * a.yptar.max) /
@@ -142,7 +142,7 @@ void vertexSideEdges(RunSetup& s) {
     edge.p.xptar.min = s.acceptanceEdges.p.xptar.min - t.musc_max[2];
     edge.p.xptar.max = s.acceptanceEdges.p.xptar.max + t.musc_max[2];
     // init.f:283 measured beam energy used in recon
-    s.Ebeam_vertex_ave = s.Ebeam + t.Coulomb.ave - t.Eloss[0].ave;
+    s.beam.Ebeam_vertex_ave = s.beam.Ebeam + t.Coulomb.ave - t.Eloss[0].ave;
 }
 
 // Extreme beam energies at the vertex (init.f:287-288).
@@ -159,10 +159,10 @@ BeamRange energySlops(RunSetup& s, const SimcParameters& p) {
     const SpecArm& se = s.spec.e;
     const SpecArm& spp = s.spec.p;
     const double dE = p.dE_edge_test;
-    const double Ebeam_max = s.Ebeam + s.dEbeam / 2. - t.Eloss[0].min + t.Coulomb.max;
-    const double Ebeam_min = s.Ebeam - s.dEbeam / 2. - t.Eloss[0].max + t.Coulomb.min;
+    const double Ebeam_max = s.beam.Ebeam + s.beam.dEbeam / 2. - t.Eloss[0].min + t.Coulomb.max;
+    const double Ebeam_min = s.beam.Ebeam - s.beam.dEbeam / 2. - t.Eloss[0].max + t.Coulomb.min;
     const double slop_Coulomb = t.Coulomb.max - t.Coulomb.ave;
-    double slop_Ebeam = s.dEbeam / 2. + slop_Coulomb;
+    double slop_Ebeam = s.beam.dEbeam / 2. + slop_Coulomb;
     double slop_Ee = slop.MC.e.delta.used / 100. * se.P + slop_Coulomb;
     const double r = std::sqrt(edge.p.E.max * edge.p.E.max - s.Mh2);
     double slop_Ep = std::sqrt((r + slop.MC.p.delta.used / 100. * spp.P) * (r + slop.MC.p.delta.used / 100. * spp.P) +

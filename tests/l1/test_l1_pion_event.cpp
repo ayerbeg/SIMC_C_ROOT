@@ -331,7 +331,7 @@ std::unique_ptr<Process> makeProcess(const std::string& inp, bool compat = true)
     opt.data_dir = gSpectral;
     P->setup = BuildRunSetup(P->params, opt);
     if (!P->setup.ok()) throw std::runtime_error(inp + ": setup STOP " + P->setup.stops.front());
-    P->setup.data_dir = gSpectral;
+    P->setup.run.data_dir = gSpectral;
     P->target.setLog(nullptr);
     P->target.configure(Json{{"Mh", P->setup.Mh}}, RunSetup::FromParameters(P->params));
     P->target.setLog(nullptr);
@@ -968,9 +968,9 @@ int runPionState(const std::string& dir, const std::string& inpdir, double tol) 
         o["Mh"] = s.Mh;
         o["Mh2"] = s.Mh2;
         o["Mh2_final"] = s.Mh2_final;
-        o["Ebeam"] = s.Ebeam;
-        o["dEbeam"] = s.dEbeam;
-        o["Ebeam_vertex_ave"] = s.Ebeam_vertex_ave;
+        o["Ebeam"] = s.beam.Ebeam;
+        o["dEbeam"] = s.beam.dEbeam;
+        o["Ebeam_vertex_ave"] = s.beam.Ebeam_vertex_ave;
         o["nump"] = static_cast<double>(s.pdist.pval.size());
         o["pval_nump"] = s.pdist.pval.empty() ? 0.0 : s.pdist.pval.back();
         const EdgeTrue& V = s.VERTEXedge;

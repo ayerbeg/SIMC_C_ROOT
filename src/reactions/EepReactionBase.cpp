@@ -442,8 +442,8 @@ bool EepReactionBase::completeRecon(Event& recon) {
     const ReactionFlags& f = s.flags;
 
     // --- 1. the beam energy used in the reconstruction: the average vertex energy, without the Coulomb shift
-    recon.Ein = s.Ebeam_vertex_ave;                          // l.1087
-    recon.Ein = s.Ebeam_vertex_ave - s.targ.Coulomb.ave;     // l.1096 (overwrites)
+    recon.Ein = s.beam.Ebeam_vertex_ave;                          // l.1087
+    recon.Ein = s.beam.Ebeam_vertex_ave - s.targ.Coulomb.ave;     // l.1096 (overwrites)
 
     // --- 2./3. unit vectors of the electron and hadron, the virtual photon (l.1099-1115)
     reconDirectionsAndPhoton(recon);

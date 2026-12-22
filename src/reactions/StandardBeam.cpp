@@ -28,9 +28,9 @@ void StandardBeam::init(const StageContext& ctx) {
     fr2_ = s.targ.fr2;
     fr_pattern_ = s.targ.fr_pattern;
     zoffset_ = s.targ.zoffset;
-    Ebeam_ = s.Ebeam;
-    dEbeam_ = s.dEbeam;
-    Ebeam_vertex_ave_ = s.Ebeam_vertex_ave;
+    Ebeam_ = s.beam.Ebeam;
+    dEbeam_ = s.beam.dEbeam;
+    Ebeam_vertex_ave_ = s.beam.Ebeam_vertex_ave;
     using_Eloss_ = s.sw.using_Eloss;
     using_Coulomb_ = s.sw.using_Coulomb;
     Coulomb_constant_ = s.targ.Coulomb_constant;

@@ -24,7 +24,7 @@ public:
     }
     void init(const simc::StageContext&) override {}
     void beginRun(const simc::RunSetup& setup) override {
-        if (file_.empty()) file_ = setup.output_dir + "/" + setup.run_name + ".count.txt";
+        if (file_.empty()) file_ = setup.run.output_dir + "/" + setup.run.name + ".count.txt";
     }
     void fill(const simc::MainEvent& main, const simc::Event&, const simc::Event&, const simc::Event&,
               bool success) override {

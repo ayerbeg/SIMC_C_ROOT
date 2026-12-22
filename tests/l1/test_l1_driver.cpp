@@ -250,7 +250,7 @@ int replay(const std::string& capdir, const std::string& rundir, const std::stri
         // rho (P13.2): cap_final records the COMMON Mh2 as the run ends: the decay pion's Mpi2 (rho_decay of the last
         // event), not the dbase.f Mrho2
         check(cs, "Mh2", setup.flags.doing_rho ? constants::Mpi2 : setup.Mh2, f("Mh2"), 0);
-        check(cs, "Ebeam", setup.Ebeam, f("Ebeam"), 0);
+        check(cs, "Ebeam", setup.beam.Ebeam, f("Ebeam"), 0);
     }
     bool okSetup = report("setup vs cap_final:", cs);
 
@@ -418,7 +418,7 @@ int replay(const std::string& capdir, const std::string& rundir, const std::stri
         const std::size_t nev = (recs.size() - first) / static_cast<std::size_t>(nsz);
         std::map<std::string, Counter> cb;
         const double Mp = constants::Mp;
-        const double Ebeam = setup.Ebeam;
+        const double Ebeam = setup.beam.Ebeam;
         std::size_t k = 0;
         for (const auto& E : ev.rows) {
             auto e = [&](const char* n) { return E[ev.col(n)]; };

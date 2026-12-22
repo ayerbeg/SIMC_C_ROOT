@@ -46,7 +46,7 @@ void RootTreeSink::init(const StageContext&) {}
 void RootTreeSink::beginRun(const RunSetup& setup) {
     setup_ = setup;
     const auto& cols = NtupleColumnsFor(setup);   // throws if no layout matches (rho + doing_pizero, refused at set-up)
-    if (file_.empty()) file_ = setup.output_dir + "/" + setup.run_name + ".root";
+    if (file_.empty()) file_ = setup.run.output_dir + "/" + setup.run.name + ".root";
     tfile_.reset(TFile::Open(file_.c_str(), "RECREATE"));
     if (!tfile_ || tfile_->IsZombie()) throw std::runtime_error("RootTreeSink: cannot create " + file_);
     tree_ = new TTree(tree_name_.c_str(), tree_name_.c_str());   // froot.c: new TTree("h10","h10")

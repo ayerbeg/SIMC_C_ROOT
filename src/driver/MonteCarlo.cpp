@@ -116,7 +116,7 @@ void MonteCarlo::initTargetField() {
     if (!blank && file != "0" && !std::filesystem::path(file).is_absolute()) {
         namespace fs = std::filesystem;
         std::vector<fs::path> cands;
-        if (!runSetup.data_dir.empty()) cands.push_back(fs::path(runSetup.data_dir) / file);
+        if (!runSetup.run.data_dir.empty()) cands.push_back(fs::path(runSetup.run.data_dir) / file);
         cands.push_back(fs::path(file));
         cands.push_back(fs::path(DataDir("field")) / file);   // (the data tree: core/DataPath.h)
         path = cands.back().string();
@@ -235,7 +235,7 @@ MonteCarlo::TryFrame MonteCarlo::beginTry(const Event& orig, MainEvent& main, IR
     const RunSetup& runSetup = setup_;
     TryFrame f;
     main.output.resfac = 0.0;   // resfac (see simulate.inc)
-    if (runSetup.params.correct_raster) {
+    if (runSetup.beam.correct_raster) {
         f.fry = -main.target.rastery;
         f.frx = -main.target.rasterx;   // frx positive for beam left
     }

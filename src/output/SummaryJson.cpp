@@ -124,7 +124,7 @@ namespace {
 // The "run" and "counters" blocks.
 void addRunAndCounters(Json& j, const RunSetup& s, const RunSummary& r) {
     const SimcParameters& p = s.params;
-    j["run"] = {{"tag", r.run_name.empty() ? s.run_name : r.run_name},
+    j["run"] = {{"tag", r.run_name.empty() ? s.run.name : r.run_name},
                 {"producer", "simc++"},
                 {"random_seed", r.random_seed},
                 {"fortran_compat", s.fortran_compat},   // the mode: simc_compare applies the matching pass_cuts rule
@@ -263,7 +263,7 @@ Json BuildSummaryJson(const RunSetup& s, const RunSummary& r) {
     addStops(j, r);
 
     // Tree written by RootTreeSink (default file name, relative to the summary JSON).
-    j["tree"] = {{"file", s.run_name + ".root"}, {"name", "h10"}, {"weight_branch", "Weight"}};
+    j["tree"] = {{"file", s.run.name + ".root"}, {"name", "h10"}, {"weight_branch", "Weight"}};
     // Task OUT.1: version, Fortran reference, mode, and the spectrometer / particle / hcana prefix of the hs* and ss*
     // columns (the same JSON as the object simc_info of the ROOT file; output/HcanaNames.h). Not in the .hist.
     j["output_info"] = OutputInfoJson(s);

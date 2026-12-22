@@ -36,7 +36,7 @@ void RanluxRandom::configure(const Json& config, const RunSetup& setup) {
     } else if (config.is_object() && config.contains("seed")) {
         seed(config.at("seed").get<std::uint64_t>());
     } else {
-        seed(static_cast<std::uint64_t>(setup.params.random_seed));
+        seed(static_cast<std::uint64_t>(setup.run.random_seed));
     }
 }
 

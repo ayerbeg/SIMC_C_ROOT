@@ -10,7 +10,7 @@
  * Registered as IRandom "mt64". JSON configuration (optional): `{ "seed": <unsigned integer> }`.
  *
  * Parallel event loop (`--threads N > 1`, task P15.4): worker k gets its own engine, seeded by seedStream(base, k) =
- * std::seed_seq{base & 0xffffffff, base >> 32, k, 0x53494d43 ("SIMC")}, where base = BaseSeed(config, params) is the
+ * std::seed_seq{base & 0xffffffff, base >> 32, k, 0x53494d43 ("SIMC")}, where base = BaseSeed(config, setup) is the
  * seed the single-thread run would use. A stream depends only on (base, k) (not on N); every stream differs from the
  * single-thread one (seed(base) initialises the engine with the mt19937_64 integer recursion, not with a seed_seq).
  */
@@ -55,10 +55,10 @@ public:
     /**
      * @brief The seed configure() applies.
      * @param config The stage configuration (key "seed", optional).
-     * @param params The input parameters (random_seed).
-     * @return config "seed" if present, else params.random_seed if > 0, else #kDefaultSeed.
+     * @param setup The run set-up (run.random_seed).
+     * @return config "seed" if present, else setup.run.random_seed if > 0, else #kDefaultSeed.
      */
-    static std::uint64_t BaseSeed(const Json& config, const SimcParameters& params);
+    static std::uint64_t BaseSeed(const Json& config, const RunSetup& setup);
     /**
      * @brief Seeds the independent stream of one worker of the parallel event loop (see the file description).
      * @param base The single-thread seed (BaseSeed()).

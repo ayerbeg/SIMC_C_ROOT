@@ -39,8 +39,8 @@ void writeKinematics(Out& o, const RunSetup& s, const RunReport& r) {
     const CentralEvent& central = r.central;
     o.list("KINEMATICS:");
     reactionLines(o, s);
-    o.line(kin1("Ebeam", s.Ebeam, "MeV"));
-    o.line(kin1("(dE/E)beam", s.dEbeam / s.Ebeam, "(full wid)"));
+    o.line(kin1("Ebeam", s.beam.Ebeam, "MeV"));
+    o.line(kin1("(dE/E)beam", s.beam.dEbeam / s.beam.Ebeam, "(full wid)"));
     o.line(kin1("x-width", s.gen.xwid, "cm"));
     o.line(kin1("y-width", s.gen.ywid, "cm"));
     { Record x; x.x(9).a("fr_pattern", 12).lit(" = ").i(s.targ.fr_pattern, 15).x(2).a("1=square,2=circ", 16); o.line(x); }
