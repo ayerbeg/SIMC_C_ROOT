@@ -110,7 +110,7 @@ void DeltaModel::configure(const Json& config, const RunSetup&) {
 
 void DeltaModel::init(const StageContext& ctx) {
     const RunSetup& s = ctx.setup;
-    cfg_.which_pion = s.params.which_pion;
+    cfg_.which_pion = s.reaction.which_pion;
     cfg_.Mtar_struck = s.targ.Mtar_struck;
     cfg_.sigblok_binary128_quirk = !s.corrections.delta_sigblok_double_args;   // D-048 F3
     if (!(cfg_.Mtar_struck > 0))

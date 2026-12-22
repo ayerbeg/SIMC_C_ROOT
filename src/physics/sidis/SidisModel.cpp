@@ -35,7 +35,7 @@ std::vector<std::string> checkSupported(const RunSetup& s) {
 // Inputs that the Fortran reads but never uses: said once at start-up so that nobody tunes them in vain.
 std::vector<std::string> ignoredInputNotes(const RunSetup& s) {
     std::vector<std::string> v;
-    const SimcParameters& p = s.params;
+    const SidisInputs& p = s.reaction.sidis;
     if (p.pt_b_param != 0.0)
         v.push_back("WARNING (SIMC++, D-051 F5): pt_b_param is read but not used by semi_physics.f (l.142 is commented out; the pt2 "
                     "slope is b = 1/(0.120 z^2 + 0.200) GeV^-2, l.525)");
@@ -56,16 +56,16 @@ PeepiXConfig makeConfig(const RunSetup& s) {
     c.doing_pizero = s.flags.doing_pizero;
     c.doing_hplus = s.flags.doing_hplus;
     c.do_fermi = s.flags.do_fermi;
-    c.doing_decay = s.params.doing_decay;
+    c.doing_decay = s.reaction.doing_decay;
     c.hadron_arm = s.arms.p.code;
-    c.ctau = s.params.ctau;
+    c.ctau = s.reaction.ctau;
     c.spec_p_P = s.arms.p.P;
-    c.Mh2 = s.Mh2;
-    c.sigc_flag = s.params.sigc_flag;
-    c.sigc_nbin = s.params.sigc_nbin;
-    c.sigc_kin_min = s.params.sigc_kin_min;
-    c.sigc_kin_max = s.params.sigc_kin_max;
-    c.sigc_kin_ind = s.params.sigc_kin_ind;
+    c.Mh2 = s.reaction.Mh2;
+    c.sigc_flag = s.reaction.sidis.sigc_flag;
+    c.sigc_nbin = s.reaction.sidis.sigc_nbin;
+    c.sigc_kin_min = s.reaction.sidis.sigc_kin_min;
+    c.sigc_kin_max = s.reaction.sidis.sigc_kin_max;
+    c.sigc_kin_ind = s.reaction.sidis.sigc_kin_ind;
     const CompatPolicy& corr = s.corrections;
     c.sum_sq_guard = corr.sidis_sum_sq_guard;               // D-051 F1
     c.nonpositive_xbj_zero = corr.sidis_negative_xbj_zero;  // D-051 F2

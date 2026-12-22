@@ -205,7 +205,7 @@ void targetInit(RunSetup& s, const SimcParameters& p, ITargetLossProvider* losse
     a.the_cent = s.arms.e.theta;
     a.thp_cent = s.arms.p.theta;
     a.Pp_cent = s.arms.p.P;
-    a.Mh2 = s.Mh2;
+    a.Mh2 = s.reaction.Mh2;
     a.Ebeam = s.beam.Ebeam;
     a.Pe_cent = s.arms.e.P;
     losses->targetInit(a, s.targ, s.messages);
@@ -221,7 +221,7 @@ bool theoryInit(RunSetup& s, const SimcParameters& p, const SetupOptions& opt) {
     // init.f:839-851. D-033 F1: every A other than 2/12/56/197 silently gets c12.theory in the Fortran. SIMC++ keeps
     // that default but says so, and lets the input name the file (SetupOptions::sf_file).
     std::string file;
-    SpectralFunctionChoice& sf = s.sf;
+    SpectralFunctionChoice& sf = s.reaction.sf;
     sf.type = "theory";
     if (!opt.sf_file.empty()) {
         file = opt.sf_file;
@@ -239,14 +239,14 @@ bool theoryInit(RunSetup& s, const SimcParameters& p, const SetupOptions& opt) {
         sf.fallback = true;
     }
     sf.file = file;
-    const bool okT = ReadTheoryFile(joinPath(opt.data_dir, file), heavy, s.theory, &s.messages);
-    s.theory.file = file;
+    const bool okT = ReadTheoryFile(joinPath(opt.data_dir, file), heavy, s.reaction.theory, &s.messages);
+    s.reaction.theory.file = file;
     if (!okT) {
         stop("THEORY_INIT failed!");
         return false;
     }
     // init.f:891 FORTRAN: theory_init overwrites doing_deuterium from the file contents
-    s.flags.doing_deuterium = s.theory.nrhoPm == 1 && s.theory.E_Fermi < 1.0;
+    s.flags.doing_deuterium = s.reaction.theory.nrhoPm == 1 && s.reaction.theory.E_Fermi < 1.0;
     return true;
 }
 
@@ -274,11 +274,11 @@ bool momentumDistribution(RunSetup& s, const SimcParameters& p, const SetupOptio
             file = "c12.dat";
         }
     }
-    if (!ReadMomentumDistribution(joinPath(opt.data_dir, file), s.pdist)) {
+    if (!ReadMomentumDistribution(joinPath(opt.data_dir, file), s.reaction.pdist)) {
         stop("cannot read momentum distribution " + file);
         return false;
     }
-    s.pdist.file = file;
+    s.reaction.pdist.file = file;
     return true;
 }
 
@@ -288,7 +288,7 @@ void benharFileChoice(RunSetup& s, const SimcParameters& p, const SetupOptions& 
     auto msg = [&](const std::string& m) { s.messages.push_back(m); };
     const TargetInfo& t = s.targ;
     const int A = nint(p.targ.A);
-    SpectralFunctionChoice& sf = s.sf;
+    SpectralFunctionChoice& sf = s.reaction.sf;
     sf.type = "benhar";
     if (!opt.sf_file.empty()) {
         sf.file = opt.sf_file;
@@ -346,8 +346,8 @@ bool BuildTargetAndTheory(RunSetup& s, const SimcParameters& p, const SetupOptio
     benharEmMax = 0.0;   // Emval(numEm)
     if ((f.doing_heavy && p.use_benhar_sf) || f.doing_hepi || f.doing_hekaon || hedelta) benharFileChoice(s, p, opt);
     if (f.doing_hepi || f.doing_hekaon || hedelta) {   // sf_lookup_init: Emval(numEm) for VERTEXedge%Em%max (init.f:356)
-        if (!ReadBenharEmMax(joinPath(opt.data_dir, s.sf.file), benharEmMax)) {
-            s.stops.push_back("STOP cannot read spectral function " + s.sf.file);
+        if (!ReadBenharEmMax(joinPath(opt.data_dir, s.reaction.sf.file), benharEmMax)) {
+            s.stops.push_back("STOP cannot read spectral function " + s.reaction.sf.file);
             return false;
         }
     }

@@ -56,7 +56,7 @@ namespace {
 // Fortran: event.f:complete_ev (l.517-524, upstream 20d46fc: also doing_nuc_elast, Mh = the nucleus mass): the
 // elastic electron energy. False when E' > Ein.
 bool elasticElectronEnergy(const RunSetup& s, Event& vertex) {
-    vertex.e.E = vertex.Ein * s.Mh / (s.Mh + vertex.Ein * (1. - vertex.ue.z));
+    vertex.e.E = vertex.Ein * s.reaction.Mh / (s.reaction.Mh + vertex.Ein * (1. - vertex.ue.z));
     // FORTRAN-QUIRK(D-024): the only failure; at theta = 0 Ein*Mh/Mh can round 1 ulp above Ein.
     if (vertex.e.E > vertex.Ein) return false;
     vertex.e.P = vertex.e.E;
@@ -81,14 +81,14 @@ void elasticHadron(const RunSetup& s, Event& vertex, std::ostream* log) {
     if (vertex.p.phi < 0.) vertex.p.phi = vertex.p.phi + 2. * pi;
     SpectrometerAngles(s.arms.p.theta, s.arms.p.phi, vertex.p.xptar, vertex.p.yptar, vertex.p.theta, vertex.p.phi,
                        s.corrections);   // FORTRAN-BUG(D-028 F2) corrected inside (spectrometer_angles_clamp)
-    vertex.p.E = std::sqrt(sq(vertex.p.P) + s.Mh2);
+    vertex.p.E = std::sqrt(sq(vertex.p.P) + s.reaction.Mh2);
     vertex.p.delta = (vertex.p.P - s.arms.p.P) * 100. / s.arms.p.P;
 }
 
 // Fortran: event.f:complete_ev (l.565-609): D(e,e'p): the proton energy from the two-body recoil, and the jacobian
 // |dEp'/dEm|. False without a (physical) solution.
 bool deuteriumHadron(const RunSetup& s, MainEvent& main, Event& vertex, long ntried, std::ostream* log) {
-    const double Mh2 = s.Mh2;
+    const double Mh2 = s.reaction.Mh2;
     vertex.Em = s.targ.Mtar_struck + s.targ.Mrec - s.targ.M;   // =2.2249 MeV
     vertex.Mrec = s.targ.M - s.targ.Mtar_struck + vertex.Em;   // =targ.Mrec
     const double a = -1. * vertex.q * (vertex.uq.x * vertex.up.x + vertex.uq.y * vertex.up.y + vertex.uq.z * vertex.up.z);
@@ -108,7 +108,7 @@ bool deuteriumHadron(const RunSetup& s, MainEvent& main, Event& vertex, long ntr
              << " limits.  If it is in the acceptance, Its the end of the world as we know it!!!\n"
              << " E_hadron solns=" << fortran::listReal(vertex.p.E) << fortran::listReal(Ehad2) << "\n";
     }
-    if (vertex.p.E <= s.Mh) return false;
+    if (vertex.p.E <= s.reaction.Mh) return false;
     vertex.p.P = std::sqrt(sq(vertex.p.E) - Mh2);
     vertex.p.delta = (vertex.p.P - s.arms.p.P) * 100. / s.arms.p.P;
     // ........ the Jacobian here is |dEp'/dEm|
@@ -264,7 +264,7 @@ bool EepReactionBase::completeEv(MainEvent& main, Event& vertex, IRandom& rng) {
         if (!deuteriumHadron(s, main, vertex, ntried_, log_)) return false;
     } else if (f.doing_phsp) {   // l.709-716
         vertex.p.P = s.arms.p.P;
-        vertex.p.E = std::sqrt(s.Mh2 + sq(vertex.p.P));
+        vertex.p.E = std::sqrt(s.reaction.Mh2 + sq(vertex.p.P));
         vertex.p.delta = (vertex.p.P - s.arms.p.P) * 100. / s.arms.p.P;
     }
     // doing_heavy: no p-side block (E_p, P_p, delta were generated); pion/kaon/delta/rho/semi (l.611-903): in the
@@ -290,7 +290,7 @@ bool EepReactionBase::completeEv(MainEvent& main, Event& vertex, IRandom& rng) {
     // genvol contains dOmega_p (simc.f:388). Question for an expert: is the missing jacobian for D intended?
     // Kept as the Fortran in both modes.
     if (f.doing_heavy || f.doing_pion || f.doing_kaon || f.doing_delta || f.doing_semi) hadronAngleJacobian(main, vertex);
-    targetTraversals(main, vertex, s.Mh, rng);
+    targetTraversals(main, vertex, s.reaction.Mh, rng);
 
     radiator_->initEvent(main, vertex);   // l.1045 radc_init_ev
     return true;
@@ -456,7 +456,7 @@ bool EepReactionBase::completeRecon(Event& recon) {
     // l.1132-1136. FORTRAN-QUIRK(D-024): phsp overwrites the reconstructed hadron momentum.
     if (f.doing_phsp) {
         recon.p.P = s.arms.p.P;
-        recon.p.E = std::sqrt(s.Mh2 + sq(recon.p.P));
+        recon.p.E = std::sqrt(s.reaction.Mh2 + sq(recon.p.P));
     }
 
     // l.1140-1141

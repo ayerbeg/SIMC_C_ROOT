@@ -51,7 +51,7 @@ void NuclearEep::init(const StageContext& ctx) {
     EepReactionBase::init(ctx);
     // The spectral function (dbase.f:555-621 file choice in the set-up; RunSetup::sf). Type from the input unless the
     // JSON names one; it must agree with the set-up, which already read the theory file / chose the Benhar file.
-    std::string type = s.sf.type;
+    std::string type = s.reaction.sf.type;
     if (sfConfig_.contains("type")) {
         const std::string t = sfConfig_.at("type").get<std::string>();
         if ((t == "theory" || t == "benhar") && t != type)
@@ -62,7 +62,7 @@ void NuclearEep::init(const StageContext& ctx) {
     }
     Json c = sfConfig_;
     c.erase("type");
-    if (!c.contains("file")) c["file"] = s.sf.file;
+    if (!c.contains("file")) c["file"] = s.reaction.sf.file;
     sf_ = Registry<ISpectralFunction>::create(type);
     sf_->configure(c, s);
     sf_->init(ctx);
@@ -100,7 +100,7 @@ bool NuclearEep::generate(MainEvent& main, Event& vertex, Event& orig, IRandom& 
         if (Emin > Emax) return false;   // goto 100
         main.weights.gen_weight = main.weights.gen_weight * (Emax - Emin) / (gen.p.E.max - gen.p.E.min);
         vertex.p.E = Emin + rng.uniform() * (Emax - Emin);
-        vertex.p.P = std::sqrt(vertex.p.E * vertex.p.E - s.Mh2);
+        vertex.p.P = std::sqrt(vertex.p.E * vertex.p.E - s.reaction.Mh2);
         vertex.p.delta = 100. * (vertex.p.P - s.arms.p.P) / s.arms.p.P;
     }
 

@@ -47,7 +47,7 @@ CentralResult calculateCentral(const RunSetup& s, IReaction& reaction, IRadiator
     vertex0.p.theta = s.arms.p.theta;
     vertex0.p.phi = s.arms.p.phi;
     vertex0.p.P = s.arms.p.P * (1. + vertex0.p.delta / 100.);
-    vertex0.p.E = std::sqrt(vertex0.p.P * vertex0.p.P + s.Mh2);
+    vertex0.p.E = std::sqrt(vertex0.p.P * vertex0.p.P + s.reaction.Mh2);
 
     // l.1197-1204: /pfermi/ = 0, efer = M - sqrt(m_spec**2 + pfer**2) (= M - Mrec). COMMON /pfermi/ is
     // MainEvent::fermi; the central peepi call (pion reaction) reads it.

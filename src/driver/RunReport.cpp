@@ -250,7 +250,7 @@ void addCountersAndRun(Json& x, const RunSetup& s, const RunReport& r) {
                 {"reaction", ReactionTitle(s.flags, s.params)},
                 {"begin_time", r.begin_time},
                 {"end_time", r.end_time}};
-    if (s.flags.doing_heavy) x["run"]["theory_file"] = s.theory.file;
+    if (s.flags.doing_heavy) x["run"]["theory_file"] = s.reaction.theory.file;
     // task RT2.C1: the default mode with corrections.pass_cuts_hadron_delta = false uses the Fortran pass_cuts window
     // (D-006); written only then, so that simc_compare takes the right window (absent = the window of the mode)
     if (!s.fortran_compat && !s.corrections.pass_cuts_hadron_delta) x["run"]["pass_cuts_window"] = "fortran";

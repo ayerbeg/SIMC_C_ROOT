@@ -633,7 +633,7 @@ std::unique_ptr<EepProc> eepProc(const std::string& inp, bool compat) {
     so.data_dir = spectralDir();
     P->s = BuildRunSetup(P->p, so);
     P->target.setLog(nullptr);
-    P->target.configure(Json{{"Mh", P->s.Mh}}, RunSetup::FromParameters(P->p));
+    P->target.configure(Json{{"Mh", P->s.reaction.Mh}}, RunSetup::FromParameters(P->p));
     P->target.setLog(nullptr);
     P->target.init(P->s);
     P->rad.setLog(nullptr);
@@ -642,7 +642,7 @@ std::unique_ptr<EepProc> eepProc(const std::string& inp, bool compat) {
     sc.target = &P->target;
     sc.radiator = &P->rad;
     P->model = Registry<IPhysicsModel>::create("deforest");
-    P->model->configure(Json{{"Mh", P->s.Mh}}, RunSetup::FromParameters(P->p));
+    P->model->configure(Json{{"Mh", P->s.reaction.Mh}}, RunSetup::FromParameters(P->p));
     P->model->init(sc);
     sc.physics = P->model.get();
     P->reaction = std::make_unique<reactions::NuclearEep>();
@@ -1370,11 +1370,11 @@ int testDeltaDAStop() {
                                                               (s.ok() ? "<no STOP>" : s.stops.front()));
             } else {
                 const bool d = std::lround(p.targ.A) == 2;
-                expect(s.ok() && (d ? s.flags.doing_deutdelta : s.flags.doing_hedelta) && !s.pdist.pval.empty() &&
-                           s.VERTEXedge.Pm.max == s.pdist.pval.back() && (d || s.VERTEXedge.Em.max > 0),
+                expect(s.ok() && (d ? s.flags.doing_deutdelta : s.flags.doing_hedelta) && !s.reaction.pdist.pval.empty() &&
+                           s.VERTEXedge.Pm.max == s.reaction.pdist.pval.back() && (d || s.VERTEXedge.Em.max > 0),
                        std::string(nm) + " corrected: set up (" + (d ? "doing_deutdelta" : "doing_hedelta") +
-                           ", momentum distribution " + s.pdist.file + ", nump " + std::to_string(s.pdist.pval.size()) +
-                           (d ? "" : ", spectral function " + s.sf.file + ", Em max " + std::to_string(s.VERTEXedge.Em.max)) +
+                           ", momentum distribution " + s.reaction.pdist.file + ", nump " + std::to_string(s.reaction.pdist.pval.size()) +
+                           (d ? "" : ", spectral function " + s.reaction.sf.file + ", Em max " + std::to_string(s.VERTEXedge.Em.max)) +
                            ")");
             }
         }
@@ -1621,7 +1621,7 @@ int testNucElastCombination() {
         e.targ.A = 12; e.targ.Z = 6; e.targ.mass_amu = 12.0; e.targ.mrec_amu = 11.0;
         const RunSetup t = BuildRunSetup(e, so);
         expect(t.ok() && t.flags.doing_eep && t.flags.doing_nuc_elast && !t.flags.doing_hyd_elast &&
-                   !t.flags.doing_heavy && t.Mh == 12.0 * constants::amu && ReactionTitle(t.flags, e) == "A(e,e')A",
+                   !t.flags.doing_heavy && t.reaction.Mh == 12.0 * constants::amu && ReactionTitle(t.flags, e) == "A(e,e')A",
                std::string("doing_nuc_elast alone: A(e,e')A set up, compat=") + (compat ? "1" : "0"));
     }
     return 0;

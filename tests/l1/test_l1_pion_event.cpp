@@ -333,7 +333,7 @@ std::unique_ptr<Process> makeProcess(const std::string& inp, bool compat = true)
     if (!P->setup.ok()) throw std::runtime_error(inp + ": setup STOP " + P->setup.stops.front());
     P->setup.run.data_dir = gSpectral;
     P->target.setLog(nullptr);
-    P->target.configure(Json{{"Mh", P->setup.Mh}}, RunSetup::FromParameters(P->params));
+    P->target.configure(Json{{"Mh", P->setup.reaction.Mh}}, RunSetup::FromParameters(P->params));
     P->target.setLog(nullptr);
     P->target.init(P->setup);
     P->rad.inner.setLog(nullptr);
@@ -541,15 +541,15 @@ bool doCompleteMain(Process& P, const Row& r, Outputs& o) {
     // kaon: the row overrides of doing_decay / hadron_arm / ctau (ov_state, drv_complete_main10)
     kaon::KaonModel* km = isKaon() ? dynamic_cast<kaon::KaonModel*>(P.model.get()) : nullptr;
     kaon::PeekConfig savedPeek;
-    SimcParameters savedParams;
+    ReactionSetup savedReaction;
     if (km) {
         savedPeek = km->config();
-        savedParams = P.setup.params;
+        savedReaction = P.setup.reaction;
         if (r.has("ov_state") && iv(r, "ov_state") == 1) {
             km->config().doing_decay = iv(r, "ov_doing_decay") != 0;
             km->config().hadron_arm = iv(r, "ov_hadron_arm");
             km->config().ctau = r["ov_ctau"];
-            P.setup.params.doing_decay = km->config().doing_decay;
+            P.setup.reaction.doing_decay = km->config().doing_decay;
         }
     }
     // delta: the row overrides of which_pion / targ%Mtar_struck (ov_state, drv_complete_main11)
@@ -608,7 +608,7 @@ bool doCompleteMain(Process& P, const Row& r, Outputs& o) {
         o["eff_hadron_arm"] = km->config().hadron_arm;
         o["eff_ctau"] = km->config().ctau;
         km->config() = savedPeek;
-        P.setup.params = savedParams;
+        P.setup.reaction = savedReaction;
     }
     o["success"] = ok;
     o["SF_weight"] = m.weights.SF_weight;
@@ -941,7 +941,7 @@ int runPionState(const std::string& dir, const std::string& inpdir, double tol) 
         o["using_Eloss"] = s.targ.using_Eloss;
         o["using_Coulomb"] = s.targ.using_Coulomb;
         o["mc_smear"] = s.spectrometers.mc_smear;
-        o["sign_hadron"] = s.sign_hadron;
+        o["sign_hadron"] = s.reaction.sign_hadron;
         o["targ_A"] = t.A;
         o["targ_Z"] = t.Z;
         o["targ_N"] = t.N;
@@ -965,14 +965,14 @@ int runPionState(const std::string& dir, const std::string& inpdir, double tol) 
             o["targ_teff_ave_" + ks] = t.radiationLengths[kk].ave;
             o["targ_musc_max_" + ks] = t.musc_max[kk];
         }
-        o["Mh"] = s.Mh;
-        o["Mh2"] = s.Mh2;
-        o["Mh2_final"] = s.Mh2_final;
+        o["Mh"] = s.reaction.Mh;
+        o["Mh2"] = s.reaction.Mh2;
+        o["Mh2_final"] = s.reaction.Mh2_final;
         o["Ebeam"] = s.beam.Ebeam;
         o["dEbeam"] = s.beam.dEbeam;
         o["Ebeam_vertex_ave"] = s.beam.Ebeam_vertex_ave;
-        o["nump"] = static_cast<double>(s.pdist.pval.size());
-        o["pval_nump"] = s.pdist.pval.empty() ? 0.0 : s.pdist.pval.back();
+        o["nump"] = static_cast<double>(s.reaction.pdist.pval.size());
+        o["pval_nump"] = s.reaction.pdist.pval.empty() ? 0.0 : s.reaction.pdist.pval.back();
         const EdgeTrue& V = s.VERTEXedge;
         auto cut = [&](const std::string& n, const Cut& x) {
             o[n + "_min"] = x.min;
@@ -1094,7 +1094,7 @@ int runPionState(const std::string& dir, const std::string& inpdir, double tol) 
                 it = st.emplace(cfg, BuildRunSetup(p, so)).first;
             }
             const std::size_t k = static_cast<std::size_t>(iv(r, "i") - 1);
-            const MomentumDistribution& d = it->second.pdist;
+            const MomentumDistribution& d = it->second.reaction.pdist;
             cp.check("pval", k < d.pval.size() ? d.pval[k] : -1., r["pval"], r.number());
             cp.check("mprob", k < d.mprob.size() ? d.mprob[k] : -1., r["mprob"], r.number());
         }
@@ -1384,7 +1384,7 @@ int runCapture(const std::string& capdir, const std::string& inp, double tol) {
             getArm("in_p_", r, rec.p);
             if (isRho())   // COMMON Mh2: Mrho2 for calculate_central (ntried 0), the decay pion's Mpi2 for every event
                 dynamic_cast<reactions::RhoProduction&>(*P->reaction)
-                    .setReconMh2(std::lround(r["ntried"]) == 0 ? P->setup.Mh2 : constants::Mpi2);
+                    .setReconMh2(std::lround(r["ntried"]) == 0 ? P->setup.reaction.Mh2 : constants::Mpi2);
             Outputs o;
             o["success"] = P->reaction->completeRecon(rec);
             putEvent("r_", rec, o);

@@ -106,7 +106,7 @@ protected:
     /// COMMON /gnrl/ Mh2 as complete_recon_ev sees it (event.f:1329 ntup%t): the set-up value; the rho reaction returns
     /// the per-try value (the decay pion, task P13.2).
     /// @return Mh2 [MeV^2].
-    virtual double commonMh2() const { return setup().Mh2; }
+    virtual double commonMh2() const { return setup().reaction.Mh2; }
 
     /// @param name registry name of the reaction.
     explicit EepReactionBase(std::string name);

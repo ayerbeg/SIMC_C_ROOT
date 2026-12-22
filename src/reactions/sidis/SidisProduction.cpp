@@ -54,7 +54,7 @@ bool SidisProduction::generate(MainEvent& main, Event& vertex, Event& orig, IRan
         if (Emin > Emax) return false;   // goto 100
         main.weights.gen_weight = main.weights.gen_weight * (Emax - Emin) / (gen.p.E.max - gen.p.E.min);
         vertex.p.E = Emin + rng.uniform() * (Emax - Emin);
-        vertex.p.P = std::sqrt(sq(vertex.p.E) - s.Mh2);
+        vertex.p.P = std::sqrt(sq(vertex.p.E) - s.reaction.Mh2);
         vertex.p.delta = 100. * (vertex.p.P - s.arms.p.P) / s.arms.p.P;
     }
 
@@ -83,8 +83,8 @@ bool SidisProduction::generate(MainEvent& main, Event& vertex, Event& orig, IRan
     vertex.Em = 0.0;
     F.efer = s.targ.Mtar_struck;
     if (f.doing_deutsemi) {
-        const std::vector<double>& pval = s.pdist.pval;
-        const std::vector<double>& mprob = s.pdist.mprob;
+        const std::vector<double>& pval = s.reaction.pdist.pval;
+        const std::vector<double>& mprob = s.reaction.pdist.mprob;
         const int nump = static_cast<int>(pval.size());
         if (nump < 1) throw std::logic_error("reaction '" + name_ + "': no momentum distribution in the set-up");
         auto PV = [&](int i) { return pval[static_cast<std::size_t>(i - 1)]; };
@@ -146,7 +146,7 @@ bool SidisProduction::completeEv(MainEvent& main, Event& vertex, IRandom& rng) {
     pionMainKinematics(main, vertex);
     if (f.using_tgt_field) polarizedTargetAngles(main, vertex);   // l.796-896
     if (f.doing_pizero) {
-        const pion::PizeroDecayResult g = pion::pizeroDecay(vertex, s.Mh, rng, log_);
+        const pion::PizeroDecayResult g = pion::pizeroDecay(vertex, s.reaction.Mh, rng, log_);
         if (g.success) {
             main.output.gamma1 = g.gamma1;
             main.output.gamma2 = g.gamma2;
@@ -187,7 +187,7 @@ bool SidisProduction::completeEv(MainEvent& main, Event& vertex, IRandom& rng) {
     electronAngleJacobian(main, vertex);
     hadronAngleJacobian(main, vertex);
 
-    targetTraversals(main, vertex, s.Mh, rng);   // l.1029-1040
+    targetTraversals(main, vertex, s.reaction.Mh, rng);   // l.1029-1040
 
     radiator_->initEvent(main, vertex);   // l.1045 radc_init_ev
     return true;
@@ -212,7 +212,7 @@ bool SidisProduction::completeMain(bool force_sigcc, MainEvent& main, const Even
     // complete_main's SAVEd survivalprob: peepiX sets it when the decay is not simulated (and not below its threshold)
     if (auto* sm = dynamic_cast<sidis::SidisModel*>(physics_))
         survivalprob_ = sm->survivalProbability();
-    else if (!s.params.doing_decay)
+    else if (!s.reaction.doing_decay)
         survivalprob_ = main.output.decdist;
     main.weights.sigcc_recon = physics_->sigccRecon(recon, main);   // l.1522: 1.0
     main.output.dilu = 1.0;                                     // l.1525
@@ -226,7 +226,7 @@ bool SidisProduction::completeMain(bool force_sigcc, MainEvent& main, const Even
     // l.1557-1561
     main.weights.weight = main.weights.SF_weight * main.weights.jacobian * main.weights.gen_weight * main.weights.sigcc;
     main.weights.weight = main.weights.weight * tgtweight;
-    if (s.flags.doing_semika && !s.params.doing_decay) main.weights.weight = main.weights.weight * survivalprob_;
+    if (s.flags.doing_semika && !s.reaction.doing_decay) main.weights.weight = main.weights.weight * survivalprob_;
     return true;
 }
 

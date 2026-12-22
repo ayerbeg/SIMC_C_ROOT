@@ -45,12 +45,12 @@ void refuseRhoWithOtherReaction(const SimcParameters& p) {
 // Fortran: dbase.f:dbase_read (l.136-225): the hadron mass Mh from the pre-phsp flags f0, Mh2, Mh2_final
 void chooseHadronMass(RunSetup& s, const SimcParameters& p, const ReactionFlags& f0, int A) {
     if (f0.doing_pion) {                         // dbase.f:138-139
-        s.Mh = K::Mpi;
-        if (f0.doing_pizero) s.Mh = K::Mpi0;
+        s.reaction.Mh = K::Mpi;
+        if (f0.doing_pizero) s.reaction.Mh = K::Mpi0;
     } else if (f0.doing_kaon) {                  // dbase.f:163
-        s.Mh = K::Mk;
+        s.reaction.Mh = K::Mk;
     } else if (f0.doing_delta) {                 // dbase.f:182-185
-        s.Mh = K::Mp;
+        s.reaction.Mh = K::Mp;
         // FORTRAN-BUG(D-048 F6): original Fortran dbase.f:184-186: `write(6,*) 'WARNING: Delta cross section model",`
         // + continuation `" only set up for proton target!'`: a quote typo makes it ONE string, printed with `",`, the
         // 72 blanks padding the 132-column line, the 7 blanks of the continuation and `"`; corrected because the
@@ -61,21 +61,21 @@ void chooseHadronMass(RunSetup& s, const SimcParameters& p, const ReactionFlags&
                     : "WARNING: Delta cross section model\"," + std::string(79, ' ') + "\" only set up for proton target!");
     } else if (f0.doing_semi) {                  // dbase.f:191-205
         if (f0.doing_semipi) {
-            s.Mh = K::Mpi;
-            if (f0.doing_pizero) s.Mh = K::Mpi0;
+            s.reaction.Mh = K::Mpi;
+            if (f0.doing_pizero) s.reaction.Mh = K::Mpi0;
         } else if (f0.doing_semika) {
-            s.Mh = K::Mk;
+            s.reaction.Mh = K::Mk;
         }
         if (f0.doing_hydsemi && p.do_fermi) note(s, "WARNING: Cannot do Fermi motion for Hydrogen!");
     } else if (f0.doing_rho) {                   // dbase.f:208
-        s.Mh = K::Mrho;
+        s.reaction.Mh = K::Mrho;
     } else if (f0.doing_nuc_elast) {             // upstream dbase.f:216-218 (4df7351): the hadron is the nucleus
-        s.Mh = p.targ.mass_amu * K::amu;
+        s.reaction.Mh = p.targ.mass_amu * K::amu;
     } else {                                     // dbase.f:216
-        s.Mh = K::Mp;
+        s.reaction.Mh = K::Mp;
     }
-    s.Mh2 = s.Mh * s.Mh;                         // dbase.f:224-225
-    s.Mh2_final = s.Mh2;
+    s.reaction.Mh2 = s.reaction.Mh * s.reaction.Mh;                         // dbase.f:224-225
+    s.reaction.Mh2_final = s.reaction.Mh2;
 }
 
 // Fortran: dbase.f:dbase_read (doing_decay, l.1147; project.f l.78-91, transp.f l.160-165, 253-258): doing_decay for
@@ -89,7 +89,7 @@ void checkDecayingHadron(const RunSetup& s, const SimcParameters& p, const React
     // (the same pi/K test as optics::decaysInFlight and project.f:78-79)
     // doing_rho: the detected hadron is the pi+/pi- of rho_decay.f (Mh2 = Mpi2 after the decay, rho_decay.f:148-151),
     // which is what project.f/transp.f see at the decay test.
-    const bool hadronDecays = std::fabs(std::sqrt(s.Mh2) - K::Mpi) < 2 || std::fabs(std::sqrt(s.Mh2) - K::Mk) < 2 ||
+    const bool hadronDecays = std::fabs(std::sqrt(s.reaction.Mh2) - K::Mpi) < 2 || std::fabs(std::sqrt(s.reaction.Mh2) - K::Mk) < 2 ||
                               (f0.doing_rho && !p.doing_phsp);
     // D-062 G1: with doing_pizero the detected particles are the decay photons, which the corrected mode tracks as
     // massless and stable: doing_decay = 1 is accepted and has no effect (the Fortran STOPs at the first photon "decay").
@@ -98,7 +98,7 @@ void checkDecayingHadron(const RunSetup& s, const SimcParameters& p, const React
         std::snprintf(b, sizeof b,
                       "doing_decay = 1, but the hadron (mass %.5f MeV) is neither a pion nor a kaon: only pi and K "
                       "decay in flight (the Fortran stops at the first decay, project.f:87-91). Set doing_decay = 0.",
-                      s.Mh);
+                      s.reaction.Mh);
         throw std::invalid_argument(b);
     }
 }
@@ -197,21 +197,21 @@ bool pionStruckMasses(RunSetup& s, const SimcParameters& p, const ReactionFlags&
     TargetInfo& t = s.targ;
     const int w = p.which_pion;
     if (f.doing_pizero) {
-        if (w == 0) { t.Mtar_struck = K::Mp; t.Mrec_struck = K::Mp; s.sign_hadron = 1.0; }
-        else if (w == 1) { t.Mtar_struck = K::Mn; t.Mrec_struck = K::Mn; s.sign_hadron = -1.0; }
-        else if (w == 2) { t.Mtar_struck = K::Mp; t.Mrec_struck = K::MDelta; s.sign_hadron = 1.0; }
-        else if (w == 3) { t.Mtar_struck = K::Mn; t.Mrec_struck = K::MDelta; s.sign_hadron = -1.0; }
+        if (w == 0) { t.Mtar_struck = K::Mp; t.Mrec_struck = K::Mp; s.reaction.sign_hadron = 1.0; }
+        else if (w == 1) { t.Mtar_struck = K::Mn; t.Mrec_struck = K::Mn; s.reaction.sign_hadron = -1.0; }
+        else if (w == 2) { t.Mtar_struck = K::Mp; t.Mrec_struck = K::MDelta; s.reaction.sign_hadron = 1.0; }
+        else if (w == 3) { t.Mtar_struck = K::Mn; t.Mrec_struck = K::MDelta; s.reaction.sign_hadron = -1.0; }
     } else {
-        if (w == 0) { t.Mtar_struck = K::Mp; t.Mrec_struck = K::Mn; s.sign_hadron = 1.0; }
-        else if (w == 1) { t.Mtar_struck = K::Mn; t.Mrec_struck = K::Mp; s.sign_hadron = -1.0; }
-        else if (w == 2) { t.Mtar_struck = K::Mp; t.Mrec_struck = K::MDelta; s.sign_hadron = 1.0; }
-        else if (w == 3) { t.Mtar_struck = K::Mp; t.Mrec_struck = K::MDelta; s.sign_hadron = -1.0; }
+        if (w == 0) { t.Mtar_struck = K::Mp; t.Mrec_struck = K::Mn; s.reaction.sign_hadron = 1.0; }
+        else if (w == 1) { t.Mtar_struck = K::Mn; t.Mrec_struck = K::Mp; s.reaction.sign_hadron = -1.0; }
+        else if (w == 2) { t.Mtar_struck = K::Mp; t.Mrec_struck = K::MDelta; s.reaction.sign_hadron = 1.0; }
+        else if (w == 3) { t.Mtar_struck = K::Mp; t.Mrec_struck = K::MDelta; s.reaction.sign_hadron = -1.0; }
         else if (w == 10) {
             t.Mtar_struck = t.M; t.Mrec_struck = t.Mrec;
-            mrec_guess = t.M - K::Mp + K::Mn; s.sign_hadron = 1.0;
+            mrec_guess = t.M - K::Mp + K::Mn; s.reaction.sign_hadron = 1.0;
         } else if (w == 11) {
             t.Mtar_struck = t.M; t.Mrec_struck = t.Mrec;
-            mrec_guess = t.M - K::Mn + K::Mp; s.sign_hadron = -1.0;
+            mrec_guess = t.M - K::Mn + K::Mp; s.reaction.sign_hadron = -1.0;
         } else {
             stopRun(s, "Bad value for which_pion");
             return false;
@@ -231,15 +231,15 @@ bool pionStruckMasses(RunSetup& s, const SimcParameters& p, const ReactionFlags&
 bool kaonStruckMasses(RunSetup& s, const SimcParameters& p, double& mrec_guess) {
     TargetInfo& t = s.targ;
     const int w = p.which_kaon;
-    if (w == 0) { t.Mtar_struck = K::Mp; t.Mrec_struck = K::Mlambda; s.sign_hadron = 1.0; }
-    else if (w == 1) { t.Mtar_struck = K::Mp; t.Mrec_struck = K::Msigma0; s.sign_hadron = 1.0; }
-    else if (w == 2) { t.Mtar_struck = K::Mn; t.Mrec_struck = K::Msigma_minus; s.sign_hadron = 1.0; }
+    if (w == 0) { t.Mtar_struck = K::Mp; t.Mrec_struck = K::Mlambda; s.reaction.sign_hadron = 1.0; }
+    else if (w == 1) { t.Mtar_struck = K::Mp; t.Mrec_struck = K::Msigma0; s.reaction.sign_hadron = 1.0; }
+    else if (w == 2) { t.Mtar_struck = K::Mn; t.Mrec_struck = K::Msigma_minus; s.reaction.sign_hadron = 1.0; }
     else if (w == 10) {
-        t.Mtar_struck = t.M; t.Mrec_struck = t.Mrec; mrec_guess = t.M - K::Mp + K::Mlambda; s.sign_hadron = 1.0;
+        t.Mtar_struck = t.M; t.Mrec_struck = t.Mrec; mrec_guess = t.M - K::Mp + K::Mlambda; s.reaction.sign_hadron = 1.0;
     } else if (w == 11) {
-        t.Mtar_struck = t.M; t.Mrec_struck = t.Mrec; mrec_guess = t.M - K::Mp + K::Msigma0; s.sign_hadron = 1.0;
+        t.Mtar_struck = t.M; t.Mrec_struck = t.Mrec; mrec_guess = t.M - K::Mp + K::Msigma0; s.reaction.sign_hadron = 1.0;
     } else if (w == 12) {
-        t.Mtar_struck = t.M; t.Mrec_struck = t.Mrec; mrec_guess = t.M - K::Mn + K::Msigma_minus; s.sign_hadron = 1.0;
+        t.Mtar_struck = t.M; t.Mrec_struck = t.Mrec; mrec_guess = t.M - K::Mn + K::Msigma_minus; s.reaction.sign_hadron = 1.0;
     } else {
         stopRun(s, "Bad value for which_kaon");
         return false;
@@ -262,19 +262,19 @@ bool struckMasses(RunSetup& s, const SimcParameters& p, const ReactionFlags& f, 
     if (f.doing_eep) {
         t.Mtar_struck = K::Mp;
         t.Mrec_struck = 0.0;
-        s.sign_hadron = 1.0;
+        s.reaction.sign_hadron = 1.0;
     } else if (f.doing_delta) {
         t.Mtar_struck = K::Mp;
         t.Mrec_struck = K::Mpi;
-        s.sign_hadron = 1.0;
+        s.reaction.sign_hadron = 1.0;
     } else if (f.doing_semi) {
         t.Mtar_struck = K::Mp;
         t.Mrec_struck = K::Mp;
-        s.sign_hadron = p.doing_hplus ? 1.0 : -1.0;
+        s.reaction.sign_hadron = p.doing_hplus ? 1.0 : -1.0;
     } else if (f.doing_rho) {
         t.Mtar_struck = K::Mp;
         t.Mrec_struck = K::Mp;
-        s.sign_hadron = p.doing_hplus ? 1.0 : -1.0;
+        s.reaction.sign_hadron = p.doing_hplus ? 1.0 : -1.0;
     } else if (f.doing_pion) {
         return pionStruckMasses(s, p, f, mrec_guess);
     } else if (f.doing_kaon) {

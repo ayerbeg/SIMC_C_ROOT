@@ -12,7 +12,7 @@
  *   "matrix_dir"     : holds shms/shms_forward.dat, shms/shms_recon.dat (default: the repository copies)
  *   (the former "spectr" key is rejected: the SHMS is always spectrometer 5, D-032)
  *   "using_SHMScoll" : bool (default spectrometers.using_SHMScoll)
- *   "ctau"           : cm (default params.ctau)
+ *   "ctau"           : cm (default reaction.ctau)
  *   "ms_flag", "wcs_flag", "decay": bool, override the per-call SpecInput flags if present
  *   "use_sieve", "use_2sieve" : mock sieve options of mc_shms.f:58-66 (default false)
  *   "use_coll", "skip_hb"     : mc_shms.f compile-time options (defaults true / false, as in SIMC)

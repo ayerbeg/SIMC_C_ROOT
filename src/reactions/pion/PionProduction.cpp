@@ -119,7 +119,7 @@ void PionProduction::init(const StageContext& ctx) {
     EepReactionBase::init(ctx);
     if (!verbose_) log_ = nullptr;
     mrecStruck_ = s.targ.Mrec_struck;
-    const int w = s.params.which_pion;
+    const int w = s.reaction.which_pion;
     if (w == 2 || w == 3) {
         std::vector<std::string> msgs;
         std::string err;
@@ -135,8 +135,8 @@ void PionProduction::init(const StageContext& ctx) {
         sf_->setCorrections(s.corrections);
         std::vector<std::string> msgs;
         std::string err;
-        if (!sf_->load(joinPath(s.run.data_dir, s.sf.file), s.sf.proton, &msgs, &err))
-            throw std::invalid_argument("reaction '" + name_ + "': spectral function " + s.sf.file + ": " + err);
+        if (!sf_->load(joinPath(s.run.data_dir, s.reaction.sf.file), s.reaction.sf.proton, &msgs, &err))
+            throw std::invalid_argument("reaction '" + name_ + "': spectral function " + s.reaction.sf.file + ": " + err);
         if (log_)
             for (const auto& m : msgs) *log_ << m << "\n";
     }
@@ -190,8 +190,8 @@ bool PionProduction::generate(MainEvent& main, Event& vertex, Event& orig, IRand
     const bool deut = f.doing_deutpi || f.doing_deutkaon || f.doing_deutdelta,
                he = f.doing_hepi || f.doing_hekaon || f.doing_hedelta;
     if (deut || he) {
-        const std::vector<double>& pval = s.pdist.pval;
-        const std::vector<double>& mprob = s.pdist.mprob;
+        const std::vector<double>& pval = s.reaction.pdist.pval;
+        const std::vector<double>& mprob = s.reaction.pdist.mprob;
         const int nump = static_cast<int>(pval.size());
         if (nump < 1) throw std::logic_error("reaction '" + name_ + "': no momentum distribution in the set-up");
         auto PV = [&](int i) { return pval[static_cast<std::size_t>(i - 1)]; };
@@ -246,7 +246,7 @@ bool PionProduction::generate(MainEvent& main, Event& vertex, Event& orig, IRand
 
 // Fortran: event.f:720-786 (pion/kaon block of complete_ev, without the polarized-target angles)
 void PionProduction::pionMainKinematics(MainEvent& main, const Event& vertex) const {
-    pionMainKinematics(main, vertex, setup().Mh2);
+    pionMainKinematics(main, vertex, setup().reaction.Mh2);
 }
 
 void PionProduction::pionMainKinematics(MainEvent& main, const Event& vertex, double Mh2) const {
@@ -341,13 +341,13 @@ void PionProduction::polarizedTargetAngles(MainEvent& main, Event& vertex) const
 bool PionProduction::solveHadronEnergy(MainEvent& main, Event& vertex, bool deut, bool he, IRandom& rng) {
     const RunSetup& s = setup();
     const ReactionFlags& f = s.flags;
-    const double Mh2 = s.Mh2;
+    const double Mh2 = s.reaction.Mh2;
     const simc::FermiMomentum& F = main.fermi;
     // pion branch (l.611-698)
     // Delta final states: generate the Delta mass (relativistic Breit-Wigner, l.620-631).
     // FORTRAN-DIFF-CANDIDATE(D-038 F9): the COMMON targ%Mrec_struck is overwritten on every call, also by the second
     // complete_ev call of radiation tail 1 (radc.f:324). Question: is the re-generation intended? Kept in both modes.
-    const int which_pion = s.params.which_pion;
+    const int which_pion = s.reaction.which_pion;
     if (which_pion == 2 || which_pion == 3) mrecStruck_ = delta_.sample(rng.uniform());
 
     vertex.Pm = F.pfer;   // vertex%Em generated at beginning.
@@ -384,7 +384,7 @@ bool PionProduction::solveHadronEnergy(MainEvent& main, Event& vertex, bool deut
     }
     const double E_rec = c - vertex.p.E;      // energy of recoil system
     if (E_rec <= mrecStruck_) return false;   // non-physical solution
-    if (vertex.p.E <= s.Mh) return false;
+    if (vertex.p.E <= s.reaction.Mh) return false;
     vertex.p.P = std::sqrt(sq(vertex.p.E) - Mh2);
     vertex.p.delta = (vertex.p.P - s.arms.p.P) * 100. / s.arms.p.P;
 
@@ -412,7 +412,7 @@ bool PionProduction::completeEv(MainEvent& main, Event& vertex, IRandom& rng) {
     pionMainKinematics(main, vertex);
     if (f.using_tgt_field) polarizedTargetAngles(main, vertex);   // l.796-896
     if (f.doing_pizero) {   // l.899-901: decay the pi0 into 2 photons (2 grnd)
-        const pion::PizeroDecayResult g = pion::pizeroDecay(vertex, s.Mh, rng, log_);
+        const pion::PizeroDecayResult g = pion::pizeroDecay(vertex, s.reaction.Mh, rng, log_);
         if (g.success) {
             main.output.gamma1 = g.gamma1;
             main.output.gamma2 = g.gamma2;
@@ -446,7 +446,7 @@ bool PionProduction::completeEv(MainEvent& main, Event& vertex, IRandom& rng) {
     electronAngleJacobian(main, vertex);
     hadronAngleJacobian(main, vertex);
 
-    targetTraversals(main, vertex, s.Mh, rng);   // l.1029-1040
+    targetTraversals(main, vertex, s.reaction.Mh, rng);   // l.1029-1040
 
     radiator_->initEvent(main, vertex);   // l.1045 radc_init_ev
     return true;
@@ -469,7 +469,7 @@ bool PionProduction::completeMain(bool force_sigcc, MainEvent& main, const Event
     double tgtweight = 1.0;
     main.weights.sigcc = physics_->sigccMain(vertex, main);   // l.1459 peepi(vertex, main)
     // Clebsch-Gordan factors for the Delta final states (l.1464-1494)
-    const int w = s.params.which_pion;
+    const int w = s.reaction.which_pion;
     if (w == 2) {
         if (f.doing_hydpi) {
             if (f.doing_pizero)
@@ -526,7 +526,7 @@ void PionProduction::prepareCentral(MainEvent& main0, const Event& vertex0) {
 
 // simc.f:844 (report): the COMMON targ%Mrec_struck as complete_ev left it (FORTRAN-DIFF-CANDIDATE D-038 F9).
 void PionProduction::finalTargetState(TargetInfo& targ) const {
-    const int w = setup().params.which_pion;
+    const int w = setup().reaction.which_pion;
     if (w == 2 || w == 3) targ.Mrec_struck = mrecStruck_;
 }
 

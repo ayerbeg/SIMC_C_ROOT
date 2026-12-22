@@ -78,8 +78,8 @@ Cut trueEdges(RunSetup& s, const SimcParameters& p) {
     pp.min = (1. + s.acceptanceEdges.p.delta.min / 100.) * spp.P - dE;
     pp.max = (1. + s.acceptanceEdges.p.delta.max / 100.) * spp.P + dE;
     pp.min = std::max(0.001e0, pp.min);
-    edge.p.E.min = std::sqrt(pp.min * pp.min + s.Mh2);
-    edge.p.E.max = std::sqrt(pp.max * pp.max + s.Mh2);
+    edge.p.E.min = std::sqrt(pp.min * pp.min + s.reaction.Mh2);
+    edge.p.E.max = std::sqrt(pp.max * pp.max + s.reaction.Mh2);
     return pp;
 }
 
@@ -110,7 +110,7 @@ void targetExtremes(RunSetup& s, const SimcParameters& p, ITargetLossProvider* l
     xa.z.max = 0.5 * t.length;
     xa.pe = s.edge.e.E;
     xa.pp = pp;
-    xa.m = s.Mh;
+    xa.m = s.reaction.Mh;
     losses->extremeLosses(xa, t);   // init.f:245
     s.target_losses_from_provider = true;
     if (!s.targ.using_Eloss) {   // init.f:247-252
@@ -163,9 +163,9 @@ BeamRange energySlops(RunSetup& s, const SimcParameters& p) {
     const double slop_Coulomb = t.Coulomb.max - t.Coulomb.ave;
     double slop_Ebeam = s.beam.dEbeam / 2. + slop_Coulomb;
     double slop_Ee = slop.MC.e.delta.used / 100. * se.P + slop_Coulomb;
-    const double r = std::sqrt(edge.p.E.max * edge.p.E.max - s.Mh2);
+    const double r = std::sqrt(edge.p.E.max * edge.p.E.max - s.reaction.Mh2);
     double slop_Ep = std::sqrt((r + slop.MC.p.delta.used / 100. * spp.P) * (r + slop.MC.p.delta.used / 100. * spp.P) +
-                               s.Mh2) -
+                               s.reaction.Mh2) -
                      edge.p.E.max;
     slop_Ebeam = slop_Ebeam + (t.Eloss[0].max - t.Eloss[0].min);
     slop_Ee = slop_Ee + (t.Eloss[1].max - t.Eloss[1].min);
@@ -185,8 +185,8 @@ void vertexEmPm(RunSetup& s, const SimcParameters& p, double benharEmMax) {
     const ReactionFlags& f = s.flags;
     const TargetInfo& t = s.targ;
     EdgeTrue& V = s.VERTEXedge;
-    const TheoryData& th = s.theory;
-    auto pdistMax = [&]() { return s.pdist.pval.empty() ? 0.0 : s.pdist.pval.back(); };   // pval(nump)
+    const TheoryData& th = s.reaction.theory;
+    auto pdistMax = [&]() { return s.reaction.pdist.pval.empty() ? 0.0 : s.reaction.pdist.pval.back(); };   // pval(nump)
     if (f.doing_hyd_elast || f.doing_nuc_elast) {   // upstream init.f:321 (4df7351) adds doing_nuc_elast
         V.Em.min = 0.0;
         V.Em.max = 0.0;
@@ -371,8 +371,8 @@ void hadronArmGenLimits(RunSetup& s) {
     }
     gen.p.E.min = std::max(gen.p.E.min, edge.p.E.min);
     gen.p.E.max = std::min(gen.p.E.max, edge.p.E.max + rad.Egamma3_max);
-    gen.p.delta.min = (std::sqrt(gen.p.E.min * gen.p.E.min - s.Mh2) / spp.P - 1.) * 100.;
-    gen.p.delta.max = (std::sqrt(gen.p.E.max * gen.p.E.max - s.Mh2) / spp.P - 1.) * 100.;
+    gen.p.delta.min = (std::sqrt(gen.p.E.min * gen.p.E.min - s.reaction.Mh2) / spp.P - 1.) * 100.;
+    gen.p.delta.max = (std::sqrt(gen.p.E.max * gen.p.E.max - s.reaction.Mh2) / spp.P - 1.) * 100.;
     gen.p.yptar.min = edge.p.yptar.min;
     gen.p.yptar.max = edge.p.yptar.max;
     gen.p.xptar.min = edge.p.xptar.min;

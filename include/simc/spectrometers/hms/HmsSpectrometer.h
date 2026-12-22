@@ -12,7 +12,7 @@
  * JSON config (all optional):
  *   "matrix_dir"    : directory holding hms/forward_cosy.dat, hms/recon_cosy.dat (default: the repository copies)
  *   "using_HMScoll" : bool (default spectrometers.using_HMScoll) — step pions/muons through the collimator
- *   "ctau"          : cm (default params.ctau)
+ *   "ctau"          : cm (default reaction.ctau)
  *   "ms_flag", "wcs_flag", "decay": bool — if present they OVERRIDE the per-call SpecInput flags
  *   "use_sieve"     : bool (default false; mc_hms.f:55 mock sieve slit, a Fortran compile-time option)
  *   "verbose"       : bool (default true; false = no Fortran write(6,*) messages)

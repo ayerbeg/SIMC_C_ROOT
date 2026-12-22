@@ -30,11 +30,11 @@ void KaonModel::init(const StageContext& ctx) {
     const RunSetup& s = ctx.setup;
     cfg_.Mtar_struck = s.targ.Mtar_struck;
     cfg_.Mrec_struck = s.targ.Mrec_struck;
-    cfg_.doing_decay = s.params.doing_decay;
+    cfg_.doing_decay = s.reaction.doing_decay;
     cfg_.hadron_arm = s.arms.p.code;
-    cfg_.ctau = s.params.ctau;
+    cfg_.ctau = s.reaction.ctau;
     cfg_.spec_p_P = s.arms.p.P;
-    cfg_.Mh2 = s.Mh2;
+    cfg_.Mh2 = s.reaction.Mh2;
     const CompatPolicy& corr = s.corrections;
     cfg_.survival_p_kaon = corr.kaon_survival_p;             // D-043 F5
     cfg_.survival_path_fixed = corr.kaon_survival_zaero;     // D-043 F6

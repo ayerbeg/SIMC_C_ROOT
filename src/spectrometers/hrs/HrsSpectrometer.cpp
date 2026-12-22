@@ -22,7 +22,7 @@ std::string HrsSpectrometer::name() const { return k_->params().name; }
 // Stage configuration: the run parameters first, then the optional JSON keys of the pipeline (matrix_dir, use_sieve,
 // and ms_flag/wcs_flag/decay, which override the per-event flags of the event chain; verbose = false silences it).
 void HrsSpectrometer::configure(const Json& config, const RunSetup& setup) {
-    ctau_ = setup.params.ctau;
+    ctau_ = setup.reaction.ctau;
     if (!config.is_object()) return;
     if (config.contains("matrix_dir")) k_->setMatrixDir(config.at("matrix_dir").get<std::string>());
     if (config.contains("ctau")) ctau_ = config.at("ctau").get<double>();

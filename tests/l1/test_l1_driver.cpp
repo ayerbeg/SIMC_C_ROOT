@@ -216,7 +216,7 @@ int replay(const std::string& capdir, const std::string& rundir, const std::stri
     material::HallCCryoTarget target;
     std::ostringstream tlog;
     target.setLog(&tlog);
-    target.configure(Json{{"Mh", setup.Mh}}, RunSetup::FromParameters(p));
+    target.configure(Json{{"Mh", setup.reaction.Mh}}, RunSetup::FromParameters(p));
     target.init(setup);
     driver::MonteCarlo mc(setup, target);
     std::ostringstream mlog;
@@ -249,7 +249,7 @@ int replay(const std::string& capdir, const std::string& rundir, const std::stri
         check(cs, "spec_p_sin_th", setup.arms.p.sin_th, f("spec_p_sin_th"), 0);
         // rho (P13.2): cap_final records the COMMON Mh2 as the run ends: the decay pion's Mpi2 (rho_decay of the last
         // event), not the dbase.f Mrho2
-        check(cs, "Mh2", setup.flags.doing_rho ? constants::Mpi2 : setup.Mh2, f("Mh2"), 0);
+        check(cs, "Mh2", setup.flags.doing_rho ? constants::Mpi2 : setup.reaction.Mh2, f("Mh2"), 0);
         check(cs, "Ebeam", setup.beam.Ebeam, f("Ebeam"), 0);
     }
     bool okSetup = report("setup vs cap_final:", cs);
@@ -311,7 +311,7 @@ int replay(const std::string& capdir, const std::string& rundir, const std::stri
         main.target.Coulomb = g("t_Coulomb");
         main.output.resfac = 0.0;   // simc.f:178
         main.output.decdist = 0.0;  // simc.f:177
-        main.output.Mh2_final = setup.Mh2;
+        main.output.Mh2_final = setup.reaction.Mh2;
         if (setup.flags.doing_rho) {   // COMMON /gnrl/ as rho_decay left it (the decay pion; P13.2)
             main.hadronMass = HadronMass{g("Mh"), g("Mh2"), g("Mh2_final")};
             main.hadronMassPerTry = true;

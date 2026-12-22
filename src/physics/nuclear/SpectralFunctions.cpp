@@ -29,13 +29,13 @@ void TheorySpectralFunction::configure(const Json& config, const RunSetup&) { fi
 
 void TheorySpectralFunction::init(const StageContext& ctx) {
     const RunSetup& s = ctx.setup;
-    if (!s.theory.loaded)
+    if (!s.reaction.theory.loaded)
         throw std::invalid_argument("spectral function 'theory': the set-up read no theory file (init.f:theory_init is "
                                     "called for D(e,e'p) and for A(e,e'p) without use_benhar_sf)");
-    if (!file_.empty() && file_ != s.theory.file)
+    if (!file_.empty() && file_ != s.reaction.theory.file)
         throw std::invalid_argument("spectral function 'theory': file '" + file_ + "' differs from the file read by the "
-                                    "set-up ('" + s.theory.file + "'); pass it through SetupOptions::sf_file");
-    t_ = &s.theory;
+                                    "set-up ('" + s.reaction.theory.file + "'); pass it through SetupOptions::sf_file");
+    t_ = &s.reaction.theory;
     heavy_ = s.flags.doing_heavy;
 }
 
@@ -50,7 +50,7 @@ BenharSpectralFunction::BenharSpectralFunction() : log_(&std::cout) {}
 
 void BenharSpectralFunction::configure(const Json& config, const RunSetup& setup) {
     file_ = configFile(config);
-    transparency_ = setup.params.transparency;
+    transparency_ = setup.reaction.transparency;
     if (config.is_object() && config.contains("transparency")) {
         transparency_ = config.at("transparency").get<double>();
     }
@@ -63,13 +63,13 @@ void BenharSpectralFunction::init(const StageContext& ctx) {
     if (!s.flags.doing_heavy)
         throw std::invalid_argument("spectral function 'benhar': only for A(e,e'p) with A > 2 (event.f:1399; D(e,e'p) "
                                     "always uses h2.theory)");
-    if (file_.empty()) file_ = s.sf.file;
+    if (file_.empty()) file_ = s.reaction.sf.file;
     if (file_.empty())
         throw std::invalid_argument("spectral function 'benhar': no file (set use_benhar_sf or name the file)");
     std::vector<std::string> msgs;
     std::string err;
     table_.setCorrections(s.corrections);
-    if (!table_.load(joinPath(s.run.data_dir, file_), s.sf.proton, &msgs, &err)) throw std::invalid_argument(err);
+    if (!table_.load(joinPath(s.run.data_dir, file_), s.reaction.sf.proton, &msgs, &err)) throw std::invalid_argument(err);
     if (log_)
         for (const auto& m : msgs) *log_ << m << "\n";
     Z_ = s.targ.Z;

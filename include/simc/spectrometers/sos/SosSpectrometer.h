@@ -12,7 +12,7 @@
  *
  * JSON config (all optional):
  *   "matrix_dir"    : directory holding sos/forward_cosy.dat, sos/recon_cosy.dat (default: the repository copies)
- *   "ctau"          : cm (default params.ctau)
+ *   "ctau"          : cm (default reaction.ctau)
  *   "ms_flag", "wcs_flag", "decay": bool — if present they OVERRIDE the per-call SpecInput flags
  *   "use_sieve"     : bool (default false; mc_sos.f:50 mock sieve slit, a Fortran compile-time option)
  *   "verbose"       : bool (default true; false = no Fortran write(6,*) messages)

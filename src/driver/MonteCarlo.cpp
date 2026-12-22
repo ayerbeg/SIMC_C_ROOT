@@ -165,9 +165,9 @@ MonteCarlo::ArmRole MonteCarlo::hadronRole(double Mh, double Mh2) const {
     r.ultra_relativistic = false;
     r.target_arm = ITarget::kHadron;
     r.applies_coulomb = false;
-    r.charge = runSetup.sign_hadron;
+    r.charge = runSetup.reaction.sign_hadron;
     r.field_particle = 1;
-    r.decay_allowed = runSetup.params.doing_decay;
+    r.decay_allowed = runSetup.reaction.doing_decay;
     r.recon_mass_from_arm = true;
     r.resmult_via_saved_local = false;
     r.fills_decay_ntuple = true;
@@ -207,7 +207,7 @@ MonteCarlo::ArmRole MonteCarlo::electronRole() const {
         // (every other electron arm .false.), so with doing_decay = 1 the electron can "decay" and project.f STOPs;
         // corrected: .false. as for the other electron arms. corrections.calo_electron_no_decay = false keeps
         // doing_decay.
-        r.decay_allowed = runSetup.params.doing_decay;
+        r.decay_allowed = runSetup.reaction.doing_decay;
     r.recon_mass_from_arm = false;
     r.resmult_via_saved_local = true;
     r.fills_decay_ntuple = false;
@@ -220,8 +220,8 @@ MonteCarlo::ArmRole MonteCarlo::electronRole() const {
 bool MonteCarlo::run(const Event& orig, MainEvent& main, Event& recon, IRandom& rng) {
     info_ = MonteCarloInfo{};
     // COMMON /gnrl/ Mh, Mh2: the set-up values, or the per-try values of doing_rho (the decay pion)
-    const double Mh = main.hadronMassPerTry ? main.hadronMass.Mh : setup_.Mh;
-    const double Mh2 = main.hadronMassPerTry ? main.hadronMass.Mh2 : setup_.Mh2;
+    const double Mh = main.hadronMassPerTry ? main.hadronMass.Mh : setup_.reaction.Mh;
+    const double Mh2 = main.hadronMassPerTry ? main.hadronMass.Mh2 : setup_.reaction.Mh2;
     const TryFrame frame = beginTry(orig, main, rng);                       // simc.f:1357-1379
     if (!transportArm(hadronRole(Mh, Mh2), frame, orig, main, recon, rng)) return false;   // simc.f:1389-1655
     if (!transportArm(electronRole(), frame, orig, main, recon, rng)) return false;        // simc.f:1665-1853
@@ -418,7 +418,7 @@ bool MonteCarlo::pizeroPhotonsToCalorimeter(const ArmRole& role, const SpecInput
     ArmSP& SP = main.arms.SP.*role.sp;
     ArmSP& RECON = main.arms.RECON.*role.sp;
     ArmFP& FP = main.arms.FP.*role.fp;
-    const PizeroCalorimeter pc(role.arm_code, setup_.params.pizero_ngamma, setup_.corrections);
+    const PizeroCalorimeter pc(role.arm_code, setup_.reaction.pizero_ngamma, setup_.corrections);
     const PizeroCaloResult g = pc.detect(*role.spectrometer, in, main.output.gamma1, main.output.gamma2, rng);
     if (field_) fieldStheta(role.arm_code, 0.0);   // l.1593-1595: STOP for a calorimeter arm (T17)
     main.output.xcal_gamma1 = g.xcal_gamma1;

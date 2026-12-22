@@ -256,7 +256,7 @@ void writeMiscellaneous(Out& o, const RunSetup& s, const RunReport& r) {
     o.line(misc("normfac", n.normfac, " "));
     if (f.doing_heavy) {
         Record x;
-        x.x(12).lit("Theory file:  ").lit(s.theory.file);
+        x.x(12).lit("Theory file:  ").lit(s.reaction.theory.file);
         o.line(x);
     }
     if (r.random_seed != 0) { Record x; x.x(15).lit("Random Seed = ").i(r.random_seed, 10); o.line(x); }

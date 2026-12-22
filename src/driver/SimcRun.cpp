@@ -279,7 +279,7 @@ bool SimcRun::done() const {
 // simc.f:174-183
 void SimcRun::resetForTry() {
     OutputExtras& nt = ev_.main.output;
-    nt.Mh2_final = setup_.Mh2;   // Mh2_final = Mh2 (COMMON, carried in ntup)
+    nt.Mh2_final = setup_.reaction.Mh2;   // Mh2_final = Mh2 (COMMON, carried in ntup)
     nt.radphot = 0.0;
     nt.radarm = 0.0;
     nt.decdist = 0.0;

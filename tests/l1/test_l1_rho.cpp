@@ -836,8 +836,8 @@ int setup(const std::string& inp) {
         if (threw || !s.ok()) continue;
         check(s.flags.doing_rho && s.flags.doing_hydrho && !s.flags.doing_deutrho && !s.flags.doing_eep,
               "flags doing_rho, doing_hydrho" + m);
-        check(s.Mh == K::Mrho && s.Mh2 == K::Mrho * K::Mrho && s.targ.Mtar_struck == K::Mp && s.targ.Mrec_struck == K::Mp &&
-                  s.sign_hadron == 1.0,
+        check(s.reaction.Mh == K::Mrho && s.reaction.Mh2 == K::Mrho * K::Mrho && s.targ.Mtar_struck == K::Mp && s.targ.Mrec_struck == K::Mp &&
+                  s.reaction.sign_hadron == 1.0,
               "Mh = Mrho, Mtar_struck = Mrec_struck = Mp, sign_hadron (dbase.f:210, 315-321)" + m);
         const driver::PipelineConfig pc = driver::PipelineConfig::Defaults(s);
         check(pc.physics.type == "rho" && pc.reaction.type == "rho_production",

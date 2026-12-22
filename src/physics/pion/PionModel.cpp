@@ -28,7 +28,7 @@ void PionModel::configure(const Json& config, const RunSetup&) {
 // The model reads its run constants from the set-up and loads the MAID tables once.
 void PionModel::init(const StageContext& ctx) {
     const RunSetup& s = ctx.setup;
-    cfg_.which_pion = s.params.which_pion;
+    cfg_.which_pion = s.reaction.which_pion;
     cfg_.doing_pizero = s.flags.doing_pizero;
     cfg_.Mtar_struck = s.targ.Mtar_struck;
     cfg_.sigcm2_reset = s.corrections.pion_sigcm2_reset;   // D-038 F10

@@ -39,7 +39,7 @@ public:
     explicit DeForestModel(const char* name = "deforest", int fixedFlag = -99) : name_(name), fixed_(fixedFlag) {}
     std::string name() const override { return name_; }
     void configure(const Json& cfg, const RunSetup& setup) override {
-        st_.deForest_flag = setup.params.deForest_flag;
+        st_.deForest_flag = setup.reaction.deForest_flag;
         if (fixed_ >= -1) {
             st_.deForest_flag = fixed_;
         } else if (cfg.is_object() && cfg.contains("deForest_flag")) {

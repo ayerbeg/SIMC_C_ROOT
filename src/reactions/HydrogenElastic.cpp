@@ -27,7 +27,7 @@ void HydrogenElastic::init(const StageContext& ctx) {
         // step 3) clears doing_pion/kaon/delta/rho when doing_phsp is set but keeps their target-class flags, so the
         // Fortran generates no electron energy and places the hadron at the central momentum (no event reaches the
         // spectrometers). The raw input flags are tested here, before any sink chooses the ntuple layout.
-        const SimcParameters& p = ctx.setup.params;
+        const RequestedReaction& p = ctx.setup.reaction.requested;   // the input flags, before doing_phsp
         std::string meson;
         if (p.doing_pion && !p.doing_semi) meson = "doing_pion";
         else if (p.doing_kaon && !p.doing_semi) meson = "doing_kaon";

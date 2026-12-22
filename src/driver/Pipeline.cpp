@@ -68,7 +68,7 @@ PipelineConfig PipelineConfig::Defaults(const RunSetup& s) {
     p.rng.type = "mt64";
     if (s.run.random_seed > 0) p.rng.config["seed"] = static_cast<std::uint64_t>(s.run.random_seed);
     p.target.type = kDefaultTarget;
-    p.target.config["Mh"] = s.Mh;
+    p.target.config["Mh"] = s.reaction.Mh;
     // task MSC.1: "materials": {"model"} also chooses the target's model (default: its own "simc_material")
     if (s.detectors.material_model != "simc")
         p.target.config["material"] = MaterialModelRegistryName(s.detectors.material_model);
@@ -100,7 +100,7 @@ PipelineConfig PipelineConfig::Defaults(const RunSetup& s) {
     // event.f:complete_main l.1444-1456
     if (f.doing_deuterium || f.doing_heavy) {
         p.physics.type = "deforest";
-        p.physics.config["Mh"] = s.Mh;
+        p.physics.config["Mh"] = s.reaction.Mh;
     } else if (f.doing_nuc_elast && !f.doing_phsp) {
         p.physics.type = "nuc_elastic";   // nuclear_elastic.f:sig_nuc_elastic (event.f:1457-1459 at 20d46fc)
     } else if (f.doing_pion && !f.doing_phsp) {

@@ -159,6 +159,15 @@ RunSetup RunSetup::FromParameters(const SimcParameters& p, const std::string& ru
     s.rad.use_offshell_rad = p.use_offshell_rad;
     s.rad.Egamma_gen_max = p.Egamma_gen_max;
     s.rad.dE_edge_test = p.dE_edge_test;
+    s.reaction.which_pion = p.which_pion;
+    s.reaction.which_kaon = p.which_kaon;
+    s.reaction.pizero_ngamma = p.pizero_ngamma;
+    s.reaction.doing_decay = p.doing_decay;
+    s.reaction.ctau = p.ctau;
+    s.reaction.deForest_flag = p.deForest_flag;
+    s.reaction.transparency = p.transparency;
+    s.reaction.requested = {p.doing_pion, p.doing_kaon, p.doing_delta, p.doing_rho, p.doing_semi};
+    s.reaction.sidis = {p.pt_b_param, p.sigc_flag, p.sigc_nbin, p.sigc_kin_min, p.sigc_kin_max, p.sigc_kin_ind};
     return s;
 }
 

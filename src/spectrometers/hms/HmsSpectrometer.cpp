@@ -18,7 +18,7 @@ HmsSpectrometer::~HmsSpectrometer() = default;
 // and ms_flag/wcs_flag/decay, which override the per-event flags of the event chain; verbose = false silences it).
 void HmsSpectrometer::configure(const Json& config, const RunSetup& setup) {
     usingColl_ = setup.spectrometers.using_HMScoll;
-    ctau_ = setup.params.ctau;
+    ctau_ = setup.reaction.ctau;
     if (!config.is_object()) return;
     if (config.contains("matrix_dir")) k_->setMatrixDir(config.at("matrix_dir").get<std::string>());
     if (config.contains("using_HMScoll")) usingColl_ = config.at("using_HMScoll").get<bool>();

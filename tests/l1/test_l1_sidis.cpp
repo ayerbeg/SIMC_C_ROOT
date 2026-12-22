@@ -509,7 +509,7 @@ int runSanity(const std::string& dataDir) {
         s.targ.A = 1;
         s.targ.Z = 1;
         s.targ.Mtar_struck = constants::Mp;
-        s.params.doing_decay = true;
+        s.reaction.doing_decay = true;
         s.arms.p.code = 5;
         model->configure(Json{{"data_dir", dataDir}, {"verbose", false}}, RunSetup::FromParameters(p));
         model->init(StageContext(s));
@@ -555,7 +555,7 @@ int runSanity(const std::string& dataDir) {
         }
         check(ia, "doing_semi without pion/kaon refused");
         RunSetup s2 = s;
-        s2.params.pt_b_param = 4.68;
+        s2.reaction.sidis.pt_b_param = 4.68;
         check(sidis::ignoredInputNotes(s2).size() == 1, "pt_b_param ignored-input note");
     }
     std::printf("sidis sanity: %d checks, %d failed -> %s\n", g_checks, g_fail, g_fail ? "FAIL" : "PASS");

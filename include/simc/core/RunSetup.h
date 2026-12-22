@@ -362,6 +362,54 @@ struct RadSetup {
     double Egamma3_max{0};              ///< [MeV] init.f:421 (0 if tail 3 off). Fortran: Egamma3_max
 };
 
+/// The reaction families as given in the input, before doing_phsp clears them (dbase.f:227-234; ReactionFlags holds
+/// the flags after it). Copied by RunSetup::FromParameters.
+struct RequestedReaction {
+    bool doing_pion{false};    ///< Fortran: doing_pion (input)
+    bool doing_kaon{false};    ///< Fortran: doing_kaon (input)
+    bool doing_delta{false};   ///< Fortran: doing_delta (input)
+    bool doing_rho{false};     ///< Fortran: doing_rho (input)
+    bool doing_semi{false};    ///< Fortran: doing_semi (input)
+};
+
+/// SIDIS inputs that the Fortran reads but semi_physics.f does not use (D-051 F5); kept for the start-up notes and
+/// the peepiX configuration. Copied by RunSetup::FromParameters.
+struct SidisInputs {
+    double pt_b_param{0};      ///< [GeV^-2] Fortran: pt_b_param
+    int sigc_flag{0};          ///< Fortran: sigc_flag
+    int sigc_nbin{0};          ///< Fortran: sigc_nbin
+    double sigc_kin_min{0};    ///< [z or pt2 GeV^2] Fortran: sigc_kin_min
+    double sigc_kin_max{0};    ///< [z or pt2 GeV^2] Fortran: sigc_kin_max
+    double sigc_kin_ind{0};    ///< [pt2 GeV^2 or z] Fortran: sigc_kin_ind
+};
+
+/**
+ * @brief The reaction (STYLE.R9 group): the produced hadron, the final-state choices, the hadron decay and the
+ *        nuclear inputs (spectral function, momentum distribution) of the reactions.
+ *
+ * Mh, Mh2, Mh2_final, sign_hadron, theory, sf and pdist are set by simc::BuildRunSetup; the input copies by
+ * RunSetup::FromParameters. The reaction family itself is RunSetup::flags.
+ * @note Origin: Fortran SIMC dbase.f:136-450 (Mh, sign_hadron), 555-621 (theory_init, sf_lookup_init), 571-596.
+ */
+struct ReactionSetup {
+    double Mh{0};                       ///< [MeV] hadron mass, dbase.f:136-219. Fortran: Mh
+    double Mh2{0};                      ///< [MeV^2] Mh*Mh, dbase.f:221. Fortran: Mh2
+    double Mh2_final{0};                ///< [MeV^2] dbase.f:222. Fortran: Mh2_final
+    double sign_hadron{0};              ///< dbase.f:277-446 (0 if no branch sets it, e.g. doing_phsp). Fortran: sign_hadron
+    int which_pion{0};                  ///< Pion final state (input). Fortran: which_pion
+    int which_kaon{0};                  ///< Kaon final state (input). Fortran: which_kaon
+    int pizero_ngamma{0};               ///< Photons required for a pi0 (input). Fortran: pizero_ngamma
+    bool doing_decay{false};            ///< The hadron decays in flight (input). Fortran: doing_decay
+    double ctau{0};                     ///< [cm] c*tau of the hadron (input). Fortran: ctau
+    int deForest_flag{0};               ///< (e,e'p) off-shell prescription (input). Fortran: deForest_flag
+    double transparency{0};             ///< A(e,e'p) Benhar spectral-function weight factor (input). Fortran: transparency
+    RequestedReaction requested;        ///< The family flags as given in the input (before doing_phsp).
+    SidisInputs sidis;                  ///< Unused SIDIS inputs (start-up notes, peepiX configuration).
+    TheoryData theory;                  ///< Spectral-function table, only for doing_deuterium / doing_heavy (no Benhar SF).
+    SpectralFunctionChoice sf;          ///< D(e,e'p) / A(e,e'p) spectral function (type, file).
+    MomentumDistribution pdist;         ///< Fermi momentum distribution, only for deut/he pion, kaon, semi.
+};
+
 /**
  * @brief Run identity, output places, event count, random seed and normalisation (STYLE.R9 group).
  * @note Origin: Fortran SIMC simc.f:53-101 (base, ngen, random_seed, targetfac, luminosity), dbase.f:119.
@@ -437,8 +485,6 @@ struct RunSetup {
     DiagHistAxes hist;              ///< init.f:limits_init l.515-570
 
     // ---------------- filled by BuildRunSetup (P2.1) ----------------
-    double Mh{0} /**< @copydoc Mh2_final */, Mh2{0} /**< @copydoc Mh2_final */, Mh2_final{0};   ///< [MeV] dbase.f:136-219, 221-222
-    double sign_hadron{0};                ///< dbase.f:277-446 (0 if no branch sets it, e.g. doing_phsp)
     ArmPair arms;                         ///< The two arms (dbase.f:238-262, 472-475, 533-534). Fortran: spec
     SpectrometerOptions spectrometers;    ///< Options shared by the arm Monte Carlos.
     TargetSetup targ;                     ///< The target after the dbase.f/init.f conversions. Fortran: targ
@@ -454,9 +500,7 @@ struct RunSetup {
     GenLimits gen;                        ///< init.f:limits_init (+ dbase.f:524-531 /1000 of the ±1e10 defaults)
     Slops slop;                           ///< init.f:limits_init
     RadSetup rad;                         ///< Run constants of the radiative corrections.
-    TheoryData theory;                    ///< only for doing_deuterium / doing_heavy (no Benhar SF)
-    SpectralFunctionChoice sf;            ///< D(e,e'p) / A(e,e'p) spectral function (type, file)
-    MomentumDistribution pdist;           ///< only for deut/he pion, kaon, semi
+    ReactionSetup reaction;               ///< The hadron, the final-state choices, the decay, the nuclear inputs.
 
     /// True when filled by BuildRunSetup (false for RunSetup::FromParameters only).
     bool built{false};

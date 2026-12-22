@@ -186,7 +186,7 @@ int runTheoryInit(const std::string& dir, const std::string& inpdir, const std::
     for (std::size_t i = 0; i < out.rows.size(); ++i) {
         Row r(out, i);
         const RunSetup& s = S(iv(r, "cfg"));
-        const TheoryData& t = s.theory;
+        const TheoryData& t = s.reaction.theory;
         const std::size_t m = static_cast<std::size_t>(iv(r, "m") - 1);
         c.check("nrhoPm", t.nrhoPm, r["nrhoPm"], r.number());
         c.check("E_Fermi", t.E_Fermi, r["E_Fermi"], r.number());
@@ -208,7 +208,7 @@ int runTheoryInit(const std::string& dir, const std::string& inpdir, const std::
     Cmp ct{"theory_init theory(m,n) (theory.txt)", tol};
     for (std::size_t i = 0; i < th.rows.size(); ++i) {
         Row r(th, i);
-        const TheoryData& t = S(iv(r, "cfg")).theory;
+        const TheoryData& t = S(iv(r, "cfg")).reaction.theory;
         const std::size_t m = static_cast<std::size_t>(iv(r, "m") - 1);
         const std::size_t n = static_cast<std::size_t>(iv(r, "n"));
         ct.check("Pm_center", t.Pm[m].min + (static_cast<double>(n) - 0.5) * t.Pm[m].bin, r["Pm_center"], r.number());
@@ -218,10 +218,10 @@ int runTheoryInit(const std::string& dir, const std::string& inpdir, const std::
     int fb = 0;
     for (const auto& kv : setups) {
         const RunSetup& s = kv.second;
-        std::printf("    cfg %2d: A = %5.1f -> %-14s%s\n", kv.first, s.targ.A, s.sf.file.c_str(),
-                    s.sf.fallback ? "  (Fortran fallback, warning printed)" : "");
+        std::printf("    cfg %2d: A = %5.1f -> %-14s%s\n", kv.first, s.targ.A, s.reaction.sf.file.c_str(),
+                    s.reaction.sf.fallback ? "  (Fortran fallback, warning printed)" : "");
         const int A = static_cast<int>(std::lround(s.targ.A));
-        if (s.sf.fallback != (A != 2 && A != 12 && A != 56 && A != 197)) ++fb;
+        if (s.reaction.sf.fallback != (A != 2 && A != 12 && A != 56 && A != 197)) ++fb;
     }
     const bool ok = c.report() && ct.report() && fb == 0;
     std::printf("theory_init: %s\n", ok ? "PASS" : "FAIL");
@@ -500,7 +500,7 @@ std::unique_ptr<Process> makeProcess(const std::string& inp, const std::string& 
     P->setup = BuildRunSetup(P->params, opt);
     if (!P->setup.ok()) throw std::runtime_error(inp + ": setup STOP " + P->setup.stops.front());
     P->target.setLog(nullptr);
-    P->target.configure(Json{{"Mh", P->setup.Mh}}, RunSetup::FromParameters(P->params));
+    P->target.configure(Json{{"Mh", P->setup.reaction.Mh}}, RunSetup::FromParameters(P->params));
     P->target.setLog(nullptr);
     P->target.init(P->setup);
     P->rad.inner.setLog(nullptr);
@@ -510,7 +510,7 @@ std::unique_ptr<Process> makeProcess(const std::string& inp, const std::string& 
     sc.radiator = &P->rad;
     P->beam.configure(Json::object(), RunSetup::FromParameters(P->params));
     P->beam.init(sc);
-    const Json mc = Json{{"Mh", P->setup.Mh}, {"verbose", false}};
+    const Json mc = Json{{"Mh", P->setup.reaction.Mh}, {"verbose", false}};
     P->model = Registry<IPhysicsModel>::create("deforest");
     P->model->configure(mc, RunSetup::FromParameters(P->params));
     P->model->init(sc);
@@ -804,12 +804,12 @@ int runEepState(const std::string& dir, const std::string& inpdir, const std::st
             o["targ_teff_ave_" + ks] = t.radiationLengths[kk].ave;
             o["targ_musc_max_" + ks] = t.musc_max[kk];
         }
-        o["Mh"] = s.Mh;
-        o["Mh2"] = s.Mh2;
+        o["Mh"] = s.reaction.Mh;
+        o["Mh2"] = s.reaction.Mh2;
         o["Ebeam"] = s.beam.Ebeam;
         o["Ebeam_vertex_ave"] = s.beam.Ebeam_vertex_ave;
-        o["E_Fermi"] = s.theory.E_Fermi;
-        o["nrhoPm"] = s.theory.nrhoPm;
+        o["E_Fermi"] = s.reaction.theory.E_Fermi;
+        o["nrhoPm"] = s.reaction.theory.nrhoPm;
         const EdgeTrue& V = s.VERTEXedge;
         auto cut = [&](const std::string& n, const Cut& x) {
             o[n + "_min"] = x.min;

@@ -39,7 +39,7 @@ void RhoProduction::init(const StageContext& ctx) {
     }
     gcfg_ = rho::makeGenerateRhoConfig(s);
     dcfg_ = rho::makeRhoDecayConfig(s);
-    reconMh2_ = s.Mh2;   // calculate_central's complete_recon_ev: Mh2 = Mrho2 (dbase.f:221)
+    reconMh2_ = s.reaction.Mh2;   // calculate_central's complete_recon_ev: Mh2 = Mrho2 (dbase.f:221)
     fixStaleAngle_ = s.corrections.rho_stale_angle;            // D-057 F1
     decayOnlyOnSuccess_ = s.corrections.rho_decay_on_success;  // D-057 F2
 }
@@ -47,7 +47,7 @@ void RhoProduction::init(const StageContext& ctx) {
 void RhoProduction::initHadronMass(MainEvent& main) const {
     if (main.hadronMassPerTry) return;
     const RunSetup& s = setup();
-    main.hadronMass = HadronMass{s.Mh, s.Mh2, s.Mh2_final};
+    main.hadronMass = HadronMass{s.reaction.Mh, s.reaction.Mh2, s.reaction.Mh2_final};
     main.hadronMassPerTry = true;
 }
 

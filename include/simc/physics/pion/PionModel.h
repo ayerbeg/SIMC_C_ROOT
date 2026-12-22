@@ -9,7 +9,7 @@
  *     main%sigcc_recon = 1.0                       (sigccRecon)
  * The model choice is the Fortran's, from the run flags: P. Bosted's 2021 fit (sig_param_2021) for every final state,
  * blended with MAID2007 (sigmaid) for W < 2 GeV; pi+/pi-/pi0 and the struck nucleon from which_pion and doing_pizero
- * (setup.params.which_pion, setup.flags.doing_pizero), the nucleon mass targ%Mtar_struck (setup.targ.Mtar_struck).
+ * (setup.reaction.which_pion, setup.flags.doing_pizero), the nucleon mass targ%Mtar_struck (setup.targ.Mtar_struck).
  * The Delta final-state factors (which_pion 2/3) and tgtweight (Z or N) belong to complete_main (the reaction).
  *
  * JSON config (all optional):

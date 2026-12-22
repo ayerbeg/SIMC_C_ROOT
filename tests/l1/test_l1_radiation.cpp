@@ -408,7 +408,7 @@ std::unique_ptr<CfgProcess> makeProcess(const std::string& inp, const std::strin
     }
     P->target.setLog(nullptr);
     Json tcfg = Json::object();
-    tcfg["Mh"] = P->setup.Mh;
+    tcfg["Mh"] = P->setup.reaction.Mh;
     P->target.configure(tcfg, RunSetup::FromParameters(P->params));
     P->target.setLog(nullptr);
     P->target.init(P->setup);

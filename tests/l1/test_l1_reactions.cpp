@@ -198,7 +198,7 @@ std::unique_ptr<Process> makeProcess(const std::string& inp, const std::string& 
         return P;
     }
     Json tcfg = Json::object();
-    tcfg["Mh"] = P->setup.Mh;
+    tcfg["Mh"] = P->setup.reaction.Mh;
     P->target.setLog(nullptr);
     P->target.configure(tcfg, RunSetup::FromParameters(P->params));
     P->target.setLog(nullptr);

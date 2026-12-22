@@ -29,10 +29,10 @@ bool KaonProduction::completeMain(bool force_sigcc, MainEvent& main, const Event
     double tgtweight = 1.0;
     main.weights.sigcc = physics_->sigccMain(vertex, main);   // l.1503 peeK(vertex, main, survivalprob)
     // peeK sets survivalprob (and decdist = survivalprob) only when the decay is not simulated (physics_kaon.f:148-165)
-    if (!s.params.doing_decay) survivalprob_ = main.output.decdist;
+    if (!s.reaction.doing_decay) survivalprob_ = main.output.decdist;
     main.weights.sigcc_recon = physics_->sigccRecon(recon, main);   // l.1504: 1.0
     // FORTRAN-DIFF-CANDIDATE(D-043 F9): "OK for coherent???" (event.f:1505): Z or N also for coherent production.
-    const int w = s.params.which_kaon;
+    const int w = s.reaction.which_kaon;
     if (w == 2 || w == 12)
         tgtweight = s.targ.N;
     else
@@ -48,7 +48,7 @@ bool KaonProduction::completeMain(bool force_sigcc, MainEvent& main, const Event
     main.weights.weight = main.weights.SF_weight * main.weights.jacobian * main.weights.gen_weight * main.weights.sigcc;
     main.weights.weight = main.weights.weight * tgtweight;   // correct for #/nucleons involved
     // survival probability (no decay simulated)
-    if (!s.params.doing_decay) main.weights.weight = main.weights.weight * survivalprob_;
+    if (!s.reaction.doing_decay) main.weights.weight = main.weights.weight * survivalprob_;
     return true;
 }
 
