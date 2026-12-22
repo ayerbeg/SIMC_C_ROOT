@@ -52,19 +52,9 @@ CompleteEvFn EepReactionBase::completeEvFn() {
     return [this](MainEvent& m, Event& v, IRandom& r) { return completeEv(m, v, r); };
 }
 
-// Fortran: event.f:complete_ev (l.432-1054), branches doing_hyd_elast / doing_deuterium / doing_heavy / doing_phsp and the
-// common part. (The pion/kaon/delta/rho/semi branches l.611-903 are the completeEv overrides of PionProduction & co.)
-bool EepReactionBase::completeEv(MainEvent& main, Event& vertex, IRandom& rng) {
-    using constants::Me;
-    using constants::Mp;
-    using constants::pi;
-    const RunSetup& s = setup();
-    const ReactionFlags& f = s.flags;
-    const double Mh2 = s.Mh2;
-
-    main.jacobian = 1.0;   // l.498
-
-    // l.504-511
+namespace {
+// Fortran: event.f:complete_ev (l.504-511): unit vectors of the electron and (not for elastic/rho) the hadron
+void particleDirections(const ReactionFlags& f, Event& vertex) {
     vertex.ue.x = std::sin(vertex.e.theta) * std::cos(vertex.e.phi);
     vertex.ue.y = std::sin(vertex.e.theta) * std::sin(vertex.e.phi);
     vertex.ue.z = std::cos(vertex.e.theta);
@@ -73,17 +63,22 @@ bool EepReactionBase::completeEv(MainEvent& main, Event& vertex, IRandom& rng) {
         vertex.up.y = std::sin(vertex.p.theta) * std::sin(vertex.p.phi);
         vertex.up.z = std::cos(vertex.p.theta);
     }
+}
 
-    // l.517-524 (upstream 20d46fc: also doing_nuc_elast, Mh = the nucleus mass)
-    if (f.doing_hyd_elast || f.doing_nuc_elast) {
-        vertex.e.E = vertex.Ein * s.Mh / (s.Mh + vertex.Ein * (1. - vertex.ue.z));
-        // FORTRAN-QUIRK(D-024): the only failure; at theta = 0 Ein*Mh/Mh can round 1 ulp above Ein.
-        if (vertex.e.E > vertex.Ein) return false;
-        vertex.e.P = vertex.e.E;
-        vertex.e.delta = (vertex.e.P - s.spec.e.P) * 100. / s.spec.e.P;
-    }
+// Fortran: event.f:complete_ev (l.517-524, upstream 20d46fc: also doing_nuc_elast, Mh = the nucleus mass): the
+// elastic electron energy. False when E' > Ein.
+bool elasticElectronEnergy(const RunSetup& s, Event& vertex) {
+    vertex.e.E = vertex.Ein * s.Mh / (s.Mh + vertex.Ein * (1. - vertex.ue.z));
+    // FORTRAN-QUIRK(D-024): the only failure; at theta = 0 Ein*Mh/Mh can round 1 ulp above Ein.
+    if (vertex.e.E > vertex.Ein) return false;
+    vertex.e.P = vertex.e.E;
+    vertex.e.delta = (vertex.e.P - s.spec.e.P) * 100. / s.spec.e.P;
+    return true;
+}
 
-    // l.530-539
+// Fortran: event.f:complete_ev (l.530-539): nu, Q2, |q|, xbj and the direction of q
+void virtualPhoton(Event& vertex) {
+    using constants::Mp;
     vertex.nu = vertex.Ein - vertex.e.E;
     vertex.Q2 = 2 * vertex.Ein * vertex.e.E * (1. - vertex.ue.z);
     vertex.q = std::sqrt(vertex.Q2 + sq(vertex.nu));
@@ -94,60 +89,63 @@ bool EepReactionBase::completeEv(MainEvent& main, Event& vertex, IRandom& rng) {
     // FORTRAN-QUIRK(D-024): NaN (theta = 0, q = 0) does not trigger the STOP.
     if (std::fabs(sq(vertex.uq.x) + sq(vertex.uq.y) + sq(vertex.uq.z) - 1) > 0.01)
         throw FortranStop("Error in q vector normalization (event.f:538-539)");
+}
 
-    if (f.doing_hyd_elast || f.doing_nuc_elast) {   // p = q (l.546-563; upstream 20d46fc: also doing_nuc_elast)
-        vertex.Em = 0.0;
-        vertex.Pm = 0.0;
-        vertex.Mrec = 0.0;
-        vertex.up.x = vertex.uq.x;
-        vertex.up.y = vertex.uq.y;
-        vertex.up.z = vertex.uq.z;
-        vertex.p.P = vertex.q;
-        vertex.p.theta = std::acos(vertex.up.z);
-        if (std::fabs(vertex.up.x / std::sin(vertex.p.theta)) > 1 && log_)
-            *log_ << " cos(phi)=" << fortran::listReal(vertex.up.x / std::sin(vertex.p.theta)) << "\n";
-        vertex.p.phi = std::atan2(vertex.up.y, vertex.up.x);
-        if (vertex.p.phi < 0.) vertex.p.phi = vertex.p.phi + 2. * pi;
-        SpectrometerAngles(s.spec.p.theta, s.spec.p.phi, vertex.p.xptar, vertex.p.yptar, vertex.p.theta,
-                           vertex.p.phi, s.corrections);   // FORTRAN-BUG(D-028 F2) corrected inside (spectrometer_angles_clamp)
-        vertex.p.E = std::sqrt(sq(vertex.p.P) + Mh2);
-        vertex.p.delta = (vertex.p.P - s.spec.p.P) * 100. / s.spec.p.P;
-    } else if (f.doing_deuterium) {   // need Ep, and a jacobian (l.565-609)
-        vertex.Em = s.targ.Mtar_struck + s.targ.Mrec - s.targ.M;   // =2.2249 MeV
-        vertex.Mrec = s.targ.M - s.targ.Mtar_struck + vertex.Em;   // =targ.Mrec
-        const double a = -1. * vertex.q * (vertex.uq.x * vertex.up.x + vertex.uq.y * vertex.up.y + vertex.uq.z * vertex.up.z);
-        const double b = sq(vertex.q);
-        const double c = vertex.nu + s.targ.M;
-        const double t = sq(c) - b + Mh2 - sq(vertex.Mrec);
-        const double QA = 4. * (sq(a) - sq(c));
-        const double QB = 4. * c * t;
-        const double QC = -4. * sq(a) * Mh2 - sq(t);
-        const double radical = sq(QB) - 4. * QA * QC;
-        if (radical < 0) return false;
-        vertex.p.E = (-QB - std::sqrt(radical)) / 2. / QA;
-        // Check for two solutions, but only print warning if both are within event generation limits (l.588-593).
-        const double Ehad2 = (-QB + std::sqrt(radical)) / 2. / QA;
-        if (Ehad2 > s.edge.p.E.min && Ehad2 < s.edge.p.E.max && ntried_ <= 5000 && log_) {
-            *log_ << " The low-momentum solution to E_hadron is within the spectrometer generation\n"
-                  << " limits.  If it is in the acceptance, Its the end of the world as we know it!!!\n"
-                  << " E_hadron solns=" << fortran::listReal(vertex.p.E) << fortran::listReal(Ehad2) << "\n";
-        }
-        if (vertex.p.E <= s.Mh) return false;
-        vertex.p.P = std::sqrt(sq(vertex.p.E) - Mh2);
-        vertex.p.delta = (vertex.p.P - s.spec.p.P) * 100. / s.spec.p.P;
-        // ........ the Jacobian here is |dEp'/dEm|
-        main.jacobian = (t * (c - vertex.p.E) + 2 * c * vertex.p.E * (vertex.p.E - c)) /
-                        (2 * (sq(a) - sq(c)) * vertex.p.E + c * t);
-        main.jacobian = std::fabs(main.jacobian);
-    } else if (f.doing_phsp) {   // l.709-716
-        vertex.p.P = s.spec.p.P;
-        vertex.p.E = std::sqrt(Mh2 + sq(vertex.p.P));
-        vertex.p.delta = (vertex.p.P - s.spec.p.P) * 100. / s.spec.p.P;
+// Fortran: event.f:complete_ev (l.546-563; upstream 20d46fc: also doing_nuc_elast): elastic, p = q
+void elasticHadron(const RunSetup& s, Event& vertex, std::ostream* log) {
+    using constants::pi;
+    vertex.Em = 0.0;
+    vertex.Pm = 0.0;
+    vertex.Mrec = 0.0;
+    vertex.up.x = vertex.uq.x;
+    vertex.up.y = vertex.uq.y;
+    vertex.up.z = vertex.uq.z;
+    vertex.p.P = vertex.q;
+    vertex.p.theta = std::acos(vertex.up.z);
+    if (std::fabs(vertex.up.x / std::sin(vertex.p.theta)) > 1 && log)
+        *log << " cos(phi)=" << fortran::listReal(vertex.up.x / std::sin(vertex.p.theta)) << "\n";
+    vertex.p.phi = std::atan2(vertex.up.y, vertex.up.x);
+    if (vertex.p.phi < 0.) vertex.p.phi = vertex.p.phi + 2. * pi;
+    SpectrometerAngles(s.spec.p.theta, s.spec.p.phi, vertex.p.xptar, vertex.p.yptar, vertex.p.theta, vertex.p.phi,
+                       s.corrections);   // FORTRAN-BUG(D-028 F2) corrected inside (spectrometer_angles_clamp)
+    vertex.p.E = std::sqrt(sq(vertex.p.P) + s.Mh2);
+    vertex.p.delta = (vertex.p.P - s.spec.p.P) * 100. / s.spec.p.P;
+}
+
+// Fortran: event.f:complete_ev (l.565-609): D(e,e'p): the proton energy from the two-body recoil, and the jacobian
+// |dEp'/dEm|. False without a (physical) solution.
+bool deuteriumHadron(const RunSetup& s, MainEvent& main, Event& vertex, long ntried, std::ostream* log) {
+    const double Mh2 = s.Mh2;
+    vertex.Em = s.targ.Mtar_struck + s.targ.Mrec - s.targ.M;   // =2.2249 MeV
+    vertex.Mrec = s.targ.M - s.targ.Mtar_struck + vertex.Em;   // =targ.Mrec
+    const double a = -1. * vertex.q * (vertex.uq.x * vertex.up.x + vertex.uq.y * vertex.up.y + vertex.uq.z * vertex.up.z);
+    const double b = sq(vertex.q);
+    const double c = vertex.nu + s.targ.M;
+    const double t = sq(c) - b + Mh2 - sq(vertex.Mrec);
+    const double QA = 4. * (sq(a) - sq(c));
+    const double QB = 4. * c * t;
+    const double QC = -4. * sq(a) * Mh2 - sq(t);
+    const double radical = sq(QB) - 4. * QA * QC;
+    if (radical < 0) return false;
+    vertex.p.E = (-QB - std::sqrt(radical)) / 2. / QA;
+    // Check for two solutions, but only print warning if both are within event generation limits (l.588-593).
+    const double Ehad2 = (-QB + std::sqrt(radical)) / 2. / QA;
+    if (Ehad2 > s.edge.p.E.min && Ehad2 < s.edge.p.E.max && ntried <= 5000 && log) {
+        *log << " The low-momentum solution to E_hadron is within the spectrometer generation\n"
+             << " limits.  If it is in the acceptance, Its the end of the world as we know it!!!\n"
+             << " E_hadron solns=" << fortran::listReal(vertex.p.E) << fortran::listReal(Ehad2) << "\n";
     }
-    // doing_heavy: no p-side block (E_p, P_p, delta were generated); pion/kaon/delta/rho/semi (l.611-903): in the
-    // completeEv overrides of PionProduction and its subclasses
+    if (vertex.p.E <= s.Mh) return false;
+    vertex.p.P = std::sqrt(sq(vertex.p.E) - Mh2);
+    vertex.p.delta = (vertex.p.P - s.spec.p.P) * 100. / s.spec.p.P;
+    // ........ the Jacobian here is |dEp'/dEm|
+    main.jacobian = (t * (c - vertex.p.E) + 2 * c * vertex.p.E * (vertex.p.E - c)) / (2 * (sq(a) - sq(c)) * vertex.p.E + c * t);
+    main.jacobian = std::fabs(main.jacobian);
+    return true;
+}
 
-    // l.914-926
+// Fortran: event.f:complete_ev (l.914-926): missing momentum and its components (PmPer from the vertex%Pm on entry)
+void vertexMissingMomentum(const RunSetup& s, Event& vertex) {
     vertex.Pmx = vertex.p.P * vertex.up.x - vertex.q * vertex.uq.x;
     vertex.Pmy = vertex.p.P * vertex.up.y - vertex.q * vertex.uq.y;
     vertex.Pmz = vertex.p.P * vertex.up.z - vertex.q * vertex.uq.z;
@@ -159,8 +157,12 @@ bool EepReactionBase::completeEv(MainEvent& main, Event& vertex, IRandom& rng) {
     vertex.PmOop = (vertex.Pmx * oop_x + vertex.Pmy * oop_y) / std::sqrt(sq(oop_x) + sq(oop_y));
     // FORTRAN-QUIRK(D-024): for H elastic vertex%Pm is 0 (l.547), so PmPer = 0. For D/A see FORTRAN-BUG(D-033 F5) below.
     vertex.PmPer = std::sqrt(fmaxF(0.e0, sq(vertex.Pm) - sq(vertex.PmPar) - sq(vertex.PmOop)));
+}
 
-    // l.937-955 (upstream 20d46fc: also doing_nuc_elast)
+// Fortran: event.f:complete_ev (l.937-955, upstream 20d46fc: also doing_nuc_elast): Pm, recoil mass, Em and Trec by
+// reaction. False for an unphysical heavy-target recoil (corrected mode).
+bool vertexRecoil(const RunSetup& s, Event& vertex) {
+    const ReactionFlags& f = s.flags;
     if (f.doing_hyd_elast || f.doing_nuc_elast) {
         vertex.Trec = 0.0;
     } else if (f.doing_deuterium) {
@@ -184,17 +186,11 @@ bool EepReactionBase::completeEv(MainEvent& main, Event& vertex, IRandom& rng) {
         // is the component of this event's missing momentum: recomputed with the current Pm.
         vertex.PmPer = std::sqrt(fmaxF(0.e0, sq(vertex.Pm) - sq(vertex.PmPar) - sq(vertex.PmOop)));
     }
+    return true;
+}
 
-    // l.964-977: krel only for deut/he pion/kaon. FORTRAN-QUIRK(D-033 F8): ntup%krel = the SAVEd local krel, never
-    // assigned on the (e,e'p) branches (0).
-    main.ntup.krel = krel_;
-
-    // upstream event.f:990-991 (e4dd175): z and pt^2 of the vertex are computed for every reaction (no random numbers).
-    // main.theta_pq is the value of the meson block (event.f:727), i.e. the previous value for the (e,e'p) branches.
-    vertex.zhad = vertex.p.E / vertex.nu;
-    vertex.pt2 = sq(vertex.p.P) * (1.0 - sq(std::cos(main.theta_pq)));
-
-    // l.1013-1024
+// Fortran: event.f:complete_ev (l.1013-1024): 1/cos**3(theta-theta0) jacobians of the electron (and hadron) angles
+void angleJacobians(const ReactionFlags& f, MainEvent& main, const Event& vertex) {
     double r = std::sqrt(1. + sq(vertex.e.yptar) + sq(vertex.e.xptar));   // r=cos(theta-theta0)
     main.jacobian = main.jacobian / (r * r * r);   // r**3 (powi: (r*r)*r)
     // FORTRAN-DIFF-CANDIDATE(D-033 F4): event.f:1020-1024 applies the hadron 1/cos**3(theta-theta0) jacobian only for
@@ -205,40 +201,77 @@ bool EepReactionBase::completeEv(MainEvent& main, Event& vertex, IRandom& rng) {
         r = std::sqrt(1. + sq(vertex.p.yptar) + sq(vertex.p.xptar));
         main.jacobian = main.jacobian / (r * r * r);
     }
+}
 
-    // l.1029-1040
-    {
-        const ITarget::Traversal te = target_->tripThruTarget(ITarget::kElectron, main.target.z - s.targ.zoffset,
-                                                              vertex.e.E, vertex.e.theta, Me, ITarget::kSample, rng);
-        main.target.Eloss[1] = te.eloss;
-        main.target.teff[1] = te.radlen;
-        const ITarget::Traversal tp = target_->tripThruTarget(ITarget::kHadron, main.target.z - s.targ.zoffset,
-                                                              vertex.p.E, vertex.p.theta, s.Mh, ITarget::kSample, rng);
-        main.target.Eloss[2] = tp.eloss;
-        main.target.teff[2] = tp.radlen;
-    }
+// Fortran: event.f:complete_ev (l.1029-1040): energy loss and radiation length of both particles in the target
+// (trip_thru_target, electron first: the order of the random draws)
+void targetTraversals(const RunSetup& s, ITarget& target, MainEvent& main, const Event& vertex, IRandom& rng) {
+    const ITarget::Traversal te = target.tripThruTarget(ITarget::kElectron, main.target.z - s.targ.zoffset, vertex.e.E,
+                                                        vertex.e.theta, constants::Me, ITarget::kSample, rng);
+    main.target.Eloss[1] = te.eloss;
+    main.target.teff[1] = te.radlen;
+    const ITarget::Traversal tp = target.tripThruTarget(ITarget::kHadron, main.target.z - s.targ.zoffset, vertex.p.E,
+                                                        vertex.p.theta, s.Mh, ITarget::kSample, rng);
+    main.target.Eloss[2] = tp.eloss;
+    main.target.teff[2] = tp.radlen;
     if (!s.sw.using_Eloss) {
         main.target.Eloss[1] = 0.0;
         main.target.Eloss[2] = 0.0;
     }
+}
+}  // namespace
+
+// Fortran: event.f:complete_ev (l.432-1054), branches doing_hyd_elast / doing_deuterium / doing_heavy / doing_phsp and the
+// common part. (The pion/kaon/delta/rho/semi branches l.611-903 are the completeEv overrides of PionProduction & co.)
+bool EepReactionBase::completeEv(MainEvent& main, Event& vertex, IRandom& rng) {
+    const RunSetup& s = setup();
+    const ReactionFlags& f = s.flags;
+
+    main.jacobian = 1.0;   // l.498
+    particleDirections(f, vertex);
+    if ((f.doing_hyd_elast || f.doing_nuc_elast) && !elasticElectronEnergy(s, vertex)) return false;
+    virtualPhoton(vertex);
+
+    if (f.doing_hyd_elast || f.doing_nuc_elast) {
+        elasticHadron(s, vertex, log_);
+    } else if (f.doing_deuterium) {
+        if (!deuteriumHadron(s, main, vertex, ntried_, log_)) return false;
+    } else if (f.doing_phsp) {   // l.709-716
+        vertex.p.P = s.spec.p.P;
+        vertex.p.E = std::sqrt(s.Mh2 + sq(vertex.p.P));
+        vertex.p.delta = (vertex.p.P - s.spec.p.P) * 100. / s.spec.p.P;
+    }
+    // doing_heavy: no p-side block (E_p, P_p, delta were generated); pion/kaon/delta/rho/semi (l.611-903): in the
+    // completeEv overrides of PionProduction and its subclasses
+
+    vertexMissingMomentum(s, vertex);
+    if (!vertexRecoil(s, vertex)) return false;
+
+    // l.964-977: krel only for deut/he pion/kaon. FORTRAN-QUIRK(D-033 F8): ntup%krel = the SAVEd local krel, never
+    // assigned on the (e,e'p) branches (0).
+    main.ntup.krel = krel_;
+
+    // upstream event.f:990-991 (e4dd175): z and pt^2 of the vertex are computed for every reaction (no random numbers).
+    // main.theta_pq is the value of the meson block (event.f:727), i.e. the previous value for the (e,e'p) branches.
+    vertex.zhad = vertex.p.E / vertex.nu;
+    vertex.pt2 = sq(vertex.p.P) * (1.0 - sq(std::cos(main.theta_pq)));
+
+    angleJacobians(f, main, vertex);
+    targetTraversals(s, *target_, main, vertex, rng);
 
     radiator_->initEvent(main, vertex);   // l.1045 radc_init_ev
     return true;
 }
 
-// Fortran: event.f:complete_recon_ev (l.1056-1359)
-bool EepReactionBase::completeRecon(Event& recon) {
-    using constants::Mp;
-    using constants::pi;
-    const RunSetup& s = setup();
-    const ReactionFlags& f = s.flags;
-    double qx, qy, qz, px, py, pz, dummy, new_x_x, new_x_y, new_x_z, new_y_x, new_y_y, new_y_z, p_new_x, p_new_y;
+namespace {
+// The x and y axes of a frame (event.f new_x_* / new_y_*).
+struct FrameAxes {
+    double x_x{0}, x_y{0}, x_z{0}, y_x{0}, y_y{0}, y_z{0};
+};
 
-    // --- 1. the beam energy used in the reconstruction: the average vertex energy, without the Coulomb shift
-    recon.Ein = s.Ebeam_vertex_ave;                          // l.1087
-    recon.Ein = s.Ebeam_vertex_ave - s.targ.Coulomb.ave;     // l.1096 (overwrites)
-
-    // --- 2. unit vectors of the reconstructed electron and hadron (l.1099-1104)
+// Fortran: event.f:complete_recon_ev (l.1099-1115): unit vectors of the reconstructed electron and hadron, then the
+// virtual photon: nu, Q2, |q| and its direction (electron mass neglected)
+void reconDirectionsAndPhoton(Event& recon) {
     recon.ue.x = std::sin(recon.e.theta) * std::cos(recon.e.phi);
     recon.ue.y = std::sin(recon.e.theta) * std::sin(recon.e.phi);
     recon.ue.z = std::cos(recon.e.theta);
@@ -246,13 +279,141 @@ bool EepReactionBase::completeRecon(Event& recon) {
     recon.up.y = std::sin(recon.p.theta) * std::sin(recon.p.phi);
     recon.up.z = std::cos(recon.p.theta);
 
-    // --- 3. the virtual photon: nu, Q2, |q| and its direction (l.1110-1115; electron mass neglected)
     recon.nu = recon.Ein - recon.e.E;
     recon.Q2 = 2 * recon.Ein * recon.e.E * (1 - recon.ue.z);
     recon.q = std::sqrt(recon.Q2 + sq(recon.nu));
     recon.uq.x = -recon.e.P * recon.ue.x / recon.q;
     recon.uq.y = -recon.e.P * recon.ue.y / recon.q;
     recon.uq.z = (recon.Ein - recon.e.P * recon.ue.z) / recon.q;
+}
+
+// Fortran: event.f:complete_recon_ev (l.1160-1186): phi_pq, the azimuth of the hadron around q, in the frame where y
+// is normal to the scattering plane
+void reconPhiPq(Event& recon) {
+    using constants::pi;
+    const double qx = -recon.uq.y;
+    const double qy = recon.uq.x;
+    const double qz = recon.uq.z;
+    const double px = -recon.up.y;
+    const double py = recon.up.x;
+    const double pz = recon.up.z;
+    double dummy = std::sqrt((sq(qx) + sq(qy)) * (sq(qx) + sq(qy) + sq(qz)));
+    const double dummy_x = dummy;
+    FrameAxes a;
+    a.x_x = -qx * qz / dummy;
+    a.x_y = -qy * qz / dummy;
+    a.x_z = (sq(qx) + sq(qy)) / dummy;
+    dummy = std::sqrt(sq(qx) + sq(qy));
+    a.y_x = qy / dummy;
+    a.y_y = -qx / dummy;
+    a.y_z = 0.0;
+    // U.3: gfortran -O folds the two signs of px*new_x_x = (-up%y)*(-qx*qz/dummy) into up%y*(qx*qz/dummy)
+    // (objdump of event.o, complete_recon_ev 0x4587/0x45d7). For a finite up%y the product is the same number; for a
+    // failed hadron reconstruction (recon%up NaN) the NaN of p_new_x, and so of phi_pq, keeps the sign of up%y instead
+    // of the flipped one (u59_rho_h_k1_rad_A entry 57257: phipq +nan in the Fortran).
+    const double p_new_x = recon.up.y * (qx * qz / dummy_x) + py * a.x_y + pz * a.x_z;
+    const double p_new_y = px * a.y_x + py * a.y_y + pz * a.y_z;
+    if ((sq(p_new_x) + sq(p_new_y)) == 0.)
+        recon.phi_pq = 0.0;
+    else
+        recon.phi_pq = std::acos(p_new_x / std::sqrt(sq(p_new_x) + sq(p_new_y)));
+    if (p_new_y < 0.) recon.phi_pq = 2 * pi - recon.phi_pq;
+}
+
+// Fortran: event.f:complete_recon_ev (l.1189-1271): polarized-target angles phi_targ, beta, phi_s, phi_c, theta_tarq
+void reconTargetPolarizationAngles(Event& recon, double targ_Bangle, double targ_pol) {
+    using constants::pi;
+    double qx = -recon.uq.y;
+    double qy = recon.uq.x;
+    double qz = recon.uq.z;
+    double targx = -targ_pol * std::sin(std::fabs(targ_Bangle));
+    double targy = 0.0;
+    double targz = targ_pol * std::cos(std::fabs(targ_Bangle));
+    double dummy = std::sqrt((sq(qx) + sq(qy)) * (sq(qx) + sq(qy) + sq(qz)));
+    double new_x_x = -qx * qz / dummy;
+    double new_x_y = -qy * qz / dummy;
+    double new_x_z = (sq(qx) + sq(qy)) / dummy;
+    dummy = std::sqrt(sq(qx) + sq(qy));
+    double new_y_x = qy / dummy;
+    double new_y_y = -qx / dummy;
+    double new_y_z = 0.0;
+    const double p_new_x = targx * new_x_x + targy * new_x_y + targz * new_x_z;
+    const double p_new_y = targx * new_y_x + targy * new_y_y + targz * new_y_z;
+    recon.phi_targ = std::atan2(p_new_y, p_new_x);
+    if (recon.phi_targ < 0.) recon.phi_targ = 2. * pi + recon.phi_targ;
+
+    qx = -recon.uq.y;
+    qy = recon.uq.x;
+    qz = recon.uq.z;
+    targx = -targ_pol * std::sin(std::fabs(targ_Bangle));
+    targy = 0.0;
+    targz = targ_pol * std::cos(std::fabs(targ_Bangle));
+    const double px = -recon.up.y;
+    const double py = recon.up.x;
+    const double pz = recon.up.z;
+    dummy = std::sqrt(sq(qy * pz - qz * py) + sq(qz * px - qx * pz) + sq(qx * py - qy * px));
+    new_y_x = (qy * pz - qz * py) / dummy;
+    new_y_y = (qz * px - qx * pz) / dummy;
+    new_y_z = (qx * py - qy * px) / dummy;
+    dummy = std::sqrt(sq(new_y_y * qz - new_y_z * qy) + sq(new_y_z * qx - new_y_x * qz) + sq(new_y_x * qy - new_y_y * qx));
+    new_x_x = (new_y_y * qz - new_y_z * qy) / dummy;
+    new_x_y = (new_y_z * qx - new_y_x * qz) / dummy;
+    new_x_z = (new_y_x * qy - new_y_y * qx) / dummy;
+    const double targ_new_x = targx * new_x_x + targy * new_x_y + targz * new_x_z;
+    const double targ_new_y = targx * new_y_x + targy * new_y_y + targz * new_y_z;
+    recon.beta = std::atan2(targ_new_y, targ_new_x);
+    if (recon.beta < 0.) recon.beta = 2. * pi + recon.beta;
+    recon.phi_s = recon.phi_pq - recon.phi_targ;
+    if (recon.phi_s < 0.) recon.phi_s = 2 * pi + recon.phi_s;
+    recon.phi_c = recon.phi_pq + recon.phi_targ;
+    if (recon.phi_c > 2. * pi) recon.phi_c = recon.phi_c - 2 * pi;
+    if (recon.phi_c < 0.) recon.phi_c = 2 * pi + recon.phi_c;
+    dummy = std::sqrt((sq(qx) + sq(qy) + sq(qz))) * std::sqrt((sq(targx) + sq(targy) + sq(targz)));
+    recon.theta_tarq = std::acos((qx * targx + qy * targy + qz * targz) / dummy);
+}
+
+// Fortran: event.f:complete_recon_ev (l.1291-1301): missing momentum Pm = p - q and its components along q, out of
+// plane and perpendicular
+void reconMissingMomentum(Event& recon) {
+    recon.Pmx = recon.p.P * recon.up.x - recon.q * recon.uq.x;
+    recon.Pmy = recon.p.P * recon.up.y - recon.q * recon.uq.y;
+    recon.Pmz = recon.p.P * recon.up.z - recon.q * recon.uq.z;
+    recon.Pm = std::sqrt(sq(recon.Pmx) + sq(recon.Pmy) + sq(recon.Pmz));
+    const double oop_x = -recon.uq.y;
+    const double oop_y = recon.uq.x;
+    recon.PmPar = (recon.Pmx * recon.uq.x + recon.Pmy * recon.uq.y + recon.Pmz * recon.uq.z);
+    recon.PmOop = (recon.Pmx * oop_x + recon.Pmy * oop_y) / std::sqrt(sq(oop_x) + sq(oop_y));
+    recon.PmPer = std::sqrt(fmaxF(0.e0, sq(recon.Pm) - sq(recon.PmPar) - sq(recon.PmOop)));
+}
+
+// Fortran: event.f:complete_recon_ev (l.1325-1335, upstream 20d46fc l.1344: also doing_nuc_elast): Trec and Em by
+// reaction
+void reconMissingEnergy(const RunSetup& s, Event& recon) {
+    const ReactionFlags& f = s.flags;
+    if (f.doing_hyd_elast || f.doing_nuc_elast) {
+        recon.Trec = 0.0;
+        recon.Em = recon.nu + s.targ.M - recon.p.E - recon.Trec;
+    } else if (f.doing_deuterium || f.doing_heavy) {
+        recon.Trec = std::sqrt(sq(recon.Pm) + sq(s.targ.Mrec)) - s.targ.Mrec;
+        recon.Em = recon.nu + s.targ.Mtar_struck - recon.p.E - recon.Trec;
+    } else if (f.doing_pion || f.doing_kaon || f.doing_delta || f.doing_rho) {
+        recon.Em = recon.nu + s.targ.Mtar_struck - recon.p.E;
+    }
+}
+}  // namespace
+
+// Fortran: event.f:complete_recon_ev (l.1056-1359)
+bool EepReactionBase::completeRecon(Event& recon) {
+    using constants::Mp;
+    const RunSetup& s = setup();
+    const ReactionFlags& f = s.flags;
+
+    // --- 1. the beam energy used in the reconstruction: the average vertex energy, without the Coulomb shift
+    recon.Ein = s.Ebeam_vertex_ave;                          // l.1087
+    recon.Ein = s.Ebeam_vertex_ave - s.targ.Coulomb.ave;     // l.1096 (overwrites)
+
+    // --- 2./3. unit vectors of the electron and hadron, the virtual photon (l.1099-1115)
+    reconDirectionsAndPhoton(recon);
 
     // l.1124-1127 (W with the proton mass); W carries the sign of W2 (unphysical W2 < 0 kept visible)
     const double W2 = sq(Mp) + 2. * Mp * recon.nu - recon.Q2;
@@ -270,100 +431,14 @@ bool EepReactionBase::completeRecon(Event& recon) {
     recon.theta_pq =
         std::acos(fminF(1.0, recon.up.x * recon.uq.x + recon.up.y * recon.uq.y + recon.up.z * recon.uq.z));
 
-    // --- 4. phi_pq: the azimuth of the hadron around q, in the frame where y is normal to the scattering plane
-    // l.1160-1186
-    qx = -recon.uq.y;
-    qy = recon.uq.x;
-    qz = recon.uq.z;
-    px = -recon.up.y;
-    py = recon.up.x;
-    pz = recon.up.z;
-    dummy = std::sqrt((sq(qx) + sq(qy)) * (sq(qx) + sq(qy) + sq(qz)));
-    const double dummy_x = dummy;
-    new_x_x = -qx * qz / dummy;
-    new_x_y = -qy * qz / dummy;
-    new_x_z = (sq(qx) + sq(qy)) / dummy;
-    dummy = std::sqrt(sq(qx) + sq(qy));
-    new_y_x = qy / dummy;
-    new_y_y = -qx / dummy;
-    new_y_z = 0.0;
-    // U.3: gfortran -O folds the two signs of px*new_x_x = (-up%y)*(-qx*qz/dummy) into up%y*(qx*qz/dummy)
-    // (objdump of event.o, complete_recon_ev 0x4587/0x45d7). For a finite up%y the product is the same number; for a
-    // failed hadron reconstruction (recon%up NaN) the NaN of p_new_x, and so of phi_pq, keeps the sign of up%y instead
-    // of the flipped one (u59_rho_h_k1_rad_A entry 57257: phipq +nan in the Fortran).
-    p_new_x = recon.up.y * (qx * qz / dummy_x) + py * new_x_y + pz * new_x_z;
-    p_new_y = px * new_y_x + py * new_y_y + pz * new_y_z;
-    if ((sq(p_new_x) + sq(p_new_y)) == 0.)
-        recon.phi_pq = 0.0;
-    else
-        recon.phi_pq = std::acos(p_new_x / std::sqrt(sq(p_new_x) + sq(p_new_y)));
-    if (p_new_y < 0.) recon.phi_pq = 2 * pi - recon.phi_pq;
+    // --- 4. phi_pq and the polarized-target angles
+    reconPhiPq(recon);
+    if (f.using_tgt_field) reconTargetPolarizationAngles(recon, s.targ_Bangle, targ_pol_);
 
-    if (f.using_tgt_field) {   // l.1189-1271 polarized-target angles
-        const double targ_Bangle = s.targ_Bangle;
-        qx = -recon.uq.y;
-        qy = recon.uq.x;
-        qz = recon.uq.z;
-        double targx = -targ_pol_ * std::sin(std::fabs(targ_Bangle));
-        double targy = 0.0;
-        double targz = targ_pol_ * std::cos(std::fabs(targ_Bangle));
-        dummy = std::sqrt((sq(qx) + sq(qy)) * (sq(qx) + sq(qy) + sq(qz)));
-        new_x_x = -qx * qz / dummy;
-        new_x_y = -qy * qz / dummy;
-        new_x_z = (sq(qx) + sq(qy)) / dummy;
-        dummy = std::sqrt(sq(qx) + sq(qy));
-        new_y_x = qy / dummy;
-        new_y_y = -qx / dummy;
-        new_y_z = 0.0;
-        p_new_x = targx * new_x_x + targy * new_x_y + targz * new_x_z;
-        p_new_y = targx * new_y_x + targy * new_y_y + targz * new_y_z;
-        recon.phi_targ = std::atan2(p_new_y, p_new_x);
-        if (recon.phi_targ < 0.) recon.phi_targ = 2. * pi + recon.phi_targ;
+    // --- 5. missing momentum
+    reconMissingMomentum(recon);
 
-        qx = -recon.uq.y;
-        qy = recon.uq.x;
-        qz = recon.uq.z;
-        targx = -targ_pol_ * std::sin(std::fabs(targ_Bangle));
-        targy = 0.0;
-        targz = targ_pol_ * std::cos(std::fabs(targ_Bangle));
-        px = -recon.up.y;
-        py = recon.up.x;
-        pz = recon.up.z;
-        dummy = std::sqrt(sq(qy * pz - qz * py) + sq(qz * px - qx * pz) + sq(qx * py - qy * px));
-        new_y_x = (qy * pz - qz * py) / dummy;
-        new_y_y = (qz * px - qx * pz) / dummy;
-        new_y_z = (qx * py - qy * px) / dummy;
-        dummy = std::sqrt(sq(new_y_y * qz - new_y_z * qy) + sq(new_y_z * qx - new_y_x * qz) +
-                          sq(new_y_x * qy - new_y_y * qx));
-        new_x_x = (new_y_y * qz - new_y_z * qy) / dummy;
-        new_x_y = (new_y_z * qx - new_y_x * qz) / dummy;
-        new_x_z = (new_y_x * qy - new_y_y * qx) / dummy;
-        const double targ_new_x = targx * new_x_x + targy * new_x_y + targz * new_x_z;
-        const double targ_new_y = targx * new_y_x + targy * new_y_y + targz * new_y_z;
-        recon.beta = std::atan2(targ_new_y, targ_new_x);
-        if (recon.beta < 0.) recon.beta = 2. * pi + recon.beta;
-        recon.phi_s = recon.phi_pq - recon.phi_targ;
-        if (recon.phi_s < 0.) recon.phi_s = 2 * pi + recon.phi_s;
-        recon.phi_c = recon.phi_pq + recon.phi_targ;
-        if (recon.phi_c > 2. * pi) recon.phi_c = recon.phi_c - 2 * pi;
-        if (recon.phi_c < 0.) recon.phi_c = 2 * pi + recon.phi_c;
-        dummy = std::sqrt((sq(qx) + sq(qy) + sq(qz))) * std::sqrt((sq(targx) + sq(targy) + sq(targz)));
-        recon.theta_tarq = std::acos((qx * targx + qy * targy + qz * targz) / dummy);
-    }
-
-    // --- 5. missing momentum Pm = p - q and its components along q, out of plane and perpendicular (l.1291-1301)
-    recon.Pmx = recon.p.P * recon.up.x - recon.q * recon.uq.x;
-    recon.Pmy = recon.p.P * recon.up.y - recon.q * recon.uq.y;
-    recon.Pmz = recon.p.P * recon.up.z - recon.q * recon.uq.z;
-    recon.Pm = std::sqrt(sq(recon.Pmx) + sq(recon.Pmy) + sq(recon.Pmz));
-    const double oop_x = -recon.uq.y;
-    const double oop_y = recon.uq.x;
-    recon.PmPar = (recon.Pmx * recon.uq.x + recon.Pmy * recon.uq.y + recon.Pmz * recon.uq.z);
-    recon.PmOop = (recon.Pmx * oop_x + recon.Pmy * oop_y) / std::sqrt(sq(oop_x) + sq(oop_y));
-    recon.PmPer = std::sqrt(fmaxF(0.e0, sq(recon.Pm) - sq(recon.PmPar) - sq(recon.PmOop)));
-
-    // --- 6. missing energy / masses by reaction (meson production: mm, mmA, t for the ntuple) (l.1303-1335)
-    // l.1303-1320
+    // --- 6. missing energy / masses by reaction (meson production: mm, mmA, t for the ntuple) (l.1303-1320)
     if (f.doing_pion || f.doing_kaon || f.doing_delta || f.doing_rho || f.doing_semi) {
         recon.Em = recon.nu + s.targ.Mtar_struck - recon.p.E;
         const double mm2 = sq(recon.Em) - sq(recon.Pm);
@@ -377,16 +452,7 @@ bool EepReactionBase::completeRecon(Event& recon) {
     recon.zhad = recon.p.E / recon.nu;
     recon.pt2 = sq(recon.p.P) * (1.0 - sq(std::cos(recon.theta_pq)));
 
-    // l.1325-1335 (upstream 20d46fc l.1344: also doing_nuc_elast)
-    if (f.doing_hyd_elast || f.doing_nuc_elast) {
-        recon.Trec = 0.0;
-        recon.Em = recon.nu + s.targ.M - recon.p.E - recon.Trec;
-    } else if (f.doing_deuterium || f.doing_heavy) {
-        recon.Trec = std::sqrt(sq(recon.Pm) + sq(s.targ.Mrec)) - s.targ.Mrec;
-        recon.Em = recon.nu + s.targ.Mtar_struck - recon.p.E - recon.Trec;
-    } else if (f.doing_pion || f.doing_kaon || f.doing_delta || f.doing_rho) {
-        recon.Em = recon.nu + s.targ.Mtar_struck - recon.p.E;
-    }
+    reconMissingEnergy(s, recon);
     return true;
 }
 
