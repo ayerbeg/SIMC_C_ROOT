@@ -19,11 +19,127 @@ namespace report_detail {
 
 using constants::degrad;
 
+namespace {
+// simc.f:677-720: the SIDIS title
+void semiTitle(Out& o, const RunSetup& s) {
+    const ReactionFlags& f = s.flags;
+    const double A = s.targ.A;
+    auto stop = [](const std::string& m) { throw FortranStop(m); };
+    const char* tg = A == 1 ? "H" : (A == 2 ? "D" : "A");
+    const bool known = A == 1 || A == 2 || A >= 3;
+    auto title = [&](const char* h) {
+        o.list(std::string(" ****--------  ") + tg + "(e,e'" + h + ")X  --------****");
+    };
+    if (f.doing_semipi) {
+        if (f.doing_pizero && s.corrections.hist_sidis_pizero_title && known)
+            // FORTRAN-BUG(D-051 F12): original Fortran simc.f:679-700 has no pi0 line: a pi0 run is titled pi+ or pi-
+            // by doing_hplus; corrected because dbase.f:701-753 announces the run as (e,e'pi0)X.
+            title("pi0");
+        else if (known)
+            title(f.doing_hplus ? "pi+" : "pi-");
+        else stop("I don't have ANY idea what A(e,e'pi)X we're doing!!!");
+    } else if (f.doing_semika) {
+        if (A == 1 || A == 2) title(f.doing_hplus ? "k+" : "k-");
+        else if (A >= 3 && s.corrections.hist_sidis_kaon_a3)
+            // FORTRAN-BUG(D-051 F14): original Fortran simc.f:701-717 has no A >= 3 branch: a kaon SIDIS run on a nucleus
+            // STOPs ('I don't have ANY idea what A(e,e'k)X ...') after the whole event loop, when the .hist is written
+            // (the .hist is truncated); corrected because the run itself is well defined (dbase.f:768-773 announces it,
+            // peepiX handles A > 2): the A(e,e'k+-)X title is written and the report completes.
+            title(f.doing_hplus ? "k+" : "k-");
+        else stop("I don't have ANY idea what A(e,e'k)X we're doing!!!");
+    } else {
+        stop("I don't have ANY idea what A(e,e'x)X we're doing!!!");
+    }
+}
+
+// simc.f:721-725: the rho title
+void rhoTitle(Out& o, const RunSetup& s) {
+    const ReactionFlags& f = s.flags;
+    const double A = s.targ.A;
+    if (A == 1) o.list("              ****--------  H(e,e'rho)  --------****");
+    else if (s.corrections.hist_rho_title && f.doing_deutrho)
+        // FORTRAN-BUG(D-057 F15): original Fortran simc.f:721-725: `write(iun,*) 'I am not set up for anything else
+        // yet!'` for every target but H; corrected because D and 3He rho runs are set up and run (dbase.f:867-871
+        // announces them): the reaction title is written.
+        o.list("              ****--------  D(e,e'rho)  --------****");
+    else if (s.corrections.hist_rho_title && f.doing_herho)
+        o.list("              ****--------  A(e,e'rho)  --------****");
+    else o.list("I am not set up for anything else yet!");
+}
+
+// simc.f:727-732: the (e,e'p)pi title
+void deltaTitle(Out& o, const RunSetup& s) {
+    const ReactionFlags& f = s.flags;
+    auto stop = [](const std::string& m) { throw FortranStop(m); };
+    // FORTRAN-BUG(D-018): original Fortran simc.f:727-732: `write(6,*) ' ****--------  H(e,e''p)pi  --------****'`
+    // (and D, A); corrected because every other reaction title of report() goes to the report unit iun (the .hist),
+    // so the (e,e'p)pi title was missing from the .hist. corrections.hist_delta_title = false keeps unit 6.
+    auto title = [&](const char* t) {
+        if (s.corrections.hist_delta_title) o.list(t);
+        else std::cout << " " << t << "\n";
+    };
+    if (f.doing_hyddelta) title(" ****--------  H(e,e'p)pi  --------****");
+    else if (f.doing_deutdelta) title(" ****--------  D(e,e'p)pi  --------****");
+    else if (f.doing_hedelta) title(" ****--------  A(e,e'p)pi  --------****");
+    else stop("I don't have ANY idea what (e,e'p)pi we're doing!!!");
+}
+
+// simc.f:733-760: the pion title and final state
+void pionTitle(Out& o, const RunSetup& s) {
+    const SimcParameters& p = s.params;
+    const ReactionFlags& f = s.flags;
+    const double A = s.targ.A;
+    auto stop = [](const std::string& m) { throw FortranStop(m); };
+    if (f.doing_hydpi) {
+        if (A == 1) o.list("              ****--------  H(e,e'pi)  --------****");
+        else if (A >= 3) o.list("              ****--------  A(e,e'pi)  --------****");
+    } else if (f.doing_deutpi) {
+        o.list("              ****--------  D(e,e'pi)  --------****");
+    } else if (f.doing_hepi) {
+        o.list("              ****--------  A(e,e'pi)  --------****");
+    } else {
+        stop("I don't have ANY idea what (e,e'pi) we're doing!!!");
+    }
+    if (p.which_pion == 0 || p.which_pion == 1) o.list("              ****----  Default Final State ----****");
+    // FORTRAN-BUG(D-038 F15): original Fortran simc.f:752: `else if (which_pion .eq. 10) then` prints the final-state
+    // line for coherent pi+ only: for which_pion = 11 (coherent pi-) the .hist has no final-state line; corrected
+    // because 11 is the same A + pi final state. corrections.hist_which_pion_11 = false prints nothing for 11.
+    else if (p.which_pion == 10 || (p.which_pion == 11 && s.corrections.hist_which_pion_11))
+        o.list("              ****----  Final State is A + pi ----****");
+    else if (p.which_pion == 2 || p.which_pion == 3) o.list("              ****----  Final State is pi + Delta ----****");
+}
+
+// simc.f:761-783: the kaon title and the produced hyperon
+void kaonTitle(Out& o, const RunSetup& s) {
+    const SimcParameters& p = s.params;
+    const ReactionFlags& f = s.flags;
+    const double A = s.targ.A;
+    auto stop = [](const std::string& m) { throw FortranStop(m); };
+    if (f.doing_hydkaon) {
+        if (A == 1) o.list("              ****--------  H(e,e'K)  --------****");
+        else if (A >= 3) o.list("              ****--------  A(e,e'K)  --------****");
+    } else if (f.doing_deutkaon) {
+        o.list("              ****--------  D(e,e'K)  --------****");
+    } else if (f.doing_hekaon) {
+        o.list("              ****--------  A(e,e'K)  --------****");
+    } else {
+        stop("I don't have ANY idea what (e,e'K) we're doing!!!");
+    }
+    switch (p.which_kaon) {
+        case 0: o.list("              ****---- producing a LAMBDA ----****"); break;
+        case 1: o.list("              ****---- producing a SIGMA0 ----****"); break;
+        case 2: o.list("              ****---- producing a SIGMA- ----****"); break;
+        case 10: o.list("              ****---- WITH BOUND LAMBDA  ----****"); break;
+        case 11: o.list("              ****---- WITH BOUND SIGMA0  ----****"); break;
+        case 12: o.list("              ****---- WITH BOUND SIGMA-  ----****"); break;
+        default: stop("I don't have ANY idea what (e,e'K) we're doing!!!");
+    }
+}
+}  // namespace
+
 // simc.f:report l.667-788: the reaction lines
 void reactionLines(Out& o, const RunSetup& s) {
     const ReactionFlags& f = s.flags;
-    const SimcParameters& p = s.params;
-    const double A = s.targ.A;
     auto stop = [](const std::string& m) { throw FortranStop(m); };
     if (f.doing_eep) {
         if (f.doing_hyd_elast) o.list("              ****--------  H(e,e'p)  --------****");
@@ -32,92 +148,15 @@ void reactionLines(Out& o, const RunSetup& s) {
         else if (f.doing_nuc_elast) o.list("              ****--------  A(e,e')A  --------****");   // upstream simc.f:682-683
         else stop("I don't have ANY idea what (e,e'p) we're doing!!!");
     } else if (f.doing_semi) {
-        // simc.f:677-720
-        const char* tg = A == 1 ? "H" : (A == 2 ? "D" : "A");
-        const bool known = A == 1 || A == 2 || A >= 3;
-        auto title = [&](const char* h) {
-            o.list(std::string(" ****--------  ") + tg + "(e,e'" + h + ")X  --------****");
-        };
-        if (f.doing_semipi) {
-            if (f.doing_pizero && s.corrections.hist_sidis_pizero_title && known)
-                // FORTRAN-BUG(D-051 F12): original Fortran simc.f:679-700 has no pi0 line: a pi0 run is titled pi+ or pi-
-                // by doing_hplus; corrected because dbase.f:701-753 announces the run as (e,e'pi0)X.
-                title("pi0");
-            else if (known)
-                title(f.doing_hplus ? "pi+" : "pi-");
-            else stop("I don't have ANY idea what A(e,e'pi)X we're doing!!!");
-        } else if (f.doing_semika) {
-            if (A == 1 || A == 2) title(f.doing_hplus ? "k+" : "k-");
-            else if (A >= 3 && s.corrections.hist_sidis_kaon_a3)
-                // FORTRAN-BUG(D-051 F14): original Fortran simc.f:701-717 has no A >= 3 branch: a kaon SIDIS run on a nucleus
-                // STOPs ('I don't have ANY idea what A(e,e'k)X ...') after the whole event loop, when the .hist is written
-                // (the .hist is truncated); corrected because the run itself is well defined (dbase.f:768-773 announces it,
-                // peepiX handles A > 2): the A(e,e'k+-)X title is written and the report completes.
-                title(f.doing_hplus ? "k+" : "k-");
-            else stop("I don't have ANY idea what A(e,e'k)X we're doing!!!");
-        } else {
-            stop("I don't have ANY idea what A(e,e'x)X we're doing!!!");
-        }
+        semiTitle(o, s);
     } else if (f.doing_rho) {
-        if (A == 1) o.list("              ****--------  H(e,e'rho)  --------****");
-        else if (s.corrections.hist_rho_title && f.doing_deutrho)
-            // FORTRAN-BUG(D-057 F15): original Fortran simc.f:721-725: `write(iun,*) 'I am not set up for anything else
-            // yet!'` for every target but H; corrected because D and 3He rho runs are set up and run (dbase.f:867-871
-            // announces them): the reaction title is written.
-            o.list("              ****--------  D(e,e'rho)  --------****");
-        else if (s.corrections.hist_rho_title && f.doing_herho)
-            o.list("              ****--------  A(e,e'rho)  --------****");
-        else o.list("I am not set up for anything else yet!");
+        rhoTitle(o, s);
     } else if (f.doing_delta) {
-        // FORTRAN-BUG(D-018): original Fortran simc.f:727-732: `write(6,*) ' ****--------  H(e,e''p)pi  --------****'`
-        // (and D, A); corrected because every other reaction title of report() goes to the report unit iun (the .hist),
-        // so the (e,e'p)pi title was missing from the .hist. corrections.hist_delta_title = false keeps unit 6.
-        auto title = [&](const char* t) {
-            if (s.corrections.hist_delta_title) o.list(t);
-            else std::cout << " " << t << "\n";
-        };
-        if (f.doing_hyddelta) title(" ****--------  H(e,e'p)pi  --------****");
-        else if (f.doing_deutdelta) title(" ****--------  D(e,e'p)pi  --------****");
-        else if (f.doing_hedelta) title(" ****--------  A(e,e'p)pi  --------****");
-        else stop("I don't have ANY idea what (e,e'p)pi we're doing!!!");
+        deltaTitle(o, s);
     } else if (f.doing_pion) {
-        if (f.doing_hydpi) {
-            if (A == 1) o.list("              ****--------  H(e,e'pi)  --------****");
-            else if (A >= 3) o.list("              ****--------  A(e,e'pi)  --------****");
-        } else if (f.doing_deutpi) {
-            o.list("              ****--------  D(e,e'pi)  --------****");
-        } else if (f.doing_hepi) {
-            o.list("              ****--------  A(e,e'pi)  --------****");
-        } else {
-            stop("I don't have ANY idea what (e,e'pi) we're doing!!!");
-        }
-        if (p.which_pion == 0 || p.which_pion == 1) o.list("              ****----  Default Final State ----****");
-        // FORTRAN-BUG(D-038 F15): original Fortran simc.f:752: `else if (which_pion .eq. 10) then` prints the final-state
-        // line for coherent pi+ only: for which_pion = 11 (coherent pi-) the .hist has no final-state line; corrected
-        // because 11 is the same A + pi final state. corrections.hist_which_pion_11 = false prints nothing for 11.
-        else if (p.which_pion == 10 || (p.which_pion == 11 && s.corrections.hist_which_pion_11))
-            o.list("              ****----  Final State is A + pi ----****");
-        else if (p.which_pion == 2 || p.which_pion == 3) o.list("              ****----  Final State is pi + Delta ----****");
+        pionTitle(o, s);
     } else if (f.doing_kaon) {
-        if (f.doing_hydkaon) {
-            if (A == 1) o.list("              ****--------  H(e,e'K)  --------****");
-            else if (A >= 3) o.list("              ****--------  A(e,e'K)  --------****");
-        } else if (f.doing_deutkaon) {
-            o.list("              ****--------  D(e,e'K)  --------****");
-        } else if (f.doing_hekaon) {
-            o.list("              ****--------  A(e,e'K)  --------****");
-        } else {
-            stop("I don't have ANY idea what (e,e'K) we're doing!!!");
-        }
-        switch (p.which_kaon) {
-            case 0: o.list("              ****---- producing a LAMBDA ----****"); break;
-            case 1: o.list("              ****---- producing a SIGMA0 ----****"); break;
-            case 2: o.list("              ****---- producing a SIGMA- ----****"); break;
-            case 10: o.list("              ****---- WITH BOUND LAMBDA  ----****"); break;
-            case 11: o.list("              ****---- WITH BOUND SIGMA0  ----****"); break;
-            case 12: o.list("              ****---- WITH BOUND SIGMA-  ----****"); break;
-            default: stop("I don't have ANY idea what (e,e'K) we're doing!!!");
-        }
+        kaonTitle(o, s);
     } else if (f.doing_phsp) {
         o.list("              ****--- PHASE SPACE - NO physics, NO radiation (may not work)---****");
     } else {

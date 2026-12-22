@@ -71,7 +71,7 @@ Plug-ins register themselves by name during static initialisation (`SIMC_REGISTE
 linker drops an object file of a static archive that nothing references, so **every library that contains a
 `SIMC_REGISTER` line is an OBJECT library** and is linked directly by the executable. The exception is
 `simcfw_random` (STATIC): `SimcRun::initialise` constructs `Mt64Random` / `RanluxRandom` directly when the registry
-does not contain them, which pulls their object files (and so their registrations) in (SimcRun.cpp l.127-139).
+does not contain them, which pulls their object files (and so their registrations) in (SimcRun.cpp l.147-158).
 
 The objects of an OBJECT library reach only targets that link it *directly*. The INTERFACE target `simc` therefore
 passes them explicitly as `INTERFACE_SOURCES` (`$<TARGET_OBJECTS:...>`), in the build tree and in the installed package

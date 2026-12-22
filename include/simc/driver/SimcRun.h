@@ -25,6 +25,7 @@
 #ifndef SIMC_DRIVER_SIMCRUN_H
 #define SIMC_DRIVER_SIMCRUN_H
 
+#include <cstdint>
 #include <iosfwd>
 #include <memory>
 #include <string>
@@ -166,6 +167,22 @@ public:
     const std::vector<std::unique_ptr<IOutputSink>>& sinks() const { return sinks_; }
 
 private:
+    // ---- steps of initialise() (simc.f l.53-160)
+    void buildSetup();               ///< dbase_read, init.f, targetfac/luminosity; STOP -> FortranStop
+    void logRunHeader();             ///< seed, mode, material notes, random_state_file note
+    void createStages();             ///< the pipeline, the stages (by name), MonteCarlo and the sinks
+    void logSidisCentral();          ///< simc.f:1289-1303 (doing_semi): the central kinematics
+    void beginReport();              ///< report bookkeeping, sinks' beginRun, simc.f:160-166
+    // ---- steps of runThreaded()
+    /// One worker of runThreaded(): its SimcRun and its sinks (index = master sink index; nullptr = none).
+    struct Worker {
+        std::unique_ptr<SimcRun> run;
+        std::vector<IOutputSink*> sinks;
+    };
+    std::vector<Worker> buildWorkers(int nw, long total, long sign, std::uint64_t base, std::ostream& nullLog);
+    void runWorkers(std::vector<Worker>& workers);
+    void mergeWorkers(const std::vector<Worker>& workers);
+
     void resetForTry();
     std::vector<StopCounters> collectStops() const;
     void log(const std::string& line);

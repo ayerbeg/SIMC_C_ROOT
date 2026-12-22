@@ -71,27 +71,14 @@ std::string SimcRun::threadsRefusal(int n) const {
     return "";
 }
 
-void SimcRun::runThreaded(int n) {
-    initialise();
-    if (const std::string why = threadsRefusal(n); !why.empty()) throw std::invalid_argument(why);
-    if (params_.ngen == 0) {   // simc.f:446: no events, no outputs
-        finish();
-        return;
-    }
-    const long total = std::labs(static_cast<long>(params_.ngen));
-    const int nw = static_cast<int>(std::min<long>(n, total));   // (no idle worker when ngen < n)
-    const long sign = params_.ngen < 0 ? -1 : 1;
-    const std::uint64_t base = Mt64Random::BaseSeed(pipe_.rng.config, params_);
-    log(" SIMC++: event loop on " + std::to_string(nw) + " threads (mt64 streams seed_seq(" + std::to_string(base) +
-        ", worker); docs/manual/markdown/reference/PERFORMANCE.md)");
-
-    // ---- 2. the workers, built one after the other in this thread
-    NullStream nullLog;
+// Step 2: the workers, built one after the other in this thread (pipeline without sinks, ngen share, log silenced,
+// mt64 stream k, worker sinks of IParallelSink)
+std::vector<SimcRun::Worker> SimcRun::buildWorkers(int nw, long total, long sign, std::uint64_t base,
+                                                   std::ostream& nullLog) {
     Json workerPipeline = pipelineJson_.is_object() ? pipelineJson_ : Json::object();
     workerPipeline["sinks"] = Json::array();
     workerPipeline.erase("threads");
-    std::vector<std::unique_ptr<SimcRun>> workers;
-    std::vector<std::vector<IOutputSink*>> workerSinks(static_cast<std::size_t>(nw));   // [k][master sink index]
+    std::vector<Worker> workers;
     for (int k = 0; k < nw; ++k) {
         RunOptions wo = opt_;
         wo.threads = 1;
@@ -99,19 +86,25 @@ void SimcRun::runThreaded(int n) {
         wo.ngen = sign * (total / nw + (k < total % nw ? 1 : 0));
         wo.override_seed = false;   // (params_ already holds the run's seed)
         wo.log = &nullLog;
-        auto w = std::make_unique<SimcRun>(params_, workerPipeline, wo);
+        Worker w;
+        w.run = std::make_unique<SimcRun>(params_, workerPipeline, wo);
         auto rng = std::make_unique<Mt64Random>();
         rng->seedStream(base, static_cast<std::uint64_t>(k));
-        w->setRandom(std::move(rng));
+        w.run->setRandom(std::move(rng));
         for (const auto& s : sinks_) {
             std::unique_ptr<IOutputSink> ws = dynamic_cast<IParallelSink&>(*s).makeWorkerSink(k, nw);
-            workerSinks[static_cast<std::size_t>(k)].push_back(ws ? &w->addSink(std::move(ws)) : nullptr);
+            w.sinks.push_back(ws ? &w.run->addSink(std::move(ws)) : nullptr);
         }
-        w->initialise();   // (stage warnings: as the master's, std::cout unless --quiet)
+        w.run->initialise();   // (stage warnings: as the master's, std::cout unless --quiet)
         workers.push_back(std::move(w));
     }
+    return workers;
+}
 
-    // ---- 3. the threads
+// Step 3: one thread per worker (`while (!done) step()`), progress lines every 10 s; the first failing worker's
+// exception (worker order) is rethrown after all threads have ended
+void SimcRun::runWorkers(std::vector<Worker>& workers) {
+    const int nw = static_cast<int>(workers.size());
     std::vector<std::atomic<long>> tried(static_cast<std::size_t>(nw)), made(static_cast<std::size_t>(nw));
     std::vector<std::exception_ptr> errors(static_cast<std::size_t>(nw));
     std::atomic<bool> abort{false};
@@ -121,7 +114,7 @@ void SimcRun::runThreaded(int n) {
     std::vector<std::thread> threads;
     for (int k = 0; k < nw; ++k) {
         threads.emplace_back([&, k] {
-            SimcRun& w = *workers[static_cast<std::size_t>(k)];
+            SimcRun& w = *workers[static_cast<std::size_t>(k)].run;
             try {
                 while (!w.done() && !abort.load(std::memory_order_relaxed)) {
                     w.step();
@@ -157,13 +150,16 @@ void SimcRun::runThreaded(int n) {
     for (auto& t : threads) t.join();
     for (const auto& e : errors)
         if (e) std::rethrow_exception(e);   // (the first failing worker in the worker order)
+}
 
-    // ---- 4. merge, worker order 0..nw-1
+// Step 4: merge in the worker order 0..nw-1: totals, stop counters (summed per key), sinks; the end-of-run target
+// state is the last worker's
+void SimcRun::mergeWorkers(const std::vector<Worker>& workers) {
     RunTotals& T = report_.totals;
-    for (const auto& w : workers) MergeTotals(T, w->totals());
-    mergedStops_ = workers.front()->collectStops();
+    for (const auto& w : workers) MergeTotals(T, w.run->totals());
+    mergedStops_ = workers.front().run->collectStops();
     for (std::size_t k = 1; k < workers.size(); ++k) {
-        const std::vector<StopCounters> s = workers[k]->collectStops();
+        const std::vector<StopCounters> s = workers[k].run->collectStops();
         for (std::size_t a = 0; a < s.size() && a < mergedStops_.size(); ++a)
             for (const auto& [key, v] : s[a].counts) mergedStops_[a].counts[key] += v;
     }
@@ -171,10 +167,30 @@ void SimcRun::runThreaded(int n) {
     for (std::size_t i = 0; i < sinks_.size(); ++i) {
         auto& ps = dynamic_cast<IParallelSink&>(*sinks_[i]);
         for (std::size_t k = 0; k < workers.size(); ++k)
-            if (IOutputSink* ws = workerSinks[k][i]) ps.mergeWorkerSink(*ws);
+            if (IOutputSink* ws = workers[k].sinks[i]) ps.mergeWorkerSink(*ws);
     }
-    finalStateReaction_ = workers.back()->reaction_.get();
-    report_.threads = nw;
+    finalStateReaction_ = workers.back().run->reaction_.get();
+    report_.threads = static_cast<int>(workers.size());
+}
+
+void SimcRun::runThreaded(int n) {
+    initialise();
+    if (const std::string why = threadsRefusal(n); !why.empty()) throw std::invalid_argument(why);
+    if (params_.ngen == 0) {   // simc.f:446: no events, no outputs
+        finish();
+        return;
+    }
+    const long total = std::labs(static_cast<long>(params_.ngen));
+    const int nw = static_cast<int>(std::min<long>(n, total));   // (no idle worker when ngen < n)
+    const long sign = params_.ngen < 0 ? -1 : 1;
+    const std::uint64_t base = Mt64Random::BaseSeed(pipe_.rng.config, params_);
+    log(" SIMC++: event loop on " + std::to_string(nw) + " threads (mt64 streams seed_seq(" + std::to_string(base) +
+        ", worker); docs/manual/markdown/reference/PERFORMANCE.md)");
+
+    NullStream nullLog;   // (outlives the workers: their driver log)
+    std::vector<Worker> workers = buildWorkers(nw, total, sign, base, nullLog);
+    runWorkers(workers);
+    mergeWorkers(workers);
 
     // ---- 5. the outputs (the workers stay alive until here: finalStateReaction_ points into the last one)
     finish();

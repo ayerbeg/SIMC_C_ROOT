@@ -160,127 +160,143 @@ const GasInfo* Gases(int& n) {
     return kGases;
 }
 
-bool ParseDetectorOptions(const Json& root, DetectorOptions& out, std::string& err) {
-    if (!root.is_object()) return true;
-    // "materials": {"model": "simc"}
-    if (root.contains("materials")) {
-        const Json& m = root.at("materials");
-        if (!checkKeys(m, "materials", {"model"}, err)) return false;
-        if (m.contains("model")) {
-            if (!m.at("model").is_string() || m.at("model").get<std::string>().empty()) {
-                err = "materials.model: expected a model name (\"simc\")";
-                return false;
-            }
-            out.material_model = m.at("model").get<std::string>();
-            if (out.material_model != "simc") out.notes.push_back("materials.model = " + out.material_model);
-        }
-    }
-    // "detectors": {"hms": {...}, "shms": {...}, "layers": {...}}
-    if (root.contains("detectors")) {
-        const Json& d = root.at("detectors");
-        if (!checkKeys(d, "detectors", {"hms", "shms", "layers"}, err)) return false;
-        if (d.contains("hms")) {
-            const Json& h = d.at("hms");
-            if (!checkKeys(h, "detectors.hms", {"cherenkov"}, err)) return false;
-            if (h.contains("cherenkov") &&
-                !gasChoice(h.at("cherenkov"), "detectors.hms.cherenkov",
-                           {"hms.cherenkov_gas_entrance_mirror", "hms.cherenkov_gas_mirror_exit"}, out, err))
-                return false;
-        }
-        if (d.contains("shms")) {
-            const Json& s = d.at("shms");
-            if (!checkKeys(s, "detectors.shms", {"ngc", "hgc"}, err)) return false;
-            if (s.contains("ngc")) {
-                const Json& n = s.at("ngc");
-                if (!gasChoice(n, "detectors.shms.ngc", {"shms.ngc_gas_entrance_mirror", "shms.ngc_gas_mirror_exit"},
-                               out, err, {"mode"}))
-                    return false;
-                if (n.contains("mode")) {
-                    const std::string mode = n.at("mode").is_string() ? n.at("mode").get<std::string>() : "";
-                    if (mode == "ngc") out.shms_ngc_mode = ShmsNgcMode::Ngc;
-                    else if (mode == "helium_bag") out.shms_ngc_mode = ShmsNgcMode::HeliumBag;
-                    else if (mode == "vacuum") out.shms_ngc_mode = ShmsNgcMode::Vacuum;
-                    else {
-                        err = "detectors.shms.ngc.mode: expected \"ngc\", \"helium_bag\" or \"vacuum\"";
-                        return false;
-                    }
-                    if (mode != "ngc") out.notes.push_back("detectors.shms.ngc.mode = " + mode);
-                }
-            }
-            if (s.contains("hgc") &&
-                !gasChoice(s.at("hgc"), "detectors.shms.hgc", {"shms.hgc_gas_entrance_mirror", "shms.hgc_gas_mirror_exit"},
-                           out, err))
-                return false;
-        }
-        if (d.contains("layers")) {
-            const Json& ls = d.at("layers");
-            if (!ls.is_object()) {
-                err = "detectors.layers: expected an object {\"<layer id>\": {...}}";
-                return false;
-            }
-            for (auto it = ls.begin(); it != ls.end(); ++it) {
-                const std::string& id = it.key();
-                if (!id.empty() && id[0] == '_') continue;
-                const material::LayerTable* t = TableOfId(id);
-                if (!t || t->find(id) < 0) {
-                    err = "detectors.layers: unknown layer id '" + id +
-                          "' (the ids are listed in docs/manual/markdown/user/06_spectrometers.md)";
-                    return false;
-                }
-                const std::string what = "detectors.layers." + id;
-                if (!checkKeys(it.value(), what, {"thickness_cm", "radlen_cm"}, err)) return false;
-                LayerOverride L;
-                L.id = id;
-                std::ostringstream src;
-                src << what << ":";
-                if (it.value().contains("thickness_cm")) {
-                    if (!number(it.value().at("thickness_cm"), what + ".thickness_cm", L.thickness_cm, err)) return false;
-                    if (!(L.thickness_cm >= 0)) {
-                        err = what + ".thickness_cm: must be >= 0";
-                        return false;
-                    }
-                    L.set_thickness = true;
-                    src << " thickness " << L.thickness_cm << " cm";
-                }
-                if (it.value().contains("radlen_cm")) {
-                    if (!number(it.value().at("radlen_cm"), what + ".radlen_cm", L.radlen_cm, err)) return false;
-                    if (!(L.radlen_cm > 0)) {
-                        err = what + ".radlen_cm: must be > 0";
-                        return false;
-                    }
-                    L.set_radlen = true;
-                    src << " X0 " << L.radlen_cm << " cm";
-                }
-                if (!L.set_thickness && !L.set_radlen) continue;
-                L.source = src.str();
-                out.notes.push_back(L.source);
-                out.layers.push_back(L);
-            }
-        }
-    }
-    // "corrections": {"<key>": bool, ...}, one key per field of CompatPolicy (STYLE.R3; MSC.1c, RT2.C1 had the first
-    // three: ytar_truth_sign_from_arm, hms_cherenkov_gas, pass_cuts_hadron_delta)
-    if (root.contains("corrections")) {
-        const Json& c = root.at("corrections");
-        if (!c.is_object()) {
-            err = "corrections: expected an object";
+namespace {
+// "materials": {"model": "simc"}
+bool parseMaterials(const Json& m, DetectorOptions& out, std::string& err) {
+    if (!checkKeys(m, "materials", {"model"}, err)) return false;
+    if (m.contains("model")) {
+        if (!m.at("model").is_string() || m.at("model").get<std::string>().empty()) {
+            err = "materials.model: expected a model name (\"simc\")";
             return false;
         }
-        for (auto it = c.begin(); it != c.end(); ++it) {
-            if (!it.key().empty() && it.key()[0] == '_') continue;   // comments
-            if (!CompatPolicy::Find(it.key())) {
-                std::string list;
-                for (const CompatPolicy::Field& f : CompatPolicy::Fields())
-                    list += std::string(list.empty() ? "" : ", ") + f.key;
-                err = "corrections: unknown key '" + it.key() + "' (allowed: " + list + ")";
+        out.material_model = m.at("model").get<std::string>();
+        if (out.material_model != "simc") out.notes.push_back("materials.model = " + out.material_model);
+    }
+    return true;
+}
+
+// "detectors.shms": {"ngc": {gas..., "mode"}, "hgc": {gas...}}
+bool parseShmsDetectors(const Json& s, DetectorOptions& out, std::string& err) {
+    if (!checkKeys(s, "detectors.shms", {"ngc", "hgc"}, err)) return false;
+    if (s.contains("ngc")) {
+        const Json& n = s.at("ngc");
+        if (!gasChoice(n, "detectors.shms.ngc", {"shms.ngc_gas_entrance_mirror", "shms.ngc_gas_mirror_exit"}, out, err,
+                       {"mode"}))
+            return false;
+        if (n.contains("mode")) {
+            const std::string mode = n.at("mode").is_string() ? n.at("mode").get<std::string>() : "";
+            if (mode == "ngc") out.shms_ngc_mode = ShmsNgcMode::Ngc;
+            else if (mode == "helium_bag") out.shms_ngc_mode = ShmsNgcMode::HeliumBag;
+            else if (mode == "vacuum") out.shms_ngc_mode = ShmsNgcMode::Vacuum;
+            else {
+                err = "detectors.shms.ngc.mode: expected \"ngc\", \"helium_bag\" or \"vacuum\"";
                 return false;
             }
-            bool v = true;
-            if (!boolean(it.value(), "corrections." + it.key(), v, err)) return false;
-            out.correction_keys.set(it.key(), v);
+            if (mode != "ngc") out.notes.push_back("detectors.shms.ngc.mode = " + mode);
         }
-        for (const std::string& k : out.correction_keys.offKeys()) out.notes.push_back("corrections." + k + " = false");
     }
+    if (s.contains("hgc") &&
+        !gasChoice(s.at("hgc"), "detectors.shms.hgc", {"shms.hgc_gas_entrance_mirror", "shms.hgc_gas_mirror_exit"}, out,
+                   err))
+        return false;
+    return true;
+}
+
+// "detectors.layers.<id>": {"thickness_cm": t, "radlen_cm": X0}
+bool parseLayerOverride(const std::string& id, const Json& v, DetectorOptions& out, std::string& err) {
+    const material::LayerTable* t = TableOfId(id);
+    if (!t || t->find(id) < 0) {
+        err = "detectors.layers: unknown layer id '" + id +
+              "' (the ids are listed in docs/manual/markdown/user/06_spectrometers.md)";
+        return false;
+    }
+    const std::string what = "detectors.layers." + id;
+    if (!checkKeys(v, what, {"thickness_cm", "radlen_cm"}, err)) return false;
+    LayerOverride L;
+    L.id = id;
+    std::ostringstream src;
+    src << what << ":";
+    if (v.contains("thickness_cm")) {
+        if (!number(v.at("thickness_cm"), what + ".thickness_cm", L.thickness_cm, err)) return false;
+        if (!(L.thickness_cm >= 0)) {
+            err = what + ".thickness_cm: must be >= 0";
+            return false;
+        }
+        L.set_thickness = true;
+        src << " thickness " << L.thickness_cm << " cm";
+    }
+    if (v.contains("radlen_cm")) {
+        if (!number(v.at("radlen_cm"), what + ".radlen_cm", L.radlen_cm, err)) return false;
+        if (!(L.radlen_cm > 0)) {
+            err = what + ".radlen_cm: must be > 0";
+            return false;
+        }
+        L.set_radlen = true;
+        src << " X0 " << L.radlen_cm << " cm";
+    }
+    if (!L.set_thickness && !L.set_radlen) return true;
+    L.source = src.str();
+    out.notes.push_back(L.source);
+    out.layers.push_back(L);
+    return true;
+}
+
+// "detectors": {"hms": {...}, "shms": {...}, "layers": {...}}
+bool parseDetectors(const Json& d, DetectorOptions& out, std::string& err) {
+    if (!checkKeys(d, "detectors", {"hms", "shms", "layers"}, err)) return false;
+    if (d.contains("hms")) {
+        const Json& h = d.at("hms");
+        if (!checkKeys(h, "detectors.hms", {"cherenkov"}, err)) return false;
+        if (h.contains("cherenkov") &&
+            !gasChoice(h.at("cherenkov"), "detectors.hms.cherenkov",
+                       {"hms.cherenkov_gas_entrance_mirror", "hms.cherenkov_gas_mirror_exit"}, out, err))
+            return false;
+    }
+    if (d.contains("shms") && !parseShmsDetectors(d.at("shms"), out, err)) return false;
+    if (d.contains("layers")) {
+        const Json& ls = d.at("layers");
+        if (!ls.is_object()) {
+            err = "detectors.layers: expected an object {\"<layer id>\": {...}}";
+            return false;
+        }
+        for (auto it = ls.begin(); it != ls.end(); ++it) {
+            const std::string& id = it.key();
+            if (!id.empty() && id[0] == '_') continue;
+            if (!parseLayerOverride(id, it.value(), out, err)) return false;
+        }
+    }
+    return true;
+}
+
+// "corrections": {"<key>": bool, ...}, one key per field of CompatPolicy (STYLE.R3; MSC.1c, RT2.C1 had the first
+// three: ytar_truth_sign_from_arm, hms_cherenkov_gas, pass_cuts_hadron_delta)
+bool parseCorrections(const Json& c, DetectorOptions& out, std::string& err) {
+    if (!c.is_object()) {
+        err = "corrections: expected an object";
+        return false;
+    }
+    for (auto it = c.begin(); it != c.end(); ++it) {
+        if (!it.key().empty() && it.key()[0] == '_') continue;   // comments
+        if (!CompatPolicy::Find(it.key())) {
+            std::string list;
+            for (const CompatPolicy::Field& f : CompatPolicy::Fields()) list += std::string(list.empty() ? "" : ", ") + f.key;
+            err = "corrections: unknown key '" + it.key() + "' (allowed: " + list + ")";
+            return false;
+        }
+        bool v = true;
+        if (!boolean(it.value(), "corrections." + it.key(), v, err)) return false;
+        out.correction_keys.set(it.key(), v);
+    }
+    for (const std::string& k : out.correction_keys.offKeys()) out.notes.push_back("corrections." + k + " = false");
+    return true;
+}
+}  // namespace
+
+bool ParseDetectorOptions(const Json& root, DetectorOptions& out, std::string& err) {
+    if (!root.is_object()) return true;
+    if (root.contains("materials") && !parseMaterials(root.at("materials"), out, err)) return false;
+    if (root.contains("detectors") && !parseDetectors(root.at("detectors"), out, err)) return false;
+    if (root.contains("corrections") && !parseCorrections(root.at("corrections"), out, err)) return false;
     return true;
 }
 

@@ -82,12 +82,11 @@ IOutputSink& SimcRun::addSink(std::unique_ptr<IOutputSink> sink) {
 
 void SimcRun::log(const std::string& line) { (opt_.log ? *opt_.log : std::cout) << line << "\n"; }
 
-// Fortran: simc.f l.53-160
-void SimcRun::initialise() {
-    if (initialised_) return;
-    // ---- dbase_read, init.f (min_max_init, target_init, limits_init, radc_init), targetfac, luminosity.
+// Fortran: simc.f l.53-101: dbase_read, init.f (min_max_init, target_init, limits_init, radc_init), targetfac,
+// luminosity; a Fortran STOP of the set-up becomes FortranStop
+void SimcRun::buildSetup() {
     // target_init and extreme_trip_thru_target come from the pipeline's target model (ITargetLossProvider), through a
-    // dedicated instance: the event-loop target below starts from its own fresh state (the target model may keep
+    // dedicated instance: the event-loop target starts from its own fresh state (the target model may keep
     // per-event state that the set-up must not leave behind).
     {
         SetupOptions so;
@@ -118,6 +117,10 @@ void SimcRun::initialise() {
     }
     setup_.run_name = opt_.run_name;
     setup_.output_dir = opt_.output_dir;
+}
+
+// The run header of the log: seed, mode, material notes (task MSC.1), the unused random_state_file
+void SimcRun::logRunHeader() {
     log(" Use random seed = " + std::to_string(params_.random_seed));
     log(setup_.fortran_compat ? std::string(" SIMC++: fortran_compat = true (exact Fortran behaviour of upstream "
                                             "59ccdf6, known Fortran bugs kept)")
@@ -126,8 +129,11 @@ void SimcRun::initialise() {
     if (!params_.random_state_file.empty() && params_.random_state_file.find_first_not_of(' ') != std::string::npos)
         log(" NOTE: random_state_file '" + params_.random_state_file +
             "' is not used by SIMC++ (the RANLUX state is not portable; D-002)");
+}
 
-    // ---- the pipeline
+// The pipeline and its stages, created by name and wired through the StageContext (interfaces only); MonteCarlo and
+// the sinks
+void SimcRun::createStages() {
     pipe_ = PipelineConfig::Defaults(setup_);
     pipe_.apply(pipelineJson_);
     if (pipe_.reaction.type.empty())
@@ -192,33 +198,30 @@ void SimcRun::initialise() {
     }
     for (auto& s : extraSinks_) sinks_.push_back(std::move(s));
     extraSinks_.clear();
+}
 
-    // ---- simc.f:85 calculate_central (after radc_init; central%rad from the radiator, simc.f:1268-1281)
-    central_ = calculateCentral(setup_, *reaction_, *radiator_, *model_);
-    if (setup_.flags.doing_semi) {
-        // simc.f:1289-1303 (calculate_central): the SIDIS central kinematics, printed list-directed as the Fortran
-        // does (the numbers go to stdout only)
-        const Event& v0 = central_.vertex0;
-        auto item = [&](const char* label, double x) { log(" " + std::string(label) + " " + fortran::listReal(x)); };
-        log(" SIDIS: central event kinematics");
-        item("Pt", std::sqrt(v0.pt2) / 1.e3);
-        item("z", v0.zhad);
-        item("thpq", v0.theta_pq * 180.0 / fortran_literals::pi_simc_thpq);
-        item("Q2", v0.Q2);
-        item("xbj", v0.xbj);
-        item("Ein", v0.Ein);
-        item("A", setup_.targ.A);
-        item("Eprime", v0.e.E);
-        item("Ppi", v0.p.P);
-        item("The", v0.e.theta);
-        item("multiplicity", central_.main0.ntup.sigcm);
-        item("lab cross section (nb/Gev2/sr2)", central_.central.sigcc * 1000.0 * 1000.0 * 1000.0);
-    }
+// Fortran: simc.f:1289-1303 (calculate_central): the SIDIS central kinematics, printed list-directed as the Fortran
+// does (the numbers go to stdout only)
+void SimcRun::logSidisCentral() {
+    const Event& v0 = central_.vertex0;
+    auto item = [&](const char* label, double x) { log(" " + std::string(label) + " " + fortran::listReal(x)); };
+    log(" SIDIS: central event kinematics");
+    item("Pt", std::sqrt(v0.pt2) / 1.e3);
+    item("z", v0.zhad);
+    item("thpq", v0.theta_pq * 180.0 / fortran_literals::pi_simc_thpq);
+    item("Q2", v0.Q2);
+    item("xbj", v0.xbj);
+    item("Ein", v0.Ein);
+    item("A", setup_.targ.A);
+    item("Eprime", v0.e.E);
+    item("Ppi", v0.p.P);
+    item("The", v0.e.theta);
+    item("multiplicity", central_.main0.ntup.sigcm);
+    item("lab cross section (nb/Gev2/sr2)", central_.central.sigcc * 1000.0 * 1000.0 * 1000.0);
+}
 
-    // simc.f:120-151 (using_tgt_field): the target-field / arm angles, printed before trgInit
-    for (const auto& l : mc_->targetFieldLog()) log(l);
-
-    // ---- report bookkeeping
+// Report bookkeeping, the sinks' beginRun, simc.f:160-166
+void SimcRun::beginReport() {
     report_ = RunReport{};
     report_.run_name = opt_.run_name;
     report_.ngen = params_.ngen;
@@ -235,6 +238,23 @@ void SimcRun::initialise() {
     report_.begin_time = FortranCtime(static_cast<long>(std::time(nullptr)));
     ev_ = EventState{};
     ninform_ = 1000;
+}
+
+// Fortran: simc.f l.53-160
+void SimcRun::initialise() {
+    if (initialised_) return;
+    buildSetup();
+    logRunHeader();
+    createStages();
+
+    // ---- simc.f:85 calculate_central (after radc_init; central%rad from the radiator, simc.f:1268-1281)
+    central_ = calculateCentral(setup_, *reaction_, *radiator_, *model_);
+    if (setup_.flags.doing_semi) logSidisCentral();
+
+    // simc.f:120-151 (using_tgt_field): the target-field / arm angles, printed before trgInit
+    for (const auto& l : mc_->targetFieldLog()) log(l);
+
+    beginReport();
     initialised_ = true;
 }
 
