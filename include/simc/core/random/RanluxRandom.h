@@ -42,7 +42,7 @@ public:
     RanluxRandom();
 
     std::string name() const override { return "ranlux"; }
-    void configure(const Json& config, const SimcParameters& params) override;
+    void configure(const Json& config, const RunSetup& setup) override;
     void init(const StageContext&) override {}
 
     /**

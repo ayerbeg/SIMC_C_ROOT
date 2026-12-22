@@ -34,7 +34,7 @@ RootTreeSink::~RootTreeSink() {
     }
 }
 
-void RootTreeSink::configure(const Json& config, const SimcParameters&) {
+void RootTreeSink::configure(const Json& config, const RunSetup&) {
     if (config.is_object()) {
         file_ = config.value("file", file_);
         tree_name_ = config.value("tree", tree_name_);

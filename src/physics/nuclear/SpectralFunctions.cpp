@@ -25,7 +25,7 @@ std::string configFile(const Json& c) {
 }  // namespace
 
 // ---------------------------------------------------------------------------------------------------- "theory"
-void TheorySpectralFunction::configure(const Json& config, const SimcParameters&) { file_ = configFile(config); }
+void TheorySpectralFunction::configure(const Json& config, const RunSetup&) { file_ = configFile(config); }
 
 void TheorySpectralFunction::init(const StageContext& ctx) {
     const RunSetup& s = ctx.setup;
@@ -48,9 +48,9 @@ double TheorySpectralFunction::weight(const Event& vertex) {
 // ---------------------------------------------------------------------------------------------------- "benhar"
 BenharSpectralFunction::BenharSpectralFunction() : log_(&std::cout) {}
 
-void BenharSpectralFunction::configure(const Json& config, const SimcParameters& params) {
+void BenharSpectralFunction::configure(const Json& config, const RunSetup& setup) {
     file_ = configFile(config);
-    transparency_ = params.transparency;
+    transparency_ = setup.params.transparency;
     if (config.is_object() && config.contains("transparency")) {
         transparency_ = config.at("transparency").get<double>();
     }

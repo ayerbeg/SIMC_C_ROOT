@@ -9,7 +9,7 @@
 #include <stdexcept>
 
 #include "simc/core/Registry.h"
-#include "simc/core/SimcParameters.h"
+#include "simc/core/RunSetup.h"
 #include "simc/core/random/Gauss1.h"
 
 namespace simc {
@@ -25,7 +25,7 @@ constexpr double kTwop12 = 4096.;
 RanluxRandom::RanluxRandom() = default;
 
 // Configuration: an explicit 25-word RLUXUT state, else a seed (JSON, else the .inp random_seed, as simc.f:107).
-void RanluxRandom::configure(const Json& config, const SimcParameters& params) {
+void RanluxRandom::configure(const Json& config, const RunSetup& setup) {
     if (config.is_object() && config.contains("state")) {
         const auto& v = config.at("state");
         if (!v.is_array() || v.size() != 25) throw std::invalid_argument("rng ranlux: \"state\" needs 25 integers");
@@ -36,7 +36,7 @@ void RanluxRandom::configure(const Json& config, const SimcParameters& params) {
     } else if (config.is_object() && config.contains("seed")) {
         seed(config.at("seed").get<std::uint64_t>());
     } else {
-        seed(static_cast<std::uint64_t>(params.random_seed));
+        seed(static_cast<std::uint64_t>(setup.params.random_seed));
     }
 }
 

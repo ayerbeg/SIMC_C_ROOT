@@ -18,6 +18,7 @@
 #include "L1Runner.h"
 #include "simc/core/Registry.h"
 #include "simc/core/SimcConstants.h"
+#include "simc/core/RunSetup.h"
 #include "simc/core/SimcParameters.h"
 #include "simc/physics/proton/ProtonCrossSections.h"
 #include "simc/stages/IPhysicsModel.h"
@@ -121,7 +122,7 @@ int runPlugins() {
     SimcParameters params;
 
     auto sig = Registry<IPhysicsModel>::create("sigep");
-    sig->configure(Json::object(), params);
+    sig->configure(Json::object(), RunSetup::FromParameters(params));
     expect(sig->sigcc(ev, main) == proton::sigep(ev), "sigep plug-in sigcc == sigep()");
     expect(sig->sigccRecon(ev, main) == proton::sigep(ev), "sigep plug-in sigccRecon == sigep()");
 
@@ -136,7 +137,7 @@ int runPlugins() {
     for (const auto& c : cases) {
         params.deForest_flag = c.paramFlag;
         auto m = Registry<IPhysicsModel>::create(c.name);
-        m->configure(c.cfg, params);
+        m->configure(c.cfg, RunSetup::FromParameters(params));
         m->beginEvent(7);
         proton::DeForestState st;
         st.cos_phi_warning_unclamped = !(true);   // D-031: Fortran table
@@ -151,7 +152,7 @@ int runPlugins() {
     bool threw = false;
     try {
         auto m = Registry<IPhysicsModel>::create("deforest");
-        m->configure(Json{{"deForest_flag", 2}}, params);
+        m->configure(Json{{"deForest_flag", 2}}, RunSetup::FromParameters(params));
     } catch (const std::invalid_argument&) {
         threw = true;
     }

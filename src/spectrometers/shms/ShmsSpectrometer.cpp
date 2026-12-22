@@ -19,9 +19,9 @@ ShmsSpectrometer::~ShmsSpectrometer() = default;
 
 // Stage configuration: the run parameters first, then the optional JSON keys of the pipeline (matrix_dir, spectr,
 // using_SHMScoll, ctau, and ms_flag/wcs_flag/decay, which override the per-event flags of the event chain; verbose = false silences it).
-void ShmsSpectrometer::configure(const Json& config, const SimcParameters& params) {
-    usingColl_ = params.using_SHMScoll;
-    ctau_ = params.ctau;
+void ShmsSpectrometer::configure(const Json& config, const RunSetup& setup) {
+    usingColl_ = setup.params.using_SHMScoll;
+    ctau_ = setup.params.ctau;
     if (!config.is_object()) return;
     if (config.contains("matrix_dir")) k_->setMatrixDir(config.at("matrix_dir").get<std::string>());
     // D-032: the SHMS has one number (5). The former "spectr" key (5, or the retired LSA tune) is gone.

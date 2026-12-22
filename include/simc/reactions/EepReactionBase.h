@@ -63,7 +63,7 @@ struct ReconNtup {
 class EepReactionBase : public IReaction {
 public:
     std::string name() const override { return name_; }
-    void configure(const Json& config, const SimcParameters& params) override;
+    void configure(const Json& config, const RunSetup& setup) override;
     /// Takes the set-up, the target, the radiator and the physics model (StageContext). Derived classes call it.
     /// @param ctx the stage context.
     void init(const StageContext& ctx) override;

@@ -82,8 +82,8 @@ public:
     ///                        "material": IMaterialModel name (default "simc_material"), "material_config": {...},
     ///                        "verbose": bool (default true; false = no Fortran write(6,*) messages) }
     /// @param config the JSON config (see above).
-    /// @param params the run parameters.
-    void configure(const Json& config, const SimcParameters& params) override;
+    /// @param setup the run set-up (targ.input, the arms, beam.Ebeam; see the .cpp).
+    void configure(const Json& config, const RunSetup& setup) override;
     /// Fortran: dbase.f:551 call target_init(...) with the configured inputs.
     /// @param ctx the stage context.
     void init(const StageContext& ctx) override;

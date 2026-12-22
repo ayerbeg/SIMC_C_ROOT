@@ -30,8 +30,8 @@ inline double fminF(double a, double b) { return (b < a || std::isnan(a)) ? b : 
 
 EepReactionBase::EepReactionBase(std::string name) : name_(std::move(name)), log_(&std::cout) {}
 
-void EepReactionBase::configure(const Json& config, const SimcParameters& params) {
-    targ_pol_ = params.targ_pol;
+void EepReactionBase::configure(const Json& config, const RunSetup& setup) {
+    targ_pol_ = setup.params.targ_pol;
     if (config.is_object() && config.contains("verbose") && !config.at("verbose").get<bool>()) log_ = nullptr;
 }
 

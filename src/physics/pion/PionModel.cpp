@@ -17,7 +17,7 @@
 namespace simc {
 namespace pion {
 
-void PionModel::configure(const Json& config, const SimcParameters&) {
+void PionModel::configure(const Json& config, const RunSetup&) {
     data_dir_ = simc::DataDir("pion");
     if (config.is_object()) {
         if (config.contains("data_dir")) data_dir_ = config.at("data_dir").get<std::string>();

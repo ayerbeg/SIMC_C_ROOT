@@ -62,7 +62,7 @@ namespace {
 class NucElasticModel : public IPhysicsModel {
 public:
     std::string name() const override { return "nuc_elastic"; }
-    void configure(const Json&, const SimcParameters&) override {}
+    void configure(const Json&, const RunSetup&) override {}
     void init(const StageContext& ctx) override {
         Z_ = ctx.setup.targ.Z;
         A_ = ctx.setup.targ.A;

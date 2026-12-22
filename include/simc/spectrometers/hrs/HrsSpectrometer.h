@@ -48,7 +48,7 @@ public:
     HrsSpectrometer& operator=(const HrsSpectrometer&) = delete;
 
     std::string name() const override;
-    void configure(const Json& config, const SimcParameters& params) override;
+    void configure(const Json& config, const RunSetup& setup) override;
     void init(const StageContext& ctx) override;
     SpecResult transport(const SpecInput& in, IRandom& rng) override;
     const std::map<std::string, long>& stopCounters() const override;

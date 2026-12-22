@@ -54,7 +54,7 @@ public:
     ShmsSpectrometer& operator=(const ShmsSpectrometer&) = delete;
 
     std::string name() const override { return "shms"; }
-    void configure(const Json& config, const SimcParameters& params) override;
+    void configure(const Json& config, const RunSetup& setup) override;
     /// Loads the COSY maps (spectrometer 5).
     /// @param ctx the stage context.
     void init(const StageContext& ctx) override;

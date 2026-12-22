@@ -96,8 +96,8 @@ double DeltaMassTable::sample(double rn) const {
 PionProduction::PionProduction(std::string name, bool kaon) : EepReactionBase(std::move(name)), kaon_(kaon) {}
 PionProduction::~PionProduction() = default;
 
-void PionProduction::configure(const Json& config, const SimcParameters& params) {
-    EepReactionBase::configure(config, params);
+void PionProduction::configure(const Json& config, const RunSetup& setup) {
+    EepReactionBase::configure(config, setup);
     dataDir_ = simc::DataDir("pion");
     if (config.is_object()) {
         if (config.contains("data_dir")) dataDir_ = config.at("data_dir").get<std::string>();

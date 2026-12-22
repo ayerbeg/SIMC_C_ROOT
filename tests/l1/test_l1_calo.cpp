@@ -239,7 +239,7 @@ int runSelftest() {
     for (int compat = 0; compat < 2; ++compat) {
         for (int ng : {1, 2}) {
             auto sp = Registry<ISpectrometer>::create("calo");
-            sp->configure(Json::object(), p);
+            sp->configure(Json::object(), RunSetup::FromParameters(p));
             RunSetup s;
             s.setFortranCompat(compat == 1);
             sp->init(StageContext(s));
@@ -273,7 +273,7 @@ int runSelftest() {
         q.ctau = 780.45;
         for (int compat = 0; compat < 2; ++compat) {
             auto sp = Registry<ISpectrometer>::create("calo");
-            sp->configure(Json::object(), q);
+            sp->configure(Json::object(), RunSetup::FromParameters(q));
             RunSetup s;
             s.setFortranCompat(compat == 1);
             sp->init(StageContext(s));

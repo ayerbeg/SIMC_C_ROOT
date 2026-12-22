@@ -80,7 +80,7 @@ double binary128LowBytes(double x_over_1d6_numerator);
 class DeltaModel : public IPhysicsModel {
 public:
     std::string name() const override { return "delta"; }
-    void configure(const Json& config, const SimcParameters& params) override;
+    void configure(const Json& config, const RunSetup& setup) override;
     void init(const StageContext& ctx) override;
     /// peedelta(vertex, main) on a copy of main.
     /// @param vertex the vertex.

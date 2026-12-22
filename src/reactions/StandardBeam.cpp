@@ -15,7 +15,7 @@
 namespace simc {
 namespace reactions {
 
-void StandardBeam::configure(const Json&, const SimcParameters&) {}
+void StandardBeam::configure(const Json&, const RunSetup&) {}
 
 void StandardBeam::init(const StageContext& ctx) {
     const RunSetup& s = ctx.setup;

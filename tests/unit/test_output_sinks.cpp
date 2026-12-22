@@ -98,7 +98,7 @@ int main(int argc, char** argv) {
         check(Registry<IOutputSink>::contains(n), std::string("sink registered: ") + n);
         sinks.push_back(Registry<IOutputSink>::create(n));
     }
-    for (auto& s : sinks) { s->configure(Json::object(), par); s->init(setup); s->beginRun(setup); }
+    for (auto& s : sinks) { s->configure(Json::object(), setup); s->init(setup); s->beginRun(setup); }
 
     const int ntried = 20;
     int nsucc = 0;

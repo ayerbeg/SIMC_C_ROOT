@@ -19,7 +19,7 @@ namespace mylab {
 class CountSink : public simc::IOutputSink, public simc::IParallelSink {
 public:
     std::string name() const override { return "example_count"; }
-    void configure(const simc::Json& config, const simc::SimcParameters&) override {
+    void configure(const simc::Json& config, const simc::RunSetup&) override {
         if (config.is_object()) file_ = config.value("file", file_);
     }
     void init(const simc::StageContext&) override {}

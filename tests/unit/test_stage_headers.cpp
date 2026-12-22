@@ -22,7 +22,7 @@ namespace {
 
 #define DUMMY_STAGE_BASICS(N)                                            \
     std::string name() const override { return N; }                      \
-    void configure(const Json&, const SimcParameters&) override {}       \
+    void configure(const Json&, const RunSetup&) override {}       \
     void init(const StageContext&) override {}
 
 struct DummyRandom : IRandom {

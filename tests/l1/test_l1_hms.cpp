@@ -361,7 +361,7 @@ int runSelftest() {
         expect(s && s->name() == "hms", "Registry<ISpectrometer>::create(\"hms\")");
         SimcParameters p;
         Json cfg = {{"using_HMScoll", true}, {"ms_flag", false}};
-        s->configure(cfg, p);
+        s->configure(cfg, RunSetup::FromParameters(p));
         { RunSetup rs; rs.setFortranCompat(true); s->init(rs); }   // D-031: exact Fortran behaviour
         Mt64Random rng(7);
         SpecInput in;

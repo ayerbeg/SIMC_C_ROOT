@@ -104,7 +104,7 @@ double peedelta(const Event& vertex, MainEvent& main, const DeltaConfig& cfg, st
 }
 
 // ------------------------------------------------------------------------------------------------- plug-in
-void DeltaModel::configure(const Json& config, const SimcParameters&) {
+void DeltaModel::configure(const Json& config, const RunSetup&) {
     if (config.is_object() && config.contains("verbose")) verbose_ = config.at("verbose").get<bool>();
 }
 

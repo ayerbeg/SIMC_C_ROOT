@@ -21,7 +21,7 @@ SimcRadiator::~SimcRadiator() = default;
 
 void SimcRadiator::setRun(const RadcRun& radRun) { *run_ = radRun; }
 
-void SimcRadiator::configure(const Json& config, const SimcParameters&) {
+void SimcRadiator::configure(const Json& config, const RunSetup&) {
     if (config.is_object() && config.contains("verbose") && !config.at("verbose").get<bool>()) log_ = nullptr;
 }
 

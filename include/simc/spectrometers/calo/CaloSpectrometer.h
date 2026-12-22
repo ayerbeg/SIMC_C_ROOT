@@ -48,7 +48,7 @@ public:
     CaloSpectrometer& operator=(const CaloSpectrometer&) = delete;
 
     std::string name() const override { return "calo"; }
-    void configure(const Json& config, const SimcParameters& params) override;
+    void configure(const Json& config, const RunSetup& setup) override;
     /// @param ctx the stage context.
     void init(const StageContext& ctx) override;
     SpecResult transport(const SpecInput& in, IRandom& rng) override;

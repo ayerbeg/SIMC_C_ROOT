@@ -35,7 +35,7 @@ namespace reactions {
 class StandardBeam : public IBeam {
 public:
     std::string name() const override { return "standard"; }
-    void configure(const Json& config, const SimcParameters& params) override;
+    void configure(const Json& config, const RunSetup& setup) override;
     void init(const StageContext& ctx) override;
     /// Fortran: event.f:generate l.156-212.
     /// @param main the main event record (target position written).

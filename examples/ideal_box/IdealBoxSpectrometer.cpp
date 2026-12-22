@@ -32,7 +32,7 @@ class IdealBoxSpectrometer : public ISpectrometer {
 public:
     std::string name() const override { return "ideal_box"; }
 
-    void configure(const Json& config, const SimcParameters&) override {
+    void configure(const Json& config, const RunSetup&) override {
         if (!config.is_object()) return;
         delta_ = {config.value("delta_min", delta_.lo), config.value("delta_max", delta_.hi)};
         xptar_ = {config.value("xptar_min", xptar_.lo), config.value("xptar_max", xptar_.hi)};

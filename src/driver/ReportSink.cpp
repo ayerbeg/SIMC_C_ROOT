@@ -17,7 +17,7 @@
 namespace simc {
 namespace driver {
 
-void FortranHistSink::configure(const Json& config, const SimcParameters&) {
+void FortranHistSink::configure(const Json& config, const RunSetup&) {
     if (config.is_object()) {
         hist_ = config.value("hist", hist_);
         geniFile_ = config.value("geni", geniFile_);

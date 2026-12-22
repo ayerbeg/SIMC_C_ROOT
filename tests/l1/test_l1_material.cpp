@@ -526,7 +526,7 @@ int runSelftest() {
         for (int i = 0; i < 100000; ++i) trunc = trunc && std::fabs(a.gauss1(0.5)) <= 0.5;
         expect(trunc, "Mt64Random gauss1(0.5) truncated at 0.5");
         auto r = Registry<IRandom>::create("mt64");
-        r->configure(Json{{"seed", 42}}, params);
+        r->configure(Json{{"seed", 42}}, RunSetup::FromParameters(params));
         Mt64Random c(42);
         expect(r->uniform() == c.uniform(), "mt64 plug-in honours JSON seed");
     }
@@ -597,7 +597,7 @@ int runSelftest() {
         p.using_Eloss = true;
         p.using_Coulomb = true;   // forced off for Z=1
         auto T = Registry<ITarget>::create("hallc_cryo");
-        T->configure(Json::object(), p);
+        T->configure(Json::object(), RunSetup::FromParameters(p));
         RunSetup setup;
         T->init(setup);
         auto* H = dynamic_cast<HallCCryoTarget*>(T.get());
@@ -646,7 +646,7 @@ int runSelftest() {
         p.targ.can = 4;
         bool thc = false;
         try {
-            T->configure(Json::object(), p);
+            T->configure(Json::object(), RunSetup::FromParameters(p));
         } catch (const simc::FortranStop&) {
             thc = true;
         }

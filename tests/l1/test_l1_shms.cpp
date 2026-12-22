@@ -315,7 +315,7 @@ int runSelftest() {
         auto s = Registry<ISpectrometer>::create("shms");
         expect(s && s->name() == "shms", "Registry<ISpectrometer>::create(\"shms\")");
         SimcParameters p;
-        s->configure(Json{{"ms_flag", false}}, p);
+        s->configure(Json{{"ms_flag", false}}, RunSetup::FromParameters(p));
         { RunSetup rs; rs.setFortranCompat(true); s->init(rs); }   // D-031: exact Fortran behaviour
         Mt64Random rng(7);
         SpecInput in;   // mc_shms table row 1 (x = fry = -0.5, electron)

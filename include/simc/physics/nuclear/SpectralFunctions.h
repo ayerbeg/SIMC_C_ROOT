@@ -41,7 +41,7 @@ namespace nuclear {
 class TheorySpectralFunction : public ISpectralFunction {
 public:
     std::string name() const override { return "theory"; }
-    void configure(const Json& config, const SimcParameters& params) override;
+    void configure(const Json& config, const RunSetup& setup) override;
     void init(const StageContext& ctx) override;
     double weight(const Event& vertex) override;
     std::string file() const override { return t_ ? t_->file : file_; }
@@ -58,7 +58,7 @@ private:
 class BenharSpectralFunction : public ISpectralFunction {
 public:
     std::string name() const override { return "benhar"; }
-    void configure(const Json& config, const SimcParameters& params) override;
+    void configure(const Json& config, const RunSetup& setup) override;
     void init(const StageContext& ctx) override;
     double weight(const Event& vertex) override;
     std::string file() const override { return file_; }

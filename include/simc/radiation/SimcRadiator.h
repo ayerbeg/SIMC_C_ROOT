@@ -49,7 +49,7 @@ public:
     SimcRadiator& operator=(const SimcRadiator&) = delete;
 
     std::string name() const override { return "simc_rad"; }
-    void configure(const Json& config, const SimcParameters& params) override;
+    void configure(const Json& config, const RunSetup& setup) override;
     void init(const StageContext& ctx) override;
 
     /// Fortran: init.f:radc_init_ev(main, vertex).

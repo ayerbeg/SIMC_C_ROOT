@@ -511,7 +511,7 @@ int runSanity(const std::string& dataDir) {
         s.targ.Mtar_struck = constants::Mp;
         s.params.doing_decay = true;
         s.params.hadron_arm = 5;
-        model->configure(Json{{"data_dir", dataDir}, {"verbose", false}}, p);
+        model->configure(Json{{"data_dir", dataDir}, {"verbose", false}}, RunSetup::FromParameters(p));
         model->init(StageContext(s));
         const Event v = sidisVertex(10600., 0.35, 4.0e6, 0.5, 0.1e6, constants::Mpi);
         MainEvent m;
@@ -537,7 +537,7 @@ int runSanity(const std::string& dataDir) {
         bool np = true;
         try {
             auto m0 = Registry<IPhysicsModel>::create("sidis");
-            m0->configure(Json{{"data_dir", dataDir}, {"verbose", false}}, p);
+            m0->configure(Json{{"data_dir", dataDir}, {"verbose", false}}, RunSetup::FromParameters(p));
             m0->init(StageContext(s0));
         } catch (const std::exception&) {
             np = false;
@@ -548,7 +548,7 @@ int runSanity(const std::string& dataDir) {
         bool ia = false;
         try {
             auto m1 = Registry<IPhysicsModel>::create("sidis");
-            m1->configure(Json{{"data_dir", dataDir}, {"verbose", false}}, p);
+            m1->configure(Json{{"data_dir", dataDir}, {"verbose", false}}, RunSetup::FromParameters(p));
             m1->init(StageContext(s1));
         } catch (const std::invalid_argument&) {
             ia = true;

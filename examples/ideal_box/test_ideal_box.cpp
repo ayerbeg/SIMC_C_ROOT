@@ -43,7 +43,7 @@ struct Capture : IOutputSink {
     };
     std::vector<Row> rows;
     std::string name() const override { return "capture"; }
-    void configure(const Json&, const SimcParameters&) override {}
+    void configure(const Json&, const RunSetup&) override {}
     void init(const StageContext&) override {}
     void beginRun(const RunSetup&) override {}
     void fill(const MainEvent& m, const Event&, const Event&, const Event&, bool success) override {

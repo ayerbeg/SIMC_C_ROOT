@@ -56,7 +56,7 @@ public:
     SimcMaterial();
 
     std::string name() const override { return "simc_material"; }
-    void configure(const Json&, const SimcParameters&) override {}
+    void configure(const Json&, const RunSetup&) override {}
     void init(const StageContext&) override {}
 
     double energyLoss(double len_cm, double density, double zeff, double aeff, double epart, double mpart,

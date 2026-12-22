@@ -164,34 +164,34 @@ void SimcRun::createStages() {
             rng_ = std::make_unique<RanluxRandom>();   // (same reason: simcfw_random is STATIC)
         else
             rng_ = Registry<IRandom>::create(pipe_.rng.type);
-        rng_->configure(pipe_.rng.config, params_);
+        rng_->configure(pipe_.rng.config, setup_);
         rng_->init(ctx);
         rngPtr_ = rng_.get();
     }
     target_ = Registry<ITarget>::create(pipe_.target.type);
-    target_->configure(withVerbose(pipe_.target.config, quiet), params_);
+    target_->configure(withVerbose(pipe_.target.config, quiet), setup_);
     target_->init(ctx);
 
     radiator_ = Registry<IRadiator>::create(pipe_.radiator.type);
-    radiator_->configure(withVerbose(pipe_.radiator.config, quiet), params_);
+    radiator_->configure(withVerbose(pipe_.radiator.config, quiet), setup_);
     radiator_->init(ctx);
 
     ctx.target = target_.get();
     ctx.radiator = radiator_.get();
 
     beam_ = Registry<IBeam>::create(pipe_.beam.type);
-    beam_->configure(withVerbose(pipe_.beam.config, quiet), params_);
+    beam_->configure(withVerbose(pipe_.beam.config, quiet), setup_);
     beam_->init(ctx);
 
     // the physics model before the reaction: the reaction assembles the event weight with it (it calls the model's
     // cross section in completeMain), so the model must exist when the reaction's init() wires it in
     model_ = Registry<IPhysicsModel>::create(pipe_.physics.type);
-    model_->configure(withVerbose(pipe_.physics.config, quiet), params_);
+    model_->configure(withVerbose(pipe_.physics.config, quiet), setup_);
     model_->init(ctx);
     ctx.physics = model_.get();
 
     reaction_ = Registry<IReaction>::create(pipe_.reaction.type);
-    reaction_->configure(withVerbose(pipe_.reaction.config, quiet), params_);
+    reaction_->configure(withVerbose(pipe_.reaction.config, quiet), setup_);
     reaction_->init(ctx);
 
     MonteCarlo::ArmChoice hadron{pipe_.hadron_arm.type, quiet ? withVerbose(pipe_.hadron_arm.config, true)
@@ -203,7 +203,7 @@ void SimcRun::createStages() {
 
     for (const auto& s : pipe_.sinks) {
         std::unique_ptr<IOutputSink> sink = Registry<IOutputSink>::create(s.type);
-        sink->configure(s.config, params_);
+        sink->configure(s.config, setup_);
         sink->init(ctx);
         sinks_.push_back(std::move(sink));
     }

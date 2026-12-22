@@ -49,7 +49,7 @@ public:
     explicit ScriptedRandom(GaussMode mode = GaussMode::Scripted) : mode_(mode) {}
 
     std::string name() const override { return "scripted"; }
-    void configure(const Json&, const SimcParameters&) override {}
+    void configure(const Json&, const RunSetup&) override {}
     void init(const StageContext&) override {}
 
     /**

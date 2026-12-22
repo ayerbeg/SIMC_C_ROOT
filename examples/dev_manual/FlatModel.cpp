@@ -11,7 +11,7 @@ namespace mylab {
 class FlatModel : public simc::IPhysicsModel {
 public:
     std::string name() const override { return "example_flat"; }
-    void configure(const simc::Json& config, const simc::SimcParameters&) override {
+    void configure(const simc::Json& config, const simc::RunSetup&) override {
         if (config.is_object()) value_ = config.value("value", value_);
     }
     void init(const simc::StageContext&) override {}

@@ -160,7 +160,7 @@ struct RecordingRadiator : IRadiator {
     radiation::SimcRadiator inner;
     bool called{false}, result{false};
     std::string name() const override { return "recording"; }
-    void configure(const Json&, const SimcParameters&) override {}
+    void configure(const Json&, const RunSetup&) override {}
     void init(const StageContext& c) override { inner.init(c); }
     void initEvent(MainEvent& m, const Event& v) override { inner.initEvent(m, v); }
     bool radiate(MainEvent& m, Event& v, Event& o, IRandom& r, const CompleteEvFn& c) override {
@@ -200,7 +200,7 @@ std::unique_ptr<Process> makeProcess(const std::string& inp, const std::string& 
     Json tcfg = Json::object();
     tcfg["Mh"] = P->setup.Mh;
     P->target.setLog(nullptr);
-    P->target.configure(tcfg, P->params);
+    P->target.configure(tcfg, RunSetup::FromParameters(P->params));
     P->target.setLog(nullptr);
     P->target.init(P->setup);
     P->rad.inner.setLog(nullptr);
@@ -208,14 +208,14 @@ std::unique_ptr<Process> makeProcess(const std::string& inp, const std::string& 
     StageContext sc(P->setup);
     sc.target = &P->target;
     sc.radiator = &P->rad;
-    P->beam.configure(Json::object(), P->params);
+    P->beam.configure(Json::object(), RunSetup::FromParameters(P->params));
     P->beam.init(sc);
     P->model = Registry<IPhysicsModel>::create("sigep");
-    P->model->configure(Json::object(), P->params);
+    P->model->configure(Json::object(), RunSetup::FromParameters(P->params));
     P->model->init(P->setup);
     sc.physics = P->model.get();
     P->reaction = std::make_unique<HydrogenElastic>(P->setup.flags.doing_phsp ? "phase_space" : "hydrogen_elastic");
-    P->reaction->configure(Json::object(), P->params);
+    P->reaction->configure(Json::object(), RunSetup::FromParameters(P->params));
     P->reaction->setLog(nullptr);
     P->reaction->init(sc);
     P->ctx = MainContext::FromSetup(P->setup);

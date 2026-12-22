@@ -68,7 +68,7 @@ RhoDecayConfig makeRhoDecayConfig(const RunSetup& s) {
     return c;
 }
 
-void RhoModel::configure(const Json& config, const SimcParameters&) {
+void RhoModel::configure(const Json& config, const RunSetup&) {
     if (config.is_object() && config.contains("verbose")) verbose_ = config.at("verbose").get<bool>();
 }
 

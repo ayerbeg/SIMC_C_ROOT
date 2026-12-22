@@ -14,7 +14,7 @@
 
 namespace simc {
 
-void RunSummarySink::configure(const Json& config, const SimcParameters&) {
+void RunSummarySink::configure(const Json& config, const RunSetup&) {
     if (config.is_object()) file_ = config.value("file", file_);
 }
 

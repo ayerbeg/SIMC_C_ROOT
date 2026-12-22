@@ -27,7 +27,7 @@ namespace simc {
 class RunSummarySink : public IOutputSink, public IParallelSink {
 public:
     std::string name() const override { return "run_summary"; }
-    void configure(const Json& config, const SimcParameters& params) override;
+    void configure(const Json& config, const RunSetup& setup) override;
     void init(const StageContext& ctx) override;
     void beginRun(const RunSetup& setup) override;
     void fill(const MainEvent&, const Event&, const Event&, const Event&, bool) override {}

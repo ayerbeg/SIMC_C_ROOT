@@ -633,7 +633,7 @@ std::unique_ptr<EepProc> eepProc(const std::string& inp, bool compat) {
     so.data_dir = spectralDir();
     P->s = BuildRunSetup(P->p, so);
     P->target.setLog(nullptr);
-    P->target.configure(Json{{"Mh", P->s.Mh}}, P->p);
+    P->target.configure(Json{{"Mh", P->s.Mh}}, RunSetup::FromParameters(P->p));
     P->target.setLog(nullptr);
     P->target.init(P->s);
     P->rad.setLog(nullptr);
@@ -642,11 +642,11 @@ std::unique_ptr<EepProc> eepProc(const std::string& inp, bool compat) {
     sc.target = &P->target;
     sc.radiator = &P->rad;
     P->model = Registry<IPhysicsModel>::create("deforest");
-    P->model->configure(Json{{"Mh", P->s.Mh}}, P->p);
+    P->model->configure(Json{{"Mh", P->s.Mh}}, RunSetup::FromParameters(P->p));
     P->model->init(sc);
     sc.physics = P->model.get();
     P->reaction = std::make_unique<reactions::NuclearEep>();
-    P->reaction->configure(Json{{"verbose", false}}, P->p);
+    P->reaction->configure(Json{{"verbose", false}}, RunSetup::FromParameters(P->p));
     P->reaction->setLog(nullptr);
     P->reaction->init(sc);
     return P;
@@ -1286,7 +1286,7 @@ struct DeltaCheckSink : IOutputSink {
     long n{0}, bad{0}, nonfinite{0}, tail1{0}, pferNonZero{0};
     double maxrel{0}, sumw{0}, wmin{1e300}, wmax{0}, pmin{1e300}, pmax{0};
     std::string name() const override { return "delta_check"; }
-    void configure(const Json&, const SimcParameters&) override {}
+    void configure(const Json&, const RunSetup&) override {}
     void init(const StageContext&) override {}
     void beginRun(const RunSetup& s) override { mrec2 = s.targ.Mrec_struck * s.targ.Mrec_struck; }
     void fill(const MainEvent& m, const Event& v, const Event&, const Event&, bool success) override {
@@ -1549,7 +1549,7 @@ struct SemiSink : IOutputSink {
     const RunSetup* s{nullptr};
     long n{0}, pfermiNan{0}, pfermiZero{0}, pmperCurrent{0};
     std::string name() const override { return "semi_check"; }
-    void configure(const Json&, const SimcParameters&) override {}
+    void configure(const Json&, const RunSetup&) override {}
     void init(const StageContext&) override {}
     void beginRun(const RunSetup& rs) override { s = &rs; }
     void fill(const MainEvent& m, const Event& v, const Event& o, const Event& r, bool success) override {
@@ -1712,7 +1712,7 @@ int testSemiHistTitles() {
 struct WeightSink : IOutputSink {
     std::vector<double> w, path;
     std::string name() const override { return "weights"; }
-    void configure(const Json&, const SimcParameters&) override {}
+    void configure(const Json&, const RunSetup&) override {}
     void init(const StageContext&) override {}
     void beginRun(const RunSetup&) override {}
     void fill(const MainEvent& m, const Event&, const Event&, const Event&, bool success) override {
@@ -1819,7 +1819,7 @@ int testHrsVdcRotation() {
 struct PathSink : IOutputSink {
     std::vector<double> path, xcal1, xcal2;
     std::string name() const override { return "paths"; }
-    void configure(const Json&, const SimcParameters&) override {}
+    void configure(const Json&, const RunSetup&) override {}
     void init(const StageContext&) override {}
     void beginRun(const RunSetup&) override {}
     void fill(const MainEvent& m, const Event&, const Event&, const Event&, bool success) override {
@@ -2025,7 +2025,7 @@ int testUpstreamLayoutKaonPi0Field() {
 struct CountingRandom : IRandom {
     explicit CountingRandom(std::uint64_t s) : r(s) {}
     std::string name() const override { return "counting"; }
-    void configure(const Json&, const SimcParameters&) override {}
+    void configure(const Json&, const RunSetup&) override {}
     void init(const StageContext&) override {}
     double uniform() override { ++nu; return r.uniform(); }
     double gauss1(double n) override { ++ng; return r.gauss1(n); }

@@ -649,7 +649,7 @@ int runSelftest() {
     {
         auto sp = Registry<ISpectrometer>::create("sos");
         SimcParameters p;
-        sp->configure(Json::object(), p);
+        sp->configure(Json::object(), RunSetup::FromParameters(p));
         RunSetup setup;
         sp->init(StageContext(setup));
         SpecInput in;

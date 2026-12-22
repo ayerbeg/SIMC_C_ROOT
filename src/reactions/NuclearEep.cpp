@@ -26,9 +26,8 @@ inline double fminF(double a, double b) { return (b < a || std::isnan(a)) ? b : 
 
 NuclearEep::NuclearEep(std::string name) : EepReactionBase(std::move(name)) {}
 
-void NuclearEep::configure(const Json& config, const SimcParameters& params) {
-    EepReactionBase::configure(config, params);
-    params_ = params;
+void NuclearEep::configure(const Json& config, const RunSetup& setup) {
+    EepReactionBase::configure(config, setup);
     sfConfig_ = Json::object();
     if (config.is_object() && config.contains("spectral_function")) {
         const Json& c = config.at("spectral_function");
@@ -65,7 +64,7 @@ void NuclearEep::init(const StageContext& ctx) {
     c.erase("type");
     if (!c.contains("file")) c["file"] = s.sf.file;
     sf_ = Registry<ISpectralFunction>::create(type);
-    sf_->configure(c, params_);
+    sf_->configure(c, s);
     sf_->init(ctx);
 }
 

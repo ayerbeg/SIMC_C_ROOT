@@ -61,7 +61,7 @@ PeepiXConfig makeConfig(const RunSetup& s);
 class SidisModel : public IPhysicsModel {
 public:
     std::string name() const override { return "sidis"; }
-    void configure(const Json& config, const SimcParameters& params) override;
+    void configure(const Json& config, const RunSetup& setup) override;
     /// Checks the inputs (checkSupported: std::invalid_argument / simc::NotPorted), reads cteq5m.tbl and, for kaons,
     /// KANLO.GRID (std::invalid_argument if they cannot be read).
     /// @param ctx the stage context.

@@ -34,7 +34,7 @@ namespace {
 class NoRandom : public IRandom {
 public:
     std::string name() const override { return "none"; }
-    void configure(const Json&, const SimcParameters&) override {}
+    void configure(const Json&, const RunSetup&) override {}
     void init(const StageContext&) override {}
     double uniform() override { throw std::logic_error("hallc_cryo: unexpected random-number request"); }
     double gauss1(double) override { throw std::logic_error("hallc_cryo: unexpected random-number request"); }
@@ -52,9 +52,9 @@ void HallCCryoTarget::setLog(std::ostream* os) {
 
 // Fortran: dbase.f:451-468 (targ conversions and checks), 239-244 (spectrometer angles),
 //          547 (no Coulomb correction for Z=1), 551 (target_init arguments).
-void HallCCryoTarget::configure(const Json& config, const SimcParameters& params) {
+void HallCCryoTarget::configure(const Json& config, const RunSetup& setup) {
     if (config.is_object() && config.contains("verbose") && !config.at("verbose").get<bool>()) log_ = nullptr;
-    const auto& t = params.targ;
+    const auto& t = setup.params.targ;
     targ_ = TargetInfo{};
     targ_.A = t.A;
     targ_.Z = t.Z;
@@ -90,18 +90,18 @@ void HallCCryoTarget::configure(const Json& config, const SimcParameters& params
         throw FortranStop("BAD targ.angle (dbase.f:463-468)");
     }
 
-    setArms(params.electron_arm, params.hadron_arm);
+    setArms(setup.params.electron_arm, setup.params.hadron_arm);
 
     double Mh = constants::Mp;
     if (config.is_object() && config.contains("Mh")) Mh = config.at("Mh").get<double>();
-    init_.using_Eloss = params.using_Eloss;
-    init_.using_Coulomb = params.using_Coulomb;
+    init_.using_Eloss = setup.params.using_Eloss;
+    init_.using_Coulomb = setup.params.using_Coulomb;
     if (std::lround(targ_.Z) == 1) init_.using_Coulomb = false;   // dbase.f:547
-    init_.the_cent = std::fabs(params.spec.e.theta) / units::kDegPerRad;   // dbase.f:239
-    init_.thp_cent = std::fabs(params.spec.p.theta) / units::kDegPerRad;   // dbase.f:242
-    init_.Pp_cent = params.spec.p.P;
-    init_.Pe_cent = params.spec.e.P;
-    init_.Ebeam = params.Ebeam;
+    init_.the_cent = std::fabs(setup.params.spec.e.theta) / units::kDegPerRad;   // dbase.f:239
+    init_.thp_cent = std::fabs(setup.params.spec.p.theta) / units::kDegPerRad;   // dbase.f:242
+    init_.Pp_cent = setup.params.spec.p.P;
+    init_.Pe_cent = setup.params.spec.e.P;
+    init_.Ebeam = setup.params.Ebeam;
     init_.Mh2 = Mh * Mh;
 
     std::string mat = "simc_material";
@@ -109,7 +109,7 @@ void HallCCryoTarget::configure(const Json& config, const SimcParameters& params
     material_ = Registry<IMaterialModel>::create(mat);
     material_->configure(config.is_object() && config.contains("material_config") ? config.at("material_config")
                                                                                   : Json::object(),
-                         params);
+                         setup);
     setLog(log_);
 }
 

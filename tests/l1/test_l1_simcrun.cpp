@@ -177,7 +177,7 @@ bool report(const char* title, const Counters& c) {
 class NtupleCapture : public IOutputSink {
 public:
     std::string name() const override { return "test_ntuple_capture"; }
-    void configure(const Json&, const SimcParameters&) override {}
+    void configure(const Json&, const RunSetup&) override {}
     void init(const StageContext&) override {}
     void beginRun(const RunSetup& s) override {
         setup_ = s;

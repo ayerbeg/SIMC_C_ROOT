@@ -3,7 +3,7 @@
  * @ingroup stages
  * @brief simc::IStage: the common base of every pluggable stage, and its life cycle.
  *
- * Life cycle of a stage: create it by name (simc::Registry) -> configure(json, params) -> init(StageContext) -> the
+ * Life cycle of a stage: create it by name (simc::Registry) -> configure(json, setup) -> init(StageContext) -> the
  * per-event calls of its interface. See the developer manual, chapter 3, for the order of the calls in one try.
  */
 #ifndef SIMC_STAGES_ISTAGE_H
@@ -39,12 +39,16 @@ public:
      */
     virtual std::string name() const = 0;
     /**
-     * @brief Reads the stage's own JSON configuration and the global input parameters. Called once, before init().
+     * @brief Reads the stage's own JSON configuration and the run set-up values it needs. Called once, before init().
+     *
+     * Since STYLE.R9 a stage reads the derived set-up groups (beam, arms, targ, rad, reaction, ...), not the raw input
+     * (simc::RunSetup::params). The values a stage reads here are all filled by simc::RunSetup::FromParameters, so a
+     * partial set-up (tests, tools) configures a stage like a full one.
      * @param config The stage's subtree of the JSON `pipeline` section (an empty object if none was given).
-     * @param params The input parameters of the run (`.inp` units).
+     * @param setup The run set-up (internal units); it need not outlive the call (a stage copies what it keeps).
      * @throws std::invalid_argument for an invalid configuration (implementation-specific).
      */
-    virtual void configure(const Json& config, const SimcParameters& params) = 0;
+    virtual void configure(const Json& config, const RunSetup& setup) = 0;
     /**
      * @brief Builds the derived set-up data (tables, matrices, limits) and takes the collaborators the stage needs.
      *

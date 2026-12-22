@@ -36,7 +36,7 @@ void expect(bool ok, const std::string& what) {
 struct SigccCheck : IOutputSink {
     long successes{0}, bad{0};
     std::string name() const override { return "sigcc_check"; }
-    void configure(const Json&, const SimcParameters&) override {}
+    void configure(const Json&, const RunSetup&) override {}
     void init(const StageContext&) override {}
     void beginRun(const RunSetup&) override {}
     void fill(const MainEvent& m, const Event&, const Event&, const Event&, bool success) override {

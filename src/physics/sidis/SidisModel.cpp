@@ -75,7 +75,7 @@ PeepiXConfig makeConfig(const RunSetup& s) {
     return c;
 }
 
-void SidisModel::configure(const Json& config, const SimcParameters&) {
+void SidisModel::configure(const Json& config, const RunSetup&) {
     data_dir_ = simc::DataDir("sidis");
     if (config.is_object()) {
         if (config.contains("data_dir")) data_dir_ = config.at("data_dir").get<std::string>();

@@ -14,7 +14,7 @@ namespace mylab {
 class ToyWindowSpectrometer : public simc::ISpectrometer {
 public:
     std::string name() const override { return "toy_window"; }
-    void configure(const simc::Json& config, const simc::SimcParameters&) override {
+    void configure(const simc::Json& config, const simc::RunSetup&) override {
         if (config.is_object()) deltaMax_ = config.value("delta_max", deltaMax_);
     }
     void init(const simc::StageContext&) override { counts_ = {{"trials", 0}, {"delta", 0}, {"successes", 0}}; }

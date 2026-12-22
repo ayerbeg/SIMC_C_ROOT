@@ -391,7 +391,7 @@ std::unique_ptr<IPhysicsModel> makeModel(const CfgState& c, const std::string& d
     s.targ.Mtar_struck = c.Mtar_struck;
     s.setFortranCompat(compat);
     auto m = Registry<IPhysicsModel>::create("pion");
-    m->configure(Json{{"data_dir", dataDir}, {"verbose", false}}, p);
+    m->configure(Json{{"data_dir", dataDir}, {"verbose", false}}, RunSetup::FromParameters(p));
     m->init(s);
     return m;
 }
@@ -411,7 +411,7 @@ int runPlugin(const std::string& dir, const std::string& stateDir, const std::st
         SimcParameters p;
         RunSetup s = RunSetup::FromParameters(p);
         auto m = Registry<IPhysicsModel>::create("pion");
-        m->configure(Json{{"data_dir", dataDir}}, p);
+        m->configure(Json{{"data_dir", dataDir}}, RunSetup::FromParameters(p));
         m->init(s);
         std::printf("  plugin: init without targ%%Mtar_struck did not throw\n");
         ++bad;

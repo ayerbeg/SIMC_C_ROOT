@@ -26,7 +26,7 @@ namespace proton {
 class SigEPModel : public IPhysicsModel {
 public:
     std::string name() const override { return "sigep"; }
-    void configure(const Json&, const SimcParameters&) override {}
+    void configure(const Json&, const RunSetup&) override {}
     void init(const StageContext&) override {}
     double sigcc(const Event& vertex, const MainEvent&) override { return sigep(vertex); }
     double sigccRecon(const Event& recon, const MainEvent&) override { return sigep(recon); }
@@ -38,8 +38,8 @@ class DeForestModel : public IPhysicsModel {
 public:
     explicit DeForestModel(const char* name = "deforest", int fixedFlag = -99) : name_(name), fixed_(fixedFlag) {}
     std::string name() const override { return name_; }
-    void configure(const Json& cfg, const SimcParameters& params) override {
-        st_.deForest_flag = params.deForest_flag;
+    void configure(const Json& cfg, const RunSetup& setup) override {
+        st_.deForest_flag = setup.params.deForest_flag;
         if (fixed_ >= -1) {
             st_.deForest_flag = fixed_;
         } else if (cfg.is_object() && cfg.contains("deForest_flag")) {

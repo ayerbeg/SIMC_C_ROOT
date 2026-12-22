@@ -216,7 +216,7 @@ int replay(const std::string& capdir, const std::string& rundir, const std::stri
     material::HallCCryoTarget target;
     std::ostringstream tlog;
     target.setLog(&tlog);
-    target.configure(Json{{"Mh", setup.Mh}}, p);
+    target.configure(Json{{"Mh", setup.Mh}}, RunSetup::FromParameters(p));
     target.init(setup);
     driver::MonteCarlo mc(setup, target);
     std::ostringstream mlog;

@@ -843,7 +843,7 @@ int setup(const std::string& inp) {
         check(pc.physics.type == "rho" && pc.reaction.type == "rho_production",
               "default pipeline: physics \"rho\", reaction \"rho_production\"" + m);
         auto model = Registry<IPhysicsModel>::create("rho");
-        model->configure(Json::object(), s.params);
+        model->configure(Json::object(), s);
         bool ok = true;
         try {
             model->init(s);
@@ -862,7 +862,7 @@ int setup(const std::string& inp) {
             RunSetup s2 = s;
             s2.params.hadron_arm = arm;
             auto mdl = Registry<IPhysicsModel>::create("rho");
-            mdl->configure(Json::object(), s2.params);
+            mdl->configure(Json::object(), s2);
             std::string kind;
             try {
                 mdl->init(s2);

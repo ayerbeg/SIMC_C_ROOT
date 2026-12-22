@@ -61,7 +61,7 @@ RhoDecayConfig makeRhoDecayConfig(const RunSetup& s);
 class RhoModel : public IPhysicsModel {
 public:
     std::string name() const override { return "rho"; }
-    void configure(const Json& config, const SimcParameters& params) override;
+    void configure(const Json& config, const RunSetup& setup) override;
     /// Checks the inputs (checkSupported: simc::NotPorted for HRS, std::invalid_argument otherwise).
     /// @param ctx the stage context.
     /// @throws simc::NotPorted or std::invalid_argument for unsupported inputs.

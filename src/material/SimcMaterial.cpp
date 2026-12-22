@@ -175,7 +175,7 @@ std::unique_ptr<IMaterialModel> MakeSpectrometerMaterialModel(const RunSetup& se
     if (setup.detectors.material_model == "simc") return nullptr;
     std::unique_ptr<IMaterialModel> m =
         Registry<IMaterialModel>::create(MaterialModelRegistryName(setup.detectors.material_model));
-    m->configure(Json::object(), setup.params);
+    m->configure(Json::object(), setup);
     m->init(StageContext(setup));
     return m;
 }

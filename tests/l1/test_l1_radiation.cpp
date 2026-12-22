@@ -409,13 +409,13 @@ std::unique_ptr<CfgProcess> makeProcess(const std::string& inp, const std::strin
     P->target.setLog(nullptr);
     Json tcfg = Json::object();
     tcfg["Mh"] = P->setup.Mh;
-    P->target.configure(tcfg, P->params);
+    P->target.configure(tcfg, RunSetup::FromParameters(P->params));
     P->target.setLog(nullptr);
     P->target.init(P->setup);
     P->rad.setLog(nullptr);
     P->rad.init(P->setup);
     P->reaction = std::make_unique<reactions::HydrogenElastic>();
-    P->reaction->configure(Json::object(), P->params);
+    P->reaction->configure(Json::object(), RunSetup::FromParameters(P->params));
     P->reaction->setLog(nullptr);
     StageContext sc(P->setup);
     sc.target = &P->target;

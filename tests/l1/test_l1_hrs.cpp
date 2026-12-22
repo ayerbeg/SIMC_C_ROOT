@@ -564,7 +564,7 @@ int runSelftest() {
         auto l = Registry<ISpectrometer>::create("hrsl");
         check(r->name() == "hrsr" && l->name() == "hrsl", "plug-ins \"hrsr\", \"hrsl\" registered");
         SimcParameters p;
-        r->configure(Json::object(), p);
+        r->configure(Json::object(), RunSetup::FromParameters(p));
         RunSetup setup;
         r->init(StageContext(setup));
         SpecInput in;

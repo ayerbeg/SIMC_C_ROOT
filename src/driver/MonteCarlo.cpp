@@ -78,7 +78,7 @@ ISpectrometer* MonteCarlo::makeArm(int code, const ArmChoice& choice) {
     auto it = specs_.find(key);
     if (it != specs_.end()) return it->second.get();
     std::unique_ptr<ISpectrometer> s = Registry<ISpectrometer>::create(name);
-    s->configure(cfg, setup_.params);
+    s->configure(cfg, setup_);
     StageContext ctx(setup_);
     ctx.target = &target_;
     s->init(ctx);

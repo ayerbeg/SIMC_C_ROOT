@@ -36,7 +36,7 @@ namespace pion {
 class PionModel : public IPhysicsModel {
 public:
     std::string name() const override { return "pion"; }
-    void configure(const Json& config, const SimcParameters& params) override;
+    void configure(const Json& config, const RunSetup& setup) override;
     /// Reads the MAID tables (the Fortran reads them at the first sigmaid call). Throws std::invalid_argument if they
     /// cannot be read or if targ%Mtar_struck is not set (not a pion set-up).
     /// @param ctx the stage context.

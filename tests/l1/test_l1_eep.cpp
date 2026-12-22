@@ -296,7 +296,7 @@ int runSfLookupInit(const std::string& dir, const std::string& inpdir, const std
             setups[cfg] = setupFor(inpdir, cfg, dataDir, &p);
             B = std::make_unique<nuclear::BenharSpectralFunction>();
             B->setLog(nullptr);
-            B->configure(Json::object(), p);
+            B->configure(Json::object(), RunSetup::FromParameters(p));
             B->init(setups[cfg]);
         }
         nuclear::SfTable& T = B->table();
@@ -468,7 +468,7 @@ struct RecordingRadiator : IRadiator {
     radiation::SimcRadiator inner;
     bool called{false};
     std::string name() const override { return "recording"; }
-    void configure(const Json&, const SimcParameters&) override {}
+    void configure(const Json&, const RunSetup&) override {}
     void init(const StageContext& c) override { inner.init(c); }
     void initEvent(MainEvent& m, const Event& v) override { inner.initEvent(m, v); }
     bool radiate(MainEvent& m, Event& v, Event& o, IRandom& r, const CompleteEvFn& c) override {
@@ -500,7 +500,7 @@ std::unique_ptr<Process> makeProcess(const std::string& inp, const std::string& 
     P->setup = BuildRunSetup(P->params, opt);
     if (!P->setup.ok()) throw std::runtime_error(inp + ": setup STOP " + P->setup.stops.front());
     P->target.setLog(nullptr);
-    P->target.configure(Json{{"Mh", P->setup.Mh}}, P->params);
+    P->target.configure(Json{{"Mh", P->setup.Mh}}, RunSetup::FromParameters(P->params));
     P->target.setLog(nullptr);
     P->target.init(P->setup);
     P->rad.inner.setLog(nullptr);
@@ -508,22 +508,22 @@ std::unique_ptr<Process> makeProcess(const std::string& inp, const std::string& 
     StageContext sc(P->setup);
     sc.target = &P->target;
     sc.radiator = &P->rad;
-    P->beam.configure(Json::object(), P->params);
+    P->beam.configure(Json::object(), RunSetup::FromParameters(P->params));
     P->beam.init(sc);
     const Json mc = Json{{"Mh", P->setup.Mh}, {"verbose", false}};
     P->model = Registry<IPhysicsModel>::create("deforest");
-    P->model->configure(mc, P->params);
+    P->model->configure(mc, RunSetup::FromParameters(P->params));
     P->model->init(sc);
     const char* names[3] = {"deforest_cc1_onshell", "deforest_cc1", "deforest_cc2"};
     for (int f = -1; f <= 1; ++f) {
         auto& m = P->fixed[f];
         m = Registry<IPhysicsModel>::create(names[f + 1]);
-        m->configure(mc, P->params);
+        m->configure(mc, RunSetup::FromParameters(P->params));
         m->init(sc);
     }
     sc.physics = P->model.get();
     P->reaction = std::make_unique<reactions::NuclearEep>(P->setup.flags.doing_deuterium ? "deuterium_eep" : "nucleus_eep");
-    P->reaction->configure(Json{{"verbose", false}}, P->params);
+    P->reaction->configure(Json{{"verbose", false}}, RunSetup::FromParameters(P->params));
     P->reaction->setLog(nullptr);
     P->reaction->init(sc);
     P->ctx = P->reaction->mainContext();

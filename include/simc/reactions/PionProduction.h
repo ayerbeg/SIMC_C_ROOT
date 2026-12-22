@@ -92,7 +92,7 @@ public:
     /// Destroys the tables.
     ~PionProduction() override;
 
-    void configure(const Json& config, const SimcParameters& params) override;
+    void configure(const Json& config, const RunSetup& setup) override;
     void init(const StageContext& ctx) override;
     bool generate(MainEvent& main, Event& vertex, Event& orig, IRandom& rng) override;
     bool completeEv(MainEvent& main, Event& vertex, IRandom& rng) override;

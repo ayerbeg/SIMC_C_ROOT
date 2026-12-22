@@ -50,7 +50,7 @@ constexpr int kRecon_Pm = 23;
 GenHistSink::GenHistSink() = default;
 GenHistSink::~GenHistSink() = default;
 
-void GenHistSink::configure(const Json& config, const SimcParameters&) {
+void GenHistSink::configure(const Json& config, const RunSetup&) {
     if (config.is_object()) file_ = config.value("file", file_);
 }
 

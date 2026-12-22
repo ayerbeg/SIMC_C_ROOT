@@ -41,7 +41,7 @@ public:
     /// @param name registry name ("deuterium_eep" or "nucleus_eep").
     explicit NuclearEep(std::string name = "nucleus_eep");
 
-    void configure(const Json& config, const SimcParameters& params) override;
+    void configure(const Json& config, const RunSetup& setup) override;
     void init(const StageContext& ctx) override;
     bool generate(MainEvent& main, Event& vertex, Event& orig, IRandom& rng) override;
     double spectralWeight(const Event& vertex) override;
@@ -51,7 +51,6 @@ public:
 
 private:
     Json sfConfig_;
-    SimcParameters params_;   ///< for the spectral function's configure()
     std::unique_ptr<ISpectralFunction> sf_;
 };
 

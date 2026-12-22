@@ -39,7 +39,7 @@ namespace kaon {
 class KaonModel : public IPhysicsModel {
 public:
     std::string name() const override { return "kaon"; }
-    void configure(const Json& config, const SimcParameters& params) override;
+    void configure(const Json& config, const RunSetup& setup) override;
     /// Reads the /sigkaon/ tables (dbase.f:624-679). Throws std::invalid_argument if they cannot be read or if
     /// targ%Mtar_struck is not set (not a kaon set-up).
     /// @param ctx the stage context.

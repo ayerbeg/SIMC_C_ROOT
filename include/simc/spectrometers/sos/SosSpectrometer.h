@@ -53,7 +53,7 @@ public:
     SosSpectrometer& operator=(const SosSpectrometer&) = delete;
 
     std::string name() const override { return "sos"; }
-    void configure(const Json& config, const SimcParameters& params) override;
+    void configure(const Json& config, const RunSetup& setup) override;
     /// Loads the COSY maps.
     /// @param ctx the stage context.
     void init(const StageContext& ctx) override;

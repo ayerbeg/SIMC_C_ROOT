@@ -49,7 +49,7 @@ public:
     /// Closes the file (a worker sink also removes its temporary file).
     ~RootTreeSink() override;
     std::string name() const override { return "root_tree"; }
-    void configure(const Json& config, const SimcParameters& params) override;
+    void configure(const Json& config, const RunSetup& setup) override;
     void init(const StageContext& ctx) override;
     void beginRun(const RunSetup& setup) override;
     void fill(const MainEvent& main, const Event& vertex, const Event& orig, const Event& recon,
