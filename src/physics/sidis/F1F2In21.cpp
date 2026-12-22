@@ -21,22 +21,68 @@ enum class Nucleon { proton, neutron };
 
 // Fortran: F1F2IN21_v1.0.f:RESMODP (l.373-670) and RESMODN (l.672-959). The two routines are the same code apart from
 // the nucleon mass, the 4th-region height (l.183-187 / 470-474) and the non-resonant exponents t1/t2 (l.596-631 /
-// 883-916); the differences are selected by `n`.
-double resmod(Nucleon n, int sf, double w2, double q2, const double* xv) {
-    auto xval = [&](int i) { return xv[i - 1]; };
-    const bool P = n == Nucleon::proton;
-    double mass[8], width[8], height[8], rescoef[7][5], sigr[8], wdif[3];
-    double intwidth[8], kr[8], kcmr[8], ppicmr[8], ppi2cmr[8], petacmr[8], epicmr[8], epi2cmr[8];
-    double eetacmr[8], br[8][4], ang[8], pgam[8], pwid[8][4], x0[8], xpr[3];
+// 883-916); the differences are selected by `n`. Arrays are 1-based as in the Fortran (index 0 unused).
 
-    const double mp = P ? fortran_literals::Mp_GeV_f1f2in21_resmod : fortran_literals::Mn_GeV_f1f2in21_resmodn;
-    const double mpi = fortran_literals::Mpi0_GeV_f1f2in21_resmod;
-    const double meta = 0.547862;
-    const double mp2 = mp * mp;
-    const double W = std::sqrt(w2);
-    wdif[1] = W - (mp + mpi);
-    wdif[2] = W - (mp + meta);
-    const double q20 = xval(50);
+// Masses and threshold kinematics of one resmod call (GeV).
+struct ResKin {
+    double mp{0}, mpi{0}, meta{0}, mp2{0}, W{0}, wdif1{0}, q20{0};
+    double xb{0}, mon{0}, xpr[3]{};
+    double k{0}, kcm{0}, ppicm{0}, ppi2cm{0}, petacm{0};
+};
+
+// Fortran: RESMODP l.383-482 (RESMODN: the same block): masses, W, x' of the pion and eta thresholds, and the CM momenta of
+// the threshold relativistic Breit-Wigner
+ResKin resmodKinematics(Nucleon n, double w2, double q2, const double* xv) {
+    ResKin r;
+    r.mp = n == Nucleon::proton ? fortran_literals::Mp_GeV_f1f2in21_resmod : fortran_literals::Mn_GeV_f1f2in21_resmodn;
+    r.mpi = fortran_literals::Mpi0_GeV_f1f2in21_resmod;
+    r.meta = 0.547862;
+    const double mp = r.mp, mpi = r.mpi, meta = r.meta;
+    r.mp2 = mp * mp;
+    const double mp2 = r.mp2;
+    r.W = std::sqrt(w2);
+    const double W = r.W;
+    r.wdif1 = W - (mp + mpi);
+    r.q20 = xv[50 - 1];
+
+    // dip = 1./(1.+q2/1.15)**2. is computed and never used
+    r.mon = 1. / (1. + q2 / 1.5);   // 1./(1.+q2/1.5)**1.
+
+    r.xb = q2 / (q2 + w2 - mp2);
+    r.xpr[1] = 1.00 + (w2 - (mp + mpi) * (mp + mpi)) / (q2 + r.q20);
+    r.xpr[1] = 1. / r.xpr[1];
+    r.xpr[2] = 1. + (w2 - (mp + meta) * (mp + meta)) / (q2 + r.q20);
+    r.xpr[2] = 1. / r.xpr[2];
+    if (W <= (mp + mpi)) r.xpr[1] = 1.0;
+    if (W <= (mp + meta)) r.xpr[2] = 1.0;
+
+    // kinematics needed for the threshold relativistic Breit-Wigner
+    r.k = (w2 - mp2) / 2. / mp;
+    r.kcm = (w2 - mp2) / 2. / W;
+    const double epicm = (w2 + mpi * mpi - mp2) / 2. / W;
+    r.ppicm = std::sqrt(max0(epicm * epicm - mpi * mpi));
+    const double epi2cm = (w2 + (2. * mpi) * (2. * mpi) - mp2) / 2. / W;
+    r.ppi2cm = std::sqrt(max0(epi2cm * epi2cm - (2. * mpi) * (2. * mpi)));
+    const double eetacm = (w2 + meta * meta - mp2) / 2. / W;
+    r.petacm = std::sqrt(max0(eetacm * eetacm - meta * meta));
+    return r;
+}
+
+// The seven resonances: masses, widths, photon widths and their Q^2-dependent heights.
+struct Resonances {
+    double mass[8]{}, width[8]{}, intwidth[8]{}, kr[8]{}, kcmr[8]{}, pgam[8]{}, height[8]{};
+};
+
+// Fortran: RESMODP l.409-457 and 484-547 (RESMODN: the same blocks): branching ratios, meson angular momenta, damping parameters; the masses and
+// widths from xval, the partial widths (1 pion, 2 pions, eta) and the photon widths at W
+void resonanceWidths(int sf, const ResKin& r, const double* xv, Resonances& res) {
+    auto xval = [&](int i) { return xv[i - 1]; };
+    double br[8][4], ang[8], x0[8];
+    double ppicmr[8], ppi2cmr[8], petacmr[8], epicmr[8], epi2cmr[8], eetacmr[8], pwid[8][4];
+    const double mp2 = r.mp2, mpi = r.mpi, meta = r.meta, W = r.W;
+    double* mass = res.mass;
+    double* width = res.width;
+    double* intwidth = res.intwidth;
 
     // single pion branching ratios
     br[1][1] = 1.00;   // P33(1232)
@@ -68,27 +114,6 @@ double resmod(Nucleon n, int sf, double w2, double q2, const double* xv) {
     if (sf == 2) x0[1] = 0.07;                     // different Delta mass for sigL
     for (int i = 1; i <= 7; ++i) br[i][2] = 1. - br[i][1] - br[i][3];
 
-    // dip = 1./(1.+q2/1.15)**2. is computed and never used
-    const double mon = 1. / (1. + q2 / 1.5);   // 1./(1.+q2/1.5)**1.
-
-    const double xb = q2 / (q2 + w2 - mp2);
-    xpr[1] = 1.00 + (w2 - (mp + mpi) * (mp + mpi)) / (q2 + q20);
-    xpr[1] = 1. / xpr[1];
-    xpr[2] = 1. + (w2 - (mp + meta) * (mp + meta)) / (q2 + q20);
-    xpr[2] = 1. / xpr[2];
-    if (W <= (mp + mpi)) xpr[1] = 1.0;
-    if (W <= (mp + meta)) xpr[2] = 1.0;
-
-    // kinematics needed for the threshold relativistic Breit-Wigner
-    const double k = (w2 - mp2) / 2. / mp;
-    const double kcm = (w2 - mp2) / 2. / W;
-    const double epicm = (w2 + mpi * mpi - mp2) / 2. / W;
-    const double ppicm = std::sqrt(max0(epicm * epicm - mpi * mpi));
-    const double epi2cm = (w2 + (2. * mpi) * (2. * mpi) - mp2) / 2. / W;
-    const double ppi2cm = std::sqrt(max0(epi2cm * epi2cm - (2. * mpi) * (2. * mpi)));
-    const double eetacm = (w2 + meta * meta - mp2) / 2. / W;
-    const double petacm = std::sqrt(max0(eetacm * eetacm - meta * meta));
-
     int num = 0;
     for (int i = 1; i <= 6; ++i) {   // resonance masses
         num = num + 1;
@@ -104,8 +129,8 @@ double resmod(Nucleon n, int sf, double w2, double q2, const double* xv) {
     width[7] = intwidth[7];
 
     for (int i = 1; i <= 7; ++i) {
-        kr[i] = (mass[i] * mass[i] - mp2) / 2. / mp;
-        kcmr[i] = (mass[i] * mass[i] - mp2) / 2. / mass[i];
+        res.kr[i] = (mass[i] * mass[i] - mp2) / 2. / r.mp;
+        res.kcmr[i] = (mass[i] * mass[i] - mp2) / 2. / mass[i];
         epicmr[i] = (mass[i] * mass[i] + mpi * mpi - mp2) / 2. / mass[i];
         ppicmr[i] = std::sqrt(max0(epicmr[i] * epicmr[i] - mpi * mpi));
         epi2cmr[i] = (mass[i] * mass[i] + (2. * mpi) * (2. * mpi) - mp2) / 2. / mass[i];
@@ -114,25 +139,33 @@ double resmod(Nucleon n, int sf, double w2, double q2, const double* xv) {
         petacmr[i] = std::sqrt(max0(eetacmr[i] * eetacmr[i] - meta * meta));
 
         // partial widths: 1-pion decay mode
-        pwid[i][1] = intwidth[i] * std::pow(ppicm / ppicmr[i], 2. * ang[i] + 1.) *
-                     std::pow((ppicmr[i] * ppicmr[i] + x0[i] * x0[i]) / (ppicm * ppicm + x0[i] * x0[i]), ang[i]);
+        pwid[i][1] = intwidth[i] * std::pow(r.ppicm / ppicmr[i], 2. * ang[i] + 1.) *
+                     std::pow((ppicmr[i] * ppicmr[i] + x0[i] * x0[i]) / (r.ppicm * r.ppicm + x0[i] * x0[i]), ang[i]);
         // 2-pion decay mode
-        pwid[i][2] = intwidth[i] * std::pow(ppi2cm / ppi2cmr[i], 2. * ang[i] + 4.) *
-                     std::pow((ppi2cmr[i] * ppi2cmr[i] + x0[i] * x0[i]) / (ppi2cm * ppi2cm + x0[i] * x0[i]), ang[i] + 2);
+        pwid[i][2] = intwidth[i] * std::pow(r.ppi2cm / ppi2cmr[i], 2. * ang[i] + 4.) *
+                     std::pow((ppi2cmr[i] * ppi2cmr[i] + x0[i] * x0[i]) / (r.ppi2cm * r.ppi2cm + x0[i] * x0[i]), ang[i] + 2);
         pwid[i][2] = W / mass[i] * pwid[i][2];
         // eta decay mode, only for the S11's
         pwid[i][3] = 0.;
         if (i == 2 || i == 5) {
-            pwid[i][3] = intwidth[i] * std::pow(petacm / petacmr[i], 2. * ang[i] + 1.) *
-                         std::pow((petacmr[i] * petacmr[i] + x0[i] * x0[i]) / (petacm * petacm + x0[i] * x0[i]), ang[i]);
+            pwid[i][3] = intwidth[i] * std::pow(r.petacm / petacmr[i], 2. * ang[i] + 1.) *
+                         std::pow((petacmr[i] * petacmr[i] + x0[i] * x0[i]) / (r.petacm * r.petacm + x0[i] * x0[i]), ang[i]);
         }
-        const double rk = kcm / kcmr[i];
-        pgam[i] = rk * rk * (kcmr[i] * kcmr[i] + x0[i] * x0[i]) / (kcm * kcm + x0[i] * x0[i]);
-        pgam[i] = intwidth[i] * pgam[i];
+        const double rk = r.kcm / res.kcmr[i];
+        res.pgam[i] = rk * rk * (res.kcmr[i] * res.kcmr[i] + x0[i] * x0[i]) / (r.kcm * r.kcm + x0[i] * x0[i]);
+        res.pgam[i] = intwidth[i] * res.pgam[i];
         width[i] = br[i][1] * pwid[i][1] + br[i][2] * pwid[i][2] + br[i][3] * pwid[i][3];
     }
+}
 
-    // resonance Q^2 dependence
+// Fortran: RESMODP l.549-583 (RESMODN: the same block): the Q^2 dependence of the resonance heights (xval 13..36, the 4th
+// region from xval 16/20/24 or 44-46 / 49, 45)
+void resonanceHeights(Nucleon n, int sf, double q2, double mon, const double* xv, Resonances& res) {
+    auto xval = [&](int i) { return xv[i - 1]; };
+    const bool P = n == Nucleon::proton;
+    double rescoef[7][5];
+    double* height = res.height;
+    int num = 12;   // after the 6 masses and the 6 widths
     for (int i = 1; i <= 6; ++i) {
         for (int j = 1; j <= 4; ++j) {
             num = num + 1;
@@ -153,40 +186,59 @@ double resmod(Nucleon n, int sf, double w2, double q2, const double* xv) {
     }
     height[7] = height[7] * height[7];
     // the non-resonant coefficients nr_coef(3,4) = xval(37..48) are copied and never used (num ends at 48)
+}
 
-    // Breit-Wigners for all resonances
+// Fortran: RESMODP l.598-612 (RESMODN: the same block): the sum of the Breit-Wigners (times W, and Q^2 for sigma_L)
+double resonantSigma(int sf, double w2, double q2, const ResKin& r, const Resonances& res) {
+    double sigr[8];
     double sig_res = 0.0;
     for (int i = 1; i <= 7; ++i) {
-        const double dd = w2 - mass[i] * mass[i];
-        sigr[i] = width[i] * pgam[i] / (dd * dd + (mass[i] * width[i]) * (mass[i] * width[i]));
-        sigr[i] = height[i] * kr[i] / k * kcmr[i] / kcm * sigr[i] / intwidth[i];
+        const double dd = w2 - res.mass[i] * res.mass[i];
+        sigr[i] = res.width[i] * res.pgam[i] / (dd * dd + (res.mass[i] * res.width[i]) * (res.mass[i] * res.width[i]));
+        sigr[i] = res.height[i] * res.kr[i] / r.k * res.kcmr[i] / r.kcm * sigr[i] / res.intwidth[i];
         sig_res = sig_res + sigr[i];
     }
-    sig_res = sig_res * W;
+    sig_res = sig_res * r.W;
     if (sf == 2) sig_res = sig_res * q2;
+    return sig_res;
+}
 
-    // non-resonant background
+// Fortran: RESMODP l.615-660 (RESMODN: the same block, its own t1/t2): the non-resonant background above the pion (and eta) threshold
+double nonResonantSigma(Nucleon n, int sf, double q2, const ResKin& r, const double* xv) {
+    auto xval = [&](int i) { return xv[i - 1]; };
+    const bool P = n == Nucleon::proton;
     double sig_nr = 0.;
-    if (sf == 1 && xpr[1] < 1.0) {
+    if (sf == 1 && r.xpr[1] < 1.0) {
         const double A0 = xval(37) / std::pow(1.0 + q2 / xval(42), xval(43));
         const double t1 = P ? xval(38) * std::log(1.06 + q2) + xval(39) / std::log(1.06 + q2)
                             : xval(38) * std::log(1.05 + q2) + xval(39) / (1.05 + q2);
         const double t2 = xval(40) * std::pow(1.0 + q2 / xval(41), xval(44));
-        if (xpr[1] <= 1.0)   // 1-pi threshold
-            sig_nr = 389.4 * A0 * std::pow(1. - xpr[1], t1) * std::pow(xpr[1], t2);
-        if (xpr[2] <= 1.0)   // eta threshold
-            sig_nr = sig_nr + xval(46) * 389.4 * A0 * std::pow(1. - xpr[2], t1) * std::pow(xpr[2], t2);
-    } else if (sf == 2 && xpr[1] < 1.0) {
+        if (r.xpr[1] <= 1.0)   // 1-pi threshold
+            sig_nr = 389.4 * A0 * std::pow(1. - r.xpr[1], t1) * std::pow(r.xpr[1], t2);
+        if (r.xpr[2] <= 1.0)   // eta threshold
+            sig_nr = sig_nr + xval(46) * 389.4 * A0 * std::pow(1. - r.xpr[2], t1) * std::pow(r.xpr[2], t2);
+    } else if (sf == 2 && r.xpr[1] < 1.0) {
         const double a = 1.0 + q2 / xval(39);
         const double A0 = xval(37) / (a * a);   // **2.0
         const double t1 = xval(38) / (1.0 + q2 / (xval(40))) + xval(32) * std::log(q2 + xval(36));
         const double t2 = P ? xval(41) : xval(41) / std::pow(1.00 + q2 / xval(42), xval(43));
-        if (xpr[1] <= 1.0) sig_nr = sig_nr + 389.4 * A0 * xb * std::pow(1. - xpr[1], t1) * std::pow(xpr[1], t2);
+        if (r.xpr[1] <= 1.0) sig_nr = sig_nr + 389.4 * A0 * r.xb * std::pow(1. - r.xpr[1], t1) * std::pow(r.xpr[1], t2);
     }
+    return sig_nr;
+}
+
+// Fortran: F1F2IN21_v1.0.f:RESMODP (l.373-670) / RESMODN (l.672-959)
+double resmod(Nucleon n, int sf, double w2, double q2, const double* xv) {
+    const ResKin r = resmodKinematics(n, w2, q2, xv);
+    Resonances res;
+    resonanceWidths(sf, r, xv, res);
+    resonanceHeights(n, sf, q2, r.mon, xv, res);
+    const double sig_res = resonantSigma(sf, w2, q2, r, res);
+    const double sig_nr = nonResonantSigma(n, sf, q2, r, xv);
 
     double sig = sig_res + sig_nr;
     // FORTRAN-QUIRK: (w-mp) < wdif(1) = w-(mp+mpi) is never true: the intended threshold cut is a no-op
-    if ((W - mp) < wdif[1]) sig = 0.0;
+    if ((r.W - r.mp) < r.wdif1) sig = 0.0;
     return sig;
 }
 

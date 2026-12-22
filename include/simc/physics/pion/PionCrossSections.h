@@ -221,6 +221,8 @@ public:
                       std::ostream* log = nullptr);
 
 private:
+    void firstCall(double mh);                                          ///< physics_pion.f:248-259
+    void interpolateAmplitudes(double nu, double q2_gev, int final_state);   ///< physics_pion.f:289-321
     bool loaded_{false};
     bool first_{true};
     double root_two_{0}, mpi_to_microbarn_{0};

@@ -121,35 +121,23 @@ bool SigMultipole::load(const std::string& path, std::string* err) {
     return true;
 }
 
-// Fortran: physics_pion.f:sig_multipole (l.197-398)
-double SigMultipole::operator()(double& nu, double efer, double qstar, double tfcos, double ppicm, double s_gev,
-                                double thetacm, double phicm, double eps, int final_state, double q2_gev,
-                                double mtar_gev, double pfer, double mh, std::ostream* log) {
-    if (nu >= 500.0) {
-        if (log) *log << " LOOK OUT CHEESY POOF BREATH!\n W IS TOO HIGH FOR THIS MODEL\n SETTING NU to 499.9\n";
-        nu = 499.9;
-    }
+// Fortran: physics_pion.f:sig_multipole (l.248-259): first call (the file itself is read by load())
+void SigMultipole::firstCall(double mh) {
+    first_ = false;
+    root_two_ = std::sqrt(2.);
+    mpi_to_microbarn_ = fortran_literals::hbarc_physics_pion_multipole / mh;   // SAVEd: the mh of the first call
+    cleb_[0][0] = root_two_;
+    cleb_[0][1] = root_two_ / 3.;
+    cleb_[0][2] = -root_two_ / 3.;
+    cleb_[1][0] = root_two_;
+    cleb_[1][1] = -root_two_ / 3.;
+    cleb_[1][2] = root_two_ / 3.;
+}
 
-    const double sintcm = std::sin(thetacm);
-    const double costcm = std::cos(thetacm);
-    const double sinto2cm = std::sin(thetacm / 2.);
-    const double costo2cm = std::cos(thetacm / 2.);
-
-    // l.248-259: first call (the file itself is read by load())
-    if (first_) {
-        first_ = false;
-        root_two_ = std::sqrt(2.);
-        mpi_to_microbarn_ = fortran_literals::hbarc_physics_pion_multipole / mh;   // SAVEd: the mh of the first call
-        cleb_[0][0] = root_two_;
-        cleb_[0][1] = root_two_ / 3.;
-        cleb_[0][2] = -root_two_ / 3.;
-        cleb_[1][0] = root_two_;
-        cleb_[1][1] = -root_two_ / 3.;
-        cleb_[1][2] = root_two_ / 3.;
-    }
+// Fortran: physics_pion.f:sig_multipole (l.289-321): interpolate the multipole amplitudes (strictly inside a cell;
+// otherwise the SAVEd amplitudes stay)
+void SigMultipole::interpolateAmplitudes(double nu, double q2_gev, int final_state) {
     auto CLEB = [&](int fs, int iso) { return cleb_[fs - 1][iso - 1]; };
-
-    // l.289-321: interpolate the multipole amplitudes (strictly inside a cell; otherwise the SAVEd amplitudes stay)
     double Q2_high, Q2_low, nu_high, nu_low, deltaQ2, delta_nu;
     for (int q2c = 1; q2c <= 7; ++q2c) {
         Q2_high = 0.;
@@ -192,8 +180,21 @@ double SigMultipole::operator()(double& nu, double efer, double qstar, double tf
     }
     (void)nu_high;
     (void)nu_low;
-    const cf* a = amplitude_;   // a[k-1] = amplitude(k)
+}
 
+namespace {
+// The Bartl helicity amplitudes (COMPLEX*8).
+struct BartlAmplitudes {
+    cf hnperp, hfpar, hnlong, hflong, hnpar, hfperp;
+};
+
+// Fortran: physics_pion.f:sig_multipole (l.325-358): CGLN amplitudes from the multipoles a[k-1] = amplitude(k), the
+// Walker helicity amplitudes, the Bartl helicity amplitudes
+BartlAmplitudes helicityAmplitudes(const cf* a, double thetacm, double root_two) {
+    const double sintcm = std::sin(thetacm);
+    const double costcm = std::cos(thetacm);
+    const double sinto2cm = std::sin(thetacm / 2.);
+    const double costo2cm = std::cos(thetacm / 2.);
     // l.325-334: CGLN amplitudes
     const cf gf1 = N(add(W(a[0]), mulR(3. * costcm, W(addF(a[3], a[2])))));
     const cf gf2 = N(add(mulR(2., W(a[3])), W(a[1])));
@@ -206,28 +207,58 @@ double SigMultipole::operator()(double& nu, double efer, double qstar, double tf
     const cf H5 = N(neg(mulR(costo2cm, W(addF(gf7, gf8)))));
     const cf H6 = N(neg(mulR(sinto2cm, W(subF(gf7, gf8)))));
     const cf H4 = N(divR(add(mulR(2. * sinto2cm, W(addF(gf1, gf2))), mulR(costo2cm * sintcm, W(addF(gf3, gf4)))),
-                         root_two_));
+                         root_two));
     const cf H2 = N(divR(add(neg(mulR(2. * costo2cm, W(subF(gf1, gf2)))), mulR(sinto2cm * sintcm, W(subF(gf3, gf4)))),
-                         root_two_));
-    const cf H1 = N(divR(neg(mulR(costo2cm * sintcm, W(addF(gf3, gf4)))), root_two_));
-    const cf H3 = N(divR(neg(mulR(sinto2cm * sintcm, W(subF(gf3, gf4)))), root_two_));
+                         root_two));
+    const cf H1 = N(divR(neg(mulR(costo2cm * sintcm, W(addF(gf3, gf4)))), root_two));
+    const cf H3 = N(divR(neg(mulR(sinto2cm * sintcm, W(subF(gf3, gf4)))), root_two));
 
     // l.353-358: Bartl helicity amplitudes
-    const cf hnperp = N(divR(W(addF(H4, H1)), root_two_));
-    const cf hfpar = N(divR(W(addF(H3, H2)), root_two_));
-    const cf hnlong = H5;
-    const cf hflong = H6;
-    const cf hnpar = N(divR(W(subF(H4, H1)), root_two_));
-    const cf hfperp = N(divR(W(subF(H3, H2)), root_two_));
+    BartlAmplitudes h;
+    h.hnperp = N(divR(W(addF(H4, H1)), root_two));
+    h.hfpar = N(divR(W(addF(H3, H2)), root_two));
+    h.hnlong = H5;
+    h.hflong = H6;
+    h.hnpar = N(divR(W(subF(H4, H1)), root_two));
+    h.hfperp = N(divR(W(subF(H3, H2)), root_two));
+    return h;
+}
 
-    // l.360-366: all in single precision
-    const cf XT = addF(addF(addF(mulF(hnperp, conjF(hnperp)), mulF(hfpar, conjF(hfpar))), mulF(hnpar, conjF(hnpar))),
-                       mulF(hfperp, conjF(hfperp)));
-    const cf XL = addF(mulF(hnlong, conjF(hnlong)), mulF(hflong, conjF(hflong)));
-    const cf XTT = subF(subF(addF(mulF(hnpar, conjF(hnpar)), mulF(hfperp, conjF(hfperp))), mulF(hnperp, conjF(hnperp))),
-                        mulF(hfpar, conjF(hfpar)));
-    const cf XLT = addF(mulF(hnlong, conjF(hnpar)), mulF(hflong, conjF(hfpar)));
+// The structure functions: Re of XT, XL, XTT, XLT (single precision).
+struct Responses {
+    cf XT, XL, XTT, XLT;
+};
 
+// Fortran: physics_pion.f:sig_multipole (l.360-366)
+Responses responses(const BartlAmplitudes& h) {
+    const cf hnperp = h.hnperp, hfpar = h.hfpar, hnlong = h.hnlong, hflong = h.hflong, hnpar = h.hnpar, hfperp = h.hfperp;
+    Responses r;
+    // all in single precision
+    r.XT = addF(addF(addF(mulF(hnperp, conjF(hnperp)), mulF(hfpar, conjF(hfpar))), mulF(hnpar, conjF(hnpar))),
+                mulF(hfperp, conjF(hfperp)));
+    r.XL = addF(mulF(hnlong, conjF(hnlong)), mulF(hflong, conjF(hflong)));
+    r.XTT = subF(subF(addF(mulF(hnpar, conjF(hnpar)), mulF(hfperp, conjF(hfperp))), mulF(hnperp, conjF(hnperp))),
+                 mulF(hfpar, conjF(hfpar)));
+    r.XLT = addF(mulF(hnlong, conjF(hnpar)), mulF(hflong, conjF(hfpar)));
+    return r;
+}
+}  // namespace
+
+// Fortran: physics_pion.f:sig_multipole (l.197-398)
+double SigMultipole::operator()(double& nu, double efer, double qstar, double tfcos, double ppicm, double s_gev,
+                                double thetacm, double phicm, double eps, int final_state, double q2_gev,
+                                double mtar_gev, double pfer, double mh, std::ostream* log) {
+    if (nu >= 500.0) {
+        if (log) *log << " LOOK OUT CHEESY POOF BREATH!\n W IS TOO HIGH FOR THIS MODEL\n SETTING NU to 499.9\n";
+        nu = 499.9;
+    }
+    if (first_) firstCall(mh);
+    interpolateAmplitudes(nu, q2_gev, final_state);
+    const BartlAmplitudes h = helicityAmplitudes(amplitude_, thetacm, root_two_);
+    const Responses x = responses(h);
+    const cf XT = x.XT, XL = x.XL, XTT = x.XTT, XLT = x.XLT;
+
+    // l.368-392
     const double F = 2. * ((efer - pfer * tfcos) / 1000.) * std::sqrt(s_gev) * (ppicm / 1000.) /
                      (s_gev - mtar_gev * mtar_gev) / mtar_gev;
 

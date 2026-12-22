@@ -194,22 +194,34 @@ void limitsUpdate(const MainEvent& main, const Event& vertex, const Event& orig,
     updateSlopRange(std::fabs(recon.Pm) - std::fabs(orig.Pm), slop.total.Pm);
 }
 
-// Fortran: jacobians.f:transform_to_cm (l.1-282)
-CmTransform transformToCm(const Event& vertex, const MainEvent& main, double pfer, double pferx, double pfery,
-                          double pferz, double efer, std::ostream* log) {
+namespace {
+// Angles of the hadron and of the Fermi momentum to q, and of the hadron around q (jacobians.f names).
+struct LabAngles {
+    double tcos{0}, tsin{0}, tfcos{0}, tfsin{0}, cospq{0}, sinpq{0};
+};
+
+// Fortran: jacobians.f:transform_to_cm (l.57-66)
+LabAngles labAngles(const Event& v, const MainEvent& main, double pferx, double pfery, double pferz) {
+    LabAngles a;
+    a.tcos = v.up.x * v.uq.x + v.up.y * v.uq.y + v.up.z * v.uq.z;
+    if (a.tcos - 1. > 0. && a.tcos - 1. < 1.e-8) a.tcos = 1.0;
+    a.tsin = std::sqrt(1. - sq(a.tcos));
+    a.tfcos = pferx * v.uq.x + pfery * v.uq.y + pferz * v.uq.z;
+    if (a.tfcos - 1. > 0. && a.tfcos - 1. < 1.e-8) a.tfcos = 1.0;
+    a.tfsin = std::sqrt(1. - sq(a.tfcos));
+    a.cospq = std::cos(main.phi_pq);
+    a.sinpq = std::sin(main.phi_pq);
+    return a;
+}
+
+// The Fermi momentum and the beam in the 'q' frame (x, y axes tmp_x, tmp_y; z along q).
+struct QFrameFermi {
+    double p_tmp_x{0}, p_tmp_y{0}, beam_tmpx{0}, beam_tmpy{0}, beam_tmpz{0};
+};
+
+// Fortran: jacobians.f:transform_to_cm (l.70-102): pfer and the beam in the q frame, phiqn
+QFrameFermi fermiInQFrame(const Event& v, double pfer, double pferx, double pfery, double pferz, CmTransform& o) {
     using constants::pi;
-    CmTransform o;
-    const Event& v = vertex;
-
-    double tcos = v.up.x * v.uq.x + v.up.y * v.uq.y + v.up.z * v.uq.z;
-    if (tcos - 1. > 0. && tcos - 1. < 1.e-8) tcos = 1.0;
-    const double tsin = std::sqrt(1. - sq(tcos));
-    double tfcos = pferx * v.uq.x + pfery * v.uq.y + pferz * v.uq.z;
-    if (tfcos - 1. > 0. && tfcos - 1. < 1.e-8) tfcos = 1.0;
-    const double tfsin = std::sqrt(1. - sq(tfcos));
-    const double cospq = std::cos(main.phi_pq);
-    const double sinpq = std::sin(main.phi_pq);
-
     const double qx = -v.uq.y, qy = v.uq.x, qz = v.uq.z;
     const double px = -pfery, py = pferx, pz = pferz;
     double dummy = std::sqrt((sq(qx) + sq(qy)) * (sq(qx) + sq(qy) + sq(qz)));
@@ -220,71 +232,93 @@ CmTransform transformToCm(const Event& vertex, const MainEvent& main, double pfe
     const double tmp_y_x = qy / dummy;
     const double tmp_y_y = -qx / dummy;
     const double tmp_y_z = 0.0;
-    const double p_tmp_x = pfer * (px * tmp_x_x + py * tmp_x_y + pz * tmp_x_z);
-    const double p_tmp_y = pfer * (px * tmp_y_x + py * tmp_y_y + pz * tmp_y_z);
-    if (p_tmp_x == 0.)
+    QFrameFermi f;
+    f.p_tmp_x = pfer * (px * tmp_x_x + py * tmp_x_y + pz * tmp_x_z);
+    f.p_tmp_y = pfer * (px * tmp_y_x + py * tmp_y_y + pz * tmp_y_z);
+    if (f.p_tmp_x == 0.)
         o.phiqn = 0.;
     else
-        o.phiqn = std::atan2(p_tmp_y, p_tmp_x);
+        o.phiqn = std::atan2(f.p_tmp_y, f.p_tmp_x);
     if (o.phiqn < 0.) o.phiqn = o.phiqn + 2. * pi;
 
     const double pbeam = v.Ein;
-    const double beam_tmpx = pbeam * tmp_x_z;
-    const double beam_tmpy = pbeam * tmp_y_z;
-    const double beam_tmpz = pbeam * v.uq.z;
+    f.beam_tmpx = pbeam * tmp_x_z;
+    f.beam_tmpy = pbeam * tmp_y_z;
+    f.beam_tmpz = pbeam * v.uq.z;
+    return f;
+}
 
-    o.bstar = std::sqrt(sq(v.q + pfer * tfcos) + sq(pfer * tfsin)) / (efer + v.nu);
+// Fortran: jacobians.f:transform_to_cm (l.105-145): the boost to the photon + struck nucleon CM, and the beam, q, the
+// hadron and the target nucleon in the CM; thetacm
+void boostToCm(const Event& v, const LabAngles& a, const QFrameFermi& f, double pfer, double efer, CmTransform& o,
+               std::ostream* log) {
+    o.bstar = std::sqrt(sq(v.q + pfer * a.tfcos) + sq(pfer * a.tfsin)) / (efer + v.nu);
     if (std::fabs(o.bstar) > 1. && log) {
         char buf[128];
         std::snprintf(buf, sizeof buf, "q,nu,efer,beta=%15.5f%15.5f%15.5f%15.5f\n", v.q, v.nu, efer, o.bstar);
         *log << buf;
     }
     o.gstar = 1. / std::sqrt(1. - sq(o.bstar));
-    o.bstarz = (v.q + pfer * tfcos) / (efer + v.nu);
-    o.bstarx = p_tmp_x / (efer + v.nu);
-    o.bstary = p_tmp_y / (efer + v.nu);
+    o.bstarz = (v.q + pfer * a.tfcos) / (efer + v.nu);
+    o.bstarx = f.p_tmp_x / (efer + v.nu);
+    o.bstary = f.p_tmp_y / (efer + v.nu);
 
-    LorenResult L = Loren(o.gstar, o.bstarx, o.bstary, o.bstarz, v.Ein, beam_tmpx, beam_tmpy, beam_tmpz);
+    LorenResult L = Loren(o.gstar, o.bstarx, o.bstary, o.bstarz, v.Ein, f.beam_tmpx, f.beam_tmpy, f.beam_tmpz);
     o.ebeamcm = L.ef1; o.pbeamcmx = L.pxf; o.pbeamcmy = L.pyf; o.pbeamcmz = L.pzf; o.pbeamcm = L.pf1;
     const double zero = 0.e0;
     L = Loren(o.gstar, o.bstarx, o.bstary, o.bstarz, v.nu, zero, zero, v.q);
     o.nustar = L.ef1; o.qstarx = L.pxf; o.qstary = L.pyf; o.qstarz = L.pzf; o.qstar = L.pf1;
 
-    const double phadz = v.p.P * tcos;
-    const double phadx = v.p.P * tsin * cospq;
-    const double phady = v.p.P * tsin * sinpq;
+    const double phadz = v.p.P * a.tcos;
+    const double phadx = v.p.P * a.tsin * a.cospq;
+    const double phady = v.p.P * a.tsin * a.sinpq;
     L = Loren(o.gstar, o.bstarx, o.bstary, o.bstarz, v.p.E, phadx, phady, phadz);
     o.ehadcm = L.ef1; o.phadcmx = L.pxf; o.phadcmy = L.pyf; o.phadcmz = L.pzf; o.phadcm = L.pf1;
     o.thetacm = std::acos((o.phadcmx * o.qstarx + o.phadcmy * o.qstary + o.phadcmz * o.qstarz) / o.phadcm / o.qstar);
 
-    const double ptarz = pfer * tfcos, ptarx = p_tmp_x, ptary = p_tmp_y;
+    const double ptarz = pfer * a.tfcos, ptarx = f.p_tmp_x, ptary = f.p_tmp_y;
     L = Loren(o.gstar, o.bstarx, o.bstary, o.bstarz, efer, ptarx, ptary, ptarz);
     o.etarcm = L.ef1; o.ptarcmx = L.pxf; o.ptarcmy = L.pyf; o.ptarcmz = L.pzf; o.ptarcm = L.pf1;
+}
 
-    dummy = std::sqrt(sq(o.qstary * o.pbeamcmz - o.qstarz * o.pbeamcmy) + sq(o.qstarz * o.pbeamcmx - o.qstarx * o.pbeamcmz) +
-                      sq(o.qstarx * o.pbeamcmy - o.qstary * o.pbeamcmx));
-    const double tmp2_y_x = (o.qstary * o.pbeamcmz - o.qstarz * o.pbeamcmy) / dummy;
-    const double tmp2_y_y = (o.qstarz * o.pbeamcmx - o.qstarx * o.pbeamcmz) / dummy;
-    const double tmp2_y_z = (o.qstarx * o.pbeamcmy - o.qstary * o.pbeamcmx) / dummy;
-    dummy = std::sqrt(sq(tmp2_y_y * o.qstarz - tmp2_y_z * o.qstary) + sq(tmp2_y_z * o.qstarx - tmp2_y_x * o.qstarz) +
-                      sq(tmp2_y_x * o.qstary - tmp2_y_y * o.qstarx));
-    const double tmp2_x_x = (tmp2_y_y * o.qstarz - tmp2_y_z * o.qstary) / dummy;
-    const double tmp2_x_y = (tmp2_y_z * o.qstarx - tmp2_y_x * o.qstarz) / dummy;
-    const double tmp2_x_z = (tmp2_y_x * o.qstary - tmp2_y_y * o.qstarx) / dummy;
-    const double tmp2_z_x = o.qstarx / o.qstar;
-    const double tmp2_z_y = o.qstary / o.qstar;
-    const double tmp2_z_z = o.qstarz / o.qstar;
-    const double phadcm_tmp2x = o.phadcmx * tmp2_x_x + o.phadcmy * tmp2_x_y + o.phadcmz * tmp2_x_z;
-    const double phadcm_tmp2y = o.phadcmx * tmp2_y_x + o.phadcmy * tmp2_y_y + o.phadcmz * tmp2_y_z;
-    const double phadcm_tmp2z = o.phadcmx * tmp2_z_x + o.phadcmy * tmp2_z_y + o.phadcmz * tmp2_z_z;
-    (void)phadcm_tmp2z;
-    o.phicm = std::atan2(phadcm_tmp2y, phadcm_tmp2x);
+// The CM frame axes (z along q*, y = q* x beam*, x = y x z) and the hadron's x, y components in it.
+struct CmAxes {
+    double x_x{0}, x_y{0}, x_z{0}, y_x{0}, y_y{0}, y_z{0};
+    double phadcm_x{0}, phadcm_y{0};
+};
+
+// Fortran: jacobians.f:transform_to_cm (l.149-173): CM axes, phicm
+CmAxes cmAxesAndPhi(CmTransform& o) {
+    using constants::pi;
+    CmAxes c;
+    double dummy = std::sqrt(sq(o.qstary * o.pbeamcmz - o.qstarz * o.pbeamcmy) +
+                             sq(o.qstarz * o.pbeamcmx - o.qstarx * o.pbeamcmz) +
+                             sq(o.qstarx * o.pbeamcmy - o.qstary * o.pbeamcmx));
+    c.y_x = (o.qstary * o.pbeamcmz - o.qstarz * o.pbeamcmy) / dummy;
+    c.y_y = (o.qstarz * o.pbeamcmx - o.qstarx * o.pbeamcmz) / dummy;
+    c.y_z = (o.qstarx * o.pbeamcmy - o.qstary * o.pbeamcmx) / dummy;
+    dummy = std::sqrt(sq(c.y_y * o.qstarz - c.y_z * o.qstary) + sq(c.y_z * o.qstarx - c.y_x * o.qstarz) +
+                      sq(c.y_x * o.qstary - c.y_y * o.qstarx));
+    c.x_x = (c.y_y * o.qstarz - c.y_z * o.qstary) / dummy;
+    c.x_y = (c.y_z * o.qstarx - c.y_x * o.qstarz) / dummy;
+    c.x_z = (c.y_x * o.qstary - c.y_y * o.qstarx) / dummy;
+    // (z axis q*/|q*| and the hadron's z component: computed and unused in the Fortran)
+    c.phadcm_x = o.phadcmx * c.x_x + o.phadcmy * c.x_y + o.phadcmz * c.x_z;
+    c.phadcm_y = o.phadcmx * c.y_x + o.phadcmy * c.y_y + o.phadcmz * c.y_z;
+    o.phicm = std::atan2(c.phadcm_y, c.phadcm_x);
     if (o.phicm < 0.) o.phicm = 2. * pi + o.phicm;
+    return c;
+}
 
+// Fortran: jacobians.f:transform_to_cm (l.205-280): the jacobian d(t, phi_cm)/d(cos theta_lab, phi_lab) and the old
+// formula
+void cmJacobian(const Event& v, const LabAngles& a, const CmAxes& c, double pfer, double pferz, double efer,
+                CmTransform& o) {
+    const double tcos = a.tcos, tsin = a.tsin, tfsin = a.tfsin, cospq = a.cospq, sinpq = a.sinpq;
     const double P = v.p.P, E = v.p.E, nu = v.nu, q = v.q;
     const double g = o.gstar, bx = o.bstarx, by = o.bstary, bz = o.bstarz, b2 = sq(o.bstar);
     const double psign = std::cos(o.phiqn) * cospq + std::sin(o.phiqn) * sinpq;
-    const double square_root = q + pfer * tfcos - P * tcos;
+    const double square_root = q + pfer * a.tfcos - P * tcos;
     const double dp_dcos_num = P + (sq(P) * tcos - psign * pfer * P * tfsin * tcos / tsin) / square_root;
     const double dp_dcos_den = ((nu + efer - E) * P / E + P * sq(tsin) - psign * pfer * tfsin * tsin) / square_root - tcos;
     const double dp_dcos = dp_dcos_num / dp_dcos_den;
@@ -308,19 +342,29 @@ CmTransform transformToCm(const Event& vertex, const MainEvent& main, double pfe
     const double dpzdcos = P * (1. - (g - 1.) / b2 * bz * tcos / tsin * (bx * cospq + by * sinpq - tsin / tcos * bz)) +
                            ((o.phadcmz + g * bz * E) / P - g * bz * P / E) * dp_dcos;
 
-    const double dpxnewdphi = dpxdphi * tmp2_x_x + dpydphi * tmp2_x_y + dpzdphi * tmp2_x_z;
-    const double dpynewdphi = dpxdphi * tmp2_y_x + dpydphi * tmp2_y_y + dpzdphi * tmp2_y_z;
-    const double dphicmdphi =
-        (dpynewdphi * phadcm_tmp2x - phadcm_tmp2y * dpxnewdphi) / (sq(phadcm_tmp2x) + sq(phadcm_tmp2y));
-    const double dpxnewdcos = dpxdcos * tmp2_x_x + dpydcos * tmp2_x_y + dpzdcos * tmp2_x_z;
-    const double dpynewdcos = dpxdcos * tmp2_y_x + dpydcos * tmp2_y_y + dpzdcos * tmp2_y_z;
-    const double dphicmdcos =
-        (dpynewdcos * phadcm_tmp2x - phadcm_tmp2y * dpxnewdcos) / (sq(phadcm_tmp2x) + sq(phadcm_tmp2y));
+    const double dpxnewdphi = dpxdphi * c.x_x + dpydphi * c.x_y + dpzdphi * c.x_z;
+    const double dpynewdphi = dpxdphi * c.y_x + dpydphi * c.y_y + dpzdphi * c.y_z;
+    const double dphicmdphi = (dpynewdphi * c.phadcm_x - c.phadcm_y * dpxnewdphi) / (sq(c.phadcm_x) + sq(c.phadcm_y));
+    const double dpxnewdcos = dpxdcos * c.x_x + dpydcos * c.x_y + dpzdcos * c.x_z;
+    const double dpynewdcos = dpxdcos * c.y_x + dpydcos * c.y_y + dpzdcos * c.y_z;
+    const double dphicmdcos = (dpynewdcos * c.phadcm_x - c.phadcm_y * dpxnewdcos) / (sq(c.phadcm_x) + sq(c.phadcm_y));
 
     o.jacobian = std::fabs(dt_dcos_lab * dphicmdphi - dt_dphi_lab * dphicmdcos);
     o.jac_old = 2 * (efer - 2 * pferz * pfer * E / P * tcos) * (q + pferz * pfer) * P /
                     (efer + nu - (q + pferz * pfer) * E / P * tcos) -
                 2 * P * pfer;
+}
+}  // namespace
+
+// Fortran: jacobians.f:transform_to_cm (l.1-282)
+CmTransform transformToCm(const Event& vertex, const MainEvent& main, double pfer, double pferx, double pfery,
+                          double pferz, double efer, std::ostream* log) {
+    CmTransform o;
+    const LabAngles a = labAngles(vertex, main, pferx, pfery, pferz);
+    const QFrameFermi f = fermiInQFrame(vertex, pfer, pferx, pfery, pferz, o);
+    boostToCm(vertex, a, f, pfer, efer, o, log);
+    const CmAxes c = cmAxesAndPhi(o);
+    cmJacobian(vertex, a, c, pfer, pferz, efer, o);
     return o;
 }
 

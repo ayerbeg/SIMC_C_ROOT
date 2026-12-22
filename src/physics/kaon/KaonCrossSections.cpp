@@ -273,117 +273,136 @@ double fint(int narg, const float* arg, const int* nent, const float* ent, const
 const std::array<const char*, 4> SaghaiTables::kFiles = {"weightc.dat", "weightd.dat", "saghai_proton.dat",
                                                           "saghai_sigma0.dat"};
 
+namespace {
+// The readers below return the error text ("" = read).
+
+// Fortran: dbase.f:626-633: weightc.dat: do i=1,50; do j=1,20; read(1,*) weightc(j,i)
+std::string readWeightc(const std::string& dir, SaghaiTables& t) {
+    std::vector<std::string> v;
+    const std::string p = joinPath(dir, SaghaiTables::kFiles[0]);
+    Records r(p);
+    if (!r.ok()) return "cannot open " + p;
+    std::vector<float> a(20 * 50);
+    for (int i = 1; i <= 50; ++i)
+        for (int j = 1; j <= 20; ++j) {
+            if (!r.listRead(1, v)) return p + ": end of file at weightc(" + std::to_string(j) + "," + std::to_string(i) + ")";
+            a[static_cast<std::size_t>((i - 1) * 20 + (j - 1))] = listFloat(v[0]);
+        }
+    t.weightc.swap(a);
+    return "";
+}
+
+// Fortran: dbase.f:634-643: weightd.dat: do i=1,30; do j=1,40; do k=1,8; read(1,*) weightd(k,j,i)
+std::string readWeightd(const std::string& dir, SaghaiTables& t) {
+    std::vector<std::string> v;
+    const std::string p = joinPath(dir, SaghaiTables::kFiles[1]);
+    Records r(p);
+    if (!r.ok()) return "cannot open " + p;
+    std::vector<float> a(8 * 40 * 30);
+    for (int i = 1; i <= 30; ++i)
+        for (int j = 1; j <= 40; ++j)
+            for (int k = 1; k <= 8; ++k) {
+                if (!r.listRead(1, v)) return p + ": end of file";
+                a[static_cast<std::size_t>(((i - 1) * 40 + (j - 1)) * 8 + (k - 1))] = listFloat(v[0]);
+            }
+    t.weightd.swap(a);
+    return "";
+}
+
+// Fortran: dbase.f:644-661: saghai_proton.dat: per (iread, iq2) a list-directed header, then per angle 3 records
+// (6e12.4): the 5-value kinematics line (discarded) and the two amplitude lines.
+std::string readSaghaiProton(const std::string& dir, SaghaiTables& t) {
+    std::vector<std::string> v;
+    const std::string p = joinPath(dir, SaghaiTables::kFiles[2]);
+    Records r(p);
+    if (!r.ok()) return "cannot open " + p;
+    for (int k = 0; k < 6; ++k) {
+        t.zrff[static_cast<std::size_t>(k)].assign(SaghaiTables::kNsP * SaghaiTables::kNqP * SaghaiTables::kNa, 0.f);
+        t.ziff[static_cast<std::size_t>(k)].assign(SaghaiTables::kNsP * SaghaiTables::kNqP * SaghaiTables::kNa, 0.f);
+    }
+    float d5[6], a[6], b[6];
+    for (int ir = 1; ir <= SaghaiTables::kNsP; ++ir)
+        for (int iq = 1; iq <= SaghaiTables::kNqP; ++iq) {
+            if (!r.listRead(2, v)) return p + ": end of file (header)";
+            for (int ia = 1; ia <= SaghaiTables::kNa; ++ia) {
+                if (!r.fmtRead6(d5, 5) || !r.fmtRead6(a, 6) || !r.fmtRead6(b, 6)) return p + ": end of file";
+                const std::size_t i = SaghaiTables::idxP(ir, iq, ia);
+                for (int k = 0; k < 3; ++k) {
+                    t.zrff[static_cast<std::size_t>(k)][i] = a[2 * k];
+                    t.ziff[static_cast<std::size_t>(k)][i] = a[2 * k + 1];
+                    t.zrff[static_cast<std::size_t>(k + 3)][i] = b[2 * k];
+                    t.ziff[static_cast<std::size_t>(k + 3)][i] = b[2 * k + 1];
+                }
+            }
+        }
+    return "";
+}
+
+// Fortran: dbase.f:662-679: saghai_sigma0.dat: per (iread, iq2, iang) a list-directed header and 3 records (6e12.4).
+std::string readSaghaiSigma0(const std::string& dir, bool sigma0Corrected, SaghaiTables& t,
+                             std::vector<std::string>* msgs) {
+    std::vector<std::string> v;
+    const std::string p = joinPath(dir, SaghaiTables::kFiles[3]);
+    Records r(p);
+    if (!r.ok()) return "cannot open " + p;
+    for (int k = 0; k < 6; ++k) {
+        t.zsrff[static_cast<std::size_t>(k)].assign(SaghaiTables::kNsS * SaghaiTables::kNqS * SaghaiTables::kNa, 0.f);
+        t.zsiff[static_cast<std::size_t>(k)].assign(SaghaiTables::kNsS * SaghaiTables::kNqS * SaghaiTables::kNa, 0.f);
+    }
+    // the eekeeks grid (physics_kaon.f:402-431) for the header check of the corrected reader
+    static const double sNode[SaghaiTables::kNsS] = {2.851, 2.898, 2.945, 2.991, 3.038, 3.085, 3.132,
+                                                     3.320, 3.507, 3.695, 3.883, 4.070, 4.258, 4.446,
+                                                     4.633, 4.821, 5.009, 5.196, 5.384, 5.572};
+    static const double qNode[SaghaiTables::kNqS] = {0.0, 0.250, 0.376, 0.520, 0.750, 1.000, 1.250, 1.500, 1.750, 2.000};
+    std::string first;
+    if (sigma0Corrected) {
+        // FORTRAN-BUG(D-043 F2): original Fortran dbase.f:662-677 reads 4-line records from line 1, but line 1 of
+        // saghai_sigma0.dat is a truncated fragment ('-01  0.2000E-03 -0.4000E-02  0.1900E-02'), so every record
+        // is read one line off: zsrff1..zsiff3 get the 5-value kinematics line, zsrff4..zsiff6 the true ff1..ff3,
+        // and the true ff4..ff6 are lost; corrected because the amplitudes must come from their own lines: the
+        // fragment is skipped and each record is read as header ("s Q2"), kinematics line, ff1..ff3, ff4..ff6.
+        if (!r.next(first)) return p + ": empty file";
+    }
+    long badHeader = 0;
+    float d5[6], a[6], b[6];
+    for (int ir = 1; ir <= SaghaiTables::kNsS; ++ir)
+        for (int iq = 1; iq <= SaghaiTables::kNqS; ++iq)
+            for (int ia = 1; ia <= SaghaiTables::kNa; ++ia) {
+                if (!r.listRead(2, v)) return p + ": end of file (header)";
+                if (!r.fmtRead6(d5, 5) || !r.fmtRead6(a, 6) || !r.fmtRead6(b, 6)) return p + ": end of file";
+                const std::size_t i = SaghaiTables::idxS(ir, iq, ia);
+                for (int k = 0; k < 3; ++k) {
+                    t.zsrff[static_cast<std::size_t>(k)][i] = a[2 * k];
+                    t.zsiff[static_cast<std::size_t>(k)][i] = a[2 * k + 1];
+                    t.zsrff[static_cast<std::size_t>(k + 3)][i] = b[2 * k];
+                    t.zsiff[static_cast<std::size_t>(k + 3)][i] = b[2 * k + 1];
+                }
+                if (sigma0Corrected) {
+                    const double s = std::strtod(v[0].c_str(), nullptr), q = std::strtod(v[1].c_str(), nullptr);
+                    if (std::fabs(s - sNode[ir - 1]) > 1e-4 || std::fabs(q - qNode[iq - 1]) > 1e-4) ++badHeader;
+                }
+            }
+    // FORTRAN-DIFF-CANDIDATE(D-043 F2): the file content itself starts with 18 stray records (s = 2.898 GeV^2,
+    // Q2 = 0.52/0.75) and has 1 record instead of 19 for s = 2.851, Q2 = 0: the 18 slots (iread 1, iq2 1,
+    // angles 1-18) keep the stray records as the file orders them. Question: which amplitudes belong to s = 2.851,
+    // Q2 = 0? (only the saghai column near the Sigma threshold at Q2 < 0.25 GeV^2 is affected)
+    if (sigma0Corrected && badHeader > 0 && msgs)
+        msgs->push_back("saghai_sigma0.dat: " + std::to_string(badHeader) +
+                        " records do not carry the (s, Q2) of their table node (the stray records at the start of "
+                        "the file, D-043 F2); kept as the file orders them");
+    return "";
+}
+}  // namespace
+
 // Fortran: dbase.f:624-679
 bool SaghaiTables::load(const std::string& dir, bool sigma0Corrected, std::vector<std::string>* msgs, std::string* err) {
-    auto fail = [&](const std::string& m) {
-        if (err) *err = m;
-        return false;
-    };
-    std::vector<std::string> v;
-    // weightc.dat: do i=1,50; do j=1,20; read(1,*) weightc(j,i)
-    {
-        const std::string p = joinPath(dir, kFiles[0]);
-        Records r(p);
-        if (!r.ok()) return fail("cannot open " + p);
-        std::vector<float> a(20 * 50);
-        for (int i = 1; i <= 50; ++i)
-            for (int j = 1; j <= 20; ++j) {
-                if (!r.listRead(1, v)) return fail(p + ": end of file at weightc(" + std::to_string(j) + "," + std::to_string(i) + ")");
-                a[static_cast<std::size_t>((i - 1) * 20 + (j - 1))] = listFloat(v[0]);
-            }
-        weightc.swap(a);
-    }
-    // weightd.dat: do i=1,30; do j=1,40; do k=1,8; read(1,*) weightd(k,j,i)
-    {
-        const std::string p = joinPath(dir, kFiles[1]);
-        Records r(p);
-        if (!r.ok()) return fail("cannot open " + p);
-        std::vector<float> a(8 * 40 * 30);
-        for (int i = 1; i <= 30; ++i)
-            for (int j = 1; j <= 40; ++j)
-                for (int k = 1; k <= 8; ++k) {
-                    if (!r.listRead(1, v)) return fail(p + ": end of file");
-                    a[static_cast<std::size_t>(((i - 1) * 40 + (j - 1)) * 8 + (k - 1))] = listFloat(v[0]);
-                }
-        weightd.swap(a);
-    }
-    // saghai_proton.dat (l.646-661): per (iread, iq2) a list-directed header, then per angle 3 records (6e12.4): the
-    // 5-value kinematics line (discarded) and the two amplitude lines.
-    {
-        const std::string p = joinPath(dir, kFiles[2]);
-        Records r(p);
-        if (!r.ok()) return fail("cannot open " + p);
-        for (int k = 0; k < 6; ++k) {
-            zrff[static_cast<std::size_t>(k)].assign(kNsP * kNqP * kNa, 0.f);
-            ziff[static_cast<std::size_t>(k)].assign(kNsP * kNqP * kNa, 0.f);
-        }
-        float d5[6], a[6], b[6];
-        for (int ir = 1; ir <= kNsP; ++ir)
-            for (int iq = 1; iq <= kNqP; ++iq) {
-                if (!r.listRead(2, v)) return fail(p + ": end of file (header)");
-                for (int ia = 1; ia <= kNa; ++ia) {
-                    if (!r.fmtRead6(d5, 5) || !r.fmtRead6(a, 6) || !r.fmtRead6(b, 6)) return fail(p + ": end of file");
-                    const std::size_t i = idxP(ir, iq, ia);
-                    for (int k = 0; k < 3; ++k) {
-                        zrff[static_cast<std::size_t>(k)][i] = a[2 * k];
-                        ziff[static_cast<std::size_t>(k)][i] = a[2 * k + 1];
-                        zrff[static_cast<std::size_t>(k + 3)][i] = b[2 * k];
-                        ziff[static_cast<std::size_t>(k + 3)][i] = b[2 * k + 1];
-                    }
-                }
-            }
-    }
-    // saghai_sigma0.dat (l.662-677): per (iread, iq2, iang) a list-directed header and 3 records (6e12.4).
-    {
-        const std::string p = joinPath(dir, kFiles[3]);
-        Records r(p);
-        if (!r.ok()) return fail("cannot open " + p);
-        for (int k = 0; k < 6; ++k) {
-            zsrff[static_cast<std::size_t>(k)].assign(kNsS * kNqS * kNa, 0.f);
-            zsiff[static_cast<std::size_t>(k)].assign(kNsS * kNqS * kNa, 0.f);
-        }
-        // the eekeeks grid (physics_kaon.f:402-431) for the header check of the corrected reader
-        static const double sNode[kNsS] = {2.851, 2.898, 2.945, 2.991, 3.038, 3.085, 3.132, 3.320, 3.507, 3.695,
-                                           3.883, 4.070, 4.258, 4.446, 4.633, 4.821, 5.009, 5.196, 5.384, 5.572};
-        static const double qNode[kNqS] = {0.0, 0.250, 0.376, 0.520, 0.750, 1.000, 1.250, 1.500, 1.750, 2.000};
-        std::string first;
-        if (sigma0Corrected) {
-            // FORTRAN-BUG(D-043 F2): original Fortran dbase.f:662-677 reads 4-line records from line 1, but line 1 of
-            // saghai_sigma0.dat is a truncated fragment ('-01  0.2000E-03 -0.4000E-02  0.1900E-02'), so every record
-            // is read one line off: zsrff1..zsiff3 get the 5-value kinematics line, zsrff4..zsiff6 the true ff1..ff3,
-            // and the true ff4..ff6 are lost; corrected because the amplitudes must come from their own lines: the
-            // fragment is skipped and each record is read as header ("s Q2"), kinematics line, ff1..ff3, ff4..ff6.
-            if (!r.next(first)) return fail(p + ": empty file");
-        }
-        long badHeader = 0;
-        float d5[6], a[6], b[6];
-        for (int ir = 1; ir <= kNsS; ++ir)
-            for (int iq = 1; iq <= kNqS; ++iq)
-                for (int ia = 1; ia <= kNa; ++ia) {
-                    if (!r.listRead(2, v)) return fail(p + ": end of file (header)");
-                    if (!r.fmtRead6(d5, 5) || !r.fmtRead6(a, 6) || !r.fmtRead6(b, 6)) return fail(p + ": end of file");
-                    const std::size_t i = idxS(ir, iq, ia);
-                    for (int k = 0; k < 3; ++k) {
-                        zsrff[static_cast<std::size_t>(k)][i] = a[2 * k];
-                        zsiff[static_cast<std::size_t>(k)][i] = a[2 * k + 1];
-                        zsrff[static_cast<std::size_t>(k + 3)][i] = b[2 * k];
-                        zsiff[static_cast<std::size_t>(k + 3)][i] = b[2 * k + 1];
-                    }
-                    if (sigma0Corrected) {
-                        const double s = std::strtod(v[0].c_str(), nullptr), q = std::strtod(v[1].c_str(), nullptr);
-                        if (std::fabs(s - sNode[ir - 1]) > 1e-4 || std::fabs(q - qNode[iq - 1]) > 1e-4) ++badHeader;
-                    }
-                }
-        // FORTRAN-DIFF-CANDIDATE(D-043 F2): the file content itself starts with 18 stray records (s = 2.898 GeV^2,
-        // Q2 = 0.52/0.75) and has 1 record instead of 19 for s = 2.851, Q2 = 0: the 18 slots (iread 1, iq2 1,
-        // angles 1-18) keep the stray records as the file orders them. Question: which amplitudes belong to s = 2.851,
-        // Q2 = 0? (only the saghai column near the Sigma threshold at Q2 < 0.25 GeV^2 is affected)
-        if (sigma0Corrected && badHeader > 0 && msgs)
-            msgs->push_back("saghai_sigma0.dat: " + std::to_string(badHeader) +
-                            " records do not carry the (s, Q2) of their table node (the stray records at the start of "
-                            "the file, D-043 F2); kept as the file orders them");
-    }
-    return true;
+    std::string e = readWeightc(dir, *this);
+    if (e.empty()) e = readWeightd(dir, *this);
+    if (e.empty()) e = readSaghaiProton(dir, *this);
+    if (e.empty()) e = readSaghaiSigma0(dir, sigma0Corrected, *this, msgs);
+    if (e.empty()) return true;
+    if (err) *err = e;
+    return false;
 }
 
 // ================================================================================================ Saghai model
