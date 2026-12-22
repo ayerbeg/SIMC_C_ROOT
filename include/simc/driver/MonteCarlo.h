@@ -13,6 +13,11 @@
  *     (physics_angles, optional most-probable energy-loss correction);
  *   * electron arm (l.1664-1849): the same with Eloss(2), Coulomb, teff(2), m2 = me2, decay off;
  *   * success = .true. only if both arms pass.
+ * (Line numbers of SIMC (January 2026); SIMC (October 2026) has the same routine 10 lines later.)
+ * STYLE.R7: run() is beginTry() then transportArm(hadronRole()) and transportArm(electronRole()). The two Fortran
+ * blocks are one sequence of steps (targetToSpectrometer, spectrometerMonteCarlo, reconstructArm); what differs
+ * between the hadron and the electron is a field of ArmRole. pizeroPhotonsToCalorimeter is the one step of the
+ * hadron role only (doing_pizero with a calorimeter arm).
  *
  * How the main loop calls it (simc.f:197-207): after a successful generate,
  *     bool ok = mc.run(orig, main, recon, rng);
@@ -131,9 +136,74 @@ public:
     const std::vector<std::string>& targetFieldLog() const { return fieldLog_; }
 
 private:
+    /// @brief One arm as simc.f:montecarlo treats it (STYLE.R7). The hadron block (l.1389-1655 of SIMC (October 2026))
+    /// and the electron block (l.1665-1853) are the same sequence of steps; every difference between them is a field
+    /// here, set once by hadronRole() / electronRole(), and transportArm() runs the sequence for either role.
+    struct ArmRole {
+        // --- where the arm lives in the records
+        ArmFull Event::*track;              ///< orig%p / orig%e and recon%p / recon%e
+        ArmSP DoubleArm::*sp;               ///< main%SP%p, main%RECON%p / %e
+        ArmFP DoubleArmFP::*fp;             ///< main%FP%p / %e
+        bool MonteCarloInfo::*called;       ///< MonteCarloInfo::p_called / e_called
+        std::string MonteCarloInfo::*stop;  ///< MonteCarloInfo::p_stop / e_stop
+        int fail_arm;                       ///< MonteCarloInfo::fail_arm: 1 hadron, 2 electron
+        const SpecArm* spec;                ///< spec%p / spec%e
+        ISpectrometer* spectrometer;        ///< the plug-in of hadron_arm / electron_arm
+        int arm_code;                       ///< hadron_arm / electron_arm (target-field side, calorimeter test)
+        bool mc_enabled;                    ///< using_P_arm_montecarlo / using_E_arm_montecarlo (l.1413 / 1682)
+        const char* phi_warning;            ///< the phi warning (l.1418 / 1687), text as in the Fortran
+        const char* spec_label;             ///< "spec%p%phi=" / "spec.e.phi=" (l.1419 / 1688; the Fortran texts differ)
+        // --- the particle
+        double mass;                        ///< Mh (per try for rho) / Me: track_from_tgt, trip_thru_target
+        double mass2;                       ///< Mh2 / me2: m2 of the arm call (l.1471 / 1737), recon%E
+        /// true for the electron: beta = 1 in target_musc (l.1671), SP delta from the energy
+        /// 100*(E - Eloss - Coulomb - P0)/P0 (l.1665-1666, no using_Eloss switch), recon%E = recon%P and, after the
+        /// energy-loss correction, recon%P = recon%E (l.1834, 1852-1853). false for the hadron: beta = P/E (l.1402),
+        /// SP delta from the momentum sqrt(|(E - Eloss)**2 - Mh2|) when using_Eloss, else orig%p%delta (l.1389-1397),
+        /// recon%E = sqrt(P**2 + Mh2), and after the correction the floor max(E, sqrt(Mh2+1e-6)) and P = sqrt(E**2 -
+        /// Mh2) (l.1638, 1650-1652).
+        bool ultra_relativistic;
+        /// trip_thru_target arm code 3 (hadron) / 2 (electron); also the Fortran index of main%target%Eloss and
+        /// main%target%teff for this arm (Eloss(3), teff(3) at l.1392, 1403; Eloss(2), teff(2) at l.1665, 1672).
+        ITarget::Arm target_arm;
+        bool applies_coulomb;               ///< main%target%Coulomb subtracted from the SP delta (electron only, l.1666)
+        double charge;                      ///< momentum sign of the target-field tracking: sign_hadron / -1 (l.1441, 1710)
+        int field_particle;                 ///< the trg_track particle flag: 1 hadron, -1 electron (l.1441, 1710)
+        /// decay in flight in the arm: doing_decay for the hadron (l.1476); .false. for the electron (l.1742), except
+        /// the calorimeter electron arm, which passes doing_decay in the Fortran (l.1773, D-062 G2, CompatPolicy
+        /// calo_electron_no_decay).
+        bool decay_allowed;
+        /// track_to_tgt mass: sqrt(m2) after the arm call for the hadron (m2 is in/out, a decay changes it; l.1589),
+        /// sqrt(me2) for the electron (l.1793).
+        bool recon_mass_from_arm;
+        /// the resolution factor (resmult) goes through the SAVEd local tmpfact and is ADDED to ntup%resfac (electron,
+        /// l.1743, 1777); otherwise the arm writes ntup%resfac itself (hadron, l.1477).
+        bool resmult_via_saved_local;
+        bool fills_decay_ntuple;            ///< ntup%decdist and Mh2_final come from this arm (hadron)
+        bool pizero_hadron;                 ///< doing_pizero: no pi0 reconstruction, RECON = SP (l.1615-1619; hadron)
+        bool pizero_photons_to_calo;        ///< doing_pizero with a calorimeter arm: the two photons (l.1500-1566)
+    };
+    /// The per-try frame shared by both arms: beam multiple scattering and the fast-raster position.
+    struct TryFrame {
+        ITarget::ScatteringAngles dang_in;  ///< beam multiple scattering (l.1374-1379)
+        double fry{0}, frx{0};              ///< fast raster y, x (l.1359-1365)
+    };
+
     ISpectrometer* makeArm(int code, const ArmChoice& choice);
     void initTargetField();
     double fieldStheta(int arm, double stheta) const;
+
+    ArmRole hadronRole(double Mh, double Mh2) const;
+    ArmRole electronRole() const;
+    TryFrame beginTry(const Event& orig, MainEvent& main, IRandom& rng);
+    bool transportArm(const ArmRole& role, const TryFrame& frame, const Event& orig, MainEvent& main, Event& recon,
+                      IRandom& rng);
+    void targetToSpectrometer(const ArmRole& role, const TryFrame& frame, const ArmFull& o, MainEvent& main,
+                              IRandom& rng);
+    bool spectrometerMonteCarlo(const ArmRole& role, const TryFrame& frame, MainEvent& main, IRandom& rng);
+    bool pizeroPhotonsToCalorimeter(const ArmRole& role, const SpecInput& in, double y_arm, MainEvent& main,
+                                    IRandom& rng);
+    void reconstructArm(const ArmRole& role, const MainEvent& main, ArmFull& rec, IRandom& rng);
 
     const RunSetup& setup_;
     ITarget& target_;

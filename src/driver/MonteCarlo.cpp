@@ -138,346 +138,339 @@ double MonteCarlo::fieldStheta(int arm, double stheta) const {
     throw FortranStop("Target field reconstruction not set up for your spectrometer (simc.f:1583-1585, 1787-1789)");
 }
 
+// The two arms of simc.f:montecarlo (STYLE.R7). The line numbers below are those of SIMC (October 2026); the routine
+// is the same in SIMC (January 2026), 10 lines earlier.
+
+// Fortran: simc.f:montecarlo, the hadron block (l.1389-1655).
+MonteCarlo::ArmRole MonteCarlo::hadronRole(double Mh, double Mh2) const {
+    const RunSetup& S = setup_;
+    const int code = S.params.hadron_arm;
+    const bool calo = Is(code, SpectrometerId::CALO_HMS_SIDE) || Is(code, SpectrometerId::CALO_SHMS_SIDE);
+    ArmRole r{};
+    r.track = &Event::p;
+    r.sp = &DoubleArm::p;
+    r.fp = &DoubleArmFP::p;
+    r.called = &MonteCarloInfo::p_called;
+    r.stop = &MonteCarloInfo::p_stop;
+    r.fail_arm = 1;
+    r.spec = &S.spec.p;
+    r.spectrometer = pArm_;
+    r.arm_code = code;
+    r.mc_enabled = S.sw.using_P_arm_montecarlo;
+    r.phi_warning = "y_P_arm, z_P_arm will be incorrect if spec.p.phi <> pi/2 or 3*pi/2";
+    r.spec_label = "spec%p%phi=";
+    r.mass = Mh;
+    r.mass2 = Mh2;
+    r.ultra_relativistic = false;
+    r.target_arm = ITarget::kHadron;
+    r.applies_coulomb = false;
+    r.charge = S.sign_hadron;
+    r.field_particle = 1;
+    r.decay_allowed = S.params.doing_decay;
+    r.recon_mass_from_arm = true;
+    r.resmult_via_saved_local = false;
+    r.fills_decay_ntuple = true;
+    r.pizero_hadron = S.flags.doing_pizero;
+    r.pizero_photons_to_calo = calo && S.flags.doing_pizero;
+    return r;
+}
+
+// Fortran: simc.f:montecarlo, the electron block (l.1665-1853).
+MonteCarlo::ArmRole MonteCarlo::electronRole() const {
+    const RunSetup& S = setup_;
+    const int code = S.params.electron_arm;
+    const bool calo = Is(code, SpectrometerId::CALO_HMS_SIDE) || Is(code, SpectrometerId::CALO_SHMS_SIDE);
+    ArmRole r{};
+    r.track = &Event::e;
+    r.sp = &DoubleArm::e;
+    r.fp = &DoubleArmFP::e;
+    r.called = &MonteCarloInfo::e_called;
+    r.stop = &MonteCarloInfo::e_stop;
+    r.fail_arm = 2;
+    r.spec = &S.spec.e;
+    r.spectrometer = eArm_;
+    r.arm_code = code;
+    r.mc_enabled = S.sw.using_E_arm_montecarlo;
+    r.phi_warning = "y_E_arm, z_E_arm will be incorrect if spec.e.phi <> pi/2 or 3*pi/2";
+    r.spec_label = "spec.e.phi=";
+    r.mass = constants::Me;
+    r.mass2 = constants::Me2;   // simc.f:1737-1742: the PARAMETER me2 is passed
+    r.ultra_relativistic = true;
+    r.target_arm = ITarget::kElectron;
+    r.applies_coulomb = true;
+    r.charge = -1.0;
+    r.field_particle = -1;
+    r.decay_allowed = false;
+    if (!S.corrections.calo_electron_no_decay && calo)
+        // FORTRAN-BUG(D-062 G2): original Fortran simc.f:1771-1775: the calorimeter electron arm passes `doing_decay`
+        // (every other electron arm .false.), so with doing_decay = 1 the electron can "decay" and project.f STOPs;
+        // corrected: .false. as for the other electron arms. corrections.calo_electron_no_decay = false keeps
+        // doing_decay.
+        r.decay_allowed = S.params.doing_decay;
+    r.recon_mass_from_arm = false;
+    r.resmult_via_saved_local = true;
+    r.fills_decay_ntuple = false;
+    r.pizero_hadron = false;
+    r.pizero_photons_to_calo = false;
+    return r;
+}
+
 // Fortran: simc.f:montecarlo
 bool MonteCarlo::run(const Event& orig, MainEvent& main, Event& recon, IRandom& rng) {
-    const RunSetup& S = setup_;
-    const SpecArm& sp = S.spec.p;
-    const SpecArm& se = S.spec.e;
-    const bool mc_smear = S.sw.mc_smear;
     info_ = MonteCarloInfo{};
     // COMMON /gnrl/ Mh, Mh2: the set-up values, or the per-try values of doing_rho (the decay pion)
-    const double Mh = main.gnrl_per_event ? main.gnrl.Mh : S.Mh;
-    const double Mh2 = main.gnrl_per_event ? main.gnrl.Mh2 : S.Mh2;
+    const double Mh = main.gnrl_per_event ? main.gnrl.Mh : setup_.Mh;
+    const double Mh2 = main.gnrl_per_event ? main.gnrl.Mh2 : setup_.Mh2;
+    const TryFrame frame = beginTry(orig, main, rng);                       // simc.f:1357-1379
+    if (!transportArm(hadronRole(Mh, Mh2), frame, orig, main, recon, rng)) return false;   // simc.f:1389-1655
+    if (!transportArm(electronRole(), frame, orig, main, recon, rng)) return false;        // simc.f:1665-1853
+    // Made it! (simc.f:1859)
+    info_.success = true;
+    return true;
+}
 
-    // Prepare the event for the Monte Carlo's and/or spectrometer cuts
-    bool success = false;
+// Fortran: simc.f:montecarlo (l.1357-1379): reset resfac, the fast-raster position, the beam multiple scattering.
+MonteCarlo::TryFrame MonteCarlo::beginTry(const Event& orig, MainEvent& main, IRandom& rng) {
+    const RunSetup& S = setup_;
+    TryFrame f;
     main.ntup.resfac = 0.0;   // resfac (see simulate.inc)
-    double fry, frx;
     if (S.params.correct_raster) {
-        fry = -main.target.rastery;
-        frx = -main.target.rasterx;   // frx positive for beam left
-    } else {
-        fry = 0.0;
-        frx = 0.0;
+        f.fry = -main.target.rastery;
+        f.frx = -main.target.rasterx;   // frx positive for beam left
     }
     // fry is the recon argument of mc_sos/mc_hrs* (SpecInput::raster_fry); HMS/SHMS get xtar_init (SpecInput::fry)
-
-    // Beam multiple scattering
     // dang_in.dyptar: yp offset, goes directly to yp of both arms; dang_in.dxptar: xp offset, mult. by cos_th
-    ITarget::ScatteringAngles dang_in, dangles;   // 0 unless mc_smear
-    if (mc_smear) dang_in = target_.multipleScattering(orig.Ein, beta_electron, main.target.teff[0], rng);
+    if (S.sw.mc_smear) f.dang_in = target_.multipleScattering(orig.Ein, beta_electron, main.target.teff[0], rng);
+    return f;
+}
 
-    //____ P arm ________________
-    if (S.sw.using_Eloss) {
-        const double d = orig.p.E - main.target.Eloss[2];
-        main.SP.p.delta = (std::sqrt(std::fabs(d * d - Mh2)) - sp.P) / sp.P * 100.;
-    } else {
-        main.SP.p.delta = orig.p.delta;
-    }
-    // ... multiple scattering
-    if (mc_smear) {
-        const double beta = orig.p.P / orig.p.E;
-        dangles = target_.multipleScattering(orig.p.P, beta, main.target.teff[2], rng);
-    } else {
-        dangles = ITarget::ScatteringAngles{};
-    }
-    main.SP.p.yptar = orig.p.yptar + dangles.dyptar + dang_in.dyptar;
-    main.SP.p.xptar = orig.p.xptar + dangles.dxptar + dang_in.dxptar * sp.cos_th;
-
-    if (S.sw.using_P_arm_montecarlo) {
-        // ... change to P arm spectrometer coordinates (TRANSPORT system)
-        if (std::fabs(std::cos(sp.phi)) > 0.0001 && log_) {
-            *log_ << " y_P_arm, z_P_arm will be incorrect if spec.p.phi <> pi/2 or 3*pi/2\n";
-            *log_ << " spec%p%phi= " << sp.phi << " = " << sp.phi * 180 / constants::pi << " degrees\n";
-        }
-        const double delta_P_arm = main.SP.p.delta;
-        double x_P_arm = -main.target.y;
-        double y_P_arm = -main.target.x * sp.cos_th - main.target.z * sp.sin_th * std::sin(sp.phi);
-        double z_P_arm = main.target.z * sp.cos_th + main.target.x * sp.sin_th * std::sin(sp.phi);
-        // %.. Apply spectrometer offset (using spectrometer coordinate system).
-        x_P_arm = x_P_arm - sp.offset.x;
-        y_P_arm = y_P_arm - sp.offset.y;
-        z_P_arm = z_P_arm - sp.offset.z;
-        double dx_P_arm = main.SP.p.xptar - sp.offset.xptar;
-        double dy_P_arm = main.SP.p.yptar - sp.offset.yptar;
-        if (field_) {   // do target field tracking - GAW (simc.f:1425-1432); the returned ok is ignored (T11)
-            const optics::TgtTrack at = field_->trackFromTgt({x_P_arm, y_P_arm, z_P_arm, dx_P_arm, dy_P_arm},
-                                                             S.sign_hadron * sp.P * (1 + delta_P_arm / 100.), Mh, 1)
-                                            .track;
-            x_P_arm = at.x;
-            y_P_arm = at.y;
-            z_P_arm = at.z;
-            dx_P_arm = at.dx;
-            dy_P_arm = at.dy;
-        }
-        // ........ drift this position back to z=0, the plane through the target center
-        x_P_arm = x_P_arm - z_P_arm * dx_P_arm;
-        y_P_arm = y_P_arm - z_P_arm * dy_P_arm;
-        z_P_arm = 0.0;
-        const double xtar_init_P = x_P_arm;
-        main.SP.p.z = y_P_arm;
-
-        // ... Monte Carlo through the P arm (simc.f:1459-1467: m2 = Mh2, pathlen = 0)
-        SpecInput in;
-        in.p_spec = sp.P;
-        in.th_spec = sp.theta;
-        in.delta = delta_P_arm;
-        in.x = x_P_arm;
-        in.y = y_P_arm;
-        in.z = z_P_arm;
-        in.dxdz = dx_P_arm;
-        in.dydz = dy_P_arm;
-        in.m2 = Mh2;
-        in.ms_flag = mc_smear;
-        in.wcs_flag = mc_smear;
-        in.decay_flag = S.params.doing_decay;
-        in.fry = xtar_init_P;
-        in.raster_fry = fry;   // mc_sos/mc_hrs* (simc.f:1472, 1477, 1482)
-        in.raster_frx = frx;
-        info_.p_called = true;
-        const int harm = S.params.hadron_arm;
-        const bool caloArm = Is(harm, SpectrometerId::CALO_HMS_SIDE) || Is(harm, SpectrometerId::CALO_SHMS_SIDE);
-        if (caloArm && S.flags.doing_pizero) {
-            // simc.f:1489-1556: the two pi0 photons through the calorimeter (PizeroCalorimeter, D-062 G1/G3/G4)
-            const PizeroCalorimeter pc(harm, S.params.pizero_ngamma, S.corrections);
-            const PizeroCaloResult g = pc.detect(*pArm_, in, main.ntup.gamma1, main.ntup.gamma2, rng);
-            if (field_) fieldStheta(harm, 0.0);   // simc.f:1583-1585: STOP for a calorimeter arm (T17)
-            main.ntup.xcal_gamma1 = g.xcal_gamma1;
-            main.ntup.ycal_gamma1 = g.ycal_gamma1;
-            main.ntup.xcal_gamma2 = g.xcal_gamma2;
-            main.ntup.ycal_gamma2 = g.ycal_gamma2;
-            info_.p_stop = g.stop_reason;
-            if (!g.ok) {
-                info_.fail_arm = 1;
-                return false;
-            }
-            // simc.f:1597-1609: RECON%p%z = y_P_arm, FP%p = the last photon hit, FP%p%path = pathlen; no pi0
-            // reconstruction: RECON%p = SP%p
-            main.RECON.p.z = y_P_arm;
-            main.FP.p.x = g.fp.x_fp;
-            main.FP.p.dx = g.fp.dx_fp;
-            main.FP.p.y = g.fp.y_fp;
-            main.FP.p.dy = g.fp.dy_fp;
-            main.FP.p.path = g.pathlen;
-            main.RECON.p.delta = main.SP.p.delta;
-            main.RECON.p.yptar = main.SP.p.yptar;
-            main.RECON.p.xptar = main.SP.p.xptar;
-        } else {
-            const SpecResult r = pArm_->transport(in, rng);
-            // the resmult argument IS ntup%resfac: written only when the routine writes it
-            if (r.resolution_factor) main.ntup.resfac = *r.resolution_factor;
-            main.ntup.decdist = r.decay_distance;
-            main.ntup.Mh2_final = r.Mh2_final;
-            info_.p_stop = r.stop_reason;
-            const double stheta_field = field_ ? fieldStheta(harm, std::sin(sp.theta)) : 0.0;   // (STOP check first)
-            if (!r.ok) {   // (track_to_tgt returns at once for ok = .false.)
-                info_.fail_arm = 1;
-                return false;
-            }
-            double delta_rec = r.delta_recon, y_rec = r.y_recon, dx_rec = r.dxdz_recon, dy_rec = r.dydz_recon;
-            if (field_) {   // simc.f:1573-1590: reconstruction through the target field
-                const double phad = sp.P * (1. + delta_rec / 100.0);
-                const double ctheta = std::cos(sp.theta);
-                const double mom = S.sign_hadron * phad;
-                const optics::TgtReconResult tr =
-                    field_->trackToTgt({delta_rec, dy_rec, dx_rec, y_rec}, frx, -fry, mom, std::sqrt(r.m2_final),
-                                       ctheta, stheta_field, 1, true, harm,
-                                       [this](double f) { return pArm_->reconstructLastTrack(f); });
-                delta_rec = tr.recon.delta;
-                y_rec = tr.recon.y;
-                dx_rec = tr.recon.dxdz;
-                dy_rec = tr.recon.dydz;
-                if (!tr.ok) {
-                    info_.p_stop = "target_field";
-                    info_.fail_arm = 1;
-                    return false;
-                }
-            }
-            main.RECON.p.delta = delta_rec;
-            main.RECON.p.yptar = dy_rec;
-            main.RECON.p.xptar = dx_rec;
-            main.RECON.p.z = y_rec;
-            main.FP.p.x = r.x_fp;
-            main.FP.p.dx = r.dx_fp;
-            main.FP.p.y = r.y_fp;
-            main.FP.p.dy = r.dy_fp;
-            main.FP.p.path = r.pathlen;
-            if (S.flags.doing_pizero) {   // simc.f:1605-1609 (no pi0 reconstruction yet)
-                main.RECON.p.delta = main.SP.p.delta;
-                main.RECON.p.yptar = main.SP.p.yptar;
-                main.RECON.p.xptar = main.SP.p.xptar;
-            }
-        }
-    } else {
-        // CASE 2: Not using the detailed Monte Carlo, just copy the IN event to the OUT record
-        main.RECON.p.delta = main.SP.p.delta;
-        main.RECON.p.yptar = main.SP.p.yptar;
-        main.RECON.p.xptar = main.SP.p.xptar;
-    }
-
-    // Fill recon quantities.
-    recon.p.delta = main.RECON.p.delta;
-    recon.p.yptar = main.RECON.p.yptar;
-    recon.p.xptar = main.RECON.p.xptar;
-    recon.p.z = main.RECON.p.z;
-    recon.p.P = sp.P * (1. + recon.p.delta / 100.);
-    recon.p.E = std::sqrt(recon.p.P * recon.p.P + Mh2);
-    {
-        const double dx_tmp = recon.p.xptar + sp.offset.xptar;
-        const double dy_tmp = recon.p.yptar + sp.offset.yptar;
-        PhysicsAngles(sp.theta, sp.phi, dx_tmp, dy_tmp, recon.p.theta, recon.p.phi, log_);
-    }
-    // ... correct for energy loss - use most probable (last flag = 4)
-    if (S.sw.correct_Eloss) {
-        const double eloss_P_arm =
-            target_.tripThruTarget(ITarget::kHadron, zero, recon.p.E, recon.p.theta, Mh, ITarget::kMostProbable, rng)
-                .eloss;
-        recon.p.E = recon.p.E + eloss_P_arm;
-        // Fortran: simc.f:1651 (294f662: l.1641) recon%p%E = max(recon%p%E,sqrt(Mh2+0.000001)). A hadron ray whose
-        // reconstruction failed (recon%p%delta NaN, e.g. a rho event outside the hadron-arm matrix range) has
-        // recon%p%E = NaN here; gfortran MAX then returns sqrt(Mh2+1e-6), i.e. recon%p%P = 1e-3 MeV, and Em, t, z, pt2
-        // are finite (U.3: entry 57257 of u59_rho_h_k1_rad_A was NaN with std::max).
-        recon.p.E = fmaxF(recon.p.E, std::sqrt(Mh2 + 0.000001));
-        recon.p.P = std::sqrt(recon.p.E * recon.p.E - Mh2);
-    }
-
-    //___ E arm ______________
-    main.SP.e.delta = 100 * (orig.e.E - main.target.Eloss[1] - main.target.Coulomb - se.P) / se.P;
-    if (mc_smear) {
-        dangles = target_.multipleScattering(orig.e.P, beta_electron, main.target.teff[1], rng);
-    } else {
-        dangles = ITarget::ScatteringAngles{};
-    }
-    main.SP.e.yptar = orig.e.yptar + dangles.dyptar + dang_in.dyptar;
-    main.SP.e.xptar = orig.e.xptar + dangles.dxptar + dang_in.dxptar * se.cos_th;
-
-    if (S.sw.using_E_arm_montecarlo) {
-        if (std::fabs(std::cos(se.phi)) > 0.0001 && log_) {
-            *log_ << " y_E_arm, z_E_arm will be incorrect if spec.e.phi <> pi/2 or 3*pi/2\n";
-            *log_ << " spec.e.phi= " << se.phi << " = " << se.phi * 180 / constants::pi << " degrees\n";
-        }
-        const double delta_E_arm = main.SP.e.delta;
-        double x_E_arm = -main.target.y;
-        double y_E_arm = -main.target.x * se.cos_th - main.target.z * se.sin_th * std::sin(se.phi);
-        double z_E_arm = main.target.z * se.cos_th + main.target.x * se.sin_th * std::sin(se.phi);
-        x_E_arm = x_E_arm - se.offset.x;
-        y_E_arm = y_E_arm - se.offset.y;
-        z_E_arm = z_E_arm - se.offset.z;
-        double dx_E_arm = main.SP.e.xptar - se.offset.xptar;
-        double dy_E_arm = main.SP.e.yptar - se.offset.yptar;
-        if (field_) {   // GAW - project to z=0 to compare with reconstructed target positions (simc.f:1693-1701)
-            const optics::TgtTrack at = field_->trackFromTgt({x_E_arm, y_E_arm, z_E_arm, dx_E_arm, dy_E_arm},
-                                                             -se.P * (1 + delta_E_arm / 100.), constants::Me, -1)
-                                            .track;
-            x_E_arm = at.x;
-            y_E_arm = at.y;
-            z_E_arm = at.z;
-            dx_E_arm = at.dx;
-            dy_E_arm = at.dy;
-        }
-        x_E_arm = x_E_arm - z_E_arm * dx_E_arm;
-        y_E_arm = y_E_arm - z_E_arm * dy_E_arm;
-        z_E_arm = 0.0;
-        const double xtar_init_E = x_E_arm;
-        main.SP.e.z = y_E_arm;
-
-        // simc.f:1726-1755: m2 = me2 (the PARAMETER is passed), decay .false., resmult -> tmpfact
-        SpecInput in;
-        in.p_spec = se.P;
-        in.th_spec = se.theta;
-        in.delta = delta_E_arm;
-        in.x = x_E_arm;
-        in.y = y_E_arm;
-        in.z = z_E_arm;
-        in.dxdz = dx_E_arm;
-        in.dydz = dy_E_arm;
-        in.m2 = constants::Me2;
-        in.ms_flag = mc_smear;
-        in.wcs_flag = mc_smear;
-        in.decay_flag = false;
-        if (!S.corrections.calo_electron_no_decay &&
-            (Is(S.params.electron_arm, SpectrometerId::CALO_HMS_SIDE) || Is(S.params.electron_arm, SpectrometerId::CALO_SHMS_SIDE)))
-            // FORTRAN-BUG(D-062 G2): original Fortran simc.f:1761-1765: the calorimeter electron arm passes `doing_decay`
-            // (every other electron arm .false.), so with doing_decay = 1 the electron can "decay" and project.f STOPs;
-            // corrected: .false. as for the other electron arms. corrections.calo_electron_no_decay = false keeps
-            // doing_decay.
-            in.decay_flag = S.params.doing_decay;
-        in.fry = xtar_init_E;
-        in.raster_fry = fry;   // mc_sos/mc_hrs* (simc.f:1738, 1743, 1748)
-        in.raster_frx = frx;
-        info_.e_called = true;
-        const SpecResult r = eArm_->transport(in, rng);
-        // FORTRAN-DIFF-CANDIDATE(D-015): simc.f:1334 tmpfact is a SAVEd local; when the arm routine did not reach the hut
-        // it keeps the previous event's value, which is still added to ntup%resfac. Question: intended?
-        if (r.resolution_factor) tmpfact_ = *r.resolution_factor;
-        main.ntup.resfac = main.ntup.resfac + tmpfact_;
-        info_.e_stop = r.stop_reason;
-        const double stheta_field = field_ ? fieldStheta(S.params.electron_arm, std::sin(se.theta)) : 0.0;
-        if (!r.ok) {
-            info_.fail_arm = 2;
+// Fortran: simc.f:montecarlo, one arm block (hadron l.1389-1655, electron l.1665-1853).
+bool MonteCarlo::transportArm(const ArmRole& role, const TryFrame& frame, const Event& orig, MainEvent& main,
+                              Event& recon, IRandom& rng) {
+    ArmSP& SP = main.SP.*role.sp;
+    ArmSP& RECON = main.RECON.*role.sp;
+    targetToSpectrometer(role, frame, orig.*role.track, main, rng);   // l.1389-1409 / 1665-1678
+    if (role.mc_enabled) {
+        if (!spectrometerMonteCarlo(role, frame, main, rng)) {         // l.1413-1619 / 1682-1816
+            info_.fail_arm = role.fail_arm;
             return false;
         }
-        double delta_rec = r.delta_recon, y_rec = r.y_recon, dx_rec = r.dxdz_recon, dy_rec = r.dydz_recon;
-        if (field_) {   // simc.f:1777-1794
-            const double pelec = se.P * (1. + delta_rec / 100.0);
-            const double ctheta = std::cos(se.theta);
-            const double mom = -1.0 * pelec;
-            const optics::TgtReconResult tr =
-                field_->trackToTgt({delta_rec, dy_rec, dx_rec, y_rec}, frx, -fry, mom, std::sqrt(constants::Me2),
-                                   ctheta, stheta_field, -1, true, S.params.electron_arm,
-                                   [this](double f) { return eArm_->reconstructLastTrack(f); });
-            delta_rec = tr.recon.delta;
-            y_rec = tr.recon.y;
-            dx_rec = tr.recon.dxdz;
-            dy_rec = tr.recon.dydz;
-            if (!tr.ok) {
-                info_.e_stop = "target_field";
-                info_.fail_arm = 2;
-                return false;
-            }
-        }
-        main.RECON.e.delta = delta_rec;
-        main.RECON.e.yptar = dy_rec;
-        main.RECON.e.xptar = dx_rec;
-        main.RECON.e.z = y_rec;
-        main.FP.e.x = r.x_fp;
-        main.FP.e.dx = r.dx_fp;
-        main.FP.e.y = r.y_fp;
-        main.FP.e.dy = r.dy_fp;
-        main.FP.e.path = r.pathlen;
     } else {
-        main.RECON.e.delta = main.SP.e.delta;
-        main.RECON.e.yptar = main.SP.e.yptar;
-        main.RECON.e.xptar = main.SP.e.xptar;
+        // CASE 2: Not using the detailed Monte Carlo, just copy the IN event to the OUT record (l.1625-1629 / 1821-1825)
+        RECON.delta = SP.delta;
+        RECON.yptar = SP.yptar;
+        RECON.xptar = SP.xptar;
     }
+    reconstructArm(role, main, recon.*role.track, rng);                // l.1633-1655 / 1829-1853
+    return true;
+}
 
-    // Fill recon quantities
-    recon.e.delta = main.RECON.e.delta;
-    recon.e.yptar = main.RECON.e.yptar;
-    recon.e.xptar = main.RECON.e.xptar;
-    recon.e.z = main.RECON.e.z;
-    recon.e.P = se.P * (1. + recon.e.delta / 100.);
-    recon.e.E = recon.e.P;
+// Fortran: simc.f:montecarlo (l.1389-1409 hadron, l.1665-1678 electron): the spectrometer delta after the energy loss
+// in the target, and the multiple scattering in the target added to the slopes.
+void MonteCarlo::targetToSpectrometer(const ArmRole& role, const TryFrame& frame, const ArmFull& o, MainEvent& main,
+                                      IRandom& rng) {
+    const SpecArm& spec = *role.spec;
+    ArmSP& SP = main.SP.*role.sp;
+    const double Eloss = main.target.Eloss[role.target_arm - 1];
+    const double coulomb = role.applies_coulomb ? main.target.Coulomb : 0.0;
+    if (role.ultra_relativistic) {   // l.1665-1666
+        SP.delta = 100 * (o.E - Eloss - coulomb - spec.P) / spec.P;
+    } else if (setup_.sw.using_Eloss) {   // l.1389-1397
+        const double d = o.E - Eloss - coulomb;
+        SP.delta = (std::sqrt(std::fabs(d * d - role.mass2)) - spec.P) / spec.P * 100.;
+    } else {
+        SP.delta = o.delta;
+    }
+    // ... multiple scattering (l.1401-1409 / 1670-1678)
+    ITarget::ScatteringAngles dangles;   // 0 unless mc_smear
+    if (setup_.sw.mc_smear) {
+        const double beta = role.ultra_relativistic ? beta_electron : o.P / o.E;
+        dangles = target_.multipleScattering(o.P, beta, main.target.teff[role.target_arm - 1], rng);
+    }
+    SP.yptar = o.yptar + dangles.dyptar + frame.dang_in.dyptar;
+    SP.xptar = o.xptar + dangles.dxptar + frame.dang_in.dxptar * spec.cos_th;
+}
+
+// Fortran: simc.f:montecarlo (l.1413-1619 hadron, l.1682-1816 electron): the vertex in the TRANSPORT frame of the arm,
+// the single-arm Monte Carlo, the optional target-field tracking both ways, RECON and FP. false = the arm failed.
+bool MonteCarlo::spectrometerMonteCarlo(const ArmRole& role, const TryFrame& frame, MainEvent& main, IRandom& rng) {
+    const RunSetup& S = setup_;
+    const SpecArm& spec = *role.spec;
+    ArmSP& SP = main.SP.*role.sp;
+    ArmSP& RECON = main.RECON.*role.sp;
+    ArmFP& FP = main.FP.*role.fp;
+    const bool mc_smear = S.sw.mc_smear;
+    // ... change to arm spectrometer coordinates (TRANSPORT system) (l.1417-1431 / 1686-1700)
+    if (std::fabs(std::cos(spec.phi)) > 0.0001 && log_) {
+        *log_ << " " << role.phi_warning << "\n";
+        *log_ << " " << role.spec_label << " " << spec.phi << " = " << spec.phi * 180 / constants::pi << " degrees\n";
+    }
+    const double delta_arm = SP.delta;
+    double x_arm = -main.target.y;
+    double y_arm = -main.target.x * spec.cos_th - main.target.z * spec.sin_th * std::sin(spec.phi);
+    double z_arm = main.target.z * spec.cos_th + main.target.x * spec.sin_th * std::sin(spec.phi);
+    // %.. Apply spectrometer offset (using spectrometer coordinate system).
+    x_arm = x_arm - spec.offset.x;
+    y_arm = y_arm - spec.offset.y;
+    z_arm = z_arm - spec.offset.z;
+    double dx_arm = SP.xptar - spec.offset.xptar;
+    double dy_arm = SP.yptar - spec.offset.yptar;
+    if (field_) {   // do target field tracking - GAW (l.1435-1442 / 1703-1711); the returned ok is ignored (T11)
+        const optics::TgtTrack at = field_->trackFromTgt({x_arm, y_arm, z_arm, dx_arm, dy_arm},
+                                                         role.charge * spec.P * (1 + delta_arm / 100.), role.mass,
+                                                         role.field_particle)
+                                        .track;
+        x_arm = at.x;
+        y_arm = at.y;
+        z_arm = at.z;
+        dx_arm = at.dx;
+        dy_arm = at.dy;
+    }
+    // ........ drift this position back to z=0, the plane through the target center (l.1448-1453 / 1715-1720)
+    x_arm = x_arm - z_arm * dx_arm;
+    y_arm = y_arm - z_arm * dy_arm;
+    z_arm = 0.0;
+    const double xtar_init = x_arm;
+    SP.z = y_arm;
+
+    // ... Monte Carlo through the arm (l.1471-1574: m2 = Mh2, resmult = ntup%resfac; l.1737-1776: m2 = me2,
+    // resmult = tmpfact; pathlen = 0)
+    SpecInput in;
+    in.p_spec = spec.P;
+    in.th_spec = spec.theta;
+    in.delta = delta_arm;
+    in.x = x_arm;
+    in.y = y_arm;
+    in.z = z_arm;
+    in.dxdz = dx_arm;
+    in.dydz = dy_arm;
+    in.m2 = role.mass2;
+    in.ms_flag = mc_smear;
+    in.wcs_flag = mc_smear;
+    in.decay_flag = role.decay_allowed;
+    in.fry = xtar_init;
+    in.raster_fry = frame.fry;   // mc_sos/mc_hrs* (l.1482, 1487, 1492 / 1748, 1753, 1758)
+    in.raster_frx = frame.frx;
+    info_.*role.called = true;
+    if (role.pizero_photons_to_calo) return pizeroPhotonsToCalorimeter(role, in, y_arm, main, rng);   // l.1500-1566
+
+    const SpecResult r = role.spectrometer->transport(in, rng);
+    if (role.resmult_via_saved_local) {
+        // FORTRAN-DIFF-CANDIDATE(D-015): simc.f:1344 tmpfact is a SAVEd local; when the arm routine did not reach the
+        // hut it keeps the previous event's value, which is still added to ntup%resfac (l.1777). Question: intended?
+        if (r.resolution_factor) tmpfact_ = *r.resolution_factor;
+        main.ntup.resfac = main.ntup.resfac + tmpfact_;
+    } else if (r.resolution_factor) {
+        main.ntup.resfac = *r.resolution_factor;   // the resmult argument IS ntup%resfac: written only when the routine writes it
+    }
+    if (role.fills_decay_ntuple) {
+        main.ntup.decdist = r.decay_distance;
+        main.ntup.Mh2_final = r.Mh2_final;
+    }
+    info_.*role.stop = r.stop_reason;
+    const double stheta_field = field_ ? fieldStheta(role.arm_code, std::sin(spec.theta)) : 0.0;   // (STOP check first)
+    if (!r.ok) return false;   // (track_to_tgt returns at once for ok = .false.; l.1600-1603 / 1803-1806)
+    double delta_rec = r.delta_recon, y_rec = r.y_recon, dx_rec = r.dxdz_recon, dy_rec = r.dydz_recon;
+    if (field_) {   // reconstruction through the target field (l.1583-1597 / 1787-1801)
+        const double p_arm = spec.P * (1. + delta_rec / 100.0);
+        const double ctheta = std::cos(spec.theta);
+        const double mom = role.charge * p_arm;
+        const double mass = role.recon_mass_from_arm ? std::sqrt(r.m2_final) : std::sqrt(role.mass2);
+        ISpectrometer* arm = role.spectrometer;
+        const optics::TgtReconResult tr =
+            field_->trackToTgt({delta_rec, dy_rec, dx_rec, y_rec}, frame.frx, -frame.fry, mom, mass, ctheta,
+                               stheta_field, role.field_particle, true, role.arm_code,
+                               [arm](double f) { return arm->reconstructLastTrack(f); });
+        delta_rec = tr.recon.delta;
+        y_rec = tr.recon.y;
+        dx_rec = tr.recon.dxdz;
+        dy_rec = tr.recon.dydz;
+        if (!tr.ok) {
+            info_.*role.stop = "target_field";
+            return false;
+        }
+    }
+    // l.1605-1613 / 1808-1816
+    RECON.delta = delta_rec;
+    RECON.yptar = dy_rec;
+    RECON.xptar = dx_rec;
+    RECON.z = y_rec;
+    FP.x = r.x_fp;
+    FP.dx = r.dx_fp;
+    FP.y = r.y_fp;
+    FP.dy = r.dy_fp;
+    FP.path = r.pathlen;
+    if (role.pizero_hadron) {   // l.1615-1619 (no pi0 reconstruction yet)
+        RECON.delta = SP.delta;
+        RECON.yptar = SP.yptar;
+        RECON.xptar = SP.xptar;
+    }
+    return true;
+}
+
+// Fortran: simc.f:montecarlo (l.1500-1566, 1600-1619): doing_pizero with a calorimeter hadron arm, the two pi0 photons
+// through the calorimeter (PizeroCalorimeter, D-062 G1/G3/G4). One-off step of the hadron role.
+bool MonteCarlo::pizeroPhotonsToCalorimeter(const ArmRole& role, const SpecInput& in, double y_arm, MainEvent& main,
+                                            IRandom& rng) {
+    ArmSP& SP = main.SP.*role.sp;
+    ArmSP& RECON = main.RECON.*role.sp;
+    ArmFP& FP = main.FP.*role.fp;
+    const PizeroCalorimeter pc(role.arm_code, setup_.params.pizero_ngamma, setup_.corrections);
+    const PizeroCaloResult g = pc.detect(*role.spectrometer, in, main.ntup.gamma1, main.ntup.gamma2, rng);
+    if (field_) fieldStheta(role.arm_code, 0.0);   // l.1593-1595: STOP for a calorimeter arm (T17)
+    main.ntup.xcal_gamma1 = g.xcal_gamma1;
+    main.ntup.ycal_gamma1 = g.ycal_gamma1;
+    main.ntup.xcal_gamma2 = g.xcal_gamma2;
+    main.ntup.ycal_gamma2 = g.ycal_gamma2;
+    info_.*role.stop = g.stop_reason;
+    if (!g.ok) return false;
+    // l.1605-1619: RECON%p%z = y_P_arm, FP%p = the last photon hit, FP%p%path = pathlen; no pi0 reconstruction:
+    // RECON%p = SP%p
+    RECON.z = y_arm;
+    FP.x = g.fp.x_fp;
+    FP.dx = g.fp.dx_fp;
+    FP.y = g.fp.y_fp;
+    FP.dy = g.fp.dy_fp;
+    FP.path = g.pathlen;
+    RECON.delta = SP.delta;
+    RECON.yptar = SP.yptar;
+    RECON.xptar = SP.xptar;
+    return true;
+}
+
+// Fortran: simc.f:montecarlo (l.1633-1655 hadron, l.1829-1853 electron): the reconstructed arm (recon%p / recon%e),
+// physics angles, and the most-probable energy-loss correction (Coulomb deceleration is not corrected, l.1850-1852).
+void MonteCarlo::reconstructArm(const ArmRole& role, const MainEvent& main, ArmFull& rec, IRandom& rng) {
+    const SpecArm& spec = *role.spec;
+    const ArmSP& RECON = main.RECON.*role.sp;
+    rec.delta = RECON.delta;
+    rec.yptar = RECON.yptar;
+    rec.xptar = RECON.xptar;
+    rec.z = RECON.z;
+    rec.P = spec.P * (1. + rec.delta / 100.);
+    rec.E = role.ultra_relativistic ? rec.P : std::sqrt(rec.P * rec.P + role.mass2);
     {
-        const double dx_tmp = recon.e.xptar + se.offset.xptar;
-        const double dy_tmp = recon.e.yptar + se.offset.yptar;
-        PhysicsAngles(se.theta, se.phi, dx_tmp, dy_tmp, recon.e.theta, recon.e.phi, log_);
+        const double dx_tmp = rec.xptar + spec.offset.xptar;
+        const double dy_tmp = rec.yptar + spec.offset.yptar;
+        PhysicsAngles(spec.theta, spec.phi, dx_tmp, dy_tmp, rec.theta, rec.phi, log_);
     }
-    // ... correct for energy loss (Coulomb deceleration is not corrected, simc.f:1840-1842)
-    if (S.sw.correct_Eloss) {
-        const double eloss_E_arm = target_
-                                       .tripThruTarget(ITarget::kElectron, zero, recon.e.E, recon.e.theta,
-                                                       constants::Me, ITarget::kMostProbable, rng)
-                                       .eloss;
-        recon.e.E = recon.e.E + eloss_E_arm;
+    // ... correct for energy loss - use most probable (last flag = 4)
+    if (setup_.sw.correct_Eloss) {
+        const double eloss =
+            target_.tripThruTarget(role.target_arm, zero, rec.E, rec.theta, role.mass, ITarget::kMostProbable, rng)
+                .eloss;
+        rec.E = rec.E + eloss;
+        if (!role.ultra_relativistic) {
+            // Fortran: simc.f:1651 (January 2026: l.1641) recon%p%E = max(recon%p%E,sqrt(Mh2+0.000001)). A hadron
+            // ray whose reconstruction failed (recon%p%delta NaN, e.g. a rho event outside the hadron-arm matrix
+            // range) has recon%p%E = NaN here; gfortran MAX then returns sqrt(Mh2+1e-6), i.e. recon%p%P = 1e-3 MeV,
+            // and Em, t, z, pt2 are finite (U.3: entry 57257 of u59_rho_h_k1_rad_A was NaN with std::max).
+            rec.E = fmaxF(rec.E, std::sqrt(role.mass2 + 0.000001));
+            rec.P = std::sqrt(rec.E * rec.E - role.mass2);
+        }
     }
-    // recon%e%E = recon%e%E (simc.f:1842, no-op)
-    recon.e.P = recon.e.E;
-
-    // Made it!
-    success = true;
-    info_.success = true;
-    return success;
+    // recon%e%E = recon%e%E (l.1852, no-op); recon%e%P = recon%e%E (l.1853)
+    if (role.ultra_relativistic) rec.P = rec.E;
 }
 
 }  // namespace driver
