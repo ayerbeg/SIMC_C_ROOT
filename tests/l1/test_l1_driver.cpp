@@ -349,14 +349,16 @@ int replay(const std::string& capdir, const std::string& rundir, const std::stri
         check(c, "n_gauss", static_cast<double>(srng.nGauss()), m("n_gauss"), nt);
         const double sp[8] = {main.arms.SP.e.delta, main.arms.SP.e.yptar, main.arms.SP.e.xptar, main.arms.SP.e.z,
                               main.arms.SP.p.delta, main.arms.SP.p.yptar, main.arms.SP.p.xptar, main.arms.SP.p.z};
-        const double re[8] = {main.arms.RECON.e.delta, main.arms.RECON.e.yptar, main.arms.RECON.e.xptar, main.arms.RECON.e.z,
-                              main.arms.RECON.p.delta, main.arms.RECON.p.yptar, main.arms.RECON.p.xptar, main.arms.RECON.p.z};
+        const double re[8] = {main.arms.RECON.e.delta, main.arms.RECON.e.yptar, main.arms.RECON.e.xptar,
+                              main.arms.RECON.e.z, main.arms.RECON.p.delta, main.arms.RECON.p.yptar,
+                                      main.arms.RECON.p.xptar, main.arms.RECON.p.z};
         for (int k = 0; k < 8; ++k) {
             check(c, SP[k], sp[k], m(SP[k]), nt);
             check(c, RE[k], re[k], m(RE[k]), nt);
         }
-        const double fp[10] = {main.arms.FP.e.x, main.arms.FP.e.dx, main.arms.FP.e.y, main.arms.FP.e.dy, main.arms.FP.e.path,
-                               main.arms.FP.p.x, main.arms.FP.p.dx, main.arms.FP.p.y, main.arms.FP.p.dy, main.arms.FP.p.path};
+        const double fp[10] = {main.arms.FP.e.x, main.arms.FP.e.dx, main.arms.FP.e.y, main.arms.FP.e.dy,
+                               main.arms.FP.e.path, main.arms.FP.p.x, main.arms.FP.p.dx, main.arms.FP.p.y,
+                                       main.arms.FP.p.dy, main.arms.FP.p.path};
         const char* FPn[] = {"FP_e_x", "FP_e_dx", "FP_e_y", "FP_e_dy", "FP_e_path",
                              "FP_p_x", "FP_p_dx", "FP_p_y", "FP_p_dy", "FP_p_path"};
         for (int k = 0; k < 10; ++k) check(c, FPn[k], fp[k], m(FPn[k]), nt);

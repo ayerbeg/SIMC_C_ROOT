@@ -493,8 +493,8 @@ int runFortranDiffF10(const std::string& dir, const std::string& stateDir, const
             if (r["in_ntup_sigcm2"] != 0.0) ++staleNonzero;
         }
         if (!ok && bad++ < 5)
-            std::printf("  row %zu: W %.6f compat sigcm2 %.17g corrected %.17g ref %.17g\n", i + 1, mc.reaction.wcm, mc.output.sigcm2,
-                        md.output.sigcm2, f["ntup_sigcm2"]);
+            std::printf("  row %zu: W %.6f compat sigcm2 %.17g corrected %.17g ref %.17g\n", i + 1, mc.reaction.wcm,
+                        mc.output.sigcm2, md.output.sigcm2, f["ntup_sigcm2"]);
     }
     std::printf("D-038 F10 (physics_pion.f:133-154 stale ntup%%sigcm2): %zu rows W >= 2 GeV (%zu with a non-zero stale "
                 "value: compat keeps it, corrected 0), %zu rows W < 2 GeV (same in both modes); peepi/sigcm/sigcm1 "

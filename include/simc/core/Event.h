@@ -124,7 +124,8 @@ struct TargetPath {
     std::array<double, 3> radiationLengths{};
     /// Energy loss [MeV]: [0] beam, [1] electron, [2] hadron. Fortran: main%target%Eloss(1:3).
     std::array<double, 3> Eloss{};
-    double Coulomb{0};   ///< Coulomb energy shift of the electron in the field of the nucleus [MeV]. Fortran: main%target%Coulomb.
+    /// Coulomb energy shift of the electron in the field of the nucleus [MeV]. Fortran: main%target%Coulomb.
+    double Coulomb{0};
     /// Shift of the vertex beam energy from its run average (Coulomb + energy loss) [MeV]; used to compare generated
     /// energies with the generation limits. Fortran: main%Ein_shift.
     double Ein_shift{0};
@@ -239,17 +240,20 @@ struct OutputExtras {
     /// Which tail radiated: 0 none, 1 incoming electron, 2 scattered electron, 3 hadron, 12 forced two tails.
     /// Fortran: ntup%radarm.
     double radarm{0};
-    /// Resolution factor of the reaction (reaction-specific, written as the ntuple column "resfac"). Fortran: ntup%resfac.
+    /// Resolution factor of the reaction (reaction-specific, written as the ntuple column "resfac"). Fortran:
+    /// ntup%resfac.
     double resfac{0};
     /// Model cross section in the centre-of-mass frame of the reaction (units of the model, e.g. [ub/MeV^2/rad]).
     /// Fortran: ntup%sigcm.
     double sigcm{0};
-    /// Relative momentum of the recoil system [MeV/c] (reaction-specific; may keep a previous value). Fortran: ntup%krel.
+    /// Relative momentum of the recoil system [MeV/c] (reaction-specific; may keep a previous value). Fortran:
+    /// ntup%krel.
     double krel{0};
     double mm{0};          ///< Missing mass on the nucleon [MeV]. Fortran: ntup%mm.
     double mmA{0};         ///< Missing mass on the nucleus [MeV]. Fortran: ntup%mmA.
     double t{0};           ///< Mandelstam t [MeV^2]. Fortran: ntup%t.
-    double decdist{0};     ///< Decay distance [cm] (or survival probability without decay). Fortran: decdist (COMMON /ntuple_variables/).
+    /// Decay distance [cm] (or survival probability without decay). Fortran: decdist (COMMON /ntuple_variables/).
+    double decdist{0};
     double Mh2_final{0};   ///< Hadron mass^2 after the decay [MeV^2]. Fortran: Mh2_final (COMMON /gnrl/).
     /// Pion/kaon: first model cross section (physics_pion.f:126 sig_param_2021) [ub/MeV^2/rad]. Fortran: ntup%sigcm1.
     double sigcm1{0};
@@ -270,7 +274,8 @@ struct OutputExtras {
     double ycal_gamma2{0};   ///< pi0 photon 2 y position at the calorimeter [cm]. Fortran: ntup%ycal_gamma2.
     /// rho: the Breit-Wigner rho mass of the try [MeV] (generate_rho.f:79; ntuple column Mrho). Fortran: ntup%rhomass.
     double rhomass{0};
-    /// rho: decay polar angle in the rho rest frame [rad] (rho_decay.f:66; ntuple column Thrho). Fortran: ntup%rhotheta.
+    /// rho: decay polar angle in the rho rest frame [rad] (rho_decay.f:66; ntuple column Thrho). Fortran:
+    /// ntup%rhotheta.
     double rhotheta{0};
 };
 
@@ -286,7 +291,8 @@ struct FermiMomentum {
     double pferx{0};   ///< Lab x component of its unit vector. Fortran: pferx (COMMON /pfermi/).
     double pfery{0};   ///< Lab y component of its unit vector. Fortran: pfery (COMMON /pfermi/).
     double pferz{0};   ///< Lab z component of its unit vector. Fortran: pferz (COMMON /pfermi/).
-    /// Energy of the struck nucleon [MeV] (its mass in the target without Fermi motion). Fortran: efer (COMMON /pfermi/).
+    /// Energy of the struck nucleon [MeV] (its mass in the target without Fermi motion). Fortran: efer (COMMON
+    /// /pfermi/).
     double efer{0};
 };
 
@@ -314,8 +320,10 @@ struct HadronMass {
  *       (#hadronMass).
  */
 struct MainEvent {
-    Weights weights;          ///< Event weight, its factors and the cross sections. Fortran: main%weight .. main%sigcent.
-    TargetPath target;        ///< Interaction point, material, energy losses. Fortran: main%target, main%Ein_shift, main%Ee_shift.
+    /// Event weight, its factors and the cross sections. Fortran: main%weight .. main%sigcent.
+    Weights weights;
+    /// Interaction point, material, energy losses. Fortran: main%target, main%Ein_shift, main%Ee_shift.
+    TargetPath target;
     ArmCoordinates arms;      ///< Spectrometer and focal-plane coordinates. Fortran: main%SP, main%RECON, main%FP.
     ReactionExtras reaction;  ///< Meson and polarised-target quantities. Fortran: main%epsilon .. main%johnjac.
     double Trec{0};           ///< Recoil kinetic energy of the try [MeV]. Fortran: main%Trec.

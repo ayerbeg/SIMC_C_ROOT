@@ -673,7 +673,8 @@ int runRadcState(const std::string& dir, double tol, const std::string& fortran_
                            o["Egamma2_max"] = run.Egamma2_max;
                            o["Egamma3_max"] = run.Egamma3_max;
                            o["Ebeam_vertex_ave"] = s.Ebeam_vertex_ave;
-                           for (int i = 1; i <= 3; ++i) o["teff_ave_" + std::to_string(i)] = s.targ.radiationLengths[i - 1].ave;
+                           for (int i = 1; i <= 3; ++i) o["teff_ave_"
+                                                          + std::to_string(i)] = s.targ.radiationLengths[i - 1].ave;
                            o["edge_e_E_min"] = run.edge_e_E.min;
                            o["edge_e_E_max"] = run.edge_e_E.max;
                            o["edge_p_E_min"] = run.edge_p_E.min;

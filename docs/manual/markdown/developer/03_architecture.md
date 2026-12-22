@@ -381,10 +381,11 @@ Every branch of the code that depends on the mode reads exactly one field, so a 
 
 <!-- from: src/driver/SimcRun.cpp -->
 ```cpp
-bool PassCuts(const RunSetup& S, const Event& r) {
-    const auto& E = S.acceptanceEdges;
-    const auto& M = S.slop.MC;
-    const double p_delta_max = S.corrections.pass_cuts_hadron_delta ? E.p.delta.max : E.e.delta.max;
+bool PassCuts(const RunSetup& runSetup, const Event& r) {
+    const auto& acceptance = runSetup.acceptanceEdges;
+    const auto& slopMC = runSetup.slop.MC;
+    const double p_delta_max =
+        runSetup.corrections.pass_cuts_hadron_delta ? acceptance.p.delta.max : acceptance.e.delta.max;
 ```
 
 The policy reaches the code in four ways; there is no global.

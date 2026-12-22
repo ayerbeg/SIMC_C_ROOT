@@ -129,7 +129,8 @@ void GenHistSink::fill(const MainEvent& main, const Event& vertex, const Event& 
     inc(kRecon_e_xptar, main.arms.RECON.e.xptar, main.weights.weight);
     inc(kRecon_p_delta, main.arms.RECON.p.delta, main.weights.weight);
     inc(kRecon_p_yptar, main.arms.RECON.p.yptar, main.weights.weight);
-    inc(kRecon_p_xptar, main.arms.RECON.p.xptar, main.weights.weight);   // FORTRAN-DIFF-CANDIDATE(D-011): not negated, see above
+    // FORTRAN-DIFF-CANDIDATE(D-011): not negated, see above
+    inc(kRecon_p_xptar, main.arms.RECON.p.xptar, main.weights.weight);
     inc(kRecon_Em, recon.Em, 1.0);
     inc(kRecon_Pm, recon.Pm, 1.0);
     inc(kGen_e_delta, vertex.e.delta, 1.0);

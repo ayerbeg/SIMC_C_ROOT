@@ -182,10 +182,11 @@ int sanity() {
         check(near(m.reaction.w * m.reaction.w * 1e6, W2, 1e-12), "peerho: main%w = sqrt(s) in GeV (D-057 F7)");
         check(m.reaction.t == (vr.Q2 - K::Mrho2 + 2. * vr.nu * vr.p.E - 2. * vr.p.P * vr.q * tr.tcos) / 1.e6,
               "peerho: main%t in GeV^2 with the nominal Mrho2 (D-057 F7)");
-        check(m.output.sigcm == tr.sig && m.reaction.davejac == tr.jacobian && m.reaction.pcm == tr.ppicm && m.reaction.thetacm == tr.thetacm &&
-                  m.reaction.phicm == tr.phicm,
+        check(m.output.sigcm == tr.sig && m.reaction.davejac == tr.jacobian && m.reaction.pcm == tr.ppicm
+                  && m.reaction.thetacm == tr.thetacm && m.reaction.phicm == tr.phicm,
               "peerho: main%davejac, pcm, thetacm, phicm, ntup%sigcm written");
-        check(m.reaction.phicm >= 0 && m.reaction.phicm < 2 * 3.141592654 + 1e-12, "peerho: phicm in [0, 2*3.141592654)");
+        check(m.reaction.phicm >= 0 && m.reaction.phicm < 2 * 3.141592654 + 1e-12,
+              "peerho: phicm in [0, 2*3.141592654)");
         // pcm: the rho CM momentum must match the generation (pfer = 0: exact two-body)
         const double W = std::sqrt(W2);
         const double Ecm = (W2 + gr.Mh2 - K::Mp2) / 2. / W;
@@ -208,7 +209,8 @@ int sanity() {
         rho::PeerhoConfig pcc = pc;
         pcc.efer_from_common = false;
         const double sigc = rho::peerho(vr, mc, pcc);
-        check(sigc == sig && mc.fermi.efer == K::Mp && mc.reaction.davejac == m.reaction.davejac, "peerho: H, fortran_compat == corrected (D-057 F6)");
+        check(sigc == sig && mc.fermi.efer == K::Mp && mc.reaction.davejac == m.reaction.davejac,
+              "peerho: H, fortran_compat == corrected (D-057 F6)");
         // phi_pq: with pfer = 0 the cross section does not depend on it
         MainEvent mp = m0;
         mp.reaction.phi_pq = m0.reaction.phi_pq + 1.0;
@@ -244,8 +246,8 @@ int sanity() {
               "peerho F6 corrected: the generated off-shell efer is used and kept");
         check(t2.efer == std::sqrt(sq(150.) + K::Mp2) && mc.fermi.efer == t2.efer && s1 != s2,
               "peerho F6 fortran_compat: on-shell efer, written back to COMMON /pfermi/");
-        check(std::isfinite(s1) && std::isfinite(s2) && std::isfinite(m.reaction.davejac) && std::isfinite(m.reaction.johnjac),
-              "peerho: finite with Fermi motion (jacobians included)");
+        check(std::isfinite(s1) && std::isfinite(s2) && std::isfinite(m.reaction.davejac)
+              && std::isfinite(m.reaction.johnjac), "peerho: finite with Fermi motion (jacobians included)");
     }
 
     // ---- rho_decay
@@ -383,8 +385,8 @@ int fortranDiff() {
     mH.fermi = pfH;
     mH.reaction.phi_pq = phiPq(v);
     MainEvent a = mH, b = mH;
-    check(rho::peerho(v, a, corr) == rho::peerho(v, b, compat) && a.reaction.davejac == b.reaction.davejac && a.fermi.efer == b.fermi.efer,
-          "F6 H: corrected == compat (bitwise)");
+    check(rho::peerho(v, a, corr) == rho::peerho(v, b, compat) && a.reaction.davejac == b.reaction.davejac
+          && a.fermi.efer == b.fermi.efer, "F6 H: corrected == compat (bitwise)");
     MainEvent mD = mH;
     mD.fermi.pfer = 200.;
     mD.fermi.pferx = 0.;

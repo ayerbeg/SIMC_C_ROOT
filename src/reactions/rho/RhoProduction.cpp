@@ -160,7 +160,8 @@ bool RhoProduction::decay(MainEvent& main, Event& orig, bool success, IRandom& r
         return false;
     }
     const rho::RhoDecayResult r =
-        rho::rhoDecay(orig, setup().spec.p.P, main.reaction.epsilon, success, main.hadronMass, main.output, dcfg_, rng, log_);
+        rho::rhoDecay(orig, setup().spec.p.P, main.reaction.epsilon, success, main.hadronMass, main.output, dcfg_, rng,
+                      log_);
     lastDecayCalled_ = true;
     lastDecaySuccess_ = r.success;
     lastDecayNUnif_ = r.n_uniform;
@@ -205,7 +206,8 @@ bool RhoProduction::completeEv(MainEvent& main, Event& vertex, IRandom& rng) {
     main.output.krel = krel_;
 
     // upstream event.f:990-991 (e4dd175): z and pt^2 of the vertex are computed for every reaction (no random numbers).
-    // main.reaction.theta_pq is the value of the meson block (event.f:727), i.e. the previous value for the (e,e'p) branches.
+    // main.reaction.theta_pq is the value of the meson block (event.f:727), i.e. the previous value for the (e,e'p)
+    // branches.
     vertex.zhad = vertex.p.E / vertex.nu;
     vertex.pt2 = sq(vertex.p.P) * (1.0 - sq(std::cos(main.reaction.theta_pq)));
 
@@ -247,7 +249,8 @@ bool RhoProduction::completeMain(bool force_sigcc, MainEvent& main, const Event&
     const double tgtweight = s.targ.Z + s.targ.N;           // l.1518
 
     // Coulomb focusing factor (l.1533-1535)
-    if (mainCtx_.using_Coulomb) main.weights.sigcc = main.weights.sigcc * sq(1.0 + mainCtx_.Coulomb_ave / mainCtx_.Ebeam);
+    if (mainCtx_.using_Coulomb) main.weights.sigcc = main.weights.sigcc * sq(1.0
+                                                                             + mainCtx_.Coulomb_ave / mainCtx_.Ebeam);
 
     // l.1557-1559
     main.weights.weight = main.weights.SF_weight * main.weights.jacobian * main.weights.gen_weight * main.weights.sigcc;

@@ -321,17 +321,22 @@ void writeVertexLimits(Out& o, const RunSetup& s, const RunReport& r) {
 // Fortran: simc.f:report (l.1053-1075): limits of the original (true) quantities
 void writeOriginalLimits(Out& o, const RunSetup& s, const RunReport& r) {
     const reactions::Contrib& c = r.totals.contrib;
-    const EdgeTrue& E = s.edge;
+    const EdgeTrue& trueEdges = s.edge;
     o.list("Limiting ORIGINAL values: orig.e/p.*,Em,Pm,Trec (no edge.* limits for Pm,Trec)");
     o.line(limHeader1());
     o.line(limHeader2());
-    o.line(lim("E arm   E", E.e.E.min, E.e.E.max, c.tru.e.E.lo, c.tru.e.E.hi, "MeV"));
-    o.line(lim("E arm  yptar", E.e.yptar.min * 1000., E.e.yptar.max * 1000., c.tru.e.yptar.lo * 1000., c.tru.e.yptar.hi * 1000., "mr"));
-    o.line(lim("E arm  xptar", E.e.xptar.min * 1000., E.e.xptar.max * 1000., c.tru.e.xptar.lo * 1000., c.tru.e.xptar.hi * 1000., "mr"));
-    o.line(lim("P arm      E", E.p.E.min, E.p.E.max, c.tru.p.E.lo, c.tru.p.E.hi, "MeV"));
-    o.line(lim("P arm  yptar", E.p.yptar.min * 1000., E.p.yptar.max * 1000., c.tru.p.yptar.lo * 1000., c.tru.p.yptar.hi * 1000., "mr"));
-    o.line(lim("P arm  xptar", E.p.xptar.min * 1000., E.p.xptar.max * 1000., c.tru.p.xptar.lo * 1000., c.tru.p.xptar.hi * 1000., "mr"));
-    o.line(lim("Em", fmaxF(-999999.999e0, E.Em.min), fminF(999999.999e0, E.Em.max), c.tru.Em.lo, c.tru.Em.hi, "MeV"));
+    o.line(lim("E arm   E", trueEdges.e.E.min, trueEdges.e.E.max, c.tru.e.E.lo, c.tru.e.E.hi, "MeV"));
+    o.line(lim("E arm  yptar", trueEdges.e.yptar.min * 1000., trueEdges.e.yptar.max * 1000., c.tru.e.yptar.lo * 1000.,
+               c.tru.e.yptar.hi * 1000., "mr"));
+    o.line(lim("E arm  xptar", trueEdges.e.xptar.min * 1000., trueEdges.e.xptar.max * 1000., c.tru.e.xptar.lo * 1000.,
+               c.tru.e.xptar.hi * 1000., "mr"));
+    o.line(lim("P arm      E", trueEdges.p.E.min, trueEdges.p.E.max, c.tru.p.E.lo, c.tru.p.E.hi, "MeV"));
+    o.line(lim("P arm  yptar", trueEdges.p.yptar.min * 1000., trueEdges.p.yptar.max * 1000., c.tru.p.yptar.lo * 1000.,
+               c.tru.p.yptar.hi * 1000., "mr"));
+    o.line(lim("P arm  xptar", trueEdges.p.xptar.min * 1000., trueEdges.p.xptar.max * 1000., c.tru.p.xptar.lo * 1000.,
+               c.tru.p.xptar.hi * 1000., "mr"));
+    o.line(lim("Em", fmaxF(-999999.999e0, trueEdges.Em.min), fminF(999999.999e0, trueEdges.Em.max), c.tru.Em.lo,
+               c.tru.Em.hi, "MeV"));
     o.line(lim("Pm", 0., 0., c.tru.Pm.lo, c.tru.Pm.hi, "MeV"));
     o.line(lim("Trec", 0., 0., c.tru.Trec.lo, c.tru.Trec.hi, "MeV"));
 }

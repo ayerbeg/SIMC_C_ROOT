@@ -561,8 +561,10 @@ int runFortranDiff(const std::string& peekDir, const std::string& stateDir, cons
             const double sc = kaon::peeK(v, mc, spc, cc, tc, pc[cfg]);
             const double sd = kaon::peeK(v, md, spd, cd, td, pd[cfg]);
             ++rows;
-            bool ok = same(sc, f["peek"]) && same(spc, f["survivalprob"]) && same(mc.output.decdist, f["decdist_out"]) &&
-                      same(sc, sd) && same(mc.output.sigcm2, md.output.sigcm2) && same(mc.reaction.wcm, md.reaction.wcm);
+            bool ok = same(sc, f["peek"]) && same(spc, f["survivalprob"]) && same(mc.output.decdist,
+                      f["decdist_out"]) && same(sc, sd) && same(mc.output.sigcm2, md.output.sigcm2)
+                                                                                       && same(mc.reaction.wcm,
+                                                                                               md.reaction.wcm);
             if (!cc.doing_decay) {
                 ++decOff;
                 // corrected: beta*gamma of p_kaon = spec%p%P*(1+delta/100); zaero = 0 for the SHMS; sqrt
@@ -572,7 +574,8 @@ int runFortranDiff(const std::string& peekDir, const std::string& stateDir, cons
                 double za = 0.;
                 if (cd.hadron_arm == 2) za = -82.8;
                 if (cd.hadron_arm == 3 || cd.hadron_arm == 4) za = -183.;
-                const double path = md.arms.FP.p.path + za * std::sqrt(1 + md.arms.FP.p.dx * md.arms.FP.p.dx + md.arms.FP.p.dy * md.arms.FP.p.dy);
+                const double path = md.arms.FP.p.path + za * std::sqrt(1 + md.arms.FP.p.dx * md.arms.FP.p.dx
+                                                                       + md.arms.FP.p.dy * md.arms.FP.p.dy);
                 const double expect = 1. / std::exp(path / (cd.ctau * bk * gk));
                 ok = ok && std::fabs(spd - expect) <= 1e-15 * std::fabs(expect) && same(md.output.decdist, spd);
                 if (!same(spc, spd)) {

@@ -47,7 +47,8 @@ bool KaonProduction::completeMain(bool force_sigcc, MainEvent& main, const Event
     // l.1557-1561
     main.weights.weight = main.weights.SF_weight * main.weights.jacobian * main.weights.gen_weight * main.weights.sigcc;
     main.weights.weight = main.weights.weight * tgtweight;   // correct for #/nucleons involved
-    if (!s.params.doing_decay) main.weights.weight = main.weights.weight * survivalprob_;   // survival probability (no decay simulated)
+    // survival probability (no decay simulated)
+    if (!s.params.doing_decay) main.weights.weight = main.weights.weight * survivalprob_;
     return true;
 }
 

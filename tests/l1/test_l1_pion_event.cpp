@@ -635,7 +635,8 @@ bool doCompleteMain(Process& P, const Row& r, Outputs& o) {
     o["hx_coul_fac"] = ctx.using_Coulomb ? c * c : 1.0;
     const double hp = m.weights.SF_weight * m.weights.jacobian * m.weights.gen_weight * m.weights.sigcc;
     o["hx_prod"] = hp;
-    o[(isKaon() || isDelta() || isSemi() || isRho()) ? "hx_ratio" : "hx_tgtweight"] = hp != 0.0 ? m.weights.weight / hp : 0.0;
+    o[(isKaon() || isDelta() || isSemi() || isRho()) ? "hx_ratio" : "hx_tgtweight"] = hp != 0.0
+            ? m.weights.weight / hp : 0.0;
     return ok;
 }
 
@@ -698,7 +699,8 @@ int runEventTable(const std::string& name, const std::string& dir, const std::st
                        [&](const Row& r, Outputs& o) {
                            Process& P = proc(iv(r, "cfg"));
                            MainEvent m;   // drv_generate9: main, vertex, orig = 0 per row
-                           if (isSemi()) m.output.xfermi = P.centralNtup.xfermi;   // COMMON ntup%xfermi of the central peepiX
+                           // COMMON ntup%xfermi of the central peepiX
+                           if (isSemi()) m.output.xfermi = P.centralNtup.xfermi;
                            Event v, orig;
                            v.Pm = r["in_v_Pm"];
                            if (isRho()) setRhoStale(r, m, v, orig);
@@ -806,8 +808,8 @@ int runEventTable(const std::string& name, const std::string& dir, const std::st
             o["hx_t_gev"] = m.reaction.t / 1.e6;
             o["hx_q2_gev"] = v.Q2 / 1.e6;
             o["hx_s_gev"] = tr.s / 1.e6;
-            o["hx_sigblok_seen"] = pion::sigBlok(m.reaction.thetacm, m.reaction.phicm, tr.t_arg, tr.q2_arg, tr.s_arg, m.reaction.epsilon,
-                                                 cfg.Mtar_struck / 1000., cfg.which_pion);
+            o["hx_sigblok_seen"] = pion::sigBlok(m.reaction.thetacm, m.reaction.phicm, tr.t_arg, tr.q2_arg, tr.s_arg,
+                                                 m.reaction.epsilon, cfg.Mtar_struck / 1000., cfg.which_pion);
             // the corrected path (D-048 F3): peedelta with the doubles must give the intended value
             delta::DeltaConfig cc = cfg;
             cc.sigblok_binary128_quirk = false;

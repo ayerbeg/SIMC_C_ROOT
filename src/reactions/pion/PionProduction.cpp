@@ -256,8 +256,10 @@ void PionProduction::pionMainKinematics(MainEvent& main, const Event& vertex, do
     const double W2 = sq(Mts) + 2. * Mts * vertex.nu - vertex.Q2;
     main.reaction.w = std::sqrt(std::fabs(W2)) * W2 / std::fabs(W2);
     main.reaction.epsilon = 1. / (1. + 2. * (1 + sq(vertex.nu) / vertex.Q2) * sq(std::tan(vertex.e.theta / 2.)));
-    main.reaction.theta_pq = std::acos(vertex.up.x * vertex.uq.x + vertex.up.y * vertex.uq.y + vertex.up.z * vertex.uq.z);
-    main.reaction.t = vertex.Q2 - Mh2 + 2 * vertex.nu * vertex.p.E - 2 * vertex.p.P * vertex.q * std::cos(main.reaction.theta_pq);
+    main.reaction.theta_pq = std::acos(vertex.up.x * vertex.uq.x + vertex.up.y * vertex.uq.y
+                                       + vertex.up.z * vertex.uq.z);
+    main.reaction.t = vertex.Q2 - Mh2
+            + 2 * vertex.nu * vertex.p.E - 2 * vertex.p.P * vertex.q * std::cos(main.reaction.theta_pq);
     main.reaction.tmin = vertex.Q2 - Mh2 + 2 * vertex.p.E * vertex.nu - 2 * vertex.p.P * vertex.q;
     main.reaction.q2 = vertex.Q2;
 
@@ -435,7 +437,8 @@ bool PionProduction::completeEv(MainEvent& main, Event& vertex, IRandom& rng) {
     main.output.krel = krel_;
 
     // upstream event.f:990-991 (e4dd175): z and pt^2 of the vertex are computed for every reaction (no random numbers).
-    // main.reaction.theta_pq is the value of the meson block (event.f:727), i.e. the previous value for the (e,e'p) branches.
+    // main.reaction.theta_pq is the value of the meson block (event.f:727), i.e. the previous value for the (e,e'p)
+    // branches.
     vertex.zhad = vertex.p.E / vertex.nu;
     vertex.pt2 = sq(vertex.p.P) * (1.0 - sq(std::cos(main.reaction.theta_pq)));
 
@@ -500,7 +503,8 @@ bool PionProduction::completeMain(bool force_sigcc, MainEvent& main, const Event
         tgtweight = s.targ.Z;
 
     // Coulomb focusing factor (l.1533-1535)
-    if (mainCtx_.using_Coulomb) main.weights.sigcc = main.weights.sigcc * sq(1.0 + mainCtx_.Coulomb_ave / mainCtx_.Ebeam);
+    if (mainCtx_.using_Coulomb) main.weights.sigcc = main.weights.sigcc * sq(1.0
+                                                                             + mainCtx_.Coulomb_ave / mainCtx_.Ebeam);
 
     // l.1557-1560
     main.weights.weight = main.weights.SF_weight * main.weights.jacobian * main.weights.gen_weight * main.weights.sigcc;

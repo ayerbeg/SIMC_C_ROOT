@@ -332,7 +332,8 @@ int main(int argc, char** argv) {
     }
     for (int i = 0; i < 3; ++i)
         for (int k = 0; k < 3; ++k) {
-            const double v = k == 0 ? t.radiationLengths[i].ave : (k == 1 ? t.radiationLengths[i].min : t.radiationLengths[i].max);
+            const double v = k == 0 ? t.radiationLengths[i].ave
+                                    : (k == 1 ? t.radiationLengths[i].min : t.radiationLengths[i].max);
             C.row("target", teffNames[i], k, fmtF(v, 15, 5), PR);
         }
     C.row("target", "musc_nsig_max", 0, fmtF(t.musc_nsig_max, 15, 5), PR);
@@ -459,11 +460,15 @@ int main(int argc, char** argv) {
 
     // ---- Limiting SPECTROMETER values (simc.f:1070-1093)
     pair("spectrometer", "E arm delta", s.acceptanceEdges.e.delta.min, s.acceptanceEdges.e.delta.max, Dep::None);
-    pair("spectrometer", "E arm yptar", s.acceptanceEdges.e.yptar.min * 1000., s.acceptanceEdges.e.yptar.max * 1000., Dep::None);
-    pair("spectrometer", "E arm xptar", s.acceptanceEdges.e.xptar.min * 1000., s.acceptanceEdges.e.xptar.max * 1000., Dep::None);
+    pair("spectrometer", "E arm yptar", s.acceptanceEdges.e.yptar.min * 1000., s.acceptanceEdges.e.yptar.max * 1000.,
+         Dep::None);
+    pair("spectrometer", "E arm xptar", s.acceptanceEdges.e.xptar.min * 1000., s.acceptanceEdges.e.xptar.max * 1000.,
+         Dep::None);
     pair("spectrometer", "P arm delta", s.acceptanceEdges.p.delta.min, s.acceptanceEdges.p.delta.max, Dep::None);
-    pair("spectrometer", "P arm yptar", s.acceptanceEdges.p.yptar.min * 1000., s.acceptanceEdges.p.yptar.max * 1000., Dep::None);
-    pair("spectrometer", "P arm xptar", s.acceptanceEdges.p.xptar.min * 1000., s.acceptanceEdges.p.xptar.max * 1000., Dep::None);
+    pair("spectrometer", "P arm yptar", s.acceptanceEdges.p.yptar.min * 1000., s.acceptanceEdges.p.yptar.max * 1000.,
+         Dep::None);
+    pair("spectrometer", "P arm xptar", s.acceptanceEdges.p.xptar.min * 1000., s.acceptanceEdges.p.xptar.max * 1000.,
+         Dep::None);
 
     // ---- Limiting RADIATION values (simc.f:1101-1113)
     if (sw.using_rad) {

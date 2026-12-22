@@ -650,7 +650,9 @@ int runCapture(const std::string& capdir, const std::string& inp, double tol, co
             m.weights.weight = r["in_weight"];
             Outputs o;
             o["success"] = P->reaction->completeMain(iv(r, "force_sigcc") == 1, m, v, v0, rec);
-            o["SF_weight"] = m.weights.SF_weight; o["sigcc"] = m.weights.sigcc; o["sigcc_recon"] = m.weights.sigcc_recon;
+            o["SF_weight"] = m.weights.SF_weight;
+            o["sigcc"] = m.weights.sigcc;
+            o["sigcc_recon"] = m.weights.sigcc_recon;
             o["jacobian"] = m.weights.jacobian; o["gen_weight"] = m.weights.gen_weight; o["weight"] = m.weights.weight;
             const double prod = m.weights.SF_weight * m.weights.jacobian * m.weights.gen_weight * m.weights.sigcc;
             if (std::memcmp(&prod, &m.weights.weight, sizeof prod) != 0) ++identity_bad;

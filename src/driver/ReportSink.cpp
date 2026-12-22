@@ -94,10 +94,12 @@ void FortranHistSink::fill(const MainEvent& main, const Event& vertex, const Eve
     if (!success) return;
     Inc(RECON_.e.delta, main.arms.RECON.e.delta, main.weights.weight);
     Inc(RECON_.e.yptar, main.arms.RECON.e.yptar, main.weights.weight);
-    Inc(RECON_.e.xptar, main.arms.RECON.e.xptar, main.weights.weight);   // FORTRAN-DIFF-CANDIDATE(D-011): not negated (simc.f:274)
+    // FORTRAN-DIFF-CANDIDATE(D-011): not negated (simc.f:274)
+    Inc(RECON_.e.xptar, main.arms.RECON.e.xptar, main.weights.weight);
     Inc(RECON_.p.delta, main.arms.RECON.p.delta, main.weights.weight);
     Inc(RECON_.p.yptar, main.arms.RECON.p.yptar, main.weights.weight);
-    Inc(RECON_.p.xptar, main.arms.RECON.p.xptar, main.weights.weight);   // FORTRAN-DIFF-CANDIDATE(D-011): not negated (simc.f:277)
+    // FORTRAN-DIFF-CANDIDATE(D-011): not negated (simc.f:277)
+    Inc(RECON_.p.xptar, main.arms.RECON.p.xptar, main.weights.weight);
     Inc(RECON_.Em, recon.Em, one);
     Inc(RECON_.Pm, recon.Pm, one);
     Inc(gen_.e.delta, vertex.e.delta, one);

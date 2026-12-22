@@ -118,8 +118,8 @@ Json targetJson(const TargetInfo& tg) {
             {"musc_nsig_max", tg.musc_nsig_max}, {"musc_max_beam_mr", tg.musc_max[0] * units::kMradPerRad},
             {"musc_max_e_mr", tg.musc_max[1] * units::kMradPerRad}, {"musc_max_p_mr", tg.musc_max[2] * units::kMradPerRad},
             {"losses", {{"Coulomb", tf(tg.Coulomb)}, {"Eloss_beam", tf(tg.Eloss[0])}, {"Eloss_e", tf(tg.Eloss[1])},
-                        {"Eloss_p", tf(tg.Eloss[2])}, {"teff_beam", tf(tg.radiationLengths[0])}, {"teff_e", tf(tg.radiationLengths[1])},
-                        {"teff_p", tf(tg.radiationLengths[2])}}}};
+                        {"Eloss_p", tf(tg.Eloss[2])}, {"teff_beam", tf(tg.radiationLengths[0])},
+                        {"teff_e", tf(tg.radiationLengths[1])}, {"teff_p", tf(tg.radiationLengths[2])}}}};
 }
 
 // The radiative block (using_rad): flags and the central radiative quantities
@@ -159,7 +159,7 @@ Json limitsJson(const RunSetup& s, const reactions::Contrib& cb) {
     };
     const GenLimits& g = s.gen;
     const EdgeTrue& V = s.VERTEXedge;
-    const EdgeTrue& E = s.edge;
+    const EdgeTrue& trueEdges = s.edge;
     const auto& SE = s.acceptanceEdges;
     l["vertex"] = Json::array({
         row("E arm delta", g.e.delta.min, g.e.delta.max, cb.gen.e.delta.lo, cb.gen.e.delta.hi, "%"),
@@ -173,13 +173,18 @@ Json limitsJson(const RunSetup& s, const reactions::Contrib& cb) {
         row("Em", V.Em.min, V.Em.max, cb.vertex.Em.lo, cb.vertex.Em.hi, "MeV"),
         row("Pm", V.Pm.min, V.Pm.max, cb.vertex.Pm.lo, cb.vertex.Pm.hi, "MeV/c")});
     l["original"] = Json::array({
-        row("E arm E", E.e.E.min, E.e.E.max, cb.tru.e.E.lo, cb.tru.e.E.hi, "MeV"),
-        row("E arm yptar", E.e.yptar.min * 1000., E.e.yptar.max * 1000., cb.tru.e.yptar.lo * 1000., cb.tru.e.yptar.hi * 1000., "mr"),
-        row("E arm xptar", E.e.xptar.min * 1000., E.e.xptar.max * 1000., cb.tru.e.xptar.lo * 1000., cb.tru.e.xptar.hi * 1000., "mr"),
-        row("P arm E", E.p.E.min, E.p.E.max, cb.tru.p.E.lo, cb.tru.p.E.hi, "MeV"),
-        row("P arm yptar", E.p.yptar.min * 1000., E.p.yptar.max * 1000., cb.tru.p.yptar.lo * 1000., cb.tru.p.yptar.hi * 1000., "mr"),
-        row("P arm xptar", E.p.xptar.min * 1000., E.p.xptar.max * 1000., cb.tru.p.xptar.lo * 1000., cb.tru.p.xptar.hi * 1000., "mr"),
-        row("Em", fmaxF(-999999.999e0, E.Em.min), fminF(999999.999e0, E.Em.max), cb.tru.Em.lo, cb.tru.Em.hi, "MeV"),
+        row("E arm E", trueEdges.e.E.min, trueEdges.e.E.max, cb.tru.e.E.lo, cb.tru.e.E.hi, "MeV"),
+        row("E arm yptar", trueEdges.e.yptar.min * 1000., trueEdges.e.yptar.max * 1000., cb.tru.e.yptar.lo * 1000.,
+            cb.tru.e.yptar.hi * 1000., "mr"),
+        row("E arm xptar", trueEdges.e.xptar.min * 1000., trueEdges.e.xptar.max * 1000., cb.tru.e.xptar.lo * 1000.,
+            cb.tru.e.xptar.hi * 1000., "mr"),
+        row("P arm E", trueEdges.p.E.min, trueEdges.p.E.max, cb.tru.p.E.lo, cb.tru.p.E.hi, "MeV"),
+        row("P arm yptar", trueEdges.p.yptar.min * 1000., trueEdges.p.yptar.max * 1000., cb.tru.p.yptar.lo * 1000.,
+            cb.tru.p.yptar.hi * 1000., "mr"),
+        row("P arm xptar", trueEdges.p.xptar.min * 1000., trueEdges.p.xptar.max * 1000., cb.tru.p.xptar.lo * 1000.,
+            cb.tru.p.xptar.hi * 1000., "mr"),
+        row("Em", fmaxF(-999999.999e0, trueEdges.Em.min), fminF(999999.999e0, trueEdges.Em.max), cb.tru.Em.lo,
+            cb.tru.Em.hi, "MeV"),
         row("Pm", 0., 0., cb.tru.Pm.lo, cb.tru.Pm.hi, "MeV"),
         row("Trec", 0., 0., cb.tru.Trec.lo, cb.tru.Trec.hi, "MeV")});
     l["spectrometer"] = Json::array({

@@ -107,8 +107,8 @@ struct GenerateRhoResult {
 
 /// Fortran: generate_rho.f:generate_rho (l.1-128). Reads vertex (nu, Q2, q, uq) and pf (COMMON /pfermi/ efer, pfer,
 /// pferx..z). On success writes vertex%p%delta, P, E, up, xptar (= lab theta, acos(pz/p)) and yptar (= lab phi,
-/// atan2(py, px)); hadronMass.Mh, Mh2, Mh2_final and ntup_rhomass are written as soon as the mass is drawn (also when the
-/// threshold test fails afterwards).
+/// atan2(py, px)); hadronMass.Mh, Mh2, Mh2_final and ntup_rhomass are written as soon as the mass is drawn (also when
+/// the threshold test fails afterwards).
 /// Random numbers, in this order: Breit-Wigner u1 (Mh = Mrho + 75.1 tan((2 u1 - 1) atan(1000/150.2))), then
 /// phi = 2 pi u2, cos(theta) = 2 u3 - 1 (u2, u3 only above threshold; none when |beta_cm| > 1).
 /// @param[in,out] vertex the vertex (hadron fields written on success).
@@ -140,12 +140,12 @@ struct RhoDecayResult {
 
 /// Fortran: rho_decay.f:rho_decay (l.1-160). The rho in `orig` (p%P, up, Q2) decays into the detected pion:
 /// cos(theta*) from sin^2 + 2 eps R cos^2 (R = 0.33 (Q2/Mrho2)^0.61, accept-reject), phi* flat, E* = rhomass/2.
-/// hadronMass.Mh2 (the rho mass squared of generate_rho) gives the boost; on success orig%up, xptar, yptar, delta, P, E, theta,
-/// phi become the pion's and hadronMass = (Mpi, Mpi2, Mpi2). output.rhotheta is written after the accept-reject loop; output.rhomass
-/// is read. success_in is returned unchanged when no failure occurs (D-057 F2: the Fortran never sets success = .true.).
-/// Random numbers: phi* = 2 pi u1; then per trial cos(theta*) = 2 u - 1 and norm = (1 + 2 eps R) u'.
-/// hadron_arm outside 1..5 -> simc::FortranStop ('Unknown spectrometer setup dude!', rho_decay.f:96-98).
-/// The 'Decay pion going backwards - fahgettaboutit!' message (l.264) goes to `log` (if non-null).
+/// hadronMass.Mh2 (the rho mass squared of generate_rho) gives the boost; on success orig%up, xptar, yptar, delta, P,
+/// E, theta, phi become the pion's and hadronMass = (Mpi, Mpi2, Mpi2). output.rhotheta is written after the
+/// accept-reject loop; output.rhomass is read. success_in is returned unchanged when no failure occurs (D-057 F2: the
+/// Fortran never sets success = .true.). Random numbers: phi* = 2 pi u1; then per trial cos(theta*) = 2 u - 1 and norm
+/// = (1 + 2 eps R) u'. hadron_arm outside 1..5 -> simc::FortranStop ('Unknown spectrometer setup dude!',
+/// rho_decay.f:96-98). The 'Decay pion going backwards - fahgettaboutit!' message (l.264) goes to `log` (if non-null).
 /// @param[in,out] orig the event (the rho in, the pion out).
 /// @param p_spec central hadron momentum [MeV/c].
 /// @param epsilon virtual photon polarization.

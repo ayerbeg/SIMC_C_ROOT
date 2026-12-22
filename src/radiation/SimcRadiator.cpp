@@ -19,7 +19,7 @@ SimcRadiator::SimcRadiator()
     : run_(std::make_unique<RadcRun>()), st_(std::make_unique<RadcState>()), log_(&std::cout) {}
 SimcRadiator::~SimcRadiator() = default;
 
-void SimcRadiator::setRun(const RadcRun& run) { *run_ = run; }
+void SimcRadiator::setRun(const RadcRun& radRun) { *run_ = radRun; }
 
 void SimcRadiator::configure(const Json& config, const SimcParameters&) {
     if (config.is_object() && config.contains("verbose") && !config.at("verbose").get<bool>()) log_ = nullptr;

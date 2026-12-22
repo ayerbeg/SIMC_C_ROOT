@@ -213,8 +213,8 @@ int testExtremeTrip() {
         double E1, E2, t1, t2;
         T.trip(3, zz, emin, thp.min, E1, t1, m, 3, none);
         T.trip(3, zz, emax, thp.min, E2, t2, m, 3, none);
-        expect(sameBits(result.Eloss[2].max, std::max(E1, E2)) && sameBits(result.radiationLengths[2].max, std::max(t1, t2)),
-               std::string(compat ? "  compat" : "  corrected") + ": hadron Eloss/teff max = trip from z = " +
+        expect(sameBits(result.Eloss[2].max, std::max(E1, E2)) && sameBits(result.radiationLengths[2].max, std::max(t1,
+               t2)), std::string(compat ? "  compat" : "  corrected") + ": hadron Eloss/teff max = trip from z = " +
                    std::to_string(zz) + " cm (angle " + (compat ? "the_min" : "thp_min") + ")");
         return result;
     };
@@ -243,10 +243,12 @@ int testExtremeTrip() {
         if (!sameBits(sc.Eloss[2].max, sr.Eloss[2].max)) ++nEffect;
         bool restSame = true;
         for (int k = 0; k < 3; ++k) {
-            restSame = restSame && sameBits(sc.Eloss[k].min, sr.Eloss[k].min) && sameBits(sc.radiationLengths[k].min, sr.radiationLengths[k].min);
+            restSame = restSame && sameBits(sc.Eloss[k].min, sr.Eloss[k].min) && sameBits(sc.radiationLengths[k].min,
+                                                                                          sr.radiationLengths[k].min);
             if (k < 2)
                 restSame = restSame && sameBits(sc.Eloss[k].max, sr.Eloss[k].max) &&
-                           sameBits(sc.radiationLengths[k].max, sr.radiationLengths[k].max) && sameBits(sc.musc_max[k], sr.musc_max[k]);
+                           sameBits(sc.radiationLengths[k].max, sr.radiationLengths[k].max) && sameBits(sc.musc_max[k],
+                                   sr.musc_max[k]);
         }
         expect(restSame, "  all other extreme values identical in both modes");
     }
@@ -1182,12 +1184,14 @@ int testCentralSigcc() {
     // the Fortran value (reference/functions/pion_state cfg 1 c_sigcc; .hist CENTRAL.sigcc 0.839106E-06)
     expect(sameBits(sig[1], 8.3910606773484538e-07) || std::fabs(sig[1] / 0.839106e-6 - 1) < 1e-6,
            "compat: CENTRAL.sigcc = " + fortran::E(sig[1], 13, 6) + " (Fortran 0.839106E-06)");
-    expect(m0[1].reaction.epsilon == 0 && m0[1].reaction.t == 0 && m0[1].reaction.phi_pq == 0, "compat: main0 epsilon, t, phi_pq stay 0");
+    expect(m0[1].reaction.epsilon == 0 && m0[1].reaction.t == 0 && m0[1].reaction.phi_pq == 0,
+           "compat: main0 epsilon, t, phi_pq stay 0");
     const Event& v = v0[0];
     const double tt = v.Q2 - constants::Mpi * constants::Mpi + 2 * v.nu * v.p.E -
                       2 * v.p.P * v.q * std::cos(m0[0].reaction.theta_pq);
-    expect(sameBits(m0[0].reaction.epsilon, 1. / (1. + 2. * (1 + v.nu * v.nu / v.Q2) * (std::tan(v.e.theta / 2.) * std::tan(v.e.theta / 2.)))) ||
-               std::fabs(m0[0].reaction.epsilon - v.epsilon) < 1e-12,
+    expect(sameBits(m0[0].reaction.epsilon, 1. / (1. + 2. * (1
+               + v.nu * v.nu / v.Q2) * (std::tan(v.e.theta / 2.) * std::tan(v.e.theta / 2.))))
+                       || std::fabs(m0[0].reaction.epsilon - v.epsilon) < 1e-12,
            "corrected: main0 epsilon = the central epsilon (" + std::to_string(m0[0].reaction.epsilon) + ")");
     expect(std::fabs(m0[0].reaction.t - tt) <= 1e-9 * std::fabs(tt) && m0[0].reaction.t > 0,   // SIMC t = -t_Mandelstam
            "corrected: main0 t = the central t (" + std::to_string(m0[0].reaction.t / 1e6) + " GeV^2)");
@@ -1226,9 +1230,10 @@ int testCentralSigccKaon() {
     // the Fortran value (reference/functions/kaon_state cfg 1 c_sigcc; .hist CENTRAL.sigcc 0.143536E-06)
     expect(std::fabs(sig[1] / 0.143536e-6 - 1) < 5e-6, "compat: CENTRAL.sigcc = " + fortran::E(sig[1], 13, 6) +
                                                             " (Fortran 0.143536E-06)");
-    expect(m0[1].reaction.epsilon == 0 && m0[1].reaction.t == 0 && m0[1].reaction.theta_pq == 0 && m0[1].reaction.phi_pq == 0,
-           "compat: main0 epsilon, t, theta_pq, phi_pq stay 0");
-    expect(m0[0].reaction.epsilon > 0.8 && m0[0].reaction.epsilon < 1 && m0[0].reaction.t > 0, "corrected: main0 epsilon, t = the central values");
+    expect(m0[1].reaction.epsilon == 0 && m0[1].reaction.t == 0 && m0[1].reaction.theta_pq == 0
+           && m0[1].reaction.phi_pq == 0, "compat: main0 epsilon, t, theta_pq, phi_pq stay 0");
+    expect(m0[0].reaction.epsilon > 0.8 && m0[0].reaction.epsilon < 1 && m0[0].reaction.t > 0,
+           "corrected: main0 epsilon, t = the central values");
     char b[160];
     std::snprintf(b, sizeof b, "corrected CENTRAL.sigcc %.6E differs from the Fortran %.6E (ratio %.4f)", sig[0], sig[1],
                   sig[0] / sig[1]);
@@ -1516,8 +1521,10 @@ int testCentralSigccDelta() {
     // the Fortran value (.hist of delta_h_d1_rad_A / p11f1_dh_d1_rad_cap: CENTRAL.sigcc = 0.227051E+01)
     expect(std::fabs(sig[1] / 2.27051 - 1) < 5e-6, "compat: CENTRAL.sigcc = " + fortran::E(sig[1], 13, 6) +
                                                        " (Fortran 0.227051E+01)");
-    expect(m0[1].reaction.epsilon == 0 && m0[1].reaction.t == 0 && m0[1].reaction.phi_pq == 0, "compat: main0 epsilon, t, phi_pq stay 0");
-    expect(m0[0].reaction.epsilon > 0.8 && m0[0].reaction.epsilon < 1, "corrected: main0 epsilon = the central epsilon");
+    expect(m0[1].reaction.epsilon == 0 && m0[1].reaction.t == 0 && m0[1].reaction.phi_pq == 0,
+           "compat: main0 epsilon, t, phi_pq stay 0");
+    expect(m0[0].reaction.epsilon > 0.8 && m0[0].reaction.epsilon < 1,
+           "corrected: main0 epsilon = the central epsilon");
     char b[160];
     std::snprintf(b, sizeof b, "corrected CENTRAL.sigcc %.6E vs Fortran %.6E (ratio %.4f)", sig[0], sig[1], sig[0] / sig[1]);
     expect(sig[0] != sig[1] && sig[0] > 0, b);

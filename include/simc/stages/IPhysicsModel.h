@@ -44,8 +44,8 @@ public:
     /**
      * @brief The vertex cross section, for the models that also WRITE fields of the try (what the reaction calls).
      *
-     * The meson models set main.reaction.thetacm, phicm, pcm, davejac, johnjac, wcm and output.sigcm1/sigcm2/sigcm as their
-     * original functions do (task P9.1).
+     * The meson models set main.reaction.thetacm, phicm, pcm, davejac, johnjac, wcm and output.sigcm1/sigcm2/sigcm as
+     * their original functions do (task P9.1).
      * @param vertex The vertex kinematics.
      * @param main The quantities of the try; the model may write its centre-of-mass and ntuple fields.
      * @return The cross section (units of the model). Default: sigcc(vertex, main), nothing written.

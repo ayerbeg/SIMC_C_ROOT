@@ -81,8 +81,8 @@ public:
 
     // ---- kernel access (L1 tests, diagnostics; include kernel/RadcState.h to use them) ------------------------
     /// Set the run constants directly (L1 tests, or a caller without a RunSetup).
-    /// @param run the run constants (copied).
-    void setRun(const RadcRun& run);
+    /// @param radRun the run constants (copied).
+    void setRun(const RadcRun& radRun);
     /// @return the run constants.
     const RadcRun& run() const { return *run_; }
     /// The radiation COMMON of the current event (ntail, Egamma_used, rad_proton_this_ev, hardcorfac, frac, ...).

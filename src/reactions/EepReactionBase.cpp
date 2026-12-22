@@ -112,7 +112,8 @@ bool deuteriumHadron(const RunSetup& s, MainEvent& main, Event& vertex, long ntr
     vertex.p.P = std::sqrt(sq(vertex.p.E) - Mh2);
     vertex.p.delta = (vertex.p.P - s.spec.p.P) * 100. / s.spec.p.P;
     // ........ the Jacobian here is |dEp'/dEm|
-    main.weights.jacobian = (t * (c - vertex.p.E) + 2 * c * vertex.p.E * (vertex.p.E - c)) / (2 * (sq(a) - sq(c)) * vertex.p.E + c * t);
+    main.weights.jacobian = (t * (c - vertex.p.E)
+                             + 2 * c * vertex.p.E * (vertex.p.E - c)) / (2 * (sq(a) - sq(c)) * vertex.p.E + c * t);
     main.weights.jacobian = std::fabs(main.weights.jacobian);
     return true;
 }
@@ -277,7 +278,8 @@ bool EepReactionBase::completeEv(MainEvent& main, Event& vertex, IRandom& rng) {
     main.output.krel = krel_;
 
     // upstream event.f:990-991 (e4dd175): z and pt^2 of the vertex are computed for every reaction (no random numbers).
-    // main.reaction.theta_pq is the value of the meson block (event.f:727), i.e. the previous value for the (e,e'p) branches.
+    // main.reaction.theta_pq is the value of the meson block (event.f:727), i.e. the previous value for the (e,e'p)
+    // branches.
     vertex.zhad = vertex.p.E / vertex.nu;
     vertex.pt2 = sq(vertex.p.P) * (1.0 - sq(std::cos(main.reaction.theta_pq)));
 

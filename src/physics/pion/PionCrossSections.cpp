@@ -346,8 +346,8 @@ double peepi(const Event& vertex, MainEvent& main, const PeepiConfig& cfg, const
 
     // l.126-127: P. Bosted's 2021 fit (the model choice of the Fortran; sig_blok/param04/param_3000 and the multipole
     // model are commented out, l.114-123 and 157-163)
-    main.output.sigcm1 = sigParam2021(cm.thetacm, cm.phicm, main.reaction.t / 1.e6, vertex.Q2 / 1.e6, s / 1.e6, main.reaction.epsilon,
-                                    cfg.which_pion, cfg.doing_pizero);
+    main.output.sigcm1 = sigParam2021(cm.thetacm, cm.phicm, main.reaction.t / 1.e6, vertex.Q2 / 1.e6, s / 1.e6,
+                                    main.reaction.epsilon, cfg.which_pion, cfg.doing_pizero);
     double sigma_eepi = main.output.sigcm1;
 
     // l.133-154: MAID for W < 2.0 GeV, blended between 1.5 and 1.9 GeV
@@ -379,7 +379,8 @@ double peepi(const Event& vertex, MainEvent& main, const PeepiConfig& cfg, const
 
     // l.186-190: flux factor with the non-collinear correction
     const double fac = 1. / (1. - f.pferz * f.pfer / f.efer) * cfg.Mtar_struck / f.efer;
-    const double gtpr = constants::alpha / 2. / (pi * pi) * vertex.e.E / vertex.Ein * k_eq / vertex.Q2 / (1. - main.reaction.epsilon);
+    const double gtpr =
+        constants::alpha / 2. / (pi * pi) * vertex.e.E / vertex.Ein * k_eq / vertex.Q2 / (1. - main.reaction.epsilon);
 
     return sigma_eepi * cm.jacobian * (gtpr * fac);   // ub/MeV^2/rad -> ub/sr -> ub/MeV/sr^2
 }

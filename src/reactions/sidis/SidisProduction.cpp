@@ -207,7 +207,8 @@ bool SidisProduction::completeMain(bool force_sigcc, MainEvent& main, const Even
     if (main.weights.SF_weight <= 0 && !force_sigcc) return false;   // l.1436
 
     const double tgtweight = 1.0;   // l.1444 (not set on the semi branch: the nucleon sum is inside peepiX)
-    main.weights.sigcc = physics_->sigccMain(vertex, main);   // l.1521 peepiX(vertex, vertex0, main, survivalprob, .FALSE.)
+    // l.1521 peepiX(vertex, vertex0, main, survivalprob, .FALSE.)
+    main.weights.sigcc = physics_->sigccMain(vertex, main);
     // complete_main's SAVEd survivalprob: peepiX sets it when the decay is not simulated (and not below its threshold)
     if (auto* sm = dynamic_cast<sidis::SidisModel*>(physics_))
         survivalprob_ = sm->survivalProbability();

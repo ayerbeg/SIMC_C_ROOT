@@ -46,16 +46,23 @@ Json withVerbose(Json cfg, bool quiet) {
 // corrected because the hadron-arm delta must be tested against the hadron-arm limit SPedge%p%delta%max, like the
 // other five hadron-arm tests (copy-paste of l.231). corrections.pass_cuts_hadron_delta = false (compat mode, or the
 // key of that name in the default mode, task RT2.C1) keeps the electron-arm limit.
-bool PassCuts(const RunSetup& S, const Event& r) {
-    const auto& E = S.acceptanceEdges;
-    const auto& M = S.slop.MC;
-    const double p_delta_max = S.corrections.pass_cuts_hadron_delta ? E.p.delta.max : E.e.delta.max;
-    return !(r.e.delta <= (E.e.delta.min + M.e.delta.used) || r.e.delta >= (E.e.delta.max - M.e.delta.used) ||
-             r.e.yptar <= (E.e.yptar.min + M.e.yptar.used) || r.e.yptar >= (E.e.yptar.max - M.e.yptar.used) ||
-             r.e.xptar <= (E.e.xptar.min + M.e.xptar.used) || r.e.xptar >= (E.e.xptar.max - M.e.xptar.used) ||
-             r.p.delta <= (E.p.delta.min + M.p.delta.used) || r.p.delta >= (p_delta_max - M.p.delta.used) ||
-             r.p.yptar <= (E.p.yptar.min + M.p.yptar.used) || r.p.yptar >= (E.p.yptar.max - M.p.yptar.used) ||
-             r.p.xptar <= (E.p.xptar.min + M.p.xptar.used) || r.p.xptar >= (E.p.xptar.max - M.p.xptar.used));
+bool PassCuts(const RunSetup& runSetup, const Event& r) {
+    const auto& acceptance = runSetup.acceptanceEdges;
+    const auto& slopMC = runSetup.slop.MC;
+    const double p_delta_max =
+        runSetup.corrections.pass_cuts_hadron_delta ? acceptance.p.delta.max : acceptance.e.delta.max;
+    return !(r.e.delta <= (acceptance.e.delta.min + slopMC.e.delta.used) ||
+             r.e.delta >= (acceptance.e.delta.max - slopMC.e.delta.used) ||
+             r.e.yptar <= (acceptance.e.yptar.min + slopMC.e.yptar.used) ||
+             r.e.yptar >= (acceptance.e.yptar.max - slopMC.e.yptar.used) ||
+             r.e.xptar <= (acceptance.e.xptar.min + slopMC.e.xptar.used) ||
+             r.e.xptar >= (acceptance.e.xptar.max - slopMC.e.xptar.used) ||
+             r.p.delta <= (acceptance.p.delta.min + slopMC.p.delta.used) ||
+             r.p.delta >= (p_delta_max - slopMC.p.delta.used) ||
+             r.p.yptar <= (acceptance.p.yptar.min + slopMC.p.yptar.used) ||
+             r.p.yptar >= (acceptance.p.yptar.max - slopMC.p.yptar.used) ||
+             r.p.xptar <= (acceptance.p.xptar.min + slopMC.p.xptar.used) ||
+             r.p.xptar >= (acceptance.p.xptar.max - slopMC.p.xptar.used));
 }
 
 SimcRun::SimcRun(SimcParameters params, const Json& pipeline, RunOptions options)
@@ -289,7 +296,7 @@ void SimcRun::step() {
     RunTotals& T = report_.totals;
     EventState& ev = ev_;
     MainEvent& main = ev.main;
-    const RunSetup& S = setup_;
+    const RunSetup& runSetup = setup_;
     IRandom& rng = *rngPtr_;
 
     resetForTry();
@@ -301,7 +308,7 @@ void SimcRun::step() {
     if (T.ntried % ninform_ == 1) {
         fortran::Record r;
         r.x(1).lit("Generating Event").i(T.ntried, 9).lit(" ... ").i(T.nevent, 8).lit("  successes so far - Monitor:");
-        r.e(T.wtcontribute * S.luminosity / static_cast<double>(T.ntried), 11, 4);
+        r.e(T.wtcontribute * runSetup.luminosity / static_cast<double>(T.ntried), 11, 4);
         log(r.str());
         if (T.ntried >= 5000) ninform_ = 20000;
     }
@@ -320,11 +327,11 @@ void SimcRun::step() {
 
     // --- 3. cuts: pass_cuts decides the resolution sums and wtcontr; hard_cuts also rejects the event
     // l.226-238 pass_cuts (PassCuts, top of this file; FORTRAN-BUG(D-006) there)
-    ev.pass_cuts = PassCuts(S, ev.recon);
+    ev.pass_cuts = PassCuts(runSetup, ev.recon);
     // l.240-243
     if (params_.hard_cuts) {
         if (!ev.pass_cuts) success = false;
-        if (S.flags.doing_eep && (ev.recon.Em > S.cuts.Em.max)) success = false;
+        if (runSetup.flags.doing_eep && (ev.recon.Em > runSetup.cuts.Em.max)) success = false;
     }
     ev.success = success;
     // l.245
@@ -349,7 +356,8 @@ void SimcRun::step() {
             // FORTRAN-BUG(D-057 F18): original Fortran simc.f:316-317, 324-325 use vertex%p%xptar/yptar, the RHO's lab
             // theta/phi for doing_rho (the .hist 'Hadron arm' resolution lines); corrected: the decay pion (orig%p).
             const ArmFull& hp =
-                GeneratedHadronArm(S.flags.doing_rho && S.corrections.rho_p_arm_report_from_orig, v, ev.orig);
+                GeneratedHadronArm(runSetup.flags.doing_rho && runSetup.corrections.rho_p_arm_report_from_orig, v,
+                                   ev.orig);
             const double dp = r.p.delta - main.arms.SP.p.delta, xp = r.p.xptar - hp.xptar, yp = r.p.yptar - hp.yptar,
                          zp = r.p.z - main.arms.SP.p.z;
             T.sumerr.e.delta = T.sumerr.e.delta + de;
@@ -371,8 +379,10 @@ void SimcRun::step() {
             T.sumerr2.p.ytar = T.sumerr2.p.ytar + zp * zp;
         }
         // l.332-333 limits_update (Egamma_used from the radiator)
-        reactions::limitsUpdate(main, ev.vertex, ev.orig, ev.recon, S.flags, radiator_->photonEnergies(), T.contrib,
-                                T.slop, S.flags.doing_rho && S.corrections.rho_p_arm_report_from_orig);   // D-057 F18
+        reactions::limitsUpdate(main, ev.vertex, ev.orig, ev.recon, runSetup.flags, radiator_->photonEnergies(),
+                                T.contrib,
+                                // D-057 F18
+                                T.slop, runSetup.flags.doing_rho && runSetup.corrections.rho_p_arm_report_from_orig);
     }
 
     // l.341-347: ngen > 0 counts successes, ngen < 0 counts tries (|ngen| tries)

@@ -360,7 +360,8 @@ int runSanity(const std::string& dataDir) {
         auto cp = cfgFor(true, true, 1, 1), cm = cfgFor(true, false, 1, 1);
         const double sigp = sidis::peepiX(v, v, m, sp, false, cp, pdf, nullptr, st, &log, &tr);
         check(sigp > 0 && std::isfinite(sigp), fmt("peepiX H pi+ = %.5g ub/MeV^2/sr^2", sigp));
-        check(m.reaction.davejac == tr.jacobian * 1000.0 && m.output.sigcm == tr.sighad, "peepiX writes davejac, ntup%sigcm");
+        check(m.reaction.davejac == tr.jacobian * 1000.0 && m.output.sigcm == tr.sighad,
+              "peepiX writes davejac, ntup%sigcm");
         check(std::abs(tr.xbj - 0.35) < 1e-12 && std::abs(tr.cthpq - std::cos(v.theta_pq)) == 0, "peepiX xbj, cthpq");
         check(std::abs(tr.wsq - (0.93827231 * 0.93827231 + 4.0 * (1 / 0.35 - 1))) < 1e-12, "peepiX W^2");
         const double sigm = sidis::peepiX(v, v, m, sp, false, cm, pdf, nullptr, st, &log, &tr);
@@ -483,8 +484,8 @@ int runSanity(const std::string& dataDir) {
         MainEvent mc;
         sidis::PeepiXState sc;
         const double scent = sidis::peepiX(v, v, mc, sp, true, cc, pdf, nullptr, sc, &log, &tr);
-        check(scent > 0 && mc.reaction.johnjac == tr.jacobian * 1000.0 && mc.reaction.davejac == 0 && std::abs(tr.zhad - 0.45) < 1e-15 &&
-                  tr.pt2 == 0.1e6 && !sc.first_cent,
+        check(scent > 0 && mc.reaction.johnjac == tr.jacobian * 1000.0 && mc.reaction.davejac == 0
+                  && std::abs(tr.zhad - 0.45) < 1e-15 && tr.pt2 == 0.1e6 && !sc.first_cent,
               fmt("peepiX doing_cent z bin centre %.3f", tr.zhad));
     }
     // semi_dilution (dead code): in (0, 1) for hydrogen pi+
@@ -520,7 +521,8 @@ int runSanity(const std::string& dataDir) {
         const double ref = sidis::peepiX(v, v, m, sp, false, c, pdf, nullptr, st);
         MainEvent m2;
         check(model->sigcc(v, m2) == ref && m2.reaction.davejac == 0, "plug-in sigcc == peepiX, main unchanged");
-        check(model->sigccMain(v, m2) == ref && m2.reaction.davejac == m.reaction.davejac, "plug-in sigccMain writes main");
+        check(model->sigccMain(v, m2) == ref && m2.reaction.davejac == m.reaction.davejac,
+              "plug-in sigccMain writes main");
         check(model->sigccRecon(v, m2) == 1.0, "plug-in sigcc_recon = 1");
         check(c.sum_sq_guard && c.nonpositive_xbj_zero && c.pizero_fixed && c.survival_p_hadron && c.survival_path_fixed,
               "default mode = corrected");

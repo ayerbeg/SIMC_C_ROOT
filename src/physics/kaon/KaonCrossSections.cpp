@@ -622,15 +622,16 @@ double peeK(const Event& vertex, MainEvent& main, double& survivalprob, const Pe
     // argument is main%theta_pq. FORTRAN-DIFF-CANDIDATE(D-043 F9): coherent Lambda (Mrec_struck > 1150) uses eekeeks.
     double sigma_saghai;
     if (cfg.Mrec_struck < 1150.)   // lambda production.
-        sigma_saghai = eekeek(s / 1.e6, vertex.Q2, main.reaction.thetacm, main.reaction.theta_pq, st.phi, main.reaction.epsilon, cfg.Mrec_struck, tab,
-                              cfg.saghai);
+        sigma_saghai = eekeek(s / 1.e6, vertex.Q2, main.reaction.thetacm, main.reaction.theta_pq, st.phi,
+                              main.reaction.epsilon, cfg.Mrec_struck, tab, cfg.saghai);
     else
-        sigma_saghai = eekeeks(s / 1.e6, vertex.Q2, main.reaction.thetacm, main.reaction.theta_pq, st.phi, main.reaction.epsilon, cfg.Mrec_struck,
-                               tab, cfg.saghai);
+        sigma_saghai = eekeeks(s / 1.e6, vertex.Q2, main.reaction.thetacm, main.reaction.theta_pq, st.phi,
+                               main.reaction.epsilon, cfg.Mrec_struck, tab, cfg.saghai);
     main.output.sigcm1 = sigma_saghai;
 
     // l.92-98: factorization model (the model used)
-    main.output.sigcm2 = sigFactorized(vertex.Q2, main.reaction.wcm, main.reaction.t, pkcm, cfg.Mrec_struck, st.sf, log);
+    main.output.sigcm2 = sigFactorized(vertex.Q2, main.reaction.wcm, main.reaction.t, pkcm, cfg.Mrec_struck, st.sf,
+                                       log);
     const double sigma_eek = main.output.sigcm2;
     main.output.sigcm = sigma_eek;
 
@@ -638,7 +639,8 @@ double peeK(const Event& vertex, MainEvent& main, double& survivalprob, const Pe
     const double k_eq = (sq(main.reaction.wcm) - sq(cfg.Mtar_struck)) / 2. / cfg.Mtar_struck;
     // l.132-135
     const double fac = 1. / (1. - f.pferz * f.pfer / f.efer) * cfg.Mtar_struck / f.efer;
-    const double gtpr = constants::alpha / 2. / (pi * pi) * vertex.e.E / vertex.Ein * k_eq / vertex.Q2 / (1. - main.reaction.epsilon);
+    const double gtpr =
+        constants::alpha / 2. / (pi * pi) * vertex.e.E / vertex.Ein * k_eq / vertex.Q2 / (1. - main.reaction.epsilon);
     const double peek = sigma_eek * jacobian * (gtpr * fac);   // ub/MeV^2/rad-->ub/sr-->ub/MeV/sr
 
     // l.148-165: survival probability when the decay is not simulated

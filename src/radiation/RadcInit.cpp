@@ -87,36 +87,37 @@ RadcInitResult radcInit(double targ_Z, double targ_L1, double targ_L2, int rad_f
 }
 
 // Fortran: init.f:radc_init_ev (l.655-728)
-void radcInitEv(const RadcRun& run, RadcState& st, const MainEvent& main, const Event& vertex, std::ostream* log) {
+void radcInitEv(const RadcRun& radRun, RadcState& st, const MainEvent& main, const Event& vertex, std::ostream* log) {
     constexpr double zero = 0.0;
     double r;
 
     st.etta = 1.0;   // l.682
-    for (int i = 1; i <= 2; ++i) st.bt[i] = run.etatzai * main.target.radiationLengths[i - 1];   // l.686-688
+    for (int i = 1; i <= 2; ++i) st.bt[i] = radRun.etatzai * main.target.radiationLengths[i - 1];   // l.686-688
 
     // l.692-696. FORTRAN-DIFF-CANDIDATE(D-019, Q7): doing_tail(3) is passed as doing_proton (init.f:693), so switching
     // off tail 3 also removes the ep interference term from lambda(1:2). Question: intended?
     // FORTRAN-DIFF-CANDIDATE(D-005): this overwrites the .inp/JSON input lambda(1:3) on every event (init.f:692-695), so
     // that input has no effect. Question: remove the input, or use it when set?
     for (int i = 1; i <= 3; ++i)
-        st.lambda[i] = lambdaDave(i, 1, run.doing_tail[3], vertex.Ein, vertex.e.E, vertex.p.E, vertex.p.P,
+        st.lambda[i] = lambdaDave(i, 1, radRun.doing_tail[3], vertex.Ein, vertex.e.E, vertex.p.E, vertex.p.P,
                                   vertex.e.theta, st.lambda_warned, log);
     st.rad_proton_this_ev = st.lambda[3] > 0;
 
     // l.700-715
     const double Ecutoff = 450.;
-    if (run.intcor_mode == 0) {
+    if (radRun.intcor_mode == 0) {
         // FORTRAN-DIFF-CANDIDATE(D-019, Q3): schwinger does not set dsoft_prime; the SAVEd value of an earlier
         // brem/bremos call (0 in a SIMC run with intcor_mode = 0) is used for g(4) below (init.f:701-715), so g(4)
         // loses its internal part (0.019443 vs 0.098637 for the H(e,e'p) validation kinematics). Question: is intcor_mode = 0 meant to
         // have a derivative term?
-        r = schwinger(Ecutoff, vertex, true, run.targ_A, st.etta, run.use_expon, st.initev_dsoft, st.initev_dhard);
+        r = schwinger(Ecutoff, vertex, true, radRun.targ_A, st.etta, radRun.use_expon, st.initev_dsoft,
+                      st.initev_dhard);
     } else {
-        if (!run.use_offshell_rad) {
-            r = brem(run.brem, vertex.Ein, vertex.e.E, Ecutoff, st.rad_proton_this_ev, st.initev_dsoft,
+        if (!radRun.use_offshell_rad) {
+            r = brem(radRun.brem, vertex.Ein, vertex.e.E, Ecutoff, st.rad_proton_this_ev, st.initev_dsoft,
                      st.initev_dhard, st.initev_dsoft_prime, log);
         } else {
-            r = bremos(run.brem, Ecutoff, zero, zero, vertex.Ein, vertex.e.P * vertex.ue.x, vertex.e.P * vertex.ue.y,
+            r = bremos(radRun.brem, Ecutoff, zero, zero, vertex.Ein, vertex.e.P * vertex.ue.x, vertex.e.P * vertex.ue.y,
                        vertex.e.P * vertex.ue.z, zero, zero, zero, vertex.p.P * vertex.up.x, vertex.p.P * vertex.up.y,
                        vertex.p.P * vertex.up.z, vertex.p.E, st.rad_proton_this_ev, st.initev_dsoft, st.initev_dhard,
                        st.initev_dsoft_prime, log);

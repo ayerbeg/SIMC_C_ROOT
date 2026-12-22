@@ -75,8 +75,8 @@ double peedelta(const Event& vertex, MainEvent& main, const DeltaConfig& cfg, st
         q2_arg = vertex.Q2 / 1.e6;
         s_arg = s / 1.e6;
     }
-    main.output.sigcm1 = pion::sigBlok(cm.thetacm, cm.phicm, t_arg, q2_arg, s_arg, main.reaction.epsilon, cfg.Mtar_struck / 1000.,
-                                     cfg.which_pion);
+    main.output.sigcm1 = pion::sigBlok(cm.thetacm, cm.phicm, t_arg, q2_arg, s_arg, main.reaction.epsilon,
+                                     cfg.Mtar_struck / 1000., cfg.which_pion);
     const double sigma_eepi = main.output.sigcm1;
     main.output.sigcm = sigma_eepi;   // sig_cm
 

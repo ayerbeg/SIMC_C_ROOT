@@ -149,11 +149,15 @@ ArmSide FillArms(const RunSetup& s, const MainEvent& main, const Event& orig, co
         ntu[off + 11] = ytari;
     };
     if (side == ArmSide::ElectronRight) {          // results_write.f:43-91
-        fillArm(0, recon.e, main.arms.FP.e, orig.e, TrueYtarSign(s, s.params.electron_arm, +1.) * main.target.z * s.e_sin_th);
-        fillArm(12, recon.p, main.arms.FP.p, orig.p, TrueYtarSign(s, s.params.hadron_arm, -1.) * main.target.z * s.p_sin_th);
+        fillArm(0, recon.e, main.arms.FP.e, orig.e, TrueYtarSign(s, s.params.electron_arm,
+                                                                 +1.) * main.target.z * s.e_sin_th);
+        fillArm(12, recon.p, main.arms.FP.p, orig.p, TrueYtarSign(s, s.params.hadron_arm,
+                                                                  -1.) * main.target.z * s.p_sin_th);
     } else if (side == ArmSide::ElectronLeft) {    // results_write.f:92-141
-        fillArm(0, recon.p, main.arms.FP.p, orig.p, TrueYtarSign(s, s.params.hadron_arm, +1.) * main.target.z * s.p_sin_th);
-        fillArm(12, recon.e, main.arms.FP.e, orig.e, TrueYtarSign(s, s.params.electron_arm, -1.) * main.target.z * s.e_sin_th);
+        fillArm(0, recon.p, main.arms.FP.p, orig.p, TrueYtarSign(s, s.params.hadron_arm,
+                                                                 +1.) * main.target.z * s.p_sin_th);
+        fillArm(12, recon.e, main.arms.FP.e, orig.e, TrueYtarSign(s, s.params.electron_arm,
+                                                                  -1.) * main.target.z * s.e_sin_th);
     }
     return side;
 }
@@ -257,8 +261,8 @@ const std::vector<NtupleColumn>& UpstreamCommonColumns() {
             {"qi", "vertex.q/1000", "GeV/c", "results_write.f:163"},
             {"nui", "vertex.nu/1000", "GeV", "results_write.f:165"},
             {"Q2i", "vertex.Q2/1e6", "(GeV/c)^2", "results_write.f:167"},
-            {"Wi", "main.reaction.w/1000 (set in the meson block only: 0 for (e,e'p), U-B1; rho: GeV/1000, D-056 R5)", "GeV",
-             "results_write.f:169"},
+            {"Wi", "main.reaction.w/1000 (set in the meson block only: 0 for (e,e'p), U-B1; rho: GeV/1000, D-056 R5)",
+             "GeV", "results_write.f:169"},
             {"xbji", "vertex.xbj", "", "results_write.f:171"},
             {"epsiloni", "main.epsilon (set in the meson block only: 0 for (e,e'p), U-B1)", "", "results_write.f:173"},
             {"Emi", "vertex.Emiss/1000", "GeV", "results_write.f:175"},
@@ -304,7 +308,8 @@ std::vector<NtupleColumn> UpstreamMesonColumns(bool semi, bool kaon, bool rho, b
         // FORTRAN-BUG(U-A2): upstream NtupleInit.f:155-163 declares only saghai, factor for doing_kaon (no sigcm) while
         // results_write.f:222-227 writes sigcm, sigcm1, sigcm2, so the Fortran STOPs at the first event
         // (results_write.f:316-320). Corrected in both modes: every written value has its tag (66 columns).
-        c.push_back({"saghai", "main.output.sigcm1 (Saghai model; 0 as built, D-043 F1)", "ub/MeV^2/rad", "results_write.f:225"});
+        c.push_back({"saghai", "main.output.sigcm1 (Saghai model; 0 as built, D-043 F1)", "ub/MeV^2/rad",
+                     "results_write.f:225"});
         c.push_back({"factor", "main.output.sigcm2 (factorized model)", "ub/MeV^2/rad", "results_write.f:227"});
     }
     c.push_back({"Weight", "main.weights.weight", "", "results_write.f:230"});
@@ -387,7 +392,8 @@ bool FillUpstreamNtuple(const RunSetup& s, const MainEvent& main, const Event& v
     ntu[m++] = vertex.q / 1000.;
     ntu[m++] = vertex.nu / 1000.;
     ntu[m++] = vertex.Q2 / 1.e6;
-    ntu[m++] = main.reaction.w / 1000.;        // FORTRAN-QUIRK(U-B1): 0 for (e,e'p) (main%W set in the meson block only)
+    // FORTRAN-QUIRK(U-B1): 0 for (e,e'p) (main%W set in the meson block only)
+    ntu[m++] = main.reaction.w / 1000.;
     ntu[m++] = vertex.xbj;
     ntu[m++] = main.reaction.epsilon;          // FORTRAN-QUIRK(U-B1): idem
     ntu[m++] = vertex.Emiss / 1000.;

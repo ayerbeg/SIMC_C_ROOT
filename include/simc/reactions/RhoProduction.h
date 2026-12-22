@@ -22,8 +22,8 @@
  *                  tgtweight = targ%Z + targ%N, the Coulomb factor, the weight.
  *   prepareCentral() nothing: calculate_central's peerho sees main0%phi_pq = 0 (D-057 F17, documented, as the Fortran).
  *   genVolume()    EepReactionBase (dOmega_e * 4 pi * dE_e, simc.f:375-391).
- * COMMON /gnrl/ (Mh, Mh2, Mh2_final) changes per try: MainEvent::hadronMass with hadronMassPerTry = true; the radiation and the
- * montecarlo use it (the BW rho mass in generate_rad, the decay pion in the spectrometer, recon E and Eloss).
+ * COMMON /gnrl/ (Mh, Mh2, Mh2_final) changes per try: MainEvent::hadronMass with hadronMassPerTry = true; the radiation
+ * and the montecarlo use it (the BW rho mass in generate_rad, the decay pion in the spectrometer, recon E and Eloss).
  *
  * fortran_compat (D-031; D-057, docs/translation/markdown/FORTRAN_DIFFERENCES.md):
  *   FORTRAN-BUG(D-057 F1)  event.f:325, 1034: trip_thru_target(3) uses the stale hadron angle; corrected: the rho's lab

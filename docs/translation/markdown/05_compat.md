@@ -113,10 +113,11 @@ reproduce SIMC (October 2026) (chapter 7):
    // corrected because the hadron-arm delta must be tested against the hadron-arm limit SPedge%p%delta%max, like the
    // other five hadron-arm tests (copy-paste of l.231). corrections.pass_cuts_hadron_delta = false (compat mode, or the
    // key of that name in the default mode, task RT2.C1) keeps the electron-arm limit.
-   bool PassCuts(const RunSetup& S, const Event& r) {
-       const auto& E = S.acceptanceEdges;
-       const auto& M = S.slop.MC;
-       const double p_delta_max = S.corrections.pass_cuts_hadron_delta ? E.p.delta.max : E.e.delta.max;
+   bool PassCuts(const RunSetup& runSetup, const Event& r) {
+       const auto& acceptance = runSetup.acceptanceEdges;
+       const auto& slopMC = runSetup.slop.MC;
+       const double p_delta_max =
+           runSetup.corrections.pass_cuts_hadron_delta ? acceptance.p.delta.max : acceptance.e.delta.max;
    ```
 
    This is `driver::PassCuts`. The comment quotes the line of SIMC (January 2026); in SIMC (October 2026) the line is

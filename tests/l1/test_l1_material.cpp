@@ -604,7 +604,8 @@ int runSelftest() {
         expect(H != nullptr, "hallc_cryo is a HallCCryoTarget");
         // target_init table cfg 1: Eloss_ave_1 = 2.3356216853792564E-01, teff_ave_2 = 1.2757750340418495E-02
         expect(H && H->targ().Eloss[0].ave == 2.3356216853792564E-01, "configure+init reproduce target_init cfg 1 Eloss_ave_1");
-        expect(H && H->targ().radiationLengths[1].ave == 1.2757750340418495E-02, "configure+init reproduce target_init cfg 1 teff_ave_2");
+        expect(H && H->targ().radiationLengths[1].ave == 1.2757750340418495E-02,
+               "configure+init reproduce target_init cfg 1 teff_ave_2");
         expect(H && H->targ().Coulomb.ave == 0.0, "using_Coulomb forced off for Z=1 (dbase.f:547)");
         Mt64Random r(1);
         bool zok = true;

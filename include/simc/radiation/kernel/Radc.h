@@ -73,7 +73,7 @@ void basicrad(const RadcState& st, int& itail, double Egamma_lo, double Egamma_h
 double gammaRadc(double x);
 
 /// Fortran: radc.f:peaked_rad_weight (l.523-646). Reads the per-event COMMON in `st`; updates its SAVEd locals.
-/// @param run the run constants.
+/// @param radRun the run constants.
 /// @param st the radiation state (SAVEd locals updated).
 /// @param vertex the vertex.
 /// @param Egamma photon energy [MeV].
@@ -83,8 +83,9 @@ double gammaRadc(double x);
 /// @param basicrad_weight basicrad weight.
 /// @param log stream for the messages (not owned), or nullptr.
 /// @return the peaked radiation weight.
-double peakedRadWeight(const RadcRun& run, RadcState& st, const Event& vertex, double Egamma, double emin, double emax,
-                       double basicrad_val_reciprocal, double basicrad_weight, std::ostream* log = nullptr);
+double peakedRadWeight(const RadcRun& radRun, RadcState& st, const Event& vertex, double Egamma, double emin,
+                       double emax, double basicrad_val_reciprocal, double basicrad_weight,
+                       std::ostream* log = nullptr);
 
 /// Fortran: radc.f:extrad_friedrich (l.650-664). etatzai is the COMMON value.
 /// @param etatzai COMMON etatzai.
@@ -95,16 +96,16 @@ double peakedRadWeight(const RadcRun& run, RadcState& st, const Event& vertex, d
 /// @param[out] dbrem_prime its derivative [1/MeV].
 void extradFriedrich(double etatzai, double Ei, double Ecutoff, double trad, double& dbrem, double& dbrem_prime);
 
-/// Fortran: radc.f:extrad_phi (l.668-707). Reads extrad_flag, etatzai (run) and bt, g (state).
+/// Fortran: radc.f:extrad_phi (l.668-707). Reads extrad_flag, etatzai (run constants) and bt, g (state).
 /// Throws FortranStop for itail = 0 with extrad_flag = 3 (radc.f:697).
-/// @param run the run constants.
+/// @param radRun the run constants.
 /// @param st the radiation state.
 /// @param itail tail number (1-3).
 /// @param E1,E2 particle energies [MeV].
 /// @param Egamma photon energy [MeV].
 /// @return the external-radiation phi factor.
 /// @throws FortranStop for itail = 0 with extrad_flag = 3.
-double extradPhi(const RadcRun& run, const RadcState& st, int itail, double E1, double E2, double Egamma);
+double extradPhi(const RadcRun& radRun, const RadcState& st, int itail, double E1, double E2, double Egamma);
 
 /// Fortran: radc.f:schwinger (l.711-739). Reads vertex Q2, nu, e%theta, Ein, e%E; COMMON targ%A, etta, use_expon.
 /// @param Ecutoff photon energy cut-off [MeV].
@@ -156,12 +157,12 @@ RadcInitResult radcInit(double targ_Z, double targ_L1, double targ_L2, int rad_f
                         bool debug1);
 
 /// Fortran: init.f:radc_init_ev (l.655-728). Reads main.target.radiationLengths(1:2) and the vertex; writes the state.
-/// @param run the run constants.
+/// @param radRun the run constants.
 /// @param st the radiation state (written).
 /// @param main the main event record.
 /// @param vertex the vertex.
 /// @param log stream for the messages (not owned), or nullptr.
-void radcInitEv(const RadcRun& run, RadcState& st, const MainEvent& main, const Event& vertex,
+void radcInitEv(const RadcRun& radRun, RadcState& st, const MainEvent& main, const Event& vertex,
                 std::ostream* log = nullptr);
 
 /// Fortran: init.f:basicrad_init_ev (l.732-813). Reads st.lambda, st.bt, st.g(4); writes g(0:3), c_*, g_*.
@@ -172,7 +173,7 @@ void basicradInitEv(RadcState& st, double e1, double e2, double e3);
 /// Fortran: radc.f:generate_rad (l.120-519). vertex%Ein is reduced by the tail-1 photon and the vertex is
 /// recompleted by `complete_ev` (event.f:complete_ev, which must call radcInitEv on this same state).
 /// Returns success; main.weights.gen_weight is multiplied on success; main.output.radphot/radarm are set.
-/// @param run the run constants.
+/// @param radRun the run constants.
 /// @param st the radiation state.
 /// @param main the main event record.
 /// @param vertex the vertex (Ein reduced, recompleted).
@@ -181,7 +182,7 @@ void basicradInitEv(RadcState& st, double e1, double e2, double e3);
 /// @param complete_ev the reaction's complete_ev.
 /// @param log stream for the messages (not owned), or nullptr.
 /// @return the Fortran success flag.
-bool generateRad(const RadcRun& run, RadcState& st, MainEvent& main, Event& vertex, Event& orig, IRandom& rng,
+bool generateRad(const RadcRun& radRun, RadcState& st, MainEvent& main, Event& vertex, Event& orig, IRandom& rng,
                  const CompleteEvFn& complete_ev, std::ostream* log = nullptr);
 
 /// @}
