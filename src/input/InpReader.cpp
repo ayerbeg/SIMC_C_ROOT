@@ -202,23 +202,32 @@ bool InpReader::loadRun(const std::string& main_file) {
     return errors_.empty();
 }
 
-// CTP thload (getblock) + thbook (thLoadParameters) for one file.
-bool InpReader::loadFile(const std::string& path) {
-    std::ifstream in(path);
-    if (!in) {
-        note(path, 0, "(thLoad) Failed to open " + path);
-        return false;
+// CTP thLoad.c:getblock, the lines after a "begin" line up to "end <type>" (appended to b.lines, n advanced);
+// false at EOF without the end line
+bool InpReader::readBlockBody(const std::vector<std::string>& raw, size_t& n, Block& b, const std::string& path) {
+    while (n < raw.size()) {
+        const std::string& l = raw[n];
+        const int ln = static_cast<int>(n) + 1;
+        ++n;
+        size_t s = 0;
+        while (s < l.size() && std::isspace(static_cast<unsigned char>(l[s]))) ++s;
+        if (istartsWith(l, s, "#include")) {
+            note(path, ln, "#include is not supported by the SIMC++ .inp reader; line ignored");
+            continue;
+        }
+        b.lines.push_back({ln, l});
+        if (!istartsWith(l, s, "end")) continue;
+        s += 4;                                        // strlen(ENDSTR)+1 (CTP skips one character after END)
+        while (s < l.size() && std::isspace(static_cast<unsigned char>(l[s]))) ++s;
+        if (!istartsWith(l, s, b.type)) continue;
+        return true;
     }
-    files_.push_back(path);
+    return false;
+}
 
-    std::vector<std::string> raw;
-    for (std::string l; std::getline(in, l);) {
-        if (!l.empty() && l.back() == '\r') l.pop_back();
-        raw.push_back(l);
-    }
-
-    // ---- thLoad.c:getblock — collect blocks: a block starts at a line "begin [qualifier] <type> <name>" and ends
-    //      at "end <type>"; text outside blocks is ignored (that is how the .inp files carry free comments)
+// CTP thLoad.c:getblock — collect blocks: a block starts at a line "begin [qualifier] <type> <name>" and ends at
+// "end <type>"; text outside blocks is ignored (that is how the .inp files carry free comments)
+std::vector<InpReader::Block> InpReader::collectBlocks(const std::vector<std::string>& raw, const std::string& path) {
     std::vector<Block> blocks;
     size_t n = 0;
     while (n < raw.size()) {
@@ -257,26 +266,7 @@ bool InpReader::loadFile(const std::string& path) {
         if (it < toks.size()) b.name = toks[it];
         b.lines.push_back({lineno, line});
 
-        bool ended = false;
-        while (n < raw.size()) {
-            const std::string& l = raw[n];
-            const int ln = static_cast<int>(n) + 1;
-            ++n;
-            size_t s = 0;
-            while (s < l.size() && std::isspace(static_cast<unsigned char>(l[s]))) ++s;
-            if (istartsWith(l, s, "#include")) {
-                note(path, ln, "#include is not supported by the SIMC++ .inp reader; line ignored");
-                continue;
-            }
-            b.lines.push_back({ln, l});
-            if (!istartsWith(l, s, "end")) continue;
-            s += 4;                                        // strlen(ENDSTR)+1 (CTP skips one character after END)
-            while (s < l.size() && std::isspace(static_cast<unsigned char>(l[s]))) ++s;
-            if (!istartsWith(l, s, b.type)) continue;
-            ended = true;
-            break;
-        }
-        if (!ended) {
+        if (!readBlockBody(raw, n, b, path)) {
             // getblock at EOF appends a synthetic "end <type> block" line.
             note(path, b.first_line, "block '" + b.name + "' has no end line before EOF (CTP closes it)");
             b.lines.push_back({static_cast<int>(raw.size()) + 1, "end " + b.type + " block"});
@@ -293,6 +283,24 @@ bool InpReader::loadFile(const std::string& path) {
             blocks.push_back(b);
         }
     }
+    return blocks;
+}
+
+// CTP thload (getblock) + thbook (thLoadParameters) for one file.
+bool InpReader::loadFile(const std::string& path) {
+    std::ifstream in(path);
+    if (!in) {
+        note(path, 0, "(thLoad) Failed to open " + path);
+        return false;
+    }
+    files_.push_back(path);
+
+    std::vector<std::string> raw;
+    for (std::string l; std::getline(in, l);) {
+        if (!l.empty() && l.back() == '\r') l.pop_back();
+        raw.push_back(l);
+    }
+    const std::vector<Block> blocks = collectBlocks(raw, path);
 
     // ---- thbook: book parm blocks (the only blocks SIMC uses; hist/test/report blocks are CTP features it does not)
     for (const auto& b : blocks) {
@@ -326,133 +334,115 @@ void InpReader::bookParm(const Block& b, const std::string& file) {
     }
 }
 
-// CTP thParm.c:thParmLineSet
-void InpReader::parmLine(std::string line, const std::string& file, int lineno) {
-    // --- 1. remove the comment (';' outside strings; a doubled quote inside a string is a literal quote), turn white
-    //        space into blanks; a blank line does nothing
-    {
-        char q = 0;
-        bool blank = true;
-        for (size_t i = 0; i < line.size(); ++i) {
-            char& c = line[i];
-            if (q) {
-                if (c == q) {
-                    if (i + 1 < line.size() && line[i + 1] == q) ++i;
-                    else q = 0;
-                }
-            } else if (c == '\'' || c == '"') {
-                q = c;
-                blank = false;
-            } else if (std::isspace(static_cast<unsigned char>(c))) {
-                c = ' ';
-            } else if (c == ';') {
-                line.resize(i);
-                break;
-            } else {
-                blank = false;
+namespace {
+// CTP thParm.c:thParmLineSet, step 1: remove the comment (';' outside strings; a doubled quote inside a string is a
+// literal quote), turn white space into blanks. False for a blank line (it does nothing).
+bool stripParmComment(std::string& line) {
+    char q = 0;
+    bool blank = true;
+    for (size_t i = 0; i < line.size(); ++i) {
+        char& c = line[i];
+        if (q) {
+            if (c == q) {
+                if (i + 1 < line.size() && line[i + 1] == q) ++i;
+                else q = 0;
             }
+        } else if (c == '\'' || c == '"') {
+            q = c;
+            blank = false;
+        } else if (std::isspace(static_cast<unsigned char>(c))) {
+            c = ' ';
+        } else if (c == ';') {
+            line.resize(i);
+            break;
+        } else {
+            blank = false;
         }
-        if (blank) return;
     }
+    return !blank;
+}
+}  // namespace
 
-    // --- 2. "name = v1, v2, ..." starts a new variable; a line without '=' continues the previous one (array values
-    //        spread over several lines)
-    std::string varnam, orgargs, rhs;
-    const size_t eq = line.find('=');
-    const bool has_name = eq != std::string::npos;
-    if (has_name) {
-        varnam = stripAllSpace(line.substr(0, eq));
-        orgargs = line.substr(eq + 1);
-        rhs = orgargs;
-    } else {
-        rhs = line;
+// CTP thParm.c:thParmLineSet, "name = ...": the variable (array element "(i)" 1-based, "[i]" 0-based,
+// thUtils.c:thTokenArray) becomes the current one; an unknown name is auto-registered. False if the name is a number.
+bool InpReader::startVariable(const std::string& varnam, const std::string& file, int lineno) {
+    int index = 0;
+    std::string base = varnam;
+    size_t lp = varnam.find('(');
+    size_t lb = varnam.find('[');
+    if (lp != std::string::npos || lb != std::string::npos) {
+        const bool cstyle = lp != std::string::npos;
+        const size_t left = cstyle ? lp : lb;
+        const size_t right = varnam.find(cstyle ? ')' : ']', left);
+        if (right != std::string::npos && right > left) {
+            index = std::atoi(varnam.substr(left + 1, right - left - 1).c_str());
+            if (cstyle) --index;
+            base = varnam.substr(0, left);
+        }
     }
-    std::vector<std::string> args = splitCommas(rhs);
-    for (auto& a : args) a = stripAllSpace(a);
-    if (!args.empty() && args.back().empty()) args.pop_back();
-
-    if (has_name) {
-        // Array element?  "(i)" is 1-based, "[i]" is 0-based (thUtils.c:thTokenArray).
-        int index = 0;
-        std::string base = varnam;
-        size_t lp = varnam.find('(');
-        size_t lb = varnam.find('[');
-        if (lp != std::string::npos || lb != std::string::npos) {
-            const bool cstyle = lp != std::string::npos;
-            const size_t left = cstyle ? lp : lb;
-            const size_t right = varnam.find(cstyle ? ')' : ']', left);
-            if (right != std::string::npos && right > left) {
-                index = std::atoi(varnam.substr(left + 1, right - left - 1).c_str());
-                if (cstyle) --index;
-                base = varnam.substr(0, left);
-            }
-        }
-        double dummy;
-        bool isint;
-        if (EvalCtpNumber(base, dummy, isint)) {
-            note(file, lineno, "Variable name " + base + " can't be a number");
-            cur_ = Cursor{};
-            return;
-        }
-        std::string lookup = base;
-        if (istartsWith(lookup, 0, "parm.")) lookup = lookup.substr(5);
+    double dummy;
+    bool isint;
+    if (EvalCtpNumber(base, dummy, isint)) {
+        note(file, lineno, "Variable name " + base + " can't be a number");
         cur_ = Cursor{};
-        cur_.index = index;
-        cur_.valid = true;
-        cur_.desc = FindParameter(lookup);
-        if (!cur_.desc) {
-            const std::string key = lower(lookup);
-            auto found = unreg_lower_.find(key);
-            if (found == unreg_lower_.end()) {
-                unreg_lower_[key] = base;
-                not_registered_.push_back(base);
-                note(file, lineno, base + " not registered, registering as int");
-                cur_.unreg = base;
-            } else {
-                cur_.unreg = found->second;
-            }
-        }
-    } else if (!cur_.valid) {
-        note(file, lineno, "line without '=' and no previous variable; ignored");
-        return;
+        return false;
     }
-
-    // --- 3. store the values
-    // ---- Unregistered (auto-allocated dynamic) variable: keep the values for reference only.
+    std::string lookup = base;
+    if (istartsWith(lookup, 0, "parm.")) lookup = lookup.substr(5);
+    cur_ = Cursor{};
+    cur_.index = index;
+    cur_.valid = true;
+    cur_.desc = FindParameter(lookup);
     if (!cur_.desc) {
-        auto& vals = unreg_values_[cur_.unreg];
-        for (const auto& a : args) {
-            double v = 0;
-            bool isint;
-            if (!EvalCtpNumber(a, v, isint)) note(file, lineno, "Parm: Error interpreting " + a);
-            if (static_cast<int>(vals.size()) <= cur_.index) vals.resize(cur_.index + 1, 0.0);
-            vals[cur_.index++] = v;
+        const std::string key = lower(lookup);
+        auto found = unreg_lower_.find(key);
+        if (found == unreg_lower_.end()) {
+            unreg_lower_[key] = base;
+            not_registered_.push_back(base);
+            note(file, lineno, base + " not registered, registering as int");
+            cur_.unreg = base;
+        } else {
+            cur_.unreg = found->second;
         }
-        return;
     }
+    return true;
+}
 
-    const ParamDescriptor& d = *cur_.desc;
-    if (d.kind == ParamKind::String) {
-        if (!has_name) return;
-        // thParm.c: first non-blank char after '='; if quoted, up to the matching quote.
-        size_t s = 0;
-        while (s < orgargs.size() && std::isspace(static_cast<unsigned char>(orgargs[s]))) ++s;
-        std::string val = orgargs.substr(s);
-        if (!val.empty() && (val[0] == '\'' || val[0] == '"')) {
-            const char q = val[0];
-            size_t e = val.find(q, 1);
-            val = val.substr(1, e == std::string::npos ? std::string::npos : e - 1);
-        }
-        if (static_cast<int>(val.size()) > d.size) {
-            note(file, lineno, std::string(d.name) + ": string truncated to character*" + std::to_string(d.size));
-            val.resize(d.size);
-        }
-        while (!val.empty() && val.back() == ' ') val.pop_back();   // Fortran blank padding
-        *d.asString(p_) = val;
-        provenance_[d.name] = file + ":" + std::to_string(lineno);
-        return;
+// Unregistered (auto-allocated dynamic) variable: keep the values for reference only.
+void InpReader::storeUnregistered(const std::vector<std::string>& args, const std::string& file, int lineno) {
+    auto& vals = unreg_values_[cur_.unreg];
+    for (const auto& a : args) {
+        double v = 0;
+        bool isint;
+        if (!EvalCtpNumber(a, v, isint)) note(file, lineno, "Parm: Error interpreting " + a);
+        if (static_cast<int>(vals.size()) <= cur_.index) vals.resize(cur_.index + 1, 0.0);
+        vals[cur_.index++] = v;
     }
+}
 
+// thParm.c: a string value is the first non-blank char after '='; if quoted, up to the matching quote. Truncated to
+// the character*N length, trailing blanks removed (Fortran blank padding).
+void InpReader::storeString(const ParamDescriptor& d, const std::string& orgargs, const std::string& file, int lineno) {
+    size_t s = 0;
+    while (s < orgargs.size() && std::isspace(static_cast<unsigned char>(orgargs[s]))) ++s;
+    std::string val = orgargs.substr(s);
+    if (!val.empty() && (val[0] == '\'' || val[0] == '"')) {
+        const char q = val[0];
+        size_t e = val.find(q, 1);
+        val = val.substr(1, e == std::string::npos ? std::string::npos : e - 1);
+    }
+    if (static_cast<int>(val.size()) > d.size) {
+        note(file, lineno, std::string(d.name) + ": string truncated to character*" + std::to_string(d.size));
+        val.resize(d.size);
+    }
+    while (!val.empty() && val.back() == ' ') val.pop_back();   // Fortran blank padding
+    *d.asString(p_) = val;
+    provenance_[d.name] = file + ":" + std::to_string(lineno);
+}
+
+// Numeric values from the current index on (CTP: integer variables get floatToLong(value), logicals value > 0).
+void InpReader::storeNumbers(const ParamDescriptor& d, const std::vector<std::string>& args, const std::string& file,
+                             int lineno) {
     const int size = (d.kind == ParamKind::FlagArray || d.kind == ParamKind::DoubleArray) ? d.size : 1;
     for (const auto& a : args) {
         if (cur_.index < 0 || cur_.index >= size) {
@@ -479,6 +469,47 @@ void InpReader::parmLine(std::string line, const std::string& file, int lineno) 
         ++cur_.index;
         provenance_[d.name] = file + ":" + std::to_string(lineno);
     }
+}
+
+// CTP thParm.c:thParmLineSet
+void InpReader::parmLine(std::string line, const std::string& file, int lineno) {
+    // --- 1. comment and white space; a blank line does nothing
+    if (!stripParmComment(line)) return;
+
+    // --- 2. "name = v1, v2, ..." starts a new variable; a line without '=' continues the previous one (array values
+    //        spread over several lines)
+    std::string varnam, orgargs, rhs;
+    const size_t eq = line.find('=');
+    const bool has_name = eq != std::string::npos;
+    if (has_name) {
+        varnam = stripAllSpace(line.substr(0, eq));
+        orgargs = line.substr(eq + 1);
+        rhs = orgargs;
+    } else {
+        rhs = line;
+    }
+    std::vector<std::string> args = splitCommas(rhs);
+    for (auto& a : args) a = stripAllSpace(a);
+    if (!args.empty() && args.back().empty()) args.pop_back();
+
+    if (has_name) {
+        if (!startVariable(varnam, file, lineno)) return;
+    } else if (!cur_.valid) {
+        note(file, lineno, "line without '=' and no previous variable; ignored");
+        return;
+    }
+
+    // --- 3. store the values
+    if (!cur_.desc) {
+        storeUnregistered(args, file, lineno);
+        return;
+    }
+    const ParamDescriptor& d = *cur_.desc;
+    if (d.kind == ParamKind::String) {
+        if (has_name) storeString(d, orgargs, file, lineno);
+        return;
+    }
+    storeNumbers(d, args, file, lineno);
 }
 
 }  // namespace simc

@@ -105,8 +105,16 @@ private:
         std::vector<std::pair<int, std::string>> lines;  // (line number, raw text) incl. begin/end
     };
 
+    // steps of loadFile (thLoad.c:getblock) and of parmLine (thParm.c:thParmLineSet)
+    std::vector<Block> collectBlocks(const std::vector<std::string>& raw, const std::string& path);
+    bool readBlockBody(const std::vector<std::string>& raw, size_t& n, Block& b, const std::string& path);
     void bookParm(const Block& b, const std::string& file);
     void parmLine(std::string line, const std::string& file, int lineno);
+    bool startVariable(const std::string& varnam, const std::string& file, int lineno);
+    void storeUnregistered(const std::vector<std::string>& args, const std::string& file, int lineno);
+    void storeString(const ParamDescriptor& d, const std::string& orgargs, const std::string& file, int lineno);
+    void storeNumbers(const ParamDescriptor& d, const std::vector<std::string>& args, const std::string& file,
+                      int lineno);
     void note(const std::string& file, int line, const std::string& text);
 
     SimcParameters& p_;

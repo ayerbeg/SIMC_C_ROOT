@@ -28,7 +28,7 @@ to **REAL(16)** (binary128), which has visible consequences:
 * **REAL(16) literals with a `d` exponent** (`1.d-27`, `1.d6`) make the expression they appear in a binary128
   computation, rounded to double at the assignment. SIMC++ reproduces them with `__float128` (`__extension__ typedef
   __float128 quad;`), building the constant exactly (e.g. 1e-27 = 1/(5²⁷·2²⁷) with an exact integer denominator):
-  pion_coll_absorb (src/spectrometers/hms/McHmsColl.cpp), the target factor (src/setup/SetupBuilder.cpp l.170-177),
+  pion_coll_absorb (src/spectrometers/hms/McHmsColl.cpp), the target factor (src/setup/SetupBuilder.cpp l.135-148),
   the COSY recon guard (src/optics/CosyEngine.cpp l.729), rho_physics.f divisions (src/physics/rho/RhoPhysics.cpp),
   physics_delta.f (src/physics/delta/DeltaModel.cpp), fdss.f (src/physics/sidis/Fdss.cpp), COMPLEX(16) in the kaon
   model (src/physics/kaon/KaonCrossSections.cpp, glibc `hypotf128`). The objdump of the Fortran object
@@ -45,7 +45,7 @@ to **REAL(16)** (binary128), which has visible consequences:
   make_root_tree's real*4 `ntup_out`).
 * **CTP input literals are floats** (D-018): CTP stores every real literal of a `.inp` through `float`, then evaluates
   expressions in double. `InpReader` rounds every non-integer literal to float before evaluating
-  (src/input/InpReader.cpp l.81-88). A JSON input is double (it is a different input format).
+  (src/input/InpReader.cpp l.92-99). A JSON input is double (it is a different input format).
 
 ## 4.3 Powers
 

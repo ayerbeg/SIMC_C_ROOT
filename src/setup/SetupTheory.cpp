@@ -193,130 +193,161 @@ bool ReadMomentumDistribution(const std::string& path, MomentumDistribution& d) 
     return true;
 }
 
+namespace {
+using setup_detail::joinPath;
+// Fortran: init.f:target_init (l.1-88), called at dbase.f:551, through the target model's ITargetLossProvider
+void targetInit(RunSetup& s, const SimcParameters& p, ITargetLossProvider* losses) {
+    TargetInitArgs a;
+    a.electron_arm = p.electron_arm;
+    a.hadron_arm = p.hadron_arm;
+    a.using_Eloss = s.sw.using_Eloss;
+    a.using_Coulomb = s.sw.using_Coulomb;
+    a.the_cent = s.spec.e.theta;
+    a.thp_cent = s.spec.p.theta;
+    a.Pp_cent = s.spec.p.P;
+    a.Mh2 = s.Mh2;
+    a.Ebeam = s.Ebeam;
+    a.Pe_cent = s.spec.e.P;
+    losses->targetInit(a, s.targ, s.messages);
+}
+
+// Fortran: dbase.f:555-558 theory_init (init.f:839-891): the spectral-function file of D/A(e,e'p); false on a STOP
+bool theoryInit(RunSetup& s, const SimcParameters& p, const SetupOptions& opt) {
+    auto stop = [&](const std::string& why) { s.stops.push_back("STOP " + why); };
+    auto msg = [&](const std::string& m) { s.messages.push_back(m); };
+    const bool heavy = s.flags.doing_heavy;
+    const TargetInfo& t = s.targ;
+    const int A = nint(p.targ.A);
+    // init.f:839-851. D-033 F1: every A other than 2/12/56/197 silently gets c12.theory in the Fortran. SIMC++ keeps
+    // that default but says so, and lets the input name the file (SetupOptions::sf_file).
+    std::string file;
+    SpectralFunctionChoice& sf = s.sf;
+    sf.type = "theory";
+    if (!opt.sf_file.empty()) {
+        file = opt.sf_file;
+        sf.explicit_file = true;
+    } else if (A == 2) file = "h2.theory";
+    else if (A == 12) file = "c12.theory";
+    else if (A == 56) file = "fe56.theory";
+    else if (A == 197) file = "au197.theory";
+    else {
+        msg("No Theory File (spectral function) for A = " + std::to_string(t.A) + ", defaulting to c12.theory");
+        msg("WARNING: the spectral function of this target is the C-12 one (c12.theory: 6 protons in the C-12 shells, "
+            "E_Fermi 15.96 MeV), as in the Fortran (init.f:839-851). Name the file explicitly with "
+            "pipeline.reaction.spectral_function.file to make this choice deliberate.");
+        file = "c12.theory";
+        sf.fallback = true;
+    }
+    sf.file = file;
+    const bool okT = ReadTheoryFile(joinPath(opt.data_dir, file), heavy, s.theory, &s.messages);
+    s.theory.file = file;
+    if (!okT) {
+        stop("THEORY_INIT failed!");
+        return false;
+    }
+    // init.f:891 FORTRAN: theory_init overwrites doing_deuterium from the file contents
+    s.flags.doing_deuterium = s.theory.nrhoPm == 1 && s.theory.E_Fermi < 1.0;
+    return true;
+}
+
+// Fortran: dbase.f:562-587: the momentum distribution of D/A meson production; false on a STOP
+// FORTRAN-BUG(D-048 F1): original Fortran dbase.f:563-565 and 594 (momentum distribution and spectral function):
+// `if(doing_deutpi.or.doing_hepi.or.doing_deutkaon.or.doing_hekaon.or.doing_deutsemi)` /
+// `if(doing_hepi.or.doing_hekaon .or. ...)` omit doing_deutdelta / doing_hedelta, although generate (event.f:336-371)
+// draws the D/A(e,e'p)pi Fermi momentum from pval/mprob and the A > 2 missing energy with generate_em (sf_lookup),
+// and limits_init uses pval(nump) / Emval(numEm) (init.f:349-358). The Fortran never reaches them (the D/A Delta runs
+// STOP, dbase.f:779-788); corrected together with that STOP: the delta flags load the same files as the pion.
+bool momentumDistribution(RunSetup& s, const SimcParameters& p, const SetupOptions& opt, bool deutdelta, bool hedelta) {
+    auto stop = [&](const std::string& why) { s.stops.push_back("STOP " + why); };
+    auto msg = [&](const std::string& m) { s.messages.push_back(m); };
+    const ReactionFlags& f = s.flags;
+    const TargetInfo& t = s.targ;
+    const int A = nint(p.targ.A);
+    std::string file;
+    if (f.doing_deutpi || f.doing_deutkaon || f.doing_deutsemi || deutdelta) file = "deut.dat";
+    if (f.doing_hepi || f.doing_hekaon || hedelta) {
+        if (A == 3) file = "he3.dat";
+        else if (A == 4) file = "he4.dat";
+        else if (A == 12) file = "c12.dat";
+        else {
+            msg("No Momentum Distribution for A = " + std::to_string(t.A) + ", defaulting to carbon");
+            file = "c12.dat";
+        }
+    }
+    if (!ReadMomentumDistribution(joinPath(opt.data_dir, file), s.pdist)) {
+        stop("cannot read momentum distribution " + file);
+        return false;
+    }
+    s.pdist.file = file;
+    return true;
+}
+
+// Fortran: dbase.f:592-621: the choice of the spectral-function file and of the proton/neutron column for
+// sf_lookup_init (A(e,e'p) with use_benhar_sf, and A > 2 quasifree meson production)
+void benharFileChoice(RunSetup& s, const SimcParameters& p, const SetupOptions& opt) {
+    auto msg = [&](const std::string& m) { s.messages.push_back(m); };
+    const TargetInfo& t = s.targ;
+    const int A = nint(p.targ.A);
+    SpectralFunctionChoice& sf = s.sf;
+    sf.type = "benhar";
+    if (!opt.sf_file.empty()) {
+        sf.file = opt.sf_file;
+        sf.explicit_file = true;
+    } else if (A == 3) {
+        msg("Using the mod version of 3He S.F. rather than Paris.");
+        sf.file = "benharsf_3mod.dat";
+    } else if (A == 4) sf.file = "benharsf_4.dat";
+    else if (A == 12) sf.file = "benharsf_12.dat";
+    else if (A == 56) sf.file = "benharsf_56.dat";
+    else if (A == 64) sf.file = "benharsf_64.dat";   // upstream dbase.f:608-609 (a85dc6b): Cu
+    else if (A == 197) sf.file = "benharsf_197.dat";
+    else {
+        msg("No spectral function for A = " + std::to_string(t.A) + ", Defaulting to Carbon S.F.");
+        msg("WARNING: the spectral function of this target is the C-12 Benhar one (benharsf_12.dat), as in the "
+            "Fortran (dbase.f:611-614). Name the file explicitly with pipeline.reaction.spectral_function.file.");
+        sf.file = "benharsf_12.dat";
+        sf.fallback = true;
+    }
+    if (std::abs(t.Mtar_struck - K::Mp) <= 1.e-6) {
+        sf.proton = true;
+    } else if (std::abs(t.Mtar_struck - K::Mn) <= 1.e-6) {
+        sf.proton = false;
+    } else {
+        msg("targ%Mtar_struck not equal to Mp or Mn: DEFAULTING TO PROTON SPECTRAL FUNCTION!!!");
+        sf.proton = true;
+    }
+}
+}  // namespace
+
 namespace setup_detail {
 
 bool BuildTargetAndTheory(RunSetup& s, const SimcParameters& p, const SetupOptions& opt, ITargetLossProvider* losses,
                           double& benharEmMax) {
-    auto stop = [&](const std::string& why) { s.stops.push_back("STOP " + why); };
-    auto msg = [&](const std::string& m) { s.messages.push_back(m); };
     const ReactionFlags& f = s.flags;
-    RunSwitches& sw = s.sw;
-    TargetInfo& t = s.targ;
-    const int A = nint(p.targ.A);
-    {
-        TargetInitArgs a;
-        a.electron_arm = p.electron_arm;
-        a.hadron_arm = p.hadron_arm;
-        a.using_Eloss = sw.using_Eloss;
-        a.using_Coulomb = sw.using_Coulomb;
-        a.the_cent = s.spec.e.theta;
-        a.thp_cent = s.spec.p.theta;
-        a.Pp_cent = s.spec.p.P;
-        a.Mh2 = s.Mh2;
-        a.Ebeam = s.Ebeam;
-        a.Pe_cent = s.spec.e.P;
-        losses->targetInit(a, t, s.messages);
-    }
+    targetInit(s, p, losses);
 
     s.data_dir = opt.data_dir;
     // ---- dbase.f:555-558 theory_init
     if (f.doing_deuterium || (f.doing_heavy && !p.use_benhar_sf)) {
-        // init.f:839-851. D-033 F1: every A other than 2/12/56/197 silently gets c12.theory in the Fortran. SIMC++ keeps
-        // that default but says so, and lets the input name the file (SetupOptions::sf_file).
-        std::string file;
-        SpectralFunctionChoice& sf = s.sf;
-        sf.type = "theory";
-        if (!opt.sf_file.empty()) {
-            file = opt.sf_file;
-            sf.explicit_file = true;
-        } else if (A == 2) file = "h2.theory";
-        else if (A == 12) file = "c12.theory";
-        else if (A == 56) file = "fe56.theory";
-        else if (A == 197) file = "au197.theory";
-        else {
-            msg("No Theory File (spectral function) for A = " + std::to_string(t.A) + ", defaulting to c12.theory");
-            msg("WARNING: the spectral function of this target is the C-12 one (c12.theory: 6 protons in the C-12 shells, "
-                "E_Fermi 15.96 MeV), as in the Fortran (init.f:839-851). Name the file explicitly with "
-                "pipeline.reaction.spectral_function.file to make this choice deliberate.");
-            file = "c12.theory";
-            sf.fallback = true;
-        }
-        sf.file = file;
-        const bool okT = ReadTheoryFile(joinPath(opt.data_dir, file), f.doing_heavy, s.theory, &s.messages);
-        s.theory.file = file;
-        if (!okT) {
-            stop("THEORY_INIT failed!");
-            return false;
-        }
-        // init.f:891 FORTRAN: theory_init overwrites doing_deuterium from the file contents
-        s.flags.doing_deuterium = s.theory.nrhoPm == 1 && s.theory.E_Fermi < 1.0;
+        if (!theoryInit(s, p, opt)) return false;
     }
 
-    // ---- dbase.f:562-587 momentum distribution
-    // FORTRAN-BUG(D-048 F1): original Fortran dbase.f:563-565 and 594 (momentum distribution and spectral function):
-    // `if(doing_deutpi.or.doing_hepi.or.doing_deutkaon.or.doing_hekaon.or.doing_deutsemi)` /
-    // `if(doing_hepi.or.doing_hekaon .or. ...)` omit doing_deutdelta / doing_hedelta, although generate (event.f:336-371)
-    // draws the D/A(e,e'p)pi Fermi momentum from pval/mprob and the A > 2 missing energy with generate_em (sf_lookup),
-    // and limits_init uses pval(nump) / Emval(numEm) (init.f:349-358). The Fortran never reaches them (the D/A Delta runs
-    // STOP, dbase.f:779-788); corrected together with that STOP: the delta flags load the same files as the pion.
+    // ---- dbase.f:562-587 momentum distribution (FORTRAN-BUG(D-048 F1): also the D/A delta flags, see
+    // momentumDistribution)
     const bool deutdelta = f.doing_deutdelta && s.corrections.delta_da_flags,
                hedelta = f.doing_hedelta && s.corrections.delta_da_flags;
     if (f.doing_deutpi || f.doing_hepi || f.doing_deutkaon || f.doing_hekaon || f.doing_deutsemi || deutdelta || hedelta) {
-        std::string file;
-        if (f.doing_deutpi || f.doing_deutkaon || f.doing_deutsemi || deutdelta) file = "deut.dat";
-        if (f.doing_hepi || f.doing_hekaon || hedelta) {
-            if (A == 3) file = "he3.dat";
-            else if (A == 4) file = "he4.dat";
-            else if (A == 12) file = "c12.dat";
-            else {
-                msg("No Momentum Distribution for A = " + std::to_string(t.A) + ", defaulting to carbon");
-                file = "c12.dat";
-            }
-        }
-        if (!ReadMomentumDistribution(joinPath(opt.data_dir, file), s.pdist)) {
-            stop("cannot read momentum distribution " + file);
-            return false;
-        }
-        s.pdist.file = file;
+        if (!momentumDistribution(s, p, opt, deutdelta, hedelta)) return false;
     }
 
     // ---- dbase.f:592-621 spectral function (sf_lookup_init). For A(e,e'p) with use_benhar_sf the choice of the file and
     // of the proton/neutron column is made here; the table is read by the "benhar" ISpectralFunction (sf_lookup_init).
     // (also for A > 2 quasifree pion/kaon production, doing_hepi/doing_hekaon: the table of generate_em)
     benharEmMax = 0.0;   // Emval(numEm)
-    if ((f.doing_heavy && p.use_benhar_sf) || f.doing_hepi || f.doing_hekaon || hedelta) {
-        SpectralFunctionChoice& sf = s.sf;
-        sf.type = "benhar";
-        if (!opt.sf_file.empty()) {
-            sf.file = opt.sf_file;
-            sf.explicit_file = true;
-        } else if (A == 3) {
-            msg("Using the mod version of 3He S.F. rather than Paris.");
-            sf.file = "benharsf_3mod.dat";
-        } else if (A == 4) sf.file = "benharsf_4.dat";
-        else if (A == 12) sf.file = "benharsf_12.dat";
-        else if (A == 56) sf.file = "benharsf_56.dat";
-        else if (A == 64) sf.file = "benharsf_64.dat";   // upstream dbase.f:608-609 (a85dc6b): Cu
-        else if (A == 197) sf.file = "benharsf_197.dat";
-        else {
-            msg("No spectral function for A = " + std::to_string(t.A) + ", Defaulting to Carbon S.F.");
-            msg("WARNING: the spectral function of this target is the C-12 Benhar one (benharsf_12.dat), as in the "
-                "Fortran (dbase.f:611-614). Name the file explicitly with pipeline.reaction.spectral_function.file.");
-            sf.file = "benharsf_12.dat";
-            sf.fallback = true;
-        }
-        if (std::abs(t.Mtar_struck - K::Mp) <= 1.e-6) {
-            sf.proton = true;
-        } else if (std::abs(t.Mtar_struck - K::Mn) <= 1.e-6) {
-            sf.proton = false;
-        } else {
-            msg("targ%Mtar_struck not equal to Mp or Mn: DEFAULTING TO PROTON SPECTRAL FUNCTION!!!");
-            sf.proton = true;
-        }
-    }
+    if ((f.doing_heavy && p.use_benhar_sf) || f.doing_hepi || f.doing_hekaon || hedelta) benharFileChoice(s, p, opt);
     if (f.doing_hepi || f.doing_hekaon || hedelta) {   // sf_lookup_init: Emval(numEm) for VERTEXedge%Em%max (init.f:356)
         if (!ReadBenharEmMax(joinPath(opt.data_dir, s.sf.file), benharEmMax)) {
-            stop("cannot read spectral function " + s.sf.file);
+            s.stops.push_back("STOP cannot read spectral function " + s.sf.file);
             return false;
         }
     }
