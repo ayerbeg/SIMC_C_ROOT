@@ -31,18 +31,18 @@ StopCode McShms::mcShmsHut(optics::DecayState& d, const McShmsInput& in, McShmsR
     const material::LayerStack& L = layers_;
     auto musc = [&](int layer) {   // musc(m2,p,radw,dydzs,dxdzs)
         if (!in.ms_flag) return;
-        const MuscAngles s = mat_->muscLayer(L.spec(layer), d.m2, d.ph, L.radw(layer), {t.dydzs, t.dxdzs}, rng);
-        t.dydzs = s.dth;
-        t.dxdzs = s.dph;
+        const MuscAngles s = mat_->muscLayer(L.spec(layer), d.m2, d.ph, L.radw(layer), {t.dydz, t.dxdz}, rng);
+        t.dydz = s.dth;
+        t.dxdz = s.dph;
     };
     auto muscExt = [&](int layer, double drift) {   // musc_ext(m2,p,radw,drift,dydzs,dxdzs,ys,xs)
         if (!in.ms_flag) return;
         const MuscExtRay s = mat_->muscExtLayer(L.spec(layer), d.m2, d.ph, L.radw(layer, drift), drift,
-                                                {t.dydzs, t.dxdzs, t.ys, t.xs}, rng);
-        t.dydzs = s.dph;
-        t.dxdzs = s.dth;
-        t.ys = s.y;
-        t.xs = s.x;
+                                                {t.dydz, t.dxdz, t.y, t.x}, rng);
+        t.dydz = s.dph;
+        t.dxdz = s.dth;
+        t.y = s.y;
+        t.x = s.x;
     };
     auto project = [&](double drift) { optics::project(t, drift, pathlen, &d); };
     // stop with stop_id; with use_det_cut = .false. the Fortran would only count and continue
@@ -113,8 +113,8 @@ StopCode McShms::mcShmsHut(optics::DecayState& d, const McShmsInput& in, McShmsR
                 tmpran2 = 0.;
             }
             const int k = npl_off + iplane - 1;
-            xdc[k] = static_cast<float>(t.xs + hdc_sigma[k] * tmpran1 * resmult);
-            ydc[k] = static_cast<float>(t.ys + hdc_sigma[k] * tmpran2 * resmult);
+            xdc[k] = static_cast<float>(t.x + hdc_sigma[k] * tmpran1 * resmult);
+            ydc[k] = static_cast<float>(t.y + hdc_sigma[k] * tmpran2 * resmult);
             if (iplane == 2 || iplane == 5) {
                 xdc[k] = 0.f;   // y plane, no x information
             } else {
@@ -129,8 +129,8 @@ StopCode McShms::mcShmsHut(optics::DecayState& d, const McShmsInput& in, McShmsR
     };
 
     chamber(1);
-    if (t.xs > (hdc_1_bot - hdc_1x_offset) || t.xs < (hdc_1_top - hdc_1x_offset) ||
-        t.ys > (hdc_1_left - hdc_1y_offset) || t.ys < (hdc_1_right - hdc_1y_offset)) {
+    if (t.x > (hdc_1_bot - hdc_1x_offset) || t.x < (hdc_1_top - hdc_1x_offset) ||
+        t.y > (hdc_1_left - hdc_1y_offset) || t.y < (hdc_1_right - hdc_1y_offset)) {
         if (use_det_cut) return hutStop(StopCode::Dc1, 18);
     }
     musc(kLDc1ExtraCath);
@@ -141,8 +141,8 @@ StopCode McShms::mcShmsHut(optics::DecayState& d, const McShmsInput& in, McShmsR
     muscExt(kLAirDc1Dc2, drift);
 
     chamber(2);
-    if (t.xs > (hdc_2_bot - hdc_2x_offset) || t.xs < (hdc_2_top - hdc_2x_offset) ||
-        t.ys > (hdc_2_left - hdc_2y_offset) || t.ys < (hdc_2_right - hdc_2y_offset)) {
+    if (t.x > (hdc_2_bot - hdc_2x_offset) || t.x < (hdc_2_top - hdc_2x_offset) ||
+        t.y > (hdc_2_left - hdc_2y_offset) || t.y < (hdc_2_right - hdc_2y_offset)) {
         if (use_det_cut) return hutStop(StopCode::Dc2, 19);
     }
     musc(kLDc2ExtraCath);
@@ -151,14 +151,14 @@ StopCode McShms::mcShmsHut(optics::DecayState& d, const McShmsInput& in, McShmsR
     drift = hscin_1x_zpos - hdc_2_zpos - 0.5 * hdc_nr_plan * hdc_del_plane;
     project(drift);
     muscExt(kLAirDc2S1x, drift);
-    if (t.ys > (hscin_1x_left + hscin_1y_offset) || t.ys < (hscin_1x_right + hscin_1y_offset)) {
+    if (t.y > (hscin_1x_left + hscin_1y_offset) || t.y < (hscin_1x_right + hscin_1y_offset)) {
         if (use_det_cut) return hutStop(StopCode::S1, 20);
     }
     musc(kLS1x);
     drift = hscin_1y_zpos - hscin_1x_zpos;
     project(drift);
     muscExt(kLAirS1xS1y, drift);
-    if (t.xs > (hscin_1y_bot + hscin_1x_offset) || t.xs < (hscin_1y_top + hscin_1x_offset)) {
+    if (t.x > (hscin_1y_bot + hscin_1x_offset) || t.x < (hscin_1y_top + hscin_1x_offset)) {
         // FORTRAN-DIFF-CANDIDATE(D-015 F6): both S1 planes count in s1
         if (use_det_cut) return hutStop(StopCode::S1, 21);
     }
@@ -187,7 +187,7 @@ StopCode McShms::mcShmsHut(optics::DecayState& d, const McShmsInput& in, McShmsR
     drift = hscin_2x_zpos - hcer_2_zexit;
     project(drift);
     muscExt(kLAirHgcS2x, drift);
-    if (t.ys > (hscin_2x_left + hscin_2y_offset) || t.ys < (hscin_2x_right + hscin_2y_offset)) {
+    if (t.y > (hscin_2x_left + hscin_2y_offset) || t.y < (hscin_2x_right + hscin_2y_offset)) {
         // FORTRAN-DIFF-CANDIDATE(D-015 F6): the 2x plane counts in s3
         if (use_det_cut) return hutStop(StopCode::S3, 22);
     }
@@ -195,7 +195,7 @@ StopCode McShms::mcShmsHut(optics::DecayState& d, const McShmsInput& in, McShmsR
     drift = hscin_2y_zpos - hscin_2x_zpos;
     project(drift);
     muscExt(kLAirS2xS2y, drift);
-    if (t.xs > (hscin_2y_bot + hscin_2x_offset) || t.xs < (hscin_2y_top + hscin_2x_offset)) {
+    if (t.x > (hscin_2y_bot + hscin_2x_offset) || t.x < (hscin_2y_top + hscin_2x_offset)) {
         // FORTRAN-DIFF-CANDIDATE(D-015 F6): the 2y plane counts in s2
         if (use_det_cut) return hutStop(StopCode::S2, 23);
     }
@@ -205,7 +205,7 @@ StopCode McShms::mcShmsHut(optics::DecayState& d, const McShmsInput& in, McShmsR
     drift = hcal_4ta_zpos - hscin_2y_zpos;
     project(drift);
     muscExt(kLAirS2yCal, drift);
-    if (t.ys > hcal_left || t.ys < hcal_right || t.xs > hcal_bottom || t.xs < hcal_top) {
+    if (t.y > hcal_left || t.y < hcal_right || t.x > hcal_bottom || t.x < hcal_top) {
         if (use_det_cut) return hutStop(StopCode::Cal, 24);
     }
 

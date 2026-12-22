@@ -134,11 +134,11 @@ int runMc(const std::string& dir, double tol) {
         o["m2_out"] = det.m2;
         o["resmult"] = det.reached_hut ? det.resmult : resmult_in;
         const optics::Track& t = sos.track();
-        o["xs_end"] = t.xs;
-        o["ys_end"] = t.ys;
-        o["dxdzs_end"] = t.dxdzs;
-        o["dydzs_end"] = t.dydzs;
-        o["dpps_end"] = t.dpps;
+        o["xs_end"] = t.x;
+        o["ys_end"] = t.y;
+        o["dxdzs_end"] = t.dxdz;
+        o["dydzs_end"] = t.dydz;
+        o["dpps_end"] = t.dpp;
         o["decdist"] = det.decdist;
         o["Mh2_final"] = det.Mh2_final;
         o["n_gauss"] = static_cast<double>(rng.nGauss());
@@ -221,18 +221,18 @@ int runTransp(const std::string& dir, double tol) {
     const int rc = simcl1::run("transp_sos (" + dir + ")", dir, present(dir, known), [&](const Row& r, Outputs& o) {
         const int sp = static_cast<int>(std::lround(r["spectr"])), cls = static_cast<int>(std::lround(r["class"]));
         optics::Track t;
-        t.xs = r["xs"];
-        t.dxdzs = r["dxdzs"];
-        t.ys = r["ys"];
-        t.dydzs = r["dydzs"];
-        t.dpps = r["dpps"];
+        t.x = r["xs"];
+        t.dxdz = r["dxdzs"];
+        t.y = r["ys"];
+        t.dydz = r["dydzs"];
+        t.dpp = r["dpps"];
         double pathlen = 0.;
         const double dz = eng.transp(sp, cls, t, r["zd"], pathlen, nullptr);
-        o["xs_out"] = t.xs;
-        o["dxdzs_out"] = t.dxdzs;
-        o["ys_out"] = t.ys;
-        o["dydzs_out"] = t.dydzs;
-        o["dpps_out"] = t.dpps;
+        o["xs_out"] = t.x;
+        o["dxdzs_out"] = t.dxdz;
+        o["ys_out"] = t.y;
+        o["dydzs_out"] = t.dydz;
+        o["dpps_out"] = t.dpp;
         o["pathlen"] = pathlen;
         (void)dz;
         o["delta_z"] = pathlen - r["zd"];   // the table's definition (README: delta_z = pathlen - zd)
@@ -260,36 +260,36 @@ int runChain(const std::string& dir, double tol) {
     constexpr double z_entr = 126.3e0, z_exit = z_entr + 6.3e0;   // mc_sos.f:66-67
     return simcl1::run("transp_sos_chain (" + dir + ")", dir, present(dir, known), [&](const Row& r, Outputs& o) {
         optics::Track t;
-        t.xs = r["x"];
-        t.ys = r["y"];
-        t.dxdzs = r["dxdz"];
-        t.dydzs = r["dydz"];
-        t.dpps = r["dpp"];
+        t.x = r["x"];
+        t.y = r["y"];
+        t.dxdz = r["dxdz"];
+        t.dydz = r["dydz"];
+        t.dpp = r["dpp"];
         double path = 0.;
         auto rec = [&](const std::string& st, double xt, double yt) {
-            o[st + "_x"] = t.xs;
-            o[st + "_y"] = t.ys;
-            o[st + "_dxdz"] = t.dxdzs;
-            o[st + "_dydz"] = t.dydzs;
+            o[st + "_x"] = t.x;
+            o[st + "_y"] = t.y;
+            o[st + "_dxdz"] = t.dxdz;
+            o[st + "_dydz"] = t.dydz;
             o[st + "_path"] = path;
             o[st + "_xt"] = xt;
             o[st + "_yt"] = yt;
         };
         auto rot = [&](const std::string& st, double ang) {
-            double xt = t.xs, yt = t.ys;
+            double xt = t.x, yt = t.y;
             optics::rotateHaxis(t, ang, xt, yt, simc::CompatPolicy::Fortran());
             rec(st, xt, yt);
         };
         optics::project(t, z_entr, path);
-        rec("coll_ent", t.xs, t.ys);
+        rec("coll_ent", t.x, t.y);
         optics::project(t, z_exit - z_entr, path);
-        rec("coll_ext", t.xs, t.ys);
+        rec("coll_ext", t.x, t.y);
         optics::project(t, eng.driftdist(2, 1) - z_exit, path);
-        rec("quad_in", t.xs, t.ys);
+        rec("quad_in", t.x, t.y);
         eng.transp(2, 2, t, 35.0e0, path);
-        rec("quad_mid", t.xs, t.ys);
+        rec("quad_mid", t.x, t.y);
         eng.transp(2, 3, t, 35.0e0, path);
-        rec("quad_out", t.xs, t.ys);
+        rec("quad_out", t.x, t.y);
         eng.transp(2, 4, t, 80.0e0, path);
         rot("bm01_in", -45.0e0);
         eng.transp(2, 5, t, 169.52e0, path);
@@ -301,25 +301,25 @@ int runChain(const std::string& dir, double tol) {
         eng.transp(2, 8, t, 43.82e0, path);
         rot("exit_old", 45.0e0);
         eng.transp(2, 9, t, 44.34e0, path);
-        rec("exit_new", t.xs, t.ys);
-        t.xs = t.xs + 7.62 * t.dxdzs;
-        t.ys = t.ys + 7.62 * t.dydzs;
-        rec("exit_win", t.xs, t.ys);
+        rec("exit_new", t.x, t.y);
+        t.x = t.x + 7.62 * t.dxdz;
+        t.y = t.y + 7.62 * t.dydz;
+        rec("exit_win", t.x, t.y);
         rec("hut_in", -3.206267e0, 0.0);   // the harness records xt = zinit, yt = 0 (no rotated plane)
         optics::project(t, 3.22, path);
-        rec("fp", t.xs, t.ys);
+        rec("fp", t.x, t.y);
         optics::Track c;
-        c.xs = r["x"];
-        c.ys = r["y"];
-        c.dxdzs = r["dxdz"];
-        c.dydzs = r["dydz"];
-        c.dpps = r["dpp"];
+        c.x = r["x"];
+        c.y = r["y"];
+        c.dxdz = r["dxdz"];
+        c.dydz = r["dydz"];
+        c.dpp = r["dpp"];
         double p2 = 0., dz = 0.;
         for (int k = 1; k <= eng.nClasses(2); ++k) dz = dz + eng.transp(2, k, c, 0.0, p2);
-        o["cosy_x"] = c.xs;
-        o["cosy_dxdz"] = c.dxdzs;
-        o["cosy_y"] = c.ys;
-        o["cosy_dydz"] = c.dydzs;
+        o["cosy_x"] = c.x;
+        o["cosy_dxdz"] = c.dxdz;
+        o["cosy_y"] = c.y;
+        o["cosy_dydz"] = c.dydz;
         o["cosy_dz"] = dz;
     });
 }
@@ -332,10 +332,10 @@ int runRecon(const std::string& dir, double tol) {
     for (const char* n : {"dpp_recon", "dph_recon", "dth_recon", "y_recon"}) known.push_back({n, tol, 0.0});
     return simcl1::run("recon_sos (" + dir + ")", dir, present(dir, known), [&](const Row& r, Outputs& o) {
         optics::Track t;
-        t.xs = r["xfp"];
-        t.dxdzs = r["xpfp"];
-        t.ys = r["yfp"];
-        t.dydzs = r["ypfp"];
+        t.x = r["xfp"];
+        t.dxdz = r["xpfp"];
+        t.y = r["yfp"];
+        t.dydz = r["ypfp"];
         const ReconTarget rc = eng.recon(2, t, r["fry"]);
         const double dpp = rc.delta, dth = rc.dydz, dph = rc.dxdz, y = rc.y;
         o["dpp_recon"] = dpp;
@@ -367,11 +367,11 @@ int runHut(const std::string& dir, double tol) {
         for (int k = 1; r.has("u" + std::to_string(k)); ++k) u.push_back(r["u" + std::to_string(k)]);
         rng.load(g, u);
         optics::Track t;
-        t.xs = r["xs"];
-        t.ys = r["ys"];
-        t.dxdzs = r["dxdzs"];
-        t.dydzs = r["dydzs"];
-        t.dpps = r["dpps"];
+        t.x = r["xs"];
+        t.y = r["ys"];
+        t.dxdz = r["dxdzs"];
+        t.dydz = r["dydzs"];
+        t.dpp = r["dpps"];
         sos.setTrack(t);
         McSosInput a;
         a.ms_flag = std::lround(r["ms_flag"]) != 0;
@@ -404,11 +404,11 @@ int runHut(const std::string& dir, double tol) {
         o["p_out"] = d.ph;
         o["dflag_out"] = d.dflag ? 1. : 0.;
         const optics::Track& e = sos.track();
-        o["xs_end"] = e.xs;
-        o["ys_end"] = e.ys;
-        o["dxdzs_end"] = e.dxdzs;
-        o["dydzs_end"] = e.dydzs;
-        o["dpps_end"] = e.dpps;
+        o["xs_end"] = e.x;
+        o["ys_end"] = e.y;
+        o["dxdzs_end"] = e.dxdz;
+        o["dydzs_end"] = e.dydz;
+        o["dpps_end"] = e.dpp;
         o["stop_where"] = o["x_stop"] = o["y_stop"] = -1.;
         o["decdist"] = d.decdist;
         o["Mh2_final"] = d.Mh2_final;
@@ -598,10 +598,10 @@ int runSelftest() {
     {
         optics::CosyEngine& e = s.engine();
         optics::Track t0, t1;
-        t1.xs = 1e-28;      // xs/100 = 1e-30
-        t1.dxdzs = 1e-30;
-        t1.ys = 1e-28;
-        t1.dydzs = 1e-30;
+        t1.x = 1e-28;      // xs/100 = 1e-30
+        t1.dxdz = 1e-30;
+        t1.y = 1e-28;
+        t1.dydz = 1e-30;
         const ReconTarget r0 = e.recon(2, t0, 0.0);
         const ReconTarget r1 = e.recon(2, t1, 1e-28);
         check(r0.delta == r1.delta && r0.dydz == r1.dydz && r0.dxdz == r1.dxdz && r0.y == r1.y,

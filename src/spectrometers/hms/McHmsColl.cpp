@@ -104,17 +104,17 @@ bool McHms::collStepOutside(double h_step, double v_step, CollSlitFlags& f) {
         flag = true;
     };
     bool step_flag = false;
-    if (std::fabs(t.ys - y_off) > h_step) {
+    if (std::fabs(t.y - y_off) > h_step) {
         step_flag = true;
         count(StopCode::SlitHor, f.h);
         thick_temp_ = step_size;
     }
-    if (std::fabs(t.xs - x_off) > v_step) {
+    if (std::fabs(t.x - x_off) > v_step) {
         step_flag = true;
         count(StopCode::SlitVert, f.v);
         thick_temp_ = step_size;
     }
-    if (std::fabs(t.xs - x_off) > (-v_step / h_step * std::fabs(t.ys - y_off) + 3 * v_step / 2)) {
+    if (std::fabs(t.x - x_off) > (-v_step / h_step * std::fabs(t.y - y_off) + 3 * v_step / 2)) {
         step_flag = true;
         count(StopCode::SlitOct, f.o);
         thick_temp_ = step_size;
@@ -143,9 +143,9 @@ bool McHms::collStepMaterial(optics::DecayState& d, double p_spec, double thick,
     // purpose of the stepping) or should it follow ms_flag? Kept in both modes.
     // task MSC.1: coll_radw = thick/coll_radl through the layer table (HmsLayers.cpp: the same coll_radl)
     const double coll_radw = layers_.radw(kLColl, thick);
-    const MuscAngles sc = mat_->muscLayer(layers_.spec(kLColl), m2, p, coll_radw, {t.dydzs, t.dxdzs}, rng);
-    t.dydzs = sc.dth;
-    t.dxdzs = sc.dph;
+    const MuscAngles sc = mat_->muscLayer(layers_.spec(kLColl), m2, p, coll_radw, {t.dydz, t.dxdz}, rng);
+    t.dydz = sc.dth;
+    t.dxdz = sc.dph;
     double epart = std::sqrt(p * p + m2);
     const double eloss = mat_->energyLoss(thick, coll_dens, zcoll, acoll, epart, std::sqrt(m2), 1, rng);
     if (collTrace_) traceEloss(*collTrace_, thick, epart, std::sqrt(m2), eloss);
@@ -161,7 +161,7 @@ bool McHms::collStepMaterial(optics::DecayState& d, double p_spec, double thick,
         return false;
     }
     p = std::sqrt(epart * epart - m2);
-    t.dpps = 100. * (p / p_spec - 1.);
+    t.dpp = 100. * (p / p_spec - 1.);
     return true;
 }
 

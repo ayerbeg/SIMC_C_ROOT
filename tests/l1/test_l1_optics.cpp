@@ -73,18 +73,18 @@ int runTransp(const std::string& mdir, const std::string& dir) {
         const int cls = static_cast<int>(std::lround(r["class"]));
         const double zd = r["zd"];
         Track t;
-        t.xs = r["xs"];
-        t.dxdzs = r["dxdzs"];
-        t.ys = r["ys"];
-        t.dydzs = r["dydzs"];
-        t.dpps = r["dpps"];
+        t.x = r["xs"];
+        t.dxdz = r["dxdzs"];
+        t.y = r["ys"];
+        t.dydz = r["dydzs"];
+        t.dpp = r["dpps"];
         double pathlen = 0.;
         eng.transp(spectr, cls, t, zd, pathlen, nullptr);
-        o["xs_out"] = t.xs;
-        o["dxdzs_out"] = t.dxdzs;
-        o["ys_out"] = t.ys;
-        o["dydzs_out"] = t.dydzs;
-        o["dpps_out"] = t.dpps;
+        o["xs_out"] = t.x;
+        o["dxdzs_out"] = t.dxdz;
+        o["ys_out"] = t.y;
+        o["dydzs_out"] = t.dydz;
+        o["dpps_out"] = t.dpp;
         o["pathlen"] = pathlen;
         o["delta_z"] = pathlen - zd;   // drv_transp.f:66
         o["adrift"] = eng.adrift(spectr, cls) ? 1. : 0.;
@@ -115,17 +115,17 @@ int runChain(const std::string& mdir, const std::string& dir) {
     int rc = simcl1::run("chain (" + dir + ")", dir, c, [&](const Row& r, Outputs& o) {
         const int spectr = static_cast<int>(std::lround(r["spectr"]));
         Track t0;
-        t0.xs = r["x"];
-        t0.ys = r["y"];
-        t0.dxdzs = r["dxdz"];
-        t0.dydzs = r["dydz"];
-        t0.dpps = r["dpp"];
+        t0.x = r["x"];
+        t0.y = r["y"];
+        t0.dxdz = r["dxdz"];
+        t0.dydz = r["dydz"];
+        t0.dpp = r["dpp"];
         auto steps = spectr == 1 ? collectHmsChain(eng, t0) : collectShmsChain(eng, t0);
         for (const auto& s : steps) {
-            o[s.name + "_x"] = s.track.xs;
-            o[s.name + "_y"] = s.track.ys;
-            o[s.name + "_dxdz"] = s.track.dxdzs;
-            o[s.name + "_dydz"] = s.track.dydzs;
+            o[s.name + "_x"] = s.track.x;
+            o[s.name + "_y"] = s.track.y;
+            o[s.name + "_dxdz"] = s.track.dxdz;
+            o[s.name + "_dydz"] = s.track.dydz;
             o[s.name + "_path"] = s.path;
             o[s.name + "_xt"] = s.xt;
             o[s.name + "_yt"] = s.yt;
@@ -133,10 +133,10 @@ int runChain(const std::string& mdir, const std::string& dir) {
         Track t = t0;
         double path = 0.;
         cosyChain(eng, spectr, t, path);
-        o["cosy_x"] = t.xs;
-        o["cosy_dxdz"] = t.dxdzs;
-        o["cosy_y"] = t.ys;
-        o["cosy_dydz"] = t.dydzs;
+        o["cosy_x"] = t.x;
+        o["cosy_dxdz"] = t.dxdz;
+        o["cosy_y"] = t.y;
+        o["cosy_dydz"] = t.dydz;
         o["cosy_path"] = path;
     });
     if (!log.str().empty()) {
@@ -155,10 +155,10 @@ int runRecon(const std::string& mdir, const std::string& dir) {
     return simcl1::run("recon (" + dir + ")", dir, c, [&](const Row& r, Outputs& o) {
         const int spectr = static_cast<int>(std::lround(r["spectr"]));
         Track t;
-        t.xs = r["xfp"];
-        t.dxdzs = r["xpfp"];
-        t.ys = r["yfp"];
-        t.dydzs = r["ypfp"];
+        t.x = r["xfp"];
+        t.dxdz = r["xpfp"];
+        t.y = r["yfp"];
+        t.dydz = r["ypfp"];
         const ReconTarget rc = eng.recon(spectr, t, r["fry"]);
         const double dp = rc.delta, dt = rc.dydz, dph = rc.dxdz, yt = rc.y;
         o["dpp_recon"] = dp;
@@ -241,7 +241,7 @@ int runSelftest(const std::string& mdir) {
         d.ctau = 1e-3;
         d.rng = &rng;
         Track t;
-        t.dpps = 0.;
+        t.dpp = 0.;
         double path = 0.;
         project(t, 100., path, &d);
         expect(d.dflag && rng.nUniform() == 3 && std::fabs(d.Mh2_final - 105.6583755 * 105.6583755) < 1e-9,

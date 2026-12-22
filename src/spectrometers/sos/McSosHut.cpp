@@ -20,12 +20,12 @@ namespace {
 using namespace hut;
 
 bool inHodo1(const optics::Track& t) {   // mc_sos_hut.f:422-425, 433-436
-    return t.ys < (sscin_1_left + sscin_1y_offset) && t.ys > (sscin_1_right + sscin_1y_offset) &&
-           t.xs < (sscin_1_bot + sscin_1x_offset) && t.xs > (sscin_1_top + sscin_1x_offset);
+    return t.y < (sscin_1_left + sscin_1y_offset) && t.y > (sscin_1_right + sscin_1y_offset) &&
+           t.x < (sscin_1_bot + sscin_1x_offset) && t.x > (sscin_1_top + sscin_1x_offset);
 }
 bool inHodo2(const optics::Track& t) {   // mc_sos_hut.f:472-475, 483-486
-    return t.ys < (sscin_2_left + sscin_2y_offset) && t.ys > (sscin_2_right + sscin_2y_offset) &&
-           t.xs < (sscin_2_bot + sscin_2x_offset) && t.xs > (sscin_2_top + sscin_2x_offset);
+    return t.y < (sscin_2_left + sscin_2y_offset) && t.y > (sscin_2_right + sscin_2y_offset) &&
+           t.x < (sscin_2_bot + sscin_2x_offset) && t.x > (sscin_2_top + sscin_2x_offset);
 }
 
 }  // namespace
@@ -40,18 +40,18 @@ StopCode McSos::mcSosHut(optics::DecayState& d, const McSosInput& in, McSosResul
     const material::LayerStack& L = layers_;
     auto musc = [&](int layer) {   // musc(m2,p,radw,dydzs,dxdzs)
         if (!in.ms_flag) return;
-        const MuscAngles s = mat_->muscLayer(L.spec(layer), d.m2, d.ph, L.radw(layer), {t.dydzs, t.dxdzs}, rng);
-        t.dydzs = s.dth;
-        t.dxdzs = s.dph;
+        const MuscAngles s = mat_->muscLayer(L.spec(layer), d.m2, d.ph, L.radw(layer), {t.dydz, t.dxdz}, rng);
+        t.dydz = s.dth;
+        t.dxdz = s.dph;
     };
     auto muscExt = [&](int layer, double drift) {   // musc_ext(m2,p,radw,drift,dydzs,dxdzs,ys,xs)
         if (!in.ms_flag) return;
         const MuscExtRay s = mat_->muscExtLayer(L.spec(layer), d.m2, d.ph, L.radw(layer, drift), drift,
-                                                {t.dydzs, t.dxdzs, t.ys, t.xs}, rng);
-        t.dydzs = s.dph;
-        t.dxdzs = s.dth;
-        t.ys = s.y;
-        t.xs = s.x;
+                                                {t.dydz, t.dxdz, t.y, t.x}, rng);
+        t.dydz = s.dph;
+        t.dxdz = s.dth;
+        t.y = s.y;
+        t.x = s.x;
     };
     auto project = [&](double drift) { optics::project(t, drift, pathlen, &d); };
 
@@ -79,16 +79,16 @@ StopCode McSos::mcSosHut(optics::DecayState& d, const McSosInput& in, McSosResul
     // Approximation is used in calculating xt = x at foil crossing.
     // FORTRAN-QUIRK(D-061 F2): zinit = -3.206267 lies after the foil at -3.22, so drift < 0 and is clamped to
     // 0.001 cm (l.284).
-    const double xt = t.xs + t.dxdzs * sfoil_exit_zpos;
+    const double xt = t.x + t.dxdz * sfoil_exit_zpos;
     drift = (sfoil_exit_zpos + xt * std::tan(sfoil_exit_ang)) - zinit;
     if (drift <= 0.001) drift = 0.001;   // avoid drift<=0
     project(drift);                      // drift and decay
     // radw = sfoil_exit_thick/sfoil_exit_radlen/cos(sfoil_exit_ang) (l.285): the table quotient, then /cos
     if (in.ms_flag) {
         const MuscAngles s = mat_->muscLayer(L.spec(kLExitWindow), d.m2, d.ph,
-                                             L.radw(kLExitWindow) / std::cos(sfoil_exit_ang), {t.dydzs, t.dxdzs}, rng);
-        t.dydzs = s.dth;
-        t.dxdzs = s.dph;
+                                             L.radw(kLExitWindow) / std::cos(sfoil_exit_ang), {t.dydz, t.dxdz}, rng);
+        t.dydz = s.dth;
+        t.dxdz = s.dph;
     }
 
     // Go to first drift chamber set (air MS before the DCs instead of 1/2 way through), l.297-301
@@ -116,8 +116,8 @@ StopCode McSos::mcSosHut(optics::DecayState& d, const McSosInput& in, McSosResul
                 tmpran2 = 0.;
             }
             const int k = npl_off + iplane - 1;
-            xdc[k] = static_cast<float>(t.xs + sdc_sigma[k] * tmpran1 * resmult);
-            ydc[k] = static_cast<float>(t.ys + sdc_sigma[k] * tmpran2 * resmult);
+            xdc[k] = static_cast<float>(t.x + sdc_sigma[k] * tmpran1 * resmult);
+            ydc[k] = static_cast<float>(t.y + sdc_sigma[k] * tmpran2 * resmult);
             if (iplane == 1 || iplane == 3 || iplane == 5) {
                 xdc[k] = 0.f;   // assume 3 planes are x, 3 are y
             } else {
@@ -131,8 +131,8 @@ StopCode McSos::mcSosHut(optics::DecayState& d, const McSosInput& in, McSosResul
     };
 
     chamber(1);
-    if (t.xs > (sdc_1_bot - sdc_1x_offset) || t.xs < (sdc_1_top - sdc_1x_offset) ||
-        t.ys > (sdc_1_left - sdc_1y_offset) || t.ys < (sdc_1_right - sdc_1y_offset)) {
+    if (t.x > (sdc_1_bot - sdc_1x_offset) || t.x < (sdc_1_top - sdc_1x_offset) ||
+        t.y > (sdc_1_left - sdc_1y_offset) || t.y < (sdc_1_right - sdc_1y_offset)) {
         return stop(StopCode::Dc1);
     }
     musc(kLDc1CloseCath);
@@ -143,8 +143,8 @@ StopCode McSos::mcSosHut(optics::DecayState& d, const McSosInput& in, McSosResul
     muscExt(kLAirDc1Dc2, drift);
 
     chamber(2);
-    if (t.xs > (sdc_2_bot - sdc_2x_offset) || t.xs < (sdc_2_top - sdc_2x_offset) ||
-        t.ys > (sdc_2_left - sdc_2y_offset) || t.ys < (sdc_2_right - sdc_2y_offset)) {
+    if (t.x > (sdc_2_bot - sdc_2x_offset) || t.x < (sdc_2_top - sdc_2x_offset) ||
+        t.y > (sdc_2_left - sdc_2y_offset) || t.y < (sdc_2_right - sdc_2y_offset)) {
         return stop(StopCode::Dc2);
     }
     musc(kLDc2CloseCath);

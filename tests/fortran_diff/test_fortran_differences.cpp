@@ -333,15 +333,15 @@ int testSpectrometerAngles() {
 // ------------------------------------------------------------------------------------------------ D-015 F9 raddeg
 int testRotateRaddeg() {
     optics::Track t;
-    t.dxdzs = 0.03;
-    t.dydzs = -0.02;
+    t.dxdz = 0.03;
+    t.dydz = -0.02;
     const double ang = -6.0;   // HMS dipole rotation (mc_hms.f)
     for (int compat = 0; compat < 2; ++compat) {
         const double rd = compat ? 0.017453292 : constants::pi / 180.;
         const double th = ang * rd;
         const double tan_th = std::tan(th), sin_th = std::sin(th), cos_th = std::cos(th);
-        const double alpha_p = (t.dxdzs + tan_th) / (1. - t.dxdzs * tan_th);
-        const double beta_p = t.dydzs / (cos_th - t.dxdzs * sin_th);
+        const double alpha_p = (t.dxdz + tan_th) / (1. - t.dxdz * tan_th);
+        const double beta_p = t.dydz / (cos_th - t.dxdz * sin_th);
         const double x0 = 30.0, y0 = 5.0;
         double x = x0, y = y0;
         optics::rotateHaxis(t, ang, x, y, simc::CompatPolicy::ForMode(compat == 1));
@@ -953,11 +953,11 @@ int testProjectDecayDrift() {
             for (int k = 1; k <= 4; ++k) u.push_back(r["u" + std::to_string(k)]);
             rng.load({}, u);
             optics::Track t;
-            t.xs = r["xs"];
-            t.dxdzs = r["dxdzs"];
-            t.ys = r["ys"];
-            t.dydzs = r["dydzs"];
-            t.dpps = r["dpps"];
+            t.x = r["xs"];
+            t.dxdz = r["dxdzs"];
+            t.y = r["ys"];
+            t.dydz = r["dydzs"];
+            t.dpp = r["dpps"];
             optics::DecayState d;
             d.decay_flag = true;
             d.m2 = r["m2"];
@@ -971,8 +971,8 @@ int testProjectDecayDrift() {
             d.trace = &tt;
             double path = r["pathlen_in"];
             optics::project(t, r["zd"], path, &d);
-            xo[compat] = t.xs;
-            yo[compat] = t.ys;
+            xo[compat] = t.x;
+            yo[compat] = t.y;
             po[compat] = path;
             zdec = tt.dec.z_decay;
             xdec = tt.dec.x;
@@ -1007,7 +1007,7 @@ int testDecayNonPiK() {
         ScriptedRandom rng;
         rng.load({}, {0.3, 0.2, 0.1});
         optics::Track t;
-        t.dxdzs = 0.01;
+        t.dxdz = 0.01;
         optics::DecayState d;
         d.decay_flag = true;
         d.m2 = constants::Mp * constants::Mp;
@@ -1028,7 +1028,7 @@ int testDecayNonPiK() {
             expect(stopped && what.find("cannot decay particle with mass=  938.27") != std::string::npos,
                    "compat: FortranStop '" + what + "' (project.f:87-91)");
         else
-            expect(!stopped && rng.nUniform() == 0 && !d.dflag && sameBits(t.xs, 0.01 * 100.),
+            expect(!stopped && rng.nUniform() == 0 && !d.dflag && sameBits(t.x, 0.01 * 100.),
                    "corrected: no decay check (no random number), plain drift");
     }
     // set-up: doing_decay = 1 with the proton hadron of H(e,e'p)
@@ -1787,10 +1787,10 @@ int testHrsVdcRotation() {
         k.setLog(nullptr);
         k.setCorrections(simc::CompatPolicy::ForMode(compat == 1));
         optics::Track t;
-        t.xs = 100.;
-        t.ys = 12.8;
-        t.dxdzs = 0.;
-        t.dydzs = 0.02;
+        t.x = 100.;
+        t.y = 12.8;
+        t.dxdz = 0.;
+        t.dydz = 0.02;
         k.setTrack(t);
         hrs::McHrsInput a;
         hrs::McHrsResult res;

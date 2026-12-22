@@ -150,11 +150,11 @@ DecayOut decayProducts(DecayState& d, double m_final_kk, double beta, double gam
 
 StepState stepState(const Track& t, const DecayState& d, double pathlen) {
     StepState s;
-    s.xs = t.xs;
-    s.ys = t.ys;
-    s.dxdzs = t.dxdzs;
-    s.dydzs = t.dydzs;
-    s.dpps = t.dpps;
+    s.x = t.x;
+    s.y = t.y;
+    s.dxdz = t.dxdz;
+    s.dydz = t.dydz;
+    s.dpp = t.dpp;
     s.m2 = d.m2;
     s.ph = d.ph;
     s.pathlen = pathlen;
@@ -193,7 +193,7 @@ public:
     ~StepTracer() {
         if (!tr_) return;
         if (decayed_) {
-            tr_->dec.dpp_after = t_.dpps;
+            tr_->dec.dpp_after = t_.dpp;
             tr_->dec.m2_after = d_->m2;
             tr_->dec.p_after = d_->ph;
         }
@@ -218,9 +218,9 @@ void recordBefore(DecayRecord* r, int kind, int cls, double step_len, const Trac
     r->kind = kind;
     r->cls = cls;
     r->step_len = step_len;
-    r->dxdz_before = t.dxdzs;
-    r->dydz_before = t.dydzs;
-    r->dpp_before = t.dpps;
+    r->dxdz_before = t.dxdz;
+    r->dydz_before = t.dydz;
+    r->dpp_before = t.dpp;
     r->p_before = d.ph;
     r->m2_before = d.m2;
 }
@@ -228,16 +228,16 @@ void recordBefore(DecayRecord* r, int kind, int cls, double step_len, const Trac
 void recordAt(DecayRecord* r, const Track& t, const DecayState& d, double pathlen, double z_decay) {
     if (!r) return;
     r->z_decay = z_decay;
-    r->x = t.xs;
-    r->y = t.ys;
+    r->x = t.x;
+    r->y = t.y;
     r->pathlen_at = pathlen;
     r->decdist_at = d.decdist;
 }
 
 void recordAfter(DecayRecord* r, const Track& t) {
     if (!r) return;
-    r->dxdz_after = t.dxdzs;
-    r->dydz_after = t.dydzs;
+    r->dxdz_after = t.dxdz;
+    r->dydz_after = t.dydz;
 }
 
 std::string pad132(std::string s) {
@@ -338,39 +338,39 @@ void project(Track& t, double& x_new, double& y_new, double z_drift, double& pat
                        (!decay->decay_pi_k_only || decaysInFlight(decay->m2));
     StepTracer tracer(1, 0, z_drift, t, decay, pathlen, check);
     if (!check) {   // particle has already decayed (or no decay), just drift
-        pathlen = pathlen + z_drift * std::sqrt(1 + t.dxdzs * t.dxdzs + t.dydzs * t.dydzs);
-        x_new = x_new + t.dxdzs * z_drift;
-        y_new = y_new + t.dydzs * z_drift;
+        pathlen = pathlen + z_drift * std::sqrt(1 + t.dxdz * t.dxdz + t.dydz * t.dydz);
+        x_new = x_new + t.dxdz * z_drift;
+        y_new = y_new + t.dydz * z_drift;
         return;
     }
     DecayState& d = *decay;
     if (!d.rng) throw std::logic_error("optics::project: decay requested without an IRandom");
-    const double p_spec = d.ph / (1. + t.dpps / 100.);
+    const double p_spec = d.ph / (1. + t.dpp / 100.);
     const double beta = d.ph / std::sqrt(d.ph * d.ph + d.m2);
     const double gamma = 1. / std::sqrt(1. - beta * beta);
     const double dlen = d.ctau * beta * gamma;   // 1/e decay length
     if (z_drift <= 0) std::cout << " drift distance<0:  automatic decay! BAD!\n";
     const double z_decay = -1. * dlen * std::log(1 - d.rng->uniform());
 
-    if (z_decay > z_drift * std::sqrt(1 + t.dxdzs * t.dxdzs + t.dydzs * t.dydzs)) {   // no decay
-        d.decdist = d.decdist + z_drift * std::sqrt(1 + t.dxdzs * t.dxdzs + t.dydzs * t.dydzs);
-        pathlen = pathlen + z_drift * std::sqrt(1 + t.dxdzs * t.dxdzs + t.dydzs * t.dydzs);
-        x_new = x_new + t.dxdzs * z_drift;
-        y_new = y_new + t.dydzs * z_drift;
+    if (z_decay > z_drift * std::sqrt(1 + t.dxdz * t.dxdz + t.dydz * t.dydz)) {   // no decay
+        d.decdist = d.decdist + z_drift * std::sqrt(1 + t.dxdz * t.dxdz + t.dydz * t.dydz);
+        pathlen = pathlen + z_drift * std::sqrt(1 + t.dxdz * t.dxdz + t.dydz * t.dydz);
+        x_new = x_new + t.dxdz * z_drift;
+        y_new = y_new + t.dydz * z_drift;
     } else {   // DECAY
         DecayRecord* rec = tracer.decay();
         recordBefore(rec, 1, 0, z_drift, t, d);
         d.dflag = true;
         d.decdist = d.decdist + z_decay;
         pathlen = pathlen + z_decay;
-        const double norm_parent = std::sqrt(1 + t.dxdzs * t.dxdzs + t.dydzs * t.dydzs);
-        x_new = x_new + t.dxdzs * z_decay / std::sqrt(1 + t.dxdzs * t.dxdzs + t.dydzs * t.dydzs);
-        y_new = y_new + t.dydzs * z_decay / std::sqrt(1 + t.dxdzs * t.dxdzs + t.dydzs * t.dydzs);
+        const double norm_parent = std::sqrt(1 + t.dxdz * t.dxdz + t.dydz * t.dydz);
+        x_new = x_new + t.dxdz * z_decay / std::sqrt(1 + t.dxdz * t.dxdz + t.dydz * t.dydz);
+        y_new = y_new + t.dydz * z_decay / std::sqrt(1 + t.dxdz * t.dxdz + t.dydz * t.dydz);
         recordAt(rec, t, d, pathlen, z_decay);
-        DecayOut o = decayProducts(d, constants::Mpi, beta, gamma, t.dxdzs, t.dydzs, true, rec);
-        t.dxdzs = o.pxf / o.pzf;
-        t.dydzs = o.pyf / o.pzf;
-        t.dpps = 100. * (o.pf / p_spec - 1.);
+        DecayOut o = decayProducts(d, constants::Mpi, beta, gamma, t.dxdz, t.dydz, true, rec);
+        t.dxdz = o.pxf / o.pzf;
+        t.dydz = o.pyf / o.pzf;
+        t.dpp = 100. * (o.pf / p_spec - 1.);
         d.ph = o.pf;
         recordAfter(rec, t);
         // We've already drifted z_decay/sqrt(1+dxdzs**2+dydzs**2) - now do the rest.
@@ -382,10 +382,10 @@ void project(Track& t, double& x_new, double& y_new, double z_drift, double& pat
         // decay_drift_parent_slopes = false keeps the Fortran.
         const double tmpdrift = d.decay_drift_parent_slopes
                                     ? z_drift - z_decay / norm_parent
-                                    : z_drift - z_decay / std::sqrt(1 + t.dxdzs * t.dxdzs + t.dydzs * t.dydzs);
-        pathlen = pathlen + tmpdrift * std::sqrt(1 + t.dxdzs * t.dxdzs + t.dydzs * t.dydzs);
-        x_new = x_new + t.dxdzs * tmpdrift;
-        y_new = y_new + t.dydzs * tmpdrift;
+                                    : z_drift - z_decay / std::sqrt(1 + t.dxdz * t.dxdz + t.dydz * t.dydz);
+        pathlen = pathlen + tmpdrift * std::sqrt(1 + t.dxdz * t.dxdz + t.dydz * t.dydz);
+        x_new = x_new + t.dxdz * tmpdrift;
+        y_new = y_new + t.dydz * tmpdrift;
     }
 }
 
@@ -403,8 +403,8 @@ void rotateHaxis(const Track& t, double rotang, double& xp0, double& yp0, const 
     const double tan_th = std::tan(rotang_rad);
     const double sin_th = std::sin(rotang_rad);
     const double cos_th = std::cos(rotang_rad);
-    const double alpha = t.dxdzs;
-    const double beta = t.dydzs;
+    const double alpha = t.dxdz;
+    const double beta = t.dydz;
     const double alpha_p = (alpha + tan_th) / (1. - alpha * tan_th);
     const double beta_p = beta / (cos_th - alpha * sin_th);
     const double xi = xp0;
@@ -418,8 +418,8 @@ void rotateVaxis(const Track& t, double rotang, double& xp0, double& yp0, const 
     const double tan_th = std::tan(rotang_rad);
     const double sin_th = std::sin(rotang_rad);
     const double cos_th = std::cos(rotang_rad);
-    const double alpha = t.dydzs;
-    const double beta = t.dxdzs;
+    const double alpha = t.dydz;
+    const double beta = t.dxdz;
     const double alpha_p = (alpha + tan_th) / (1. - alpha * tan_th);
     const double beta_p = beta / (cos_th - alpha * sin_th);
     const double yi = yp0;
@@ -640,7 +640,7 @@ double CosyEngine::transp(int spectr, int cls, Track& t, double zd, double& path
     if (check) {
         DecayState& d = *decay;
         if (!d.rng) throw std::logic_error("optics::transp: decay requested without an IRandom");
-        p_spec = d.ph / (1. + t.dpps / 100.);
+        p_spec = d.ph / (1. + t.dpp / 100.);
         beta = d.ph / std::sqrt(d.ph * d.ph + d.m2);
         gamma = 1. / std::sqrt(1. - beta * beta);
         const double dlen = d.ctau * beta * gamma;
@@ -659,17 +659,17 @@ double CosyEngine::transp(int spectr, int cls, Track& t, double zd, double& path
             // Fortran shared/transp.f:158 (upstream 59ccdf6): m_final = Mpi for the K -> pi pi mode of a decay in the
             // first half of an element, in both modes. (SIMC (January 2026), 294f662, had Mk there, D-006; fixed
             // upstream in 1fae2d7, D-081; the 294f662 compat target was retired in STYLE.RET, D-097.)
-            DecayOut o = decayProducts(d, constants::Mpi, beta, gamma, t.dxdzs, t.dydzs, false, rec);
-            t.dxdzs = o.pxf / o.pzf;
-            t.dydzs = o.pyf / o.pzf;
-            t.dpps = 100. * (o.pf / p_spec - 1.);
+            DecayOut o = decayProducts(d, constants::Mpi, beta, gamma, t.dxdz, t.dydz, false, rec);
+            t.dxdz = o.pxf / o.pzf;
+            t.dydz = o.pyf / o.pzf;
+            t.dpp = 100. * (o.pf / p_spec - 1.);
             d.ph = o.pf;
             recordAfter(rec, t);
         }
     }
 
     // Pack local copy of input coordinates.
-    const double ray[5] = {t.xs, t.dxdzs * 1000.e0, t.ys, t.dydzs * 1000.e0, t.dpps};
+    const double ray[5] = {t.x, t.dxdz * 1000.e0, t.y, t.dydz * 1000.e0, t.dpp};
     double sum[5] = {0., 0., 0., 0., 0.};
     const PowerTable pw(ray, c.max_expon);   // (powi(ray(j), expon) looked up, same values)
     for (const ForwardTerm& e : c.terms) {
@@ -685,10 +685,10 @@ double CosyEngine::transp(int spectr, int cls, Track& t, double zd, double& path
         sum[3] = sum[3] + term * e.coeff[3];   // NEW "B"
         sum[4] = sum[4] + term * e.coeff[4];   // NEW "dL"
     }
-    t.xs = sum[0];
-    t.dxdzs = sum[1] / 1000.e0;
-    t.ys = sum[2];
-    t.dydzs = sum[3] / 1000.e0;
+    t.x = sum[0];
+    t.dxdz = sum[1] / 1000.e0;
+    t.y = sum[2];
+    t.dydz = sum[3] / 1000.e0;
     const double delta_z = -sum[4];
 
     // Check for decay in 2nd half of element, which is applied AFTER transporting.
@@ -702,10 +702,10 @@ double CosyEngine::transp(int spectr, int cls, Track& t, double zd, double& path
             d.dflag = true;
             d.decdist = d.decdist + z_decay;
             recordAt(rec, t, d, pathlen, z_decay);
-            DecayOut o = decayProducts(d, constants::Mpi, beta, gamma, t.dxdzs, t.dydzs, false, rec);
-            t.dxdzs = o.pxf / o.pzf;
-            t.dydzs = o.pyf / o.pzf;
-            t.dpps = 100. * (o.pf / p_spec - 1.);
+            DecayOut o = decayProducts(d, constants::Mpi, beta, gamma, t.dxdz, t.dydz, false, rec);
+            t.dxdz = o.pxf / o.pzf;
+            t.dydz = o.pyf / o.pzf;
+            t.dpp = 100. * (o.pf / p_spec - 1.);
             d.ph = o.pf;
             recordAfter(rec, t);
         }
@@ -722,10 +722,10 @@ ReconTarget CosyEngine::recon(int spectr, const Track& t, double fry) const {
     const std::vector<ReconTerm>& terms = reconTerms(spectr);
     double sum[4] = {0., 0., 0., 0.};
     double hut[5];
-    hut[0] = t.xs / 100.;   // cm --> m
-    hut[1] = t.dxdzs;       // slope
-    hut[2] = t.ys / 100.;   // cm --> m
-    hut[3] = t.dydzs;       // slope
+    hut[0] = t.x / 100.;   // cm --> m
+    hut[1] = t.dxdz;       // slope
+    hut[2] = t.y / 100.;   // cm --> m
+    hut[3] = t.dydz;       // slope
     hut[4] = fry / 100.;    // vert. position at target (cm --> m)
     if (Is(spectr, SpectrometerId::SOS)) {
         // mc_sos_recon.f:120-122: do i=1,5; if (abs(hut(i)).le.1.e-30) hut(i)=1.e-30

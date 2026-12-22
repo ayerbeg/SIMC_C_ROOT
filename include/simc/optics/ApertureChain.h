@@ -262,8 +262,8 @@ inline void applyMove(const Transport& m, ChainState& s) {
             break;
         case Move::Transp: s.eng.transp(s.spectr, m.cls, s.t, m.z, s.pathlen, s.decay); break;
         case Move::Straight:
-            s.t.xs = s.t.xs + m.z * s.t.dxdzs;
-            s.t.ys = s.t.ys + m.z * s.t.dydzs;
+            s.t.x = s.t.x + m.z * s.t.dxdz;
+            s.t.y = s.t.y + m.z * s.t.dydz;
             break;
     }
 }
@@ -275,23 +275,23 @@ inline void applyFrame(const PlaneFrame& f, ChainState& s) {
     switch (f.frame) {
         case Frame::Keep: return;
         case Frame::Track:
-            s.xt = s.t.xs;
-            s.yt = s.t.ys;
+            s.xt = s.t.x;
+            s.yt = s.t.y;
             return;
         case Frame::RotH:
-            s.xt = s.t.xs;
-            s.yt = s.t.ys;
+            s.xt = s.t.x;
+            s.yt = s.t.y;
             rotateHaxis(s.t, f.ang, s.xt, s.yt, s.eng.corrections());
             return;
         case Frame::RotHOff:
-            s.xt = s.t.xs;
-            s.yt = s.t.ys;
+            s.xt = s.t.x;
+            s.yt = s.t.y;
             rotateHaxis(s.t, f.ang, s.xt, s.yt, s.eng.corrections());
             s.xt = s.xt + f.off;
             return;
         case Frame::RotVOff:
-            s.xt = s.t.xs;
-            s.yt = s.t.ys;
+            s.xt = s.t.x;
+            s.yt = s.t.y;
             rotateVaxis(s.t, f.ang, s.xt, s.yt, s.eng.corrections());
             s.yt = s.yt + f.off;
             return;

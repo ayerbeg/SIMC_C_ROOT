@@ -115,11 +115,11 @@ int runMc(const std::string& dir, double tol) {
         o["m2_out"] = det.m2;
         o["resmult"] = det.reached_hut ? det.resmult : kUnset;
         const optics::Track& t = hms.track();
-        o["xs_end"] = t.xs;
-        o["ys_end"] = t.ys;
-        o["dxdzs_end"] = t.dxdzs;
-        o["dydzs_end"] = t.dydzs;
-        o["dpps_end"] = t.dpps;
+        o["xs_end"] = t.x;
+        o["ys_end"] = t.y;
+        o["dxdzs_end"] = t.dxdz;
+        o["dydzs_end"] = t.dydz;
+        o["dpps_end"] = t.dpp;
         o["n_gauss"] = static_cast<double>(rng.nGauss());
         o["n_unif"] = static_cast<double>(rng.nUniform());
         o["rng_err"] = rng.error() ? 1. : 0.;

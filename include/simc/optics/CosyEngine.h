@@ -45,9 +45,12 @@ namespace optics {
 
 /// Fortran: COMMON /track/ (spectrometers.inc l.23-25): the ray carried through transp/project/rotate/recon.
 struct Track {
-    double xs{0} /**< @copydoc zs */, ys{0} /**< @copydoc zs */, zs{0};   ///< cm
-    double dxdzs{0} /**< @copydoc dydzs */, dydzs{0};    ///< slopes
-    double dpps{0};               ///< delta p/p in %
+    double x{0};      ///< Track position x [cm]. Fortran: xs (COMMON /track/).
+    double y{0};      ///< Track position y [cm]. Fortran: ys (COMMON /track/).
+    double z{0};      ///< Track position z [cm]. Fortran: zs (COMMON /track/).
+    double dxdz{0};   ///< Track slope dx/dz. Fortran: dxdzs (COMMON /track/).
+    double dydz{0};   ///< Track slope dy/dz. Fortran: dydzs (COMMON /track/).
+    double dpp{0};    ///< Momentum deviation delta p/p [%]. Fortran: dpps (COMMON /track/).
 };
 
 /// Decay bookkeeping of transp/project (their arguments decay_flag, dflag, m2, ph plus the COMMON variables
@@ -82,10 +85,10 @@ bool decaysInFlight(double m2);
 double powi(double x, int m);
 
 /// Fortran: shared/project.f:project(x_new,y_new,z_drift,decay_flag,dflag,m2,ph,pathlen).
-/// x_new/y_new are usually t.xs/t.ys (the Fortran passes the COMMON variables).
+/// x_new/y_new are usually t.x/t.y (the Fortran passes the COMMON variables).
 /// @param[in,out] t the track (slopes; dpps on decay).
-/// @param[in,out] x_new x position to update [cm] (usually t.xs).
-/// @param[in,out] y_new y position to update [cm] (usually t.ys).
+/// @param[in,out] x_new x position to update [cm] (usually t.x).
+/// @param[in,out] y_new y position to update [cm] (usually t.y).
 /// @param z_drift drift length [cm].
 /// @param[in,out] pathlen accumulated path length [cm].
 /// @param decay decay state (not owned), or nullptr for no decay.
@@ -96,10 +99,10 @@ void project(Track& t, double& x_new, double& y_new, double z_drift, double& pat
 /// @param[in,out] pathlen accumulated path length [cm].
 /// @param decay decay state (not owned), or nullptr for no decay.
 inline void project(Track& t, double z_drift, double& pathlen, DecayState* decay = nullptr) {
-    project(t, t.xs, t.ys, z_drift, pathlen, decay);
+    project(t, t.x, t.y, z_drift, pathlen, decay);
 }
 
-/// Fortran: shared/rotate_haxis.f:rotate_haxis(rotang,xp0,yp0). rotang in degrees; uses t.dxdzs, t.dydzs.
+/// Fortran: shared/rotate_haxis.f:rotate_haxis(rotang,xp0,yp0). rotang in degrees; uses t.dxdz, t.dydz.
 /// `corr.rotate_exact_raddeg`: true = pi/180, false = the truncated raddeg of the Fortran (kRotateRaddeg, FORTRAN-BUG
 /// D-015 F9).
 /// @param t the track.

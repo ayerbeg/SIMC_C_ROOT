@@ -39,7 +39,15 @@ struct DecayRecord {
 
 /// Entry or exit state of one project/transp call.
 struct StepState {
-    double xs{0} /**< @copydoc decdist */, ys{0} /**< @copydoc decdist */, dxdzs{0} /**< @copydoc decdist */, dydzs{0} /**< @copydoc decdist */, dpps{0} /**< @copydoc decdist */, m2{0} /**< @copydoc decdist */, ph{0} /**< @copydoc decdist */, pathlen{0} /**< @copydoc decdist */, decdist{0};  ///< COMMON /track/ values: positions [cm], slopes, dpps [%], m2 [MeV^2], ph [MeV/c], pathlen and decdist [cm].
+    double x{0};         ///< Track position x [cm]. Fortran: xs (COMMON /track/).
+    double y{0};         ///< Track position y [cm]. Fortran: ys (COMMON /track/).
+    double dxdz{0};      ///< Track slope dx/dz. Fortran: dxdzs (COMMON /track/).
+    double dydz{0};      ///< Track slope dy/dz. Fortran: dydzs (COMMON /track/).
+    double dpp{0};       ///< Momentum deviation [%]. Fortran: dpps (COMMON /track/).
+    double m2{0};        ///< Particle mass squared [MeV^2]. Fortran: argument m2 of project/transp.
+    double ph{0};        ///< Particle momentum [MeV/c]. Fortran: argument ph of project/transp.
+    double pathlen{0};   ///< Path length [cm]. Fortran: argument pathlen of project/transp.
+    double decdist{0};   ///< Decay distance accumulated [cm]. Fortran: decdist (COMMON /ntuple_variables/).
 };
 
 /// One project/transp call (steps.txt.xz of the P6.F2 tables).

@@ -116,11 +116,11 @@ int runMc(const std::string& dir, double tol) {
         o["pathlen"] = det.pathlen;
         o["m2_out"] = det.m2;
         const optics::Track& t = k.track();
-        o["xs_end"] = t.xs;
-        o["ys_end"] = t.ys;
-        o["dxdzs_end"] = t.dxdzs;
-        o["dydzs_end"] = t.dydzs;
-        o["dpps_end"] = t.dpps;
+        o["xs_end"] = t.x;
+        o["ys_end"] = t.y;
+        o["dxdzs_end"] = t.dxdz;
+        o["dydzs_end"] = t.dydz;
+        o["dpps_end"] = t.dpp;
         o["decdist"] = det.decdist;
         o["Mh2_final"] = det.Mh2_final;
         o["n_gauss"] = static_cast<double>(rng.nGauss());
@@ -179,11 +179,11 @@ int runRecon(const std::string& dir, double tol) {
     for (const char* n : {"delta_p", "delta_t", "delta_phi", "y_tgt"}) known.push_back({n, tol, 0.0});
     return simcl1::run("mc_calo_recon (" + dir + ")", dir, present(dir, known), [&](const Row& r, Outputs& o) {
         optics::Track t;
-        t.xs = r["xs"];
-        t.ys = r["ys"];
-        t.dxdzs = r["dxdzs"];
-        t.dydzs = r["dydzs"];
-        t.dpps = r["dpps"];
+        t.x = r["xs"];
+        t.y = r["ys"];
+        t.dxdz = r["dxdzs"];
+        t.dydz = r["dydzs"];
+        t.dpp = r["dpps"];
         const ReconTarget rc = calo::mcCaloRecon(t, r["fry"], r["delta_y"], r["delta_z"], r["drift_to_cal"]);
         o["delta_p"] = rc.delta;
         o["delta_t"] = rc.dydz;

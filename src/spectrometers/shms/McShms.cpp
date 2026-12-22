@@ -161,14 +161,14 @@ StopCode McShms::body(const McShmsInput& in, McShmsResult& r, optics::DecayState
     }
 
     // particle momentum
-    t.dpps = in.dpp;
-    d.ph = in.p_spec * (1. + t.dpps / 100.);
+    t.dpp = in.dpp;
+    d.ph = in.p_spec * (1. + t.dpp / 100.);
 
-    t.xs = in.x;
-    t.ys = in.y;
-    t.zs = in.z;
-    t.dxdzs = r.dxdz;
-    t.dydzs = r.dydz;
+    t.x = in.x;
+    t.y = in.y;
+    t.z = in.z;
+    t.dxdz = r.dxdz;
+    t.dydz = r.dydz;
 
     // Read in transport coefficients (first_time_here; spectr must be 5).
     const int spectr = in.spectr;
@@ -232,19 +232,19 @@ StopCode McShms::body(const McShmsInput& in, McShmsResult& r, optics::DecayState
     // If we get this far, the particle is in the hut.
     cnt_.count(StopCode::Hut);
     r.reached_hut = true;
-    tr.xs_fp = t.xs;
-    tr.ys_fp = t.ys;
-    tr.dxdzs_fp = t.dxdzs;
-    tr.dydzs_fp = t.dydzs;
+    tr.xs_fp = t.x;
+    tr.ys_fp = t.y;
+    tr.dxdzs_fp = t.dxdz;
+    tr.dydzs_fp = t.dydz;
 
     // and track through the detector hut (zinit = 0.0, unused by mc_shms_hut)
     const StopCode hutCode = mcShmsHut(d, in, r, 0.0, rng);
     if (hutCode != StopCode::Success) return hutCode;
 
-    t.xs = r.x_fp;
-    t.ys = r.y_fp;
-    t.dxdzs = r.dx_fp;
-    t.dydzs = r.dy_fp;
+    t.x = r.x_fp;
+    t.y = r.y_fp;
+    t.dxdz = r.dx_fp;
+    t.dydz = r.dy_fp;
 
     // Reconstruct target quantities.
     ensureRecon(spectr);

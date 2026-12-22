@@ -356,7 +356,7 @@ void checkSteps(long row, const std::vector<optics::StepRecord>& cs, const std::
         const optics::StepState* st[2] = {&s.in, &s.out};
         for (int h = 0; h < 2; ++h) {
             const optics::StepState& q = *st[h];
-            const double qv[9] = {q.xs, q.ys, q.dxdzs, q.dydzs, q.dpps, q.m2, q.ph, q.pathlen, q.decdist};
+            const double qv[9] = {q.x, q.y, q.dxdz, q.dydz, q.dpp, q.m2, q.ph, q.pathlen, q.decdist};
             for (int k = 0; k < 9; ++k) ok = ok && sameBits(qv[k], r[10 + 9 * h + k]);
         }
         if (!ok) {
@@ -473,11 +473,11 @@ int runMc(const std::string& dir, bool isHms) {
         o["pathlen"] = x.pathlen;
         o["m2_out"] = x.m2;
         o["resmult"] = x.resmult;
-        o["xs_end"] = x.t.xs;
-        o["ys_end"] = x.t.ys;
-        o["dxdzs_end"] = x.t.dxdzs;
-        o["dydzs_end"] = x.t.dydzs;
-        o["dpps_end"] = x.t.dpps;
+        o["xs_end"] = x.t.x;
+        o["ys_end"] = x.t.y;
+        o["dxdzs_end"] = x.t.dxdz;
+        o["dydzs_end"] = x.t.dydz;
+        o["dpps_end"] = x.t.dpp;
         o["decdist"] = x.decdist;
         o["Mh2_final"] = x.Mh2_final;
         o["save_Hcollsuccess"] = isHms ? x.save_coll : r["save_Hcoll_in"];
@@ -560,11 +560,11 @@ int runTp(const std::string& dir) {
     int rc = simcl1::run("decay step (" + dir + ")", dir, c, [&](const Row& r, Outputs& o) {
         loadQueues(r, rng);
         optics::Track t;
-        t.xs = r["xs"];
-        t.dxdzs = r["dxdzs"];
-        t.ys = r["ys"];
-        t.dydzs = r["dydzs"];
-        t.dpps = r["dpps"];
+        t.x = r["xs"];
+        t.dxdz = r["dxdzs"];
+        t.y = r["ys"];
+        t.dydz = r["dydzs"];
+        t.dpp = r["dpps"];
         optics::DecayState d;
         d.decay_flag = std::lround(r["decay_flag"]) != 0;
         d.dflag = std::lround(r["dflag_in"]) != 0;
@@ -592,11 +592,11 @@ int runTp(const std::string& dir) {
         } catch (const FortranStop&) {
             ++stops;
         }
-        o["xs_out"] = t.xs;
-        o["dxdzs_out"] = t.dxdzs;
-        o["ys_out"] = t.ys;
-        o["dydzs_out"] = t.dydzs;
-        o["dpps_out"] = t.dpps;
+        o["xs_out"] = t.x;
+        o["dxdzs_out"] = t.dxdz;
+        o["ys_out"] = t.y;
+        o["dydzs_out"] = t.dydz;
+        o["dpps_out"] = t.dpp;
         o["m2_out"] = d.m2;
         o["ph_out"] = d.ph;
         o["pathlen_out"] = pathlen;
@@ -635,11 +635,11 @@ int runPionDecayStep(const std::string& dir) {
     int rc = simcl1::run("decay_fixedrng project/transp (" + dir + ")", dir, c, [&](const Row& r, Outputs& o) {
         loadQueues(r, rng);
         optics::Track t;
-        t.xs = r["xs"];
-        t.dxdzs = r["dxdzs"];
-        t.ys = r["ys"];
-        t.dydzs = r["dydzs"];
-        t.dpps = r["dpps"];
+        t.x = r["xs"];
+        t.dxdz = r["dxdzs"];
+        t.y = r["ys"];
+        t.dydz = r["dydzs"];
+        t.dpp = r["dpps"];
         optics::DecayState d;
         d.decay_flag = std::lround(r["decay_flag"]) != 0;
         d.dflag = std::lround(r["dflag_in"]) != 0;
@@ -660,11 +660,11 @@ int runPionDecayStep(const std::string& dir) {
         } catch (const FortranStop&) {
             ++stops;
         }
-        o["xs_out"] = t.xs;
-        o["dxdzs_out"] = t.dxdzs;
-        o["ys_out"] = t.ys;
-        o["dydzs_out"] = t.dydzs;
-        o["dpps_out"] = t.dpps;
+        o["xs_out"] = t.x;
+        o["dxdzs_out"] = t.dxdz;
+        o["ys_out"] = t.y;
+        o["dydzs_out"] = t.dydz;
+        o["dpps_out"] = t.dpp;
         o["dflag_out"] = d.dflag ? 1. : 0.;
         o["m2_out"] = d.m2;
         o["ph_out"] = d.ph;
@@ -736,11 +736,11 @@ int runPionMcDecay(const std::string& dir) {
         o["pathlen"] = x.pathlen;
         o["m2_out"] = x.m2;
         o["resmult"] = x.resmult;
-        o["xs_end"] = x.t.xs;
-        o["ys_end"] = x.t.ys;
-        o["dxdzs_end"] = x.t.dxdzs;
-        o["dydzs_end"] = x.t.dydzs;
-        o["dpps_end"] = x.t.dpps;
+        o["xs_end"] = x.t.x;
+        o["ys_end"] = x.t.y;
+        o["dxdzs_end"] = x.t.dxdz;
+        o["dydzs_end"] = x.t.dydz;
+        o["dpps_end"] = x.t.dpp;
         o["n_gauss"] = static_cast<double>(rng.nGauss());
         o["n_unif"] = static_cast<double>(rng.nUniform());
         o["rng_err"] = rng.error() ? 1. : 0.;
@@ -888,8 +888,8 @@ int runReplay(const std::string& path, bool corrected) {
                                x.y,            x.x_fp,     x.dx_fp, x.y_fp,
                                x.dy_fp,        x.m2,       x.pathlen, x.resmult,
                                x.decdist,      x.Mh2_final, isHms ? x.save_coll : c.I[20],
-                               isHms ? c.I[21] : x.save_coll, x.t.xs, x.t.ys,
-                               x.t.dxdzs,      x.t.dydzs,  x.t.dpps};
+                               isHms ? c.I[21] : x.save_coll, x.t.x, x.t.y,
+                               x.t.dxdz,      x.t.dydz,  x.t.dpp};
         // stop reason from the counter deltas
         auto stopOf = [&](const std::vector<long>& k, bool success) {
             if (success) return 0;

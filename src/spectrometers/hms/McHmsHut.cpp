@@ -20,8 +20,8 @@ namespace {
 using namespace hut;
 
 bool inHodo1(const optics::Track& t) {
-    return t.ys < (hscin_1x_left + hscin_1y_offset) && t.ys > (hscin_1x_right + hscin_1y_offset) &&
-           t.xs < (hscin_1y_bot + hscin_1x_offset) && t.xs > (hscin_1y_top + hscin_1x_offset);
+    return t.y < (hscin_1x_left + hscin_1y_offset) && t.y > (hscin_1x_right + hscin_1y_offset) &&
+           t.x < (hscin_1y_bot + hscin_1x_offset) && t.x > (hscin_1y_top + hscin_1x_offset);
 }
 
 }  // namespace
@@ -36,18 +36,18 @@ StopCode McHms::mcHmsHut(optics::DecayState& d, const McHmsInput& in, McHmsResul
     const material::LayerStack& L = layers_;
     auto musc = [&](int layer) {   // musc(m2,p,radw,dydzs,dxdzs)
         if (!in.ms_flag) return;
-        const MuscAngles s = mat_->muscLayer(L.spec(layer), d.m2, d.ph, L.radw(layer), {t.dydzs, t.dxdzs}, rng);
-        t.dydzs = s.dth;
-        t.dxdzs = s.dph;
+        const MuscAngles s = mat_->muscLayer(L.spec(layer), d.m2, d.ph, L.radw(layer), {t.dydz, t.dxdz}, rng);
+        t.dydz = s.dth;
+        t.dxdz = s.dph;
     };
     auto muscExt = [&](int layer, double drift) {   // musc_ext(m2,p,radw,drift,dydzs,dxdzs,ys,xs)
         if (!in.ms_flag) return;
         const MuscExtRay s = mat_->muscExtLayer(L.spec(layer), d.m2, d.ph, L.radw(layer, drift), drift,
-                                                {t.dydzs, t.dxdzs, t.ys, t.xs}, rng);
-        t.dydzs = s.dph;
-        t.dxdzs = s.dth;
-        t.ys = s.y;
-        t.xs = s.x;
+                                                {t.dydz, t.dxdz, t.y, t.x}, rng);
+        t.dydz = s.dph;
+        t.dxdz = s.dth;
+        t.y = s.y;
+        t.x = s.x;
     };
     auto project = [&](double drift) { optics::project(t, drift, pathlen, &d); };
 
@@ -102,8 +102,8 @@ StopCode McHms::mcHmsHut(optics::DecayState& d, const McHmsInput& in, McHmsResul
                 tmpran2 = 0.;
             }
             const int k = npl_off + iplane - 1;
-            xdc[k] = static_cast<float>(t.xs + hdc_sigma[k] * tmpran1 * resmult);
-            ydc[k] = static_cast<float>(t.ys + hdc_sigma[k] * tmpran2 * resmult);
+            xdc[k] = static_cast<float>(t.x + hdc_sigma[k] * tmpran1 * resmult);
+            ydc[k] = static_cast<float>(t.y + hdc_sigma[k] * tmpran2 * resmult);
             if (iplane == 2 || iplane == 5) {
                 xdc[k] = 0.f;   // y plane, no x information
             } else {
@@ -118,8 +118,8 @@ StopCode McHms::mcHmsHut(optics::DecayState& d, const McHmsInput& in, McHmsResul
     };
 
     chamber(1);
-    if (t.xs > (hdc_1_bot - hdc_1x_offset) || t.xs < (hdc_1_top - hdc_1x_offset) ||
-        t.ys > (hdc_1_left - hdc_1y_offset) || t.ys < (hdc_1_right - hdc_1y_offset)) {
+    if (t.x > (hdc_1_bot - hdc_1x_offset) || t.x < (hdc_1_top - hdc_1x_offset) ||
+        t.y > (hdc_1_left - hdc_1y_offset) || t.y < (hdc_1_right - hdc_1y_offset)) {
         return stop(StopCode::Dc1);
     }
     musc(kLDc1ExtraCath);
@@ -130,8 +130,8 @@ StopCode McHms::mcHmsHut(optics::DecayState& d, const McHmsInput& in, McHmsResul
     muscExt(kLAirDc1Dc2, drift);
 
     chamber(2);
-    if (t.xs > (hdc_2_bot - hdc_2x_offset) || t.xs < (hdc_2_top - hdc_2x_offset) ||
-        t.ys > (hdc_2_left - hdc_2y_offset) || t.ys < (hdc_2_right - hdc_2y_offset)) {
+    if (t.x > (hdc_2_bot - hdc_2x_offset) || t.x < (hdc_2_top - hdc_2x_offset) ||
+        t.y > (hdc_2_left - hdc_2y_offset) || t.y < (hdc_2_right - hdc_2y_offset)) {
         return stop(StopCode::Dc2);
     }
     musc(kLDc2ExtraCath);

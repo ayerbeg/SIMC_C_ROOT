@@ -214,10 +214,10 @@ int runTrackTo(const std::string& dir, const std::string& mdir) {
                            F.set(r);
                            F.f.setFactor(0.0);
                            Track t;
-                           t.xs = r["track_xs"];
-                           t.ys = r["track_ys"];
-                           t.dxdzs = r["track_dxdzs"];
-                           t.dydzs = r["track_dydzs"];
+                           t.x = r["track_xs"];
+                           t.y = r["track_ys"];
+                           t.dxdz = r["track_dxdzs"];
+                           t.dydz = r["track_dydzs"];
                            const int arm = static_cast<int>(std::lround(r["arm"]));
                            const simc::optics::TgtReconResult tt = F.f.trackToTgt(
                                {r["delta"], r["dy"], r["dx"], r["y"]}, r["frx"], r["fry"], r["mom"], r["mass"],
@@ -329,10 +329,10 @@ int runReplay(const std::string& cap, const std::string& mdir) {
                 continue;
             }
             Track tr;
-            tr.xs = t["track_xs"];
-            tr.ys = t["track_ys"];
-            tr.dxdzs = t["track_dxdzs"];
-            tr.dydzs = t["track_dydzs"];
+            tr.x = t["track_xs"];
+            tr.y = t["track_ys"];
+            tr.dxdz = t["track_dxdzs"];
+            tr.dydz = t["track_dydzs"];
             const int arm = static_cast<int>(t["arm_in"]);
             const simc::optics::TgtReconResult tt =
                 f.trackToTgt({t["delta_in"], t["dy_in"], t["dx_in"], t["y_in"]}, t["frx_in"], t["fry_in"], t["mom_in"],

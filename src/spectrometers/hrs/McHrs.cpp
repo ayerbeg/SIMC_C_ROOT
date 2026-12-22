@@ -189,13 +189,13 @@ StopCode McHrs::body(const McHrsInput& in, McHrsResult& r, optics::DecayState& d
         r.dydz = (yt - in.y) / z_exit;
     }
 
-    t.xs = in.x;
-    t.ys = in.y;
-    t.zs = in.z;
-    t.dxdzs = r.dxdz;
-    t.dydzs = r.dydz;
-    t.dpps = in.dpp;
-    d.ph = in.p_spec * (1. + t.dpps / 100.);
+    t.x = in.x;
+    t.y = in.y;
+    t.z = in.z;
+    t.dxdz = r.dxdz;
+    t.dydz = r.dydz;
+    t.dpp = in.dpp;
+    d.ph = in.p_spec * (1. + t.dpp / 100.);
 
     ensureForward();
     optics::CosyEngine& eng = *eng_;
@@ -219,10 +219,10 @@ StopCode McHrs::body(const McHrsInput& in, McHrsResult& r, optics::DecayState& d
     if (hutCode != StopCode::Success) return hutCode;
 
     // replace xs,ys,... with 'tracked' quantities.
-    t.xs = r.x_fp;
-    t.ys = r.y_fp;
-    t.dxdzs = r.dx_fp;
-    t.dydzs = r.dy_fp;
+    t.x = r.x_fp;
+    t.y = r.y_fp;
+    t.dxdz = r.dx_fp;
+    t.dydz = r.dy_fp;
 
     // Apply offset to y_fp (detectors offset w.r.t optical axis), not to ys (recon), l.524-525.
     r.y_fp = r.y_fp - P.vdc_offset;

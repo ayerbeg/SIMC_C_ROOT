@@ -37,7 +37,7 @@ struct TableRunner {
     bool fp(double zdrift) {
         if (stopped) return false;
         project(s.t, zdrift, s.pathlen, s.decay);
-        if (cb && !cb(ChainStep{"fp", s.t, s.pathlen, s.t.xs, s.t.ys})) stopped = true;
+        if (cb && !cb(ChainStep{"fp", s.t, s.pathlen, s.t.x, s.t.y})) stopped = true;
         return !stopped;
     }
 };

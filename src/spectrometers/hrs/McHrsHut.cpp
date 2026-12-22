@@ -28,21 +28,21 @@ StopCode McHrs::mcHrsHut(optics::DecayState& d, const McHrsInput& in, McHrsResul
     const material::LayerStack& L = layers_;
     auto musc = [&](int layer) {   // musc(m2,p,radw,dydzs,dxdzs)
         if (!in.ms_flag) return;
-        const MuscAngles s = mat_->muscLayer(L.spec(layer), d.m2, d.ph, L.radw(layer), {t.dydzs, t.dxdzs}, rng);
-        t.dydzs = s.dth;
-        t.dxdzs = s.dph;
+        const MuscAngles s = mat_->muscLayer(L.spec(layer), d.m2, d.ph, L.radw(layer), {t.dydz, t.dxdz}, rng);
+        t.dydz = s.dth;
+        t.dxdz = s.dph;
     };
     auto muscExt = [&](int layer, double drift) {   // musc_ext(m2,p,radw,drift,dydzs,dxdzs,ys,xs)
         if (!in.ms_flag) return;
         const MuscExtRay s = mat_->muscExtLayer(L.spec(layer), d.m2, d.ph, L.radw(layer, drift), drift,
-                                                {t.dydzs, t.dxdzs, t.ys, t.xs}, rng);
-        t.dydzs = s.dph;
-        t.dxdzs = s.dth;
-        t.ys = s.y;
-        t.xs = s.x;
+                                                {t.dydz, t.dxdz, t.y, t.x}, rng);
+        t.dydz = s.dph;
+        t.dxdz = s.dth;
+        t.y = s.y;
+        t.x = s.x;
     };
     auto project = [&](double drift) { optics::project(t, drift, pathlen, &d); };
-    auto stopHere = [&](StopCode code, double where) { return stop(code, where, t.xs, t.ys); };
+    auto stopHere = [&](StopCode code, double where) { return stop(code, where, t.x, t.y); };
     // rotate_haxis(45.0d0,xt,yt) (l.291-293, 354-356). FORTRAN-BUG(D-061 F1e): 45.0d0 is REAL(16); the real*8 dummy rotang
     // reads its low 8 bytes, +0.0, so the Fortran applies NO rotation (rotate_haxis with 0 degrees returns xt, yt
     // unchanged). Corrected: 45 degrees as written. corrections().hrs_vdc_rotation = false: 0 degrees.
@@ -87,8 +87,8 @@ StopCode McHrs::mcHrsHut(optics::DecayState& d, const McHrsInput& in, McHrsResul
                 tmpran2 = 0.;
             }
             const int k = npl_off + iplane - 1;
-            xdc[k] = static_cast<float>(t.xs + hdc_sigma[k] * tmpran1 * resmult);
-            ydc[k] = static_cast<float>(t.ys + hdc_sigma[k] * tmpran2 * resmult);
+            xdc[k] = static_cast<float>(t.x + hdc_sigma[k] * tmpran1 * resmult);
+            ydc[k] = static_cast<float>(t.y + hdc_sigma[k] * tmpran2 * resmult);
             if (iplane == 1 || iplane == 3 || iplane == 5) {
                 xdc[k] = 0.f;   // y plane, no x information
             } else {
@@ -103,8 +103,8 @@ StopCode McHrs::mcHrsHut(optics::DecayState& d, const McHrsInput& in, McHrsResul
     };
 
     chamber(1);
-    xt = t.xs;
-    yt = t.ys;
+    xt = t.x;
+    yt = t.y;
     optics::rotateHaxis(t, vdcRot, xt, yt, corrections());
     if (xt > (hdc_1_bot - hdc_1x_offset) || xt < (hdc_1_top - hdc_1x_offset) || yt > (hdc_1_left - hdc_1y_offset) ||
         yt < (hdc_1_right - hdc_1y_offset))
@@ -117,8 +117,8 @@ StopCode McHrs::mcHrsHut(optics::DecayState& d, const McHrsInput& in, McHrsResul
     muscExt(kLAirDc1Dc2, drift);
 
     chamber(2);
-    xt = t.xs;
-    yt = t.ys;
+    xt = t.x;
+    yt = t.y;
     optics::rotateHaxis(t, vdcRot, xt, yt, corrections());
     if (xt > (hdc_2_bot - hdc_2x_offset) || xt < (hdc_2_top - hdc_2x_offset) || yt > (hdc_2_left - hdc_2y_offset) ||
         yt < (hdc_2_right - hdc_2y_offset))
@@ -150,7 +150,7 @@ StopCode McHrs::mcHrsHut(optics::DecayState& d, const McHrsInput& in, McHrsResul
     drift = hscin_1x_zpos - hdc_2_zpos - 0.5 * hdc_nr_plan * hdc_del_plane;
     project(drift);
     muscExt(kLAirDc2S1, drift);
-    if (t.ys > hscin_1x_left || t.ys < hscin_1x_right) return stopHere(StopCode::S1, 20.);
+    if (t.y > hscin_1x_left || t.y < hscin_1x_right) return stopHere(StopCode::S1, 20.);
     musc(kLS1);
 
     // finished first hodoscope, drift to cherenkov (l.409-430)
@@ -171,7 +171,7 @@ StopCode McHrs::mcHrsHut(optics::DecayState& d, const McHrsInput& in, McHrsResul
     drift = hscin_2x_zpos - hcer_zexit;
     project(drift);
     muscExt(kLAirCerS2, drift);
-    if (t.ys > hscin_2x_left || t.ys < hscin_2x_right) return stopHere(StopCode::S2, 21.);
+    if (t.y > hscin_2x_left || t.y < hscin_2x_right) return stopHere(StopCode::S2, 21.);
     musc(kLS2);
 
     // Drift to back of calorimeter (l.452-455)

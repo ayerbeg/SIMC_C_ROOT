@@ -26,9 +26,9 @@ const char* counterName(int idx) {
 // Fortran: calo/mc_calo_recon.f (l.1-60)
 ReconTarget mcCaloRecon(const optics::Track& t, double fry, double delta_y, double delta_z, double drift_to_cal) {
     ReconTarget r;
-    r.delta = t.dpps;                                              // delta_p
-    r.dxdz = (t.xs - fry) / (drift_to_cal - delta_z);              // delta_phi
-    r.dydz = (t.ys - delta_y) / (drift_to_cal - delta_z);          // delta_t
+    r.delta = t.dpp;                                              // delta_p
+    r.dxdz = (t.x - fry) / (drift_to_cal - delta_z);              // delta_phi
+    r.dydz = (t.y - delta_y) / (drift_to_cal - delta_z);          // delta_t
     r.y = -100.;                                                   // y_tgt
     return r;
 }
@@ -57,25 +57,25 @@ McCaloResult McCalo::mcCalo(const McCaloInput& in, IRandom& rng) {
     d.decay_pi_k_only = corr_.decay_pi_k_only;                       // D-037 F9 (project.f)
     cnt_.count(StopCode::Trials);
 
-    t.xs = in.x;
-    t.ys = in.y;
-    t.zs = in.z;
-    t.dxdzs = in.dxdz;
-    t.dydzs = in.dydz;
-    t.dpps = in.dpp;
-    d.ph = in.p_spec * (1. + t.dpps / 100.);   // p
+    t.x = in.x;
+    t.y = in.y;
+    t.z = in.z;
+    t.dxdz = in.dxdz;
+    t.dydz = in.dydz;
+    t.dpp = in.dpp;
+    d.ph = in.p_spec * (1. + t.dpp / 100.);   // p
 
     const double zdrift = in.drift_to_cal;
     optics::project(t, zdrift, r.pathlen, &d);
-    if (std::fabs(t.ys) > h_entr) {
+    if (std::fabs(t.y) > h_entr) {
         r.stop = cnt_.stop(StopCode::SlitHor);
-    } else if (std::fabs(t.xs) > v_entr) {
+    } else if (std::fabs(t.x) > v_entr) {
         r.stop = cnt_.stop(StopCode::SlitVert);
     } else {
-        r.x_fp = t.xs;
-        r.y_fp = t.ys;
-        r.dx_fp = t.dxdzs;
-        r.dy_fp = t.dydzs;
+        r.x_fp = t.x;
+        r.y_fp = t.y;
+        r.dx_fp = t.dxdz;
+        r.dy_fp = t.dydz;
         // (mc_calo.f:167: the call of mc_calo_recon is commented out; dpp, dxdz, dydz, y are returned unchanged)
         r.ok_spec = true;
         cnt_.count(StopCode::Successes);
