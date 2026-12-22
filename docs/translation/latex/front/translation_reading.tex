@@ -6,9 +6,11 @@
 %   TeX Gyre Heros, DejaVu Sans Mono. The figures are built first from docs/{manual,translation}/figures/*.tex
 %   (preview.sty) into PDFs.
 \section*{How to read this report}
-The page \hyperref[dashboard]{\emph{The translation at a glance}} summarises the numbers. \textbf{Method} explains
+The chapter \emph{About this report} states the Fortran and C++ versions and defines the terms used throughout. The
+page \hyperref[dashboard]{\emph{The translation at a glance}} summarises the numbers. \textbf{Method} explains
 how the Fortran program was translated and how each piece was proved against it, from single routines to complete
 runs. \textbf{The mapping} is the reference for maintainers: which C++ code replaces which Fortran routine, the
-numerical rules that give bit-for-bit identical results, and the switch \code{-{}-fortran-compat}. \textbf{Findings}
+numerical rules that give bit-for-bit identical results, and the compat mode (\code{-{}-fortran-compat}) that restores
+the Fortran behaviour. \textbf{Findings}
 is the catalogue of every Fortran bug, quirk and deviation, with what SIMC++ does in each mode. The appendices hold the
 generated table of all Fortran routines and the two user guides about the differences.

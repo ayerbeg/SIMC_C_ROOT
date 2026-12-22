@@ -61,6 +61,47 @@ def split_row(line):
     return cells
 
 
+# The id cell of FORTRAN_DIFFERENCES.md is "<project ids> <short name>[, annotations]". The catalogue shows the short
+# name first and the project ids in the last column (docs/common/STYLE_GUIDE.md R2: identifiers only in the id column).
+ID_TOK = r"(?:D-\d{3}|U-[A-Z]+\d*|P\d+\.[0-9A-Z]+[a-z]?|MSC\.\d+[a-z]?|PHYS\.\w+|[FGTSQRWP]\d+[a-z]?(?:-[FGTSQRWP]?\d+)?)"
+ID_LEAD = re.compile(r"^(%s(?:\s*(?:/|,|\s)\s*%s)*)\s*" % (ID_TOK, ID_TOK))
+
+
+def split_id(cell):
+    """Return (short name, project ids, upstream fix commit or None, retired flag) of an id cell."""
+    s = cell.replace("**", "").strip()
+    notes, upstream, retired = [], None, False
+    m = re.search(r",? fixed upstream in ([0-9a-f]{7}) \(([^)]*)\)", s)
+    if m:
+        upstream = m.group(1)
+        notes.append(m.group(2).split(";")[0].strip())
+        s = s[:m.start()] + s[m.end():]
+    m = re.search(r" \(retired, (D-\d{3})\)", s)
+    if m:
+        retired = True
+        notes.append(m.group(1))
+        s = s[:m.start()] + s[m.end():]
+    m = re.search(r", re-classified (D-\d{3}) \(was Category B\)", s)
+    if m:
+        notes.append("re-classified " + m.group(1))
+        s = s[:m.start()] + s[m.end():]
+    m = re.search(r" \((MSC\.\w+)\)", s)
+    if m:
+        notes.append(m.group(1))
+        s = s[:m.start()] + s[m.end():]
+    m = re.search(r" \(([0-9a-f]{7})\)", s)          # an upstream commit named in the id: shown in chapter 7 instead
+    if m:
+        s = s[:m.start()] + s[m.end():]
+    ids = ""
+    m = ID_LEAD.match(s)
+    if m and m.group(1).strip():
+        ids = m.group(1).strip()
+        s = s[m.end():]
+    # code-like words (with '.', '_' or '%') as code spans, so that the narrow name column can break inside them
+    name = " ".join("`%s`" % w if re.search(r"[._%]", w) and "`" not in w else w for w in s.split())
+    return name, ", ".join([x for x in [ids] + notes if x]), upstream, retired
+
+
 def parse(diff_path):
     text = open(diff_path, encoding="utf-8").read().split("\n")
     rows, cls, header = [], None, None
@@ -86,28 +127,29 @@ def parse(diff_path):
 
 
 def norm(cls, header, d):
+    """One catalogue item: (name, ids, location, Fortran behaviour, default mode, compat mode, effect, last column,
+    upstream fix commit)."""
     g = lambda *keys: next((d[k] for k in d if any(k.startswith(x) for x in keys)), "")
-    rid, loc = g("id"), g("fortran")
+    name, ids, upstream, retired = split_id(g("id"))
+    loc = g("fortran")
     if cls == "A":
         compat = "Fortran (original behaviour)"
-        m = re.search(r"fixed upstream in ([0-9a-f]{7})", rid)
-        if m:   # D-081 (task U.R): the compat target 59ccdf6 has the upstream fix
-            compat = "**fixed upstream** in %s: as the default (upstream 59ccdf6)" % m.group(1)
-            if "--compat-target 294f662" in " ".join(d.values()):
-                compat += "; the 294f662 Fortran is no longer reproduced (`--compat-target` retired, D-097)"
-        if "retired, D-097" in rid:   # STYLE.RET: the row applied only to the removed 294f662 tree layout
-            compat = "**retired** with the 294f662 tree layout (D-097)"
-        return rid, loc, g("original", "bug"), g("c++ default", "c++ now"), compat, \
-            g("effect", "to do"), g("test")
+        if upstream:   # the followed SIMC (October 2026) has the upstream fix: compat mode reproduces it
+            compat = "fixed in SIMC (October 2026): same as the default mode"
+        if retired:    # the row applied only to the removed SIMC (January 2026) tree layout
+            compat = "retired with the SIMC (January 2026) tree layout"
+        return name, ids, loc, g("original", "bug"), g("c++ default", "c++ now"), compat, g("effect", "to do"), \
+            g("test"), upstream
     if cls == "A-NP":
-        return rid, loc, g("bug"), g("c++ now"), "-", g("to do"), ""
+        return name, ids, loc, g("bug"), g("c++ now"), "-", g("to do"), "", upstream
     if cls == "C":
-        return rid, loc, g("behaviour"), "Fortran kept", "Fortran kept", g("effect"), g("marker")
+        return name, ids, loc, g("behaviour"), "Fortran kept", "Fortran kept", g("effect"), g("marker"), upstream
     if cls == "B":
-        return rid, loc, g("behaviour"), "Fortran kept", "Fortran kept", g("effect"), "Question: " + g("question")
+        return name, ids, loc, g("behaviour"), "Fortran kept", "Fortran kept", g("effect"), "Question: " + g("question"), \
+            upstream
     if cls == "D":
-        return rid, loc, g("behaviour"), "kept", "kept", "", g("why")
-    return rid, loc, "", g("simc++"), g("simc++"), "", ""
+        return name, ids, loc, g("behaviour"), "kept", "kept", "", g("why"), upstream
+    return name, ids, loc, "", g("simc++"), g("simc++"), "", "", upstream
 
 
 def main():
@@ -119,25 +161,34 @@ def main():
     a = ap.parse_args()
     rows = parse(a.differences)
     items = [(cls,) + norm(cls, h, d) for cls, h, d in rows]
+    # item = (cls, name, ids, loc, behaviour, default, compat, effect, last, upstream)
     counts = {}
     for it in items:
         counts[it[0]] = counts.get(it[0], 0) + 1
 
     o = []
     o.append("# 6. Catalogue of Fortran bugs, quirks and deviations (generated)\n")
-    o.append("Generated by `docs/translation/tools/gen_catalogue.py` from the Category tables of "
-             "[FORTRAN_DIFFERENCES.md](FORTRAN_DIFFERENCES.md) (§2-§6: the single source that the code markers and the "
-             "`fortran_diff` tests cite) and cross-checked against the finding ids of `project_control/DECISIONS.md` (§6.4). "
-             "Do not edit by hand. The per-reaction measurements of the effect of the corrections (L2 in both modes) are "
-             "in FORTRAN_DIFFERENCES.md §7-§17.\n")
+    o.append("This chapter lists every place where SIMC++ behaves differently from the Fortran SIMC, and every place where "
+             "it keeps a Fortran behaviour that looks odd. A **finding** is one such place. Each finding is in one "
+             "**Category**, which says whether it is a clear bug, an open question, or a faithful oddity. The **default "
+             "mode** is a normal SIMC++ run: it corrects the clear Fortran bugs. The **compat mode** (option "
+             "`--fortran-compat`) switches every correction off and reproduces the Fortran exactly.\n")
+    o.append("The tables are generated by `docs/translation/tools/gen_catalogue.py` from the Category tables of "
+             "[FORTRAN_DIFFERENCES.md](FORTRAN_DIFFERENCES.md) (its §2-§6), which is the single source that the code "
+             "comments and the `fortran_diff` tests cite. Do not edit this chapter by hand. The measured effect of the "
+             "corrections on complete runs, per reaction, is in FORTRAN_DIFFERENCES.md §7-§17.\n")
+    o.append("A file:line is a line of SIMC (October 2026), the Fortran version that SIMC++ follows, unless another "
+             "version is written after the file name.\n")
     o.append("## 6.1 Categories\n")
     o.append("| Category | meaning | entries |\n|---|---|---|")
     for c in ("A", "A-NP", "B", "C", "D", "DEV"):
         o.append("| %s | %s | %d |" % (c, CLASS_TEXT[c], counts.get(c, 0)))
-    o.append("\nColumns: `id` (decision and finding id, `D-xxx Fn`; the decision text is in DECISIONS.md and the finding in "
-             "`reference/P*.F*_report.md`), Fortran location (file:line), the Fortran behaviour, what SIMC++ does in the "
-             "default (corrected) mode and with `--fortran-compat`, the effect on outputs, and the test (Category A), the "
-             "question (Category B), the marker (Category C) or the reason it is kept (Category D).\n")
+    o.append("\nColumns of the tables: a short name of the finding; the Fortran location (file:line); what the Fortran "
+             "does; what SIMC++ does in the default mode and in the compat mode; the effect on the outputs; the test "
+             "that shows both behaviours (Category A), the question for an expert (Category B), the code marker "
+             "(Category C) or the reason the behaviour is kept (Category D); and last the project identifier. The "
+             "identifier is the key of the finding in FORTRAN_DIFFERENCES.md and in the code comments (`D-xxx` is the "
+             "project decision, `Fn`, `Gn`, `Tn` ... the finding within it).\n")
     o.append("## 6.2 The catalogue\n")
     titles = {"A": "Category A: clear Fortran bugs (corrected by default)", "A-NP": "Category A-NP: clear bugs in paths not ported",
               "B": "Category B: ambiguous, kept (the expert list)", "C": "Category C: acceptance mode (open)",
@@ -149,38 +200,40 @@ def main():
             continue
         o.append("### %s\n" % titles[c])
         if c == "DEV":
-            o.append("| # | id | Fortran | SIMC++ (both modes) |\n|---|---|---|---|")
+            o.append("| # | finding | Fortran | SIMC++ (both modes) | id |\n|---|---|---|---|---|")
             for it in sel:
                 n += 1
-                o.append("| %d | %s | %s | %s |" % (n, it[1], it[2], it[4]))
+                o.append("| %d | %s | %s | %s | %s |" % (n, it[1], it[3], it[5], it[2]))
         elif c == "D":
-            o.append("| # | id | Fortran location | Fortran behaviour (kept in both modes) | why kept |\n|---|---|---|---|---|")
+            o.append("| # | finding | Fortran location | Fortran behaviour (kept in both modes) | why kept | id |\n"
+                     "|---|---|---|---|---|---|")
             for it in sel:
                 n += 1
-                o.append("| %d | %s | %s | %s | %s |" % (n, it[1], it[2], it[3], it[7]))
+                o.append("| %d | %s | %s | %s | %s | %s |" % (n, it[1], it[3], it[4], it[8], it[2]))
         else:
-            o.append("| # | id | Fortran location | Fortran behaviour | default (corrected) mode | `--fortran-compat` | "
-                     "effect | %s |\n|---|---|---|---|---|---|---|---|" % ("test" if c == "A" else "question / marker"))
+            o.append("| # | finding | Fortran location | Fortran behaviour | default mode | compat mode | "
+                     "effect | %s | id |\n|---|---|---|---|---|---|---|---|---|" % ("test" if c == "A" else "question / marker"))
             for it in sel:
                 n += 1
-                o.append("| %d | %s | %s | %s | %s | %s | %s | %s |" % ((n,) + it[1:]))
+                o.append("| %d | %s | %s | %s | %s | %s | %s | %s | %s |" % (n, it[1], it[3], it[4], it[5], it[6], it[7],
+                                                                         it[8], it[2]))
         o.append("")
 
     # the expert list
     o.append("## 6.3 The expert list\n")
-    o.append("The Category B items are the open physics questions for the user and an expert (P15.X). Each keeps the Fortran "
-             "behaviour in both modes. Together with the acceptance mode (Category C, D-031 flag 1) and the Delta weight "
-             "(D-048 F4: the doing_delta weight contains no cross section) they are the questions the translation could "
-             "not answer.\n")
-    o.append("| id | Fortran location | question |\n|---|---|---|")
+    o.append("The Category B findings are the open physics questions for the user and an expert. Each keeps the Fortran "
+             "behaviour in both modes. Two more questions belong to the same list: the acceptance mode (Category C), "
+             "and the weight of the Delta-region reaction, which contains no cross section. Together they are the "
+             "questions the translation could not answer.\n")
+    o.append("| finding | Fortran location | question | id |\n|---|---|---|---|")
     for it in items:
         if it[0] == "B":
-            o.append("| %s | %s | %s |" % (it[1], it[2], it[7].replace("Question: ", "")))
+            o.append("| %s | %s | %s | %s |" % (it[1], it[3], it[8].replace("Question: ", ""), it[2]))
     o.append("")
 
     # cross-check with DECISIONS.md
     o.append("## 6.4 Cross-check with the decisions\n")
-    cat = "\n".join(" ".join(it[1:]) for it in items) + "\n" + open(a.differences, encoding="utf-8").read()
+    cat = "\n".join(" ".join(str(x) for x in it[1:] if x) for it in items) + "\n" + open(a.differences, encoding="utf-8").read()
     if os.path.exists(a.decisions):
         dec = open(a.decisions, encoding="utf-8").read()
         blocks = re.split(r"^## (D-\d{3})", dec, flags=re.M)
@@ -199,13 +252,14 @@ def main():
                     near = [l for l in cat.split("\n") if did in l and alt.search(l)]
                     if not near:
                         missing.append((did, fid))
-        o.append("Every finding id (`F`, `G`, `T`, `R`, `S` + number) named in a DECISIONS.md entry about findings was "
-                 "searched in FORTRAN_DIFFERENCES.md together with its decision number: %d ids checked, %d without an "
-                 "entry of their own.\n" % (checked, len(missing)))
+        o.append("The project recorded every finding in a numbered decision of its decision log (`D-xxx`). Each finding "
+                 "number (`F`, `G`, `T`, `R` or `S` followed by a number) that a decision about findings names was "
+                 "searched in FORTRAN_DIFFERENCES.md together with the decision number: %d finding numbers checked, %d "
+                 "without an entry of their own.\n" % (checked, len(missing)))
         if missing:
-            o.append("Ids without an entry of their own (most are documentation-only findings, Category D, described in the "
-                     "decision text, or ids of the provisional numbering that a later decision superseded, e.g. D-056 R-ids "
-                     "→ D-057 F-ids; see the decision for each):\n")
+            o.append("Finding numbers without an entry of their own. Most are findings that only needed documentation "
+                     "(Category D) and are described in the decision itself. The others belong to a provisional numbering "
+                     "that a later decision replaced (the R numbers of the rho findings became F numbers).\n")
             o.append("| decision | finding ids |\n|---|---|")
             byd = {}
             for d_, f_ in missing:
@@ -215,16 +269,15 @@ def main():
             o.append("")
     else:
         o.append("(DECISIONS.md not found: cross-check skipped.)\n")
-    # D-081 (task U.R): the findings fixed by upstream SIMC
-    fixed = [it for it in items if "fixed upstream in" in it[1]]
+    # the findings fixed by upstream SIMC between SIMC (January 2026) and SIMC (October 2026)
+    fixed = [it for it in items if it[9]]
     o.append("## 6.5 Findings fixed upstream\n")
-    o.append("Findings that the newer JLab SIMC (JeffersonLab/simc_gfortran, followed commit in the file UPSTREAM_SIMC) "
-             "has fixed itself (D-081). They keep their Category; `--fortran-compat` reproduces the fixed upstream "
-             "behaviour (translation report chapter 7).\n")
-    o.append("| id | Category | Fortran location (294f662) | upstream fix |\n|---|---|---|---|")
+    o.append("Upstream SIMC fixed some findings itself between SIMC (January 2026) and SIMC (October 2026). They keep "
+             "their Category. The compat mode reproduces SIMC (October 2026), so it has the upstream fix too (chapter 7). "
+             "The last-but-one column names the upstream commit of the fix.\n")
+    o.append("| finding | Category | Fortran location | upstream commit of the fix | id |\n|---|---|---|---|---|")
     for it in fixed:
-        m = re.search(r"fixed upstream in ([0-9a-f]{7})", it[1])
-        o.append("| %s | %s | %s | commit %s |" % (it[1], it[0], it[2], m.group(1)))
+        o.append("| %s | %s | %s | %s | %s |" % (it[1], it[0], it[3], it[9], it[2]))
     o.append("")
 
     with open(a.out, "w", encoding="utf-8") as f:

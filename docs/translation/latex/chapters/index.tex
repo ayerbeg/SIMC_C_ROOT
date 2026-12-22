@@ -8,32 +8,79 @@
 %   titlesec, titletoc, fancyhdr, makeidx, preview, ...); fonts TeX Gyre Pagella, TeX Gyre Heros, DejaVu Sans
 %   Mono. The figures are built first from docs/{manual,translation}/figures/*.tex (preview.sty) into PDFs.
 \chapter*{About this report}\addcontentsline{toc}{chapter}{About this report}\markboth{About this report}{About this report}\label{translation_report-index}
-SIMC++ is a C++20 / ROOT 6 translation of the Hall C Monte Carlo SIMC (Fortran, \code{simc\_\allowbreak{}gfortran}). This report collects
-everything about the relation between the two programs: how the translation was organised and proved, which C++ code
-replaces which Fortran routine, the numerical rules that make the results bit-for-bit identical, the switch that
-restores the exact Fortran behaviour, and the catalogue of every Fortran bug and quirk found on the way.
+SIMC++ is a C++20 / ROOT 6 translation of SIMC, the Hall C Monte Carlo program written in Fortran. This report
+describes the relation between the two programs. It explains how the translation was organised and how it was proved
+against the Fortran. It gives the C++ code that replaces each Fortran routine and the numerical rules that make the
+results identical bit for bit. It describes the run option that restores the exact Fortran behaviour, and it lists
+every Fortran bug and quirk found on the way.
 
 The SIMC++ framework itself (architecture,\allowbreak{} interfaces, extending) is described in the
-developer manual\footnote{SIMC++ Developer Manual, ``SIMC++ developer manual'' (\code{docs/\allowbreak{}manual/\allowbreak{}markdown/\allowbreak{}developer/\allowbreak{}index.\allowbreak{}md})}; running it in the user manual\footnote{SIMC++ User Manual, ``SIMC++ user manual'' (\code{docs/\allowbreak{}manual/\allowbreak{}markdown/\allowbreak{}user/\allowbreak{}index.\allowbreak{}md})}.
+developer manual\footnote{SIMC++ Developer Manual, ``SIMC++ developer manual'' (\code{docs/\allowbreak{}manual/\allowbreak{}markdown/\allowbreak{}developer/\allowbreak{}index.\allowbreak{}md})}. How to run it is in the
+user manual\footnote{SIMC++ User Manual, ``SIMC++ user manual'' (\code{docs/\allowbreak{}manual/\allowbreak{}markdown/\allowbreak{}user/\allowbreak{}index.\allowbreak{}md})}.
 
+\section*{\texorpdfstring{Sources and versions}{Sources and versions}}\addcontentsline{toc}{section}{\texorpdfstring{Sources and versions}{Sources and versions}}\label{translation_report-index:sources-and-versions}
+\begin{itemize}
+\item \textbf{Fortran program.} SIMC in its gfortran version, repository \code{Jefferson\allowbreak{}Lab/\allowbreak{}simc\_\allowbreak{}gfortran}
+(\url{https://github.com/JeffersonLab/simc_gfortran}). SIMC++ follows the master branch at commit \code{59ccdf6} of
+1 October 2026, called \textbf{SIMC (October 2026)} from here on. Every Fortran file:line in this report points into that
+version, unless the version is written after the file name, e.g. \code{results\_\allowbreak{}write.\allowbreak{}f\ (\allowbreak{}January\ 2026):\allowbreak{}208-{}209}.
+\item \textbf{Older Fortran versions.} The translation was made and proved against commit \code{294f662} of 16 January 2026, called
+\textbf{SIMC (January 2026)}. Most findings of the catalogue were made on it. The nuclear-elastic code that a later upstream
+rewrite removed is cited in commit \code{20d46fc} of 30 July 2026, called \textbf{SIMC (July 2026)}. Only nine files differ
+between SIMC (January 2026) and SIMC (October 2026): simc.f, event.f, dbase.f, init.f, radc.f, results\_\allowbreak{}write.\allowbreak{}f,\allowbreak{}
+NtupleInit.\allowbreak{}f,\allowbreak{} shared/\allowbreak{}transp.\allowbreak{}f and simulate.\allowbreak{}inc. Chapter 7 lists the upstream commits between them.
+\item \textbf{C++ program.} SIMC++; the version that built this document is printed on its title page. C++ paths are relative to
+the top of the SIMC++ source tree (\code{src/}, \code{include/\allowbreak{}simc/}, \code{tests/}, \code{validation/}).
+\item \textbf{Two modes.} The \textbf{default mode} of SIMC++ corrects the clear bugs of the Fortran. The \textbf{compat mode}, chosen
+with the run option \code{-{}-{}fortran-{}compat}\simcidx{Command-line options!fortran-compat@\code{-{}-{}fortran-{}compat}}, does exactly what SIMC (October 2026) does, bugs included. With the RANLUX
+random-number generator, the compat mode then produces the same events as the Fortran.
+\end{itemize}
+\section*{\texorpdfstring{Terms used in this report}{Terms used in this report}}\addcontentsline{toc}{section}{\texorpdfstring{Terms used in this report}{Terms used in this report}}\label{translation_report-index:terms-used-in-this-report}
+\begin{simctable}{small}{2}{>{\raggedright\arraybackslash}p{\dimexpr 0.198\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.755\linewidth-2\tabcolsep\relax}}
+\caption{Terms used in this report}\\%
+\toprule\rowcolor{simchead}\simcth{term} & \simcth{meaning} \\\midrule\endfirsthead
+\multicolumn{2}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{term} & \simcth{meaning} \\\midrule\endhead
+\midrule\multicolumn{2}{r@{}}{\simccontinues}\\\endfoot
+\bottomrule\endlastfoot
+try & one pass of the event loop: generate an event, transport it through both spectrometers,\allowbreak{} weight it \\
+success & a try whose event passed every aperture of both spectrometers and the reconstruction \\
+\code{ntried}, \code{nevent} & the number of tries and the number of successes of a run \\
+arm & one of the two spectrometers of a run: the electron arm and the hadron arm \\
+generation volume (\code{genvol}) & the phase-space volume from which the events are drawn \\
+\code{normfac} & the normalisation factor of a run: luminosity × generation volume × \code{nevent} / \code{ntried}, set to 1 for phase-space runs (simc.\allowbreak{}f:\allowbreak{}375,\allowbreak{} 403-404) \\
+\code{wtcontr} & the sum of the weights of the successes that pass the report cuts (\code{pass\_\allowbreak{}cuts}), times \code{normfac} / \code{nevent}, printed in the \code{.\allowbreak{}hist} (simc.\allowbreak{}f:\allowbreak{}318-320,\allowbreak{} 405, 930) \\
+\code{.\allowbreak{}hist}, \code{.\allowbreak{}geni}, \code{.\allowbreak{}gen} & the text outputs of a run: the report, the counters of the apertures where tries stopped, the histograms \\
+COMMON block & a Fortran block of global variables shared by several routines \\
+SAVEd local & a local variable of a Fortran routine that keeps its value between calls (all locals, with \code{-{}fno-{}automatic}) \\
+finding & a place where SIMC++ differs from the Fortran, or keeps a Fortran behaviour that looks odd (chapter 6) \\
+Category & the class of a finding: A clear bug, B ambiguous, C open question, D faithful quirk, DEV design choice of SIMC++ \\
+L1 table & the inputs and outputs of one Fortran routine on fixed inputs, written by the Fortran itself \\
+capture, replay & a recording of every random number of a Fortran run; the C++ fed with the same numbers \\
+RANLUX, mt64 & the random-number generator of the Fortran (ported bit for bit) and the default one of SIMC++ \\
+identical & the outputs of two runs are equal bit for bit (the only exact claim of this report; compat mode) \\
+consistent with the Fortran & a default-mode run agrees with the Fortran within statistics \\
+intended difference & a default-mode difference explained by a documented correction of a Fortran bug, with its size measured \\
+flagged & a statistical test at p < 0.01; a flag is an alarm to look at, not a failure \\
+\end{simctable}
 \section*{\texorpdfstring{Chapters}{Chapters}}\addcontentsline{toc}{section}{\texorpdfstring{Chapters}{Chapters}}\label{translation_report-index:chapters}
 \begin{enumerate}
-\item \hyperref[translation_report-01u5fmethodology]{Methodology}: the Fortran SIMC in one page, how SIMC++ maps it, the design principles taken from
-the decisions (D-001, D-002, D-007, D-026, D-031, D-032, D-044), how each subsystem was translated, the phases.
-\item \hyperref[translation_report-02u5fvalidation]{Validation framework}: the Fortran L1 harness and its tables, the C++ L1 runners, captures and
-replays, RANLUX full-run identity, the shipped-input suite, \code{simc\_\allowbreak{}compare} (L2) and the wtcontr sigma (D-053),
-regression baselines, how to add a new Fortran reference end to end.
-\item \hyperref[translation_report-03u5froutineu5fmap]{Fortran → C++ routine map}: conventions and the curated map by subsystem, COMMON blocks; the
-generated table of all 172 routines is \hyperref[translation_report-fortranu5froutineu5fmap]{fortran\_\allowbreak{}routine\_\allowbreak{}map.\allowbreak{}md}.
+\item \hyperref[translation_report-01u5fmethodology]{Methodology}: the Fortran SIMC in one page, how SIMC++ maps it, the design principles, how each
+subsystem was translated, and the order of the work.
+\item \hyperref[translation_report-02u5fvalidation]{Validation framework}: the Fortran routine tables, the C++ test runners, captures and replays,
+complete runs identical to the Fortran, the statistical comparison tool \code{simc\_\allowbreak{}compare}, the regression baselines,
+and how to add a new Fortran reference.
+\item \hyperref[translation_report-03u5froutineu5fmap]{Fortran → C++ routine map}: the conventions,\allowbreak{} the map by subsystem and the COMMON blocks. The
+generated table of all 175 routines is in \hyperref[translation_report-fortranu5froutineu5fmap]{fortran\_\allowbreak{}routine\_\allowbreak{}map.\allowbreak{}md}.
 \item \hyperref[translation_report-04u5fnumerics]{Numerical conventions for bitwise fidelity}: units, double / real*4 / REAL(16), powers, operand
-order and NaN signs, Fortran intrinsics, libm and toolchain dependence, random-number order.
-\item \hyperref[translation_report-05u5fcompat]{The Fortran compatibility layer}: classes and markers, how \code{-{}-{}fortran-{}compat}\simcidx{Command-line options!fortran-compat@\code{-{}-{}fortran-{}compat}} reaches the code, how to
-add a correction.
-\item \hyperref[translation_report-06u5fcatalogue]{Catalogue of Fortran bugs, quirks and deviations} (generated from
-FORTRAN\_\allowbreak{}DIFFERENCES.md\footnote{From SIMC to SIMC++, ``Differences between SIMC++ and the Fortran SIMC'' (\code{docs/\allowbreak{}translation/\allowbreak{}markdown/\allowbreak{}FORTRAN\_\allowbreak{}DIFFERENCES.\allowbreak{}md})}): every item with its id, Fortran file:line, class, effect and
-what SIMC++ does in each mode; the expert list; the cross-check with the decisions; the findings fixed upstream.
-\item \hyperref[translation_report-07u5ffollowingu5fupstream]{Following upstream SIMC}: the update from upstream 294f662 to 59ccdf6 (commit table,
-findings fixed upstream, new findings, issue \#75, the compat target) and how to repeat the procedure.
+order and NaN signs, Fortran intrinsics, libm and toolchain dependence, the order of the random numbers.
+\item \hyperref[translation_report-05u5fcompat]{The Fortran compatibility layer}: the Categories, the compat policy object, how \code{-{}-{}fortran-{}compat}\simcidx{Command-line options!fortran-compat@\code{-{}-{}fortran-{}compat}}
+reaches the code, and how to add a correction.
+\item \hyperref[translation_report-06u5fcatalogue]{Catalogue of Fortran bugs, quirks and deviations}: every finding with its Fortran file:line,
+Category, effect and what SIMC++ does in each mode; the expert list; the cross-check with the project decisions;
+the findings fixed upstream. The catalogue is generated from the list of differences,\allowbreak{}
+FORTRAN\_\allowbreak{}DIFFERENCES.md\footnote{From SIMC to SIMC++, ``Differences between SIMC++ and the Fortran SIMC'' (\code{docs/\allowbreak{}translation/\allowbreak{}markdown/\allowbreak{}FORTRAN\_\allowbreak{}DIFFERENCES.\allowbreak{}md})}.
+\item \hyperref[translation_report-07u5ffollowingu5fupstream]{Following upstream SIMC}: the update from SIMC (January 2026) to SIMC (October 2026) and
+how to repeat the procedure.
 \end{enumerate}
 User-oriented chapters (maintained with the user manual):
 
@@ -41,34 +88,35 @@ User-oriented chapters (maintained with the user manual):
 \item \hyperref[translation_report-useru5fcomparingu5fwithu5ffortran]{Comparing SIMC++ with the Fortran}
 \item \hyperref[translation_report-useru5fdifferences]{Differences from the Fortran, for users}
 \end{itemize}
-\section*{\texorpdfstring{Sources and tools}{Sources and tools}}\addcontentsline{toc}{section}{\texorpdfstring{Sources and tools}{Sources and tools}}\label{translation_report-index:sources-and-tools}
-Paths: \code{\$SIMC\_\allowbreak{}FORTRAN} and \code{\$SIMC\_\allowbreak{}REFERENCE} are the Fortran tree and the Fortran reference data (e.g.
-\code{\textasciitilde{}/\allowbreak{}src/\allowbreak{}simc\_\allowbreak{}gfortran}, \code{\textasciitilde{}/\allowbreak{}simc\_\allowbreak{}reference}; developer manual, chapter 2); \code{reference/\allowbreak{}.\allowbreak{}.\allowbreak{}.} in this report is relative to
-\code{\$SIMC\_\allowbreak{}REFERENCE}; \code{run-{}archive:\allowbreak{}<label>} is a run folder of the project's run archive (\code{simc\_\allowbreak{}runs/\allowbreak{}<timestamp>\allowbreak{}\_\allowbreak{}<label>\allowbreak{}/},
-written by \code{tools/\allowbreak{}check\_\allowbreak{}all.\allowbreak{}sh} and the run script); \code{project\_\allowbreak{}control/} and \code{fortran\_\allowbreak{}harness/} are directories of the
-project next to the source tree and the reference data.
+\section*{\texorpdfstring{Tools and data}{Tools and data}}\addcontentsline{toc}{section}{\texorpdfstring{Tools and data}{Tools and data}}\label{translation_report-index:tools-and-data}
+Paths: \code{\$SIMC\_\allowbreak{}FORTRAN} is the Fortran source tree and \code{\$SIMC\_\allowbreak{}REFERENCE} the Fortran reference data, e.g.
+\code{\textasciitilde{}/\allowbreak{}src/\allowbreak{}simc\_\allowbreak{}gfortran} and \code{\textasciitilde{}/\allowbreak{}simc\_\allowbreak{}reference} (developer manual, chapter 2). \code{reference/\allowbreak{}.\allowbreak{}.\allowbreak{}.} in this report is relative
+to \code{\$SIMC\_\allowbreak{}REFERENCE}. \code{run-{}archive:\allowbreak{}<label>} is a folder of the project's run archive (\code{simc\_\allowbreak{}runs/\allowbreak{}<timestamp>\allowbreak{}\_\allowbreak{}<label>\allowbreak{}/}),
+written by \code{tools/\allowbreak{}check\_\allowbreak{}all.\allowbreak{}sh} and the run script.
 
-\begin{simctable}{small}{2}{>{\raggedright\arraybackslash}p{\dimexpr 0.354\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.599\linewidth-2\tabcolsep\relax}}
+\begin{simctable}{small}{2}{>{\raggedright\arraybackslash}p{\dimexpr 0.361\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.592\linewidth-2\tabcolsep\relax}}
 %
 \toprule\rowcolor{simchead}\simcth{what} & \simcth{where} \\\midrule\endfirsthead
 \multicolumn{2}{@{}l}{\simccontinued}\\\toprule\rowcolor{simchead}\simcth{what} & \simcth{where} \\\midrule\endhead
 \midrule\multicolumn{2}{r@{}}{\simccontinues}\\\endfoot
 \bottomrule\endlastfoot
 Fortran source (read-only) & \code{\$SIMC\_\allowbreak{}FORTRAN} (e.g. \code{\textasciitilde{}/\allowbreak{}src/\allowbreak{}simc\_\allowbreak{}gfortran}) \\
-Fortran references (tables, captures, runs, findings reports, toolchain) & \code{\$SIMC\_\allowbreak{}REFERENCE} (e.g. \code{\textasciitilde{}/\allowbreak{}simc\_\allowbreak{}reference}: \code{functions/\allowbreak{}README.\allowbreak{}md}, \code{runs/}, \code{P*.\allowbreak{}F*\_\allowbreak{}report.\allowbreak{}md}, \code{TOOLCHAIN.\allowbreak{}txt}) \\
-Fortran L1 harness & \code{fortran\_\allowbreak{}harness/} of the project (README.md) \\
-decisions, plan, evidence & \code{project\_\allowbreak{}control/\allowbreak{}\{DECISIONS.\allowbreak{}md,\ PLAN.\allowbreak{}md,\ VALIDATION\_\allowbreak{}LEDGER.\allowbreak{}md\}} of the project \\
+Fortran references (tables, captures, runs, findings reports, toolchain) & \code{\$SIMC\_\allowbreak{}REFERENCE} (e.g. \code{\textasciitilde{}/\allowbreak{}simc\_\allowbreak{}reference}: \code{functions/\allowbreak{}README.\allowbreak{}md}, \code{runs/}, the findings reports \code{*\_\allowbreak{}report.\allowbreak{}md}, \code{TOOLCHAIN.\allowbreak{}txt}) \\
+the program that writes the routine tables & the Fortran test harness of the project, next to the reference data (its README.md) \\
 the differences,\allowbreak{} per item and per reaction & FORTRAN\_\allowbreak{}DIFFERENCES.md\footnotemark{} \\
 generators & \code{docs/\allowbreak{}translation/\allowbreak{}tools/\allowbreak{}gen\_\allowbreak{}fortran\_\allowbreak{}map.\allowbreak{}py} (routine map), \code{gen\_\allowbreak{}catalogue.\allowbreak{}py} (catalogue) \\
 \end{simctable}
 \addtocounter{footnote}{-1}
 \stepcounter{footnote}\footnotetext{From SIMC to SIMC++, ``Differences between SIMC++ and the Fortran SIMC'' (\code{docs/\allowbreak{}translation/\allowbreak{}markdown/\allowbreak{}FORTRAN\_\allowbreak{}DIFFERENCES.\allowbreak{}md})}
+The project's decision log and validation record are kept outside the source tree; this report states the facts they
+contain.
+
 Re-run both generators after a port or a new finding:
 
-\begin{simcshell}[basicstyle=\ttfamily\footnotesize]
-python3 -I docs/translation/tools/gen_fortran_map.py
+\begin{simcshell}[basicstyle=\ttfamily\scriptsize]
+python3 -I docs/translation/tools/gen_fortran_map.py --fortran $SIMC_FORTRAN --reference $SIMC_REFERENCE
 python3 -I docs/translation/tools/gen_catalogue.py
 \end{simcshell}
-The CTest \code{docs\_\allowbreak{}translation} checks that no Fortran routine is left without a C++ citation or a reason, that the
-catalogue is up to date with FORTRAN\_\allowbreak{}DIFFERENCES.md,\allowbreak{} and that the verbatim code quotes match the code.
+The CTest \code{docs\_\allowbreak{}translation} checks three things: no Fortran routine is left without a C++ citation or a reason, the
+catalogue is up to date with FORTRAN\_\allowbreak{}DIFFERENCES.md,\allowbreak{} and the verbatim code quotes match the code.
 

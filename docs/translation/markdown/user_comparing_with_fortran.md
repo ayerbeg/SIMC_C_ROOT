@@ -2,7 +2,8 @@
 
 Two kinds of comparison are possible:
 
-* **exact**: RANLUX + `--fortran-compat` against a Fortran run of the same input. The files must be identical
+* **exact**: a compat-mode run (`--fortran-compat`) with the RANLUX generator against a Fortran run of the same input
+  and seed. The files must be identical
   ([8.4](../../manual/markdown/user/08_running_and_reproducibility.md#84-reproducing-legacy-simc-results-exactly));
 * **statistical**: any SIMC++ run (default mode, mt64, any seed, any number of threads) against a Fortran run, with
   `simc_compare`. This guide covers it. The full description of the statistics is in `validation/README.md`.
@@ -64,10 +65,10 @@ hsdelta    compared        -7.005        7.05        0.17       0.147        0.1
   (binomial per counter, plus a χ² of each spectrometer's partition of its trials).
 * **Tree variables**: for each branch, four tests on weighted histograms and the unbinned weighted KS test. Events with
   NaN/Inf values are counted and excluded.
-* **Verdict**: with N tests at α = 0.01 about N·α failures are expected by chance. **PASS** if the number of failures F is
-  compatible with that (binomial tail probability ≥ 0.001) **and** there is no gross failure (no deterministic
-  mismatch, no p < 1e-5). Otherwise FAIL. A handful of failures with p around 0.001-0.01 is normal; a single gross
-  failure is not.
+* **Verdict**: a test with p < α = 0.01 is **flagged** (the tool's output calls it "failed"). With N tests, about N·α
+  flags are expected by chance. **PASS** if the number of flags F is compatible with that (binomial tail probability
+  ≥ 0.001) **and** there is no gross failure (no deterministic mismatch, no p < 1e-5). Otherwise FAIL. A handful of
+  flags with p around 0.001-0.01 is normal; a single gross failure is not.
 
 Configuration (`validation/config/compare_default.json`, all keys optional): `alpha`, `global_alpha`, `gross_p`,
 `nbins`, per-variable binning, `variables`, `skip`, the normalisation of each side (`norm_a`/`norm_b`: per try,
@@ -78,27 +79,30 @@ Comparing two runs of the **same** code with the same seed must give `IDENTICAL`
 ## 4. Mode of each side: `wtcontr`
 
 The σ of `wtcontr` uses the events of the pass_cuts window of each run. That window differs between the Fortran and the
-corrected mode (D-006). The tool takes the mode of a SIMC++ JSON from its `run.fortran_compat`; a Fortran `.hist` counts as
+default mode: the Fortran tests the hadron delta against the electron limit (catalogue row 1). The tool takes the mode of a SIMC++ JSON from its `run.fortran_compat`; a Fortran `.hist` counts as
 compat. For a summary without that key, pass `--mode-a/--mode-b compat|corrected`. A warning appears when the window does
 not reproduce the run's own wtcontr within 0.2 % (usually a wrong mode).
 
 ## 5. Expected differences in the default mode
 
-The default mode corrects clear Fortran bugs, so some comparisons against Fortran runs **fail on purpose**. The project's
-L2 runs (`docs/translation/markdown/FORTRAN_DIFFERENCES.md` §7-§17) found these typical cases:
+The default mode corrects clear Fortran bugs. A comparison of a default-mode run with a Fortran run is therefore
+**consistent with the Fortran** for most quantities, and shows an **intended difference** for the quantities that a
+correction changes. The project's L2 runs (`docs/translation/markdown/FORTRAN_DIFFERENCES.md` §7-§17) found these
+typical cases. The last column is the identifier of the finding in the catalogue (chapter 6).
 
-| run type | what fails | why |
-|---|---|---|
-| any run where recon hadron delta reaches the electron delta limit (e.g. HMS hadron with a different delta window; spect_mode runs) | `wtcontr` (pull up to +27 σ in spect_mode runs), resolutions | D-006 pass_cuts: the Fortran uses the electron delta max for the hadron |
-| pion, kaon, Delta | `sigcc_central` (gross: deterministic mismatch) | D-038 F5 / D-043 F13 / D-048 F9: the central cross section is computed at the real central kinematics |
-| kaon with decay OFF | weights, `decdist` | D-043 F5: survival probability with the kaon momentum |
-| kaon | `saghai` column | D-043 F1-F3 (0 in the Fortran) |
-| SIDIS, rho | `pfermi` (Fortran NaN), `wtcontr` (D-006), `decdist` (survival momentum) | D-051 F3, F6 |
-| Delta | `sigcm`, Ntried and wtcontr with radiation | D-048 F2, F3 |
-| HRS | acceptance, FP path, decay | D-061 F1, F1e |
-| rho | random stream (no event-by-event comparison), energy loss of the ρ | D-057 F1, F2 |
+| run type | quantities with an intended difference | why | id |
+|---|---|---|---|
+| runs where the reconstructed hadron delta reaches the electron delta limit (e.g. an HMS hadron arm with a different delta window; spect_mode runs) | `wtcontr` (up to +27 σ in spect_mode runs), resolutions | the Fortran pass_cuts tests the hadron delta against the electron delta maximum | D-006 |
+| pion, kaon, Delta | `sigcc_central` (a gross failure: deterministic mismatch) | the central cross section is computed at the real central kinematics | D-038 F5, D-043 F13, D-048 F9 |
+| kaon with decay off | weights, `decdist` | the survival probability uses the kaon momentum | D-043 F5 |
+| kaon | `saghai` column | the Saghai cross section is computed (the Fortran writes 0) | D-043 F1-F3 |
+| SIDIS, rho | `wtcontr` (pass_cuts), `decdist` (survival momentum) | as above | D-006, D-051 F6 |
+| Delta | `sigcm`, and with radiation `Ntried` and `wtcontr` | the pion-fit arguments and the incoming-electron tail are corrected | D-048 F2, F3 |
+| HRS | acceptance, focal-plane path, decay | the HRS transport lengths and the 45° rotation of the drift chambers | D-061 F1, F1e |
+| rho | the random stream (no event-by-event comparison), the energy loss of the ρ | no decay after a failed try; the ρ energy loss uses its own angles | D-057 F1, F2 |
 
-For each failure, check the variable against [the list of differences](user_differences.md). If it is not listed there,
-look further: run the corrected and the compat SIMC++ runs with the same seed, which differ only by the corrections, or
-repeat the Fortran-mode comparison with RANLUX. Since D-058, the project's first check of a doubtful Fortran-mode flag
-is a RANLUX run: if it is identical to the Fortran, the flag was a fluctuation.
+For each flag, look up the variable in [the list of differences](user_differences.md). If it is not listed there, look
+further. Run the default and the compat SIMC++ runs with the same seed: they differ only by the corrections. Or repeat
+the comparison in compat mode with RANLUX. The first check of a doubtful compat-mode flag is a RANLUX run with the same
+seed: if it is identical to the Fortran, the flag was a statistical fluctuation. A difference that is repeatable and
+that no documented correction explains is an **unexplained difference**: report it.
