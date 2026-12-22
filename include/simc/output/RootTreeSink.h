@@ -5,7 +5,7 @@
  *
  * Writes the Fortran-compatible ntuple tree: TTree "h10" with one Float_t branch per
  * column, named and ordered exactly as NtupleInit.f / make_root_tree produce it
- * (46 columns for the (e,e'p) family; see NtupleLayout.h for the mapping).
+ * (53 columns for the (e,e'p) family; see NtupleLayout.h for the mapping).
  * Only successful events are written (results_write.f:34, "if (.not.success) return").
  *
  * Task OUT.1: with RunSetup::tree_names = Alias (default) the tree also carries the TTree aliases \<prefix\>.gtr.dp, ...
@@ -73,6 +73,7 @@ private:
     RunSetup setup_;
     std::unique_ptr<TFile> tfile_;
     TTree* tree_{nullptr};                                  // owned by tfile_
+    const std::vector<NtupleColumn>* cols_{nullptr};        // the run's layout (NtupleColumnsFor; static storage)
     std::vector<double> ntu_;                               // static like the Fortran array (layout size)
     std::vector<float> out_;                                // make_root_tree: real*4 ntup_out
     long entries_{0};

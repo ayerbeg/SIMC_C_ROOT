@@ -14,10 +14,16 @@
  * and doing_nuc_elast) or the meson block (pion, kaon, Delta, SIDIS, rho), optionally followed by the 12 pi0-photon
  * columns and the 8 polarized-target angles (UpstreamNtupleColumns, FillUpstreamNtuple). The SIMC (January 2026) layout
  * of 294f662 was retired; it is in the releases v2.0-fortran59ccdf6 and v2.1-fortran59ccdf6 (--tree-layout legacy).
+ *
+ * Named column fill (STYLE.R12): every column of a layout is an NtupleColumn that carries its name, source, units,
+ * Fortran line and its fill function; a row is filled by FillNtupleColumns(), which walks the layout in order. Adding
+ * a column is one table entry in NtupleLayout.cpp (in the block where the Fortran writes it); no index is shifted.
  */
 #ifndef SIMC_OUTPUT_NTUPLELAYOUT_H
 #define SIMC_OUTPUT_NTUPLELAYOUT_H
 
+#include <functional>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -29,12 +35,34 @@ namespace simc {
 /// @addtogroup output
 /// @{
 
-/// Description of one ntuple column (a static table entry; strings are literals).
+/// @brief The per-event input of a column's fill function: the run set-up and the four event records of
+/// results_ntu_write (results_write.f:1, arguments main, vertex, orig, recon).
+struct NtupleEventView {
+    const RunSetup& setup;    ///< the run set-up
+    const MainEvent& main;    ///< the main event record
+    const Event& vertex;      ///< the generated vertex
+    const Event& orig;        ///< the event after radiation
+    const Event& recon;       ///< the reconstructed event
+};
+
+/// @brief The value of one column for one event (STYLE.R12).
+///
+/// Returns the value written to the column (double; the tree stores it as Float_t), or std::nullopt when the
+/// Fortran does not assign the column for this event: the row keeps its previous value (the Fortran ntu array is
+/// static, -fno-automatic; D-024, one row per run). Only the arm columns 1-24 do this (unknown electron arm).
+using NtupleFill = std::function<std::optional<double>(const NtupleEventView&)>;
+
+/// @brief Description of one ntuple column: tag, documentation and the function that computes its value.
+///
+/// A layout is an ordered std::vector<NtupleColumn>: the position in the vector is the column number (tree branch
+/// order), so no code addresses a column by index. A layout block (arms, common, (e,e'p), meson, pi0, target field)
+/// is a vector of these that can be appended to another; the strings are literals with static storage.
 struct NtupleColumn {
     const char* name;     ///< tag = ROOT branch name
-    const char* source;   ///< C++ expression (for the right-side/left-side assignment see arm_note)
-    const char* units;  ///< physical units of the column.
+    const char* source;   ///< C++ expression (R/L = the particle of the right-side/left-side arm, see ArmSide)
+    const char* units;    ///< physical units of the column.
     const char* fortran;  ///< results_write.f line(s)
+    NtupleFill fill;      ///< the value of the column for one event (FillNtupleColumns)
 };
 
 /// True when the electron arm is on the beam-right side (HMS, HRSR, calo on HMS side):
@@ -84,8 +112,9 @@ bool FillNtuple(const RunSetup& setup, const MainEvent& main, const Event& verte
 /// @param setup the run set-up.
 /// @return the column table (cached; thread-safe).
 const std::vector<NtupleColumn>& UpstreamNtupleColumns(const RunSetup& setup);
-/// results_ntu_write of upstream SIMC 59ccdf6 (results_write.f:1-326). `ntu` must have UpstreamNtupleColumns(setup).size()
-/// elements; columns 1-24 keep their previous content for an unknown electron arm (the Fortran array is static).
+/// results_ntu_write of upstream SIMC 59ccdf6 (results_write.f:1-326): FillNtupleColumns() with the layout
+/// UpstreamNtupleColumns(setup). `ntu` must have UpstreamNtupleColumns(setup).size() elements; columns 1-24 keep their
+/// previous content for an unknown electron arm (the Fortran array is static).
 /// @param setup the run set-up.
 /// @param main the main event record.
 /// @param vertex the generated vertex.
@@ -95,6 +124,19 @@ const std::vector<NtupleColumn>& UpstreamNtupleColumns(const RunSetup& setup);
 /// @return false for an unknown electron arm.
 bool FillUpstreamNtuple(const RunSetup& setup, const MainEvent& main, const Event& vertex, const Event& orig,
                         const Event& recon, std::vector<double>& ntu);
+
+// ------------------------------------------------------------------------------- named column fill (STYLE.R12)
+/// The columns 1-40 shared by every layout: 1-24 the two arms (hs* right-side, ss* left-side), 25-40 q ... Pmi
+/// (NtupleInit.f:84-113, results_write.f:43-177). A layout is this block followed by its reaction block.
+/// @return the static column table.
+const std::vector<NtupleColumn>& NtupleCommonColumns();
+/// @brief Fill one row: ntu[i] = cols[i].fill(event) for every column whose fill returns a value; the other columns
+/// keep their previous content.
+/// @param cols the layout of the run (NtupleColumnsFor()).
+/// @param event the run set-up and the event records.
+/// @param[in,out] ntu the ntuple row; must have cols.size() elements.
+/// @throws std::logic_error if the row size differs from the layout.
+void FillNtupleColumns(const std::vector<NtupleColumn>& cols, const NtupleEventView& event, std::vector<double>& ntu);
 
 /// @}
 

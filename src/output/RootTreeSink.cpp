@@ -46,6 +46,7 @@ void RootTreeSink::init(const StageContext&) {}
 void RootTreeSink::beginRun(const RunSetup& setup) {
     setup_ = setup;
     const auto& cols = NtupleColumnsFor(setup);   // throws if no layout matches (rho + doing_pizero, refused at set-up)
+    cols_ = &cols;                                // static table (STYLE.R12: each column carries its fill)
     if (file_.empty()) file_ = setup.run.output_dir + "/" + setup.run.name + ".root";
     tfile_.reset(TFile::Open(file_.c_str(), "RECREATE"));
     if (!tfile_ || tfile_->IsZombie()) throw std::runtime_error("RootTreeSink: cannot create " + file_);
@@ -89,7 +90,7 @@ void RootTreeSink::fillNames() {
 void RootTreeSink::fill(const MainEvent& main, const Event& vertex, const Event& orig, const Event& recon,
                         bool success) {
     if (!success || !tree_) return;   // results_write.f:34
-    FillNtuple(setup_, main, vertex, orig, recon, ntu_);
+    FillNtupleColumns(*cols_, NtupleEventView{setup_, main, vertex, orig, recon}, ntu_);   // results_write.f:1-326
     // the ntuple is computed in double and stored as real*4, as the Fortran hbook ntuple / make_root_tree do
     for (size_t i = 0; i < ntu_.size(); ++i) out_[i] = static_cast<float>(ntu_[i]);
     fillNames();   // OUT.1 (branches mode only)
