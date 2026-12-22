@@ -334,36 +334,13 @@ void PionProduction::polarizedTargetAngles(MainEvent& main, Event& vertex) const
     main.theta_tarq = std::acos((qx * targx + qy * targy + qz * targz) / dummy);   // T16: NaN for targ_pol = 0
 }
 
-// Fortran: event.f:complete_ev (l.432-1054), doing_pion branches.
-bool PionProduction::completeEv(MainEvent& main, Event& vertex, IRandom& rng) {
-    using constants::Me;
-    using constants::Mp;
+// Fortran: event.f:complete_ev (l.611-698), pion/kaon/delta branch: E of the hadron from the quadratic of the
+// two-body kinematics (Fermi motion and missing energy for nuclei)
+bool PionProduction::solveHadronEnergy(MainEvent& main, Event& vertex, bool deut, bool he, IRandom& rng) {
     const RunSetup& s = setup();
     const ReactionFlags& f = s.flags;
     const double Mh2 = s.Mh2;
     const simc::FermiMomentum& F = main.pfermi;
-
-    main.jacobian = 1.0;   // l.498
-
-    // l.504-511
-    vertex.ue.x = std::sin(vertex.e.theta) * std::cos(vertex.e.phi);
-    vertex.ue.y = std::sin(vertex.e.theta) * std::sin(vertex.e.phi);
-    vertex.ue.z = std::cos(vertex.e.theta);
-    vertex.up.x = std::sin(vertex.p.theta) * std::cos(vertex.p.phi);
-    vertex.up.y = std::sin(vertex.p.theta) * std::sin(vertex.p.phi);
-    vertex.up.z = std::cos(vertex.p.theta);
-
-    // The q vector (l.530-539)
-    vertex.nu = vertex.Ein - vertex.e.E;
-    vertex.Q2 = 2 * vertex.Ein * vertex.e.E * (1. - vertex.ue.z);
-    vertex.q = std::sqrt(vertex.Q2 + sq(vertex.nu));
-    vertex.xbj = vertex.Q2 / 2. / Mp / vertex.nu;
-    vertex.uq.x = -vertex.e.P * vertex.ue.x / vertex.q;
-    vertex.uq.y = -vertex.e.P * vertex.ue.y / vertex.q;
-    vertex.uq.z = (vertex.Ein - vertex.e.P * vertex.ue.z) / vertex.q;
-    if (std::fabs(sq(vertex.uq.x) + sq(vertex.uq.y) + sq(vertex.uq.z) - 1) > 0.01)
-        throw FortranStop("Error in q vector normalization (event.f:538-539)");
-
     // pion branch (l.611-698)
     // Delta final states: generate the Delta mass (relativistic Breit-Wigner, l.620-631).
     // FORTRAN-DIFF-CANDIDATE(D-038 F9): the COMMON targ%Mrec_struck is overwritten on every call, also by the second
@@ -377,9 +354,6 @@ bool PionProduction::completeEv(MainEvent& main, Event& vertex, IRandom& rng) {
     double b = sq(vertex.q);
     double c = vertex.nu + s.targ.M;
     // For nuclei, correct for fermi motion and missing energy (l.648-654)
-    // l.646-647, l.949-950, l.964-968 (the same flags incl. doing_deutdelta / doing_hedelta)
-    const bool deut = f.doing_deutpi || f.doing_deutkaon || f.doing_deutdelta,
-               he = f.doing_hepi || f.doing_hekaon || f.doing_hedelta;
     if (deut || he) {
         a = a - std::fabs(F.pfer) * (F.pferx * vertex.up.x + F.pfery * vertex.up.y + F.pferz * vertex.up.z);
         b = b + sq(F.pfer) +
@@ -412,6 +386,26 @@ bool PionProduction::completeEv(MainEvent& main, Event& vertex, IRandom& rng) {
     vertex.p.P = std::sqrt(sq(vertex.p.E) - Mh2);
     vertex.p.delta = (vertex.p.P - s.spec.p.P) * 100. / s.spec.p.P;
 
+    return true;
+}
+
+// Fortran: event.f:complete_ev (l.432-1054), doing_pion branches.
+bool PionProduction::completeEv(MainEvent& main, Event& vertex, IRandom& rng) {
+    const RunSetup& s = setup();
+    const ReactionFlags& f = s.flags;
+    const simc::FermiMomentum& F = main.pfermi;
+
+    main.jacobian = 1.0;   // l.498
+
+    electronDirection(vertex);   // l.504-511
+    hadronDirection(vertex);
+    virtualPhoton(vertex);       // the q vector (l.530-539)
+
+    // l.646-647, l.949-950, l.964-968 (the same flags incl. doing_deutdelta / doing_hedelta)
+    const bool deut = f.doing_deutpi || f.doing_deutkaon || f.doing_deutdelta,
+               he = f.doing_hepi || f.doing_hekaon || f.doing_hedelta;
+    if (!solveHadronEnergy(main, vertex, deut, he, rng)) return false;
+
     // Compute some pion and kaon stuff (l.720-786)
     pionMainKinematics(main, vertex);
     if (f.using_tgt_field) polarizedTargetAngles(main, vertex);   // l.796-896
@@ -424,16 +418,7 @@ bool PionProduction::completeEv(MainEvent& main, Event& vertex, IRandom& rng) {
     }
 
     // l.914-926
-    vertex.Pmx = vertex.p.P * vertex.up.x - vertex.q * vertex.uq.x;
-    vertex.Pmy = vertex.p.P * vertex.up.y - vertex.q * vertex.uq.y;
-    vertex.Pmz = vertex.p.P * vertex.up.z - vertex.q * vertex.uq.z;
-    vertex.Pmiss = std::sqrt(sq(vertex.Pmx) + sq(vertex.Pmy) + sq(vertex.Pmz));
-    vertex.Emiss = vertex.nu + s.targ.M - vertex.p.E;
-    const double oop_x = -vertex.uq.y;
-    const double oop_y = vertex.uq.x;
-    vertex.PmPar = (vertex.Pmx * vertex.uq.x + vertex.Pmy * vertex.uq.y + vertex.Pmz * vertex.uq.z);
-    vertex.PmOop = (vertex.Pmx * oop_x + vertex.Pmy * oop_y) / std::sqrt(sq(oop_x) + sq(oop_y));
-    vertex.PmPer = std::sqrt(fmaxF(0.e0, sq(vertex.Pm) - sq(vertex.PmPar) - sq(vertex.PmOop)));
+    vertexMissingMomentum(s, vertex);
 
     // l.937-955
     if (f.doing_hydpi || f.doing_hydkaon || f.doing_hyddelta) {
@@ -443,24 +428,10 @@ bool PionProduction::completeEv(MainEvent& main, Event& vertex, IRandom& rng) {
     }
 
     // krel (l.961-977). FORTRAN-QUIRK(D-038 F11): SAVEd local, never set by the H/coherent branch.
-    if (deut) {
-        const double mm2 = sq(vertex.Emiss) - sq(vertex.Pmiss);
-        if (mm2 < 0 && log_)
-            *log_ << " BAD MM!!!!! Emiss,Pmiss=" << fortran::listReal(vertex.Emiss) << fortran::listReal(vertex.Pmiss)
-                  << "\n";
-        const double MM = std::sqrt(fmaxF(0.e0, mm2));
-        krel_ = std::sqrt(fmaxF(0.e0, sq(MM) - 4. * sq(mrecStruck_)));
-    } else if (he) {
-        const double mm2 = sq(vertex.Emiss) - sq(vertex.Pmiss);
-        if (mm2 < 0 && log_)
-            *log_ << " BAD MM!!!!! Emiss,Pmiss=" << fortran::listReal(vertex.Emiss) << fortran::listReal(vertex.Pmiss)
-                  << "\n";
-        const double krelx = vertex.Pmx + 1.5 * F.pferx * F.pfer;
-        const double krely = vertex.Pmy + 1.5 * F.pfery * F.pfer;
-        const double krelz = vertex.Pmz + 1.5 * F.pferz * F.pfer;
-        krel_ = std::sqrt(sq(krelx) + sq(krely) + sq(krelz));
-        if (vertex.Em < 6.0) krel_ = -krel_;   // bound state test???
-    }
+    if (deut)
+        krelDeuteron(vertex, mrecStruck_);
+    else if (he)
+        krelHelium(vertex, F);
     main.ntup.krel = krel_;
 
     // upstream event.f:990-991 (e4dd175): z and pt^2 of the vertex are computed for every reaction (no random numbers).
@@ -469,26 +440,10 @@ bool PionProduction::completeEv(MainEvent& main, Event& vertex, IRandom& rng) {
     vertex.pt2 = sq(vertex.p.P) * (1.0 - sq(std::cos(main.theta_pq)));
 
     // l.1013-1024: 1/cos**3(theta-theta0) for both arms
-    double r = std::sqrt(1. + sq(vertex.e.yptar) + sq(vertex.e.xptar));
-    main.jacobian = main.jacobian / (r * r * r);
-    r = std::sqrt(1. + sq(vertex.p.yptar) + sq(vertex.p.xptar));
-    main.jacobian = main.jacobian / (r * r * r);
+    electronAngleJacobian(main, vertex);
+    hadronAngleJacobian(main, vertex);
 
-    // l.1029-1040
-    {
-        const ITarget::Traversal te = target_->tripThruTarget(ITarget::kElectron, main.target.z - s.targ.zoffset,
-                                                              vertex.e.E, vertex.e.theta, Me, ITarget::kSample, rng);
-        main.target.Eloss[1] = te.eloss;
-        main.target.teff[1] = te.radlen;
-        const ITarget::Traversal tp = target_->tripThruTarget(ITarget::kHadron, main.target.z - s.targ.zoffset,
-                                                              vertex.p.E, vertex.p.theta, s.Mh, ITarget::kSample, rng);
-        main.target.Eloss[2] = tp.eloss;
-        main.target.teff[2] = tp.radlen;
-    }
-    if (!s.sw.using_Eloss) {
-        main.target.Eloss[1] = 0.0;
-        main.target.Eloss[2] = 0.0;
-    }
+    targetTraversals(main, vertex, s.Mh, rng);   // l.1029-1040
 
     radiator_->initEvent(main, vertex);   // l.1045 radc_init_ev
     return true;

@@ -53,18 +53,6 @@ CompleteEvFn EepReactionBase::completeEvFn() {
 }
 
 namespace {
-// Fortran: event.f:complete_ev (l.504-511): unit vectors of the electron and (not for elastic/rho) the hadron
-void particleDirections(const ReactionFlags& f, Event& vertex) {
-    vertex.ue.x = std::sin(vertex.e.theta) * std::cos(vertex.e.phi);
-    vertex.ue.y = std::sin(vertex.e.theta) * std::sin(vertex.e.phi);
-    vertex.ue.z = std::cos(vertex.e.theta);
-    if (!f.doing_hyd_elast && !f.doing_rho && !f.doing_nuc_elast) {   // upstream event.f:507 adds doing_nuc_elast
-        vertex.up.x = std::sin(vertex.p.theta) * std::cos(vertex.p.phi);
-        vertex.up.y = std::sin(vertex.p.theta) * std::sin(vertex.p.phi);
-        vertex.up.z = std::cos(vertex.p.theta);
-    }
-}
-
 // Fortran: event.f:complete_ev (l.517-524, upstream 20d46fc: also doing_nuc_elast, Mh = the nucleus mass): the
 // elastic electron energy. False when E' > Ein.
 bool elasticElectronEnergy(const RunSetup& s, Event& vertex) {
@@ -74,21 +62,6 @@ bool elasticElectronEnergy(const RunSetup& s, Event& vertex) {
     vertex.e.P = vertex.e.E;
     vertex.e.delta = (vertex.e.P - s.spec.e.P) * 100. / s.spec.e.P;
     return true;
-}
-
-// Fortran: event.f:complete_ev (l.530-539): nu, Q2, |q|, xbj and the direction of q
-void virtualPhoton(Event& vertex) {
-    using constants::Mp;
-    vertex.nu = vertex.Ein - vertex.e.E;
-    vertex.Q2 = 2 * vertex.Ein * vertex.e.E * (1. - vertex.ue.z);
-    vertex.q = std::sqrt(vertex.Q2 + sq(vertex.nu));
-    vertex.xbj = vertex.Q2 / 2. / Mp / vertex.nu;
-    vertex.uq.x = -vertex.e.P * vertex.ue.x / vertex.q;
-    vertex.uq.y = -vertex.e.P * vertex.ue.y / vertex.q;
-    vertex.uq.z = (vertex.Ein - vertex.e.P * vertex.ue.z) / vertex.q;
-    // FORTRAN-QUIRK(D-024): NaN (theta = 0, q = 0) does not trigger the STOP.
-    if (std::fabs(sq(vertex.uq.x) + sq(vertex.uq.y) + sq(vertex.uq.z) - 1) > 0.01)
-        throw FortranStop("Error in q vector normalization (event.f:538-539)");
 }
 
 // Fortran: event.f:complete_ev (l.546-563; upstream 20d46fc: also doing_nuc_elast): elastic, p = q
@@ -144,21 +117,6 @@ bool deuteriumHadron(const RunSetup& s, MainEvent& main, Event& vertex, long ntr
     return true;
 }
 
-// Fortran: event.f:complete_ev (l.914-926): missing momentum and its components (PmPer from the vertex%Pm on entry)
-void vertexMissingMomentum(const RunSetup& s, Event& vertex) {
-    vertex.Pmx = vertex.p.P * vertex.up.x - vertex.q * vertex.uq.x;
-    vertex.Pmy = vertex.p.P * vertex.up.y - vertex.q * vertex.uq.y;
-    vertex.Pmz = vertex.p.P * vertex.up.z - vertex.q * vertex.uq.z;
-    vertex.Pmiss = std::sqrt(sq(vertex.Pmx) + sq(vertex.Pmy) + sq(vertex.Pmz));
-    vertex.Emiss = vertex.nu + s.targ.M - vertex.p.E;
-    const double oop_x = -vertex.uq.y;
-    const double oop_y = vertex.uq.x;
-    vertex.PmPar = (vertex.Pmx * vertex.uq.x + vertex.Pmy * vertex.uq.y + vertex.Pmz * vertex.uq.z);
-    vertex.PmOop = (vertex.Pmx * oop_x + vertex.Pmy * oop_y) / std::sqrt(sq(oop_x) + sq(oop_y));
-    // FORTRAN-QUIRK(D-024): for H elastic vertex%Pm is 0 (l.547), so PmPer = 0. For D/A see FORTRAN-BUG(D-033 F5) below.
-    vertex.PmPer = std::sqrt(fmaxF(0.e0, sq(vertex.Pm) - sq(vertex.PmPar) - sq(vertex.PmOop)));
-}
-
 // Fortran: event.f:complete_ev (l.937-955, upstream 20d46fc: also doing_nuc_elast): Pm, recoil mass, Em and Trec by
 // reaction. False for an unphysical heavy-target recoil (corrected mode).
 bool vertexRecoil(const RunSetup& s, Event& vertex) {
@@ -189,29 +147,75 @@ bool vertexRecoil(const RunSetup& s, Event& vertex) {
     return true;
 }
 
-// Fortran: event.f:complete_ev (l.1013-1024): 1/cos**3(theta-theta0) jacobians of the electron (and hadron) angles
-void angleJacobians(const ReactionFlags& f, MainEvent& main, const Event& vertex) {
-    double r = std::sqrt(1. + sq(vertex.e.yptar) + sq(vertex.e.xptar));   // r=cos(theta-theta0)
-    main.jacobian = main.jacobian / (r * r * r);   // r**3 (powi: (r*r)*r)
-    // FORTRAN-DIFF-CANDIDATE(D-033 F4): event.f:1020-1024 applies the hadron 1/cos**3(theta-theta0) jacobian only for
-    // doing_heavy/pion/kaon/delta/semi, NOT for D(e,e'p), although the proton angles are generated in xptar/yptar and
-    // genvol contains dOmega_p (simc.f:388). Question for an expert: is the missing jacobian for D intended?
-    // Kept as the Fortran in both modes.
-    if (f.doing_heavy || f.doing_pion || f.doing_kaon || f.doing_delta || f.doing_semi) {
-        r = std::sqrt(1. + sq(vertex.p.yptar) + sq(vertex.p.xptar));
-        main.jacobian = main.jacobian / (r * r * r);
-    }
+}  // namespace
+
+// Fortran: event.f:complete_ev (l.504-506)
+void EepReactionBase::electronDirection(Event& vertex) {
+    vertex.ue.x = std::sin(vertex.e.theta) * std::cos(vertex.e.phi);
+    vertex.ue.y = std::sin(vertex.e.theta) * std::sin(vertex.e.phi);
+    vertex.ue.z = std::cos(vertex.e.theta);
+}
+
+// Fortran: event.f:complete_ev (l.507-511)
+void EepReactionBase::hadronDirection(Event& vertex) {
+    vertex.up.x = std::sin(vertex.p.theta) * std::cos(vertex.p.phi);
+    vertex.up.y = std::sin(vertex.p.theta) * std::sin(vertex.p.phi);
+    vertex.up.z = std::cos(vertex.p.theta);
+}
+
+// Fortran: event.f:complete_ev (l.530-539): nu, Q2, |q|, xbj and the direction of q
+void EepReactionBase::virtualPhoton(Event& vertex) {
+    using constants::Mp;
+    vertex.nu = vertex.Ein - vertex.e.E;
+    vertex.Q2 = 2 * vertex.Ein * vertex.e.E * (1. - vertex.ue.z);
+    vertex.q = std::sqrt(vertex.Q2 + sq(vertex.nu));
+    vertex.xbj = vertex.Q2 / 2. / Mp / vertex.nu;
+    vertex.uq.x = -vertex.e.P * vertex.ue.x / vertex.q;
+    vertex.uq.y = -vertex.e.P * vertex.ue.y / vertex.q;
+    vertex.uq.z = (vertex.Ein - vertex.e.P * vertex.ue.z) / vertex.q;
+    // FORTRAN-QUIRK(D-024): NaN (theta = 0, q = 0) does not trigger the STOP.
+    if (std::fabs(sq(vertex.uq.x) + sq(vertex.uq.y) + sq(vertex.uq.z) - 1) > 0.01)
+        throw FortranStop("Error in q vector normalization (event.f:538-539)");
+}
+
+// Fortran: event.f:complete_ev (l.914-926): missing momentum and its components (PmPer from the vertex%Pm on entry)
+void EepReactionBase::vertexMissingMomentum(const RunSetup& s, Event& vertex) {
+    vertex.Pmx = vertex.p.P * vertex.up.x - vertex.q * vertex.uq.x;
+    vertex.Pmy = vertex.p.P * vertex.up.y - vertex.q * vertex.uq.y;
+    vertex.Pmz = vertex.p.P * vertex.up.z - vertex.q * vertex.uq.z;
+    vertex.Pmiss = std::sqrt(sq(vertex.Pmx) + sq(vertex.Pmy) + sq(vertex.Pmz));
+    vertex.Emiss = vertex.nu + s.targ.M - vertex.p.E;
+    const double oop_x = -vertex.uq.y;
+    const double oop_y = vertex.uq.x;
+    vertex.PmPar = (vertex.Pmx * vertex.uq.x + vertex.Pmy * vertex.uq.y + vertex.Pmz * vertex.uq.z);
+    vertex.PmOop = (vertex.Pmx * oop_x + vertex.Pmy * oop_y) / std::sqrt(sq(oop_x) + sq(oop_y));
+    // FORTRAN-QUIRK(D-024): for H elastic vertex%Pm is 0 (l.547), so PmPer = 0. For D/A see FORTRAN-BUG(D-033 F5);
+    // the meson branches use the stale vertex%Pm as well (see their completeEv).
+    vertex.PmPer = std::sqrt(fmaxF(0.e0, sq(vertex.Pm) - sq(vertex.PmPar) - sq(vertex.PmOop)));
+}
+
+// Fortran: event.f:complete_ev (l.1013-1016): r = cos(theta-theta0) of the electron, jacobian / r**3 (powi: (r*r)*r)
+void EepReactionBase::electronAngleJacobian(MainEvent& main, const Event& vertex) {
+    const double r = std::sqrt(1. + sq(vertex.e.yptar) + sq(vertex.e.xptar));
+    main.jacobian = main.jacobian / (r * r * r);
+}
+
+// Fortran: event.f:complete_ev (l.1020-1024): the same for the hadron
+void EepReactionBase::hadronAngleJacobian(MainEvent& main, const Event& vertex) {
+    const double r = std::sqrt(1. + sq(vertex.p.yptar) + sq(vertex.p.xptar));
+    main.jacobian = main.jacobian / (r * r * r);
 }
 
 // Fortran: event.f:complete_ev (l.1029-1040): energy loss and radiation length of both particles in the target
 // (trip_thru_target, electron first: the order of the random draws)
-void targetTraversals(const RunSetup& s, ITarget& target, MainEvent& main, const Event& vertex, IRandom& rng) {
-    const ITarget::Traversal te = target.tripThruTarget(ITarget::kElectron, main.target.z - s.targ.zoffset, vertex.e.E,
-                                                        vertex.e.theta, constants::Me, ITarget::kSample, rng);
+void EepReactionBase::targetTraversals(MainEvent& main, const Event& vertex, double hadron_mass, IRandom& rng) {
+    const RunSetup& s = setup();
+    const ITarget::Traversal te = target_->tripThruTarget(ITarget::kElectron, main.target.z - s.targ.zoffset, vertex.e.E,
+                                                          vertex.e.theta, constants::Me, ITarget::kSample, rng);
     main.target.Eloss[1] = te.eloss;
     main.target.teff[1] = te.radlen;
-    const ITarget::Traversal tp = target.tripThruTarget(ITarget::kHadron, main.target.z - s.targ.zoffset, vertex.p.E,
-                                                        vertex.p.theta, s.Mh, ITarget::kSample, rng);
+    const ITarget::Traversal tp = target_->tripThruTarget(ITarget::kHadron, main.target.z - s.targ.zoffset, vertex.p.E,
+                                                          vertex.p.theta, hadron_mass, ITarget::kSample, rng);
     main.target.Eloss[2] = tp.eloss;
     main.target.teff[2] = tp.radlen;
     if (!s.sw.using_Eloss) {
@@ -219,7 +223,27 @@ void targetTraversals(const RunSetup& s, ITarget& target, MainEvent& main, const
         main.target.Eloss[2] = 0.0;
     }
 }
-}  // namespace
+
+// Fortran: event.f:complete_ev (l.961-968): krel of the two-nucleon recoil system (deuterium meson production)
+void EepReactionBase::krelDeuteron(const Event& vertex, double Mrec_struck) {
+    const double mm2 = sq(vertex.Emiss) - sq(vertex.Pmiss);
+    if (mm2 < 0 && log_)
+        *log_ << " BAD MM!!!!! Emiss,Pmiss=" << fortran::listReal(vertex.Emiss) << fortran::listReal(vertex.Pmiss) << "\n";
+    const double MM = std::sqrt(fmaxF(0.e0, mm2));
+    krel_ = std::sqrt(fmaxF(0.e0, sq(MM) - 4. * sq(Mrec_struck)));
+}
+
+// Fortran: event.f:complete_ev (l.969-977): krel of the spectator pair (3He meson production)
+void EepReactionBase::krelHelium(const Event& vertex, const simc::FermiMomentum& F) {
+    const double mm2 = sq(vertex.Emiss) - sq(vertex.Pmiss);
+    if (mm2 < 0 && log_)
+        *log_ << " BAD MM!!!!! Emiss,Pmiss=" << fortran::listReal(vertex.Emiss) << fortran::listReal(vertex.Pmiss) << "\n";
+    const double krelx = vertex.Pmx + 1.5 * F.pferx * F.pfer;
+    const double krely = vertex.Pmy + 1.5 * F.pfery * F.pfer;
+    const double krelz = vertex.Pmz + 1.5 * F.pferz * F.pfer;
+    krel_ = std::sqrt(sq(krelx) + sq(krely) + sq(krelz));
+    if (vertex.Em < 6.0) krel_ = -krel_;   // bound state test???
+}
 
 // Fortran: event.f:complete_ev (l.432-1054), branches doing_hyd_elast / doing_deuterium / doing_heavy / doing_phsp and the
 // common part. (The pion/kaon/delta/rho/semi branches l.611-903 are the completeEv overrides of PionProduction & co.)
@@ -228,7 +252,8 @@ bool EepReactionBase::completeEv(MainEvent& main, Event& vertex, IRandom& rng) {
     const ReactionFlags& f = s.flags;
 
     main.jacobian = 1.0;   // l.498
-    particleDirections(f, vertex);
+    electronDirection(vertex);
+    if (!f.doing_hyd_elast && !f.doing_rho && !f.doing_nuc_elast) hadronDirection(vertex);   // upstream l.507 adds nuc_elast
     if ((f.doing_hyd_elast || f.doing_nuc_elast) && !elasticElectronEnergy(s, vertex)) return false;
     virtualPhoton(vertex);
 
@@ -256,8 +281,14 @@ bool EepReactionBase::completeEv(MainEvent& main, Event& vertex, IRandom& rng) {
     vertex.zhad = vertex.p.E / vertex.nu;
     vertex.pt2 = sq(vertex.p.P) * (1.0 - sq(std::cos(main.theta_pq)));
 
-    angleJacobians(f, main, vertex);
-    targetTraversals(s, *target_, main, vertex, rng);
+    // l.1013-1024
+    electronAngleJacobian(main, vertex);
+    // FORTRAN-DIFF-CANDIDATE(D-033 F4): event.f:1020-1024 applies the hadron 1/cos**3(theta-theta0) jacobian only for
+    // doing_heavy/pion/kaon/delta/semi, NOT for D(e,e'p), although the proton angles are generated in xptar/yptar and
+    // genvol contains dOmega_p (simc.f:388). Question for an expert: is the missing jacobian for D intended?
+    // Kept as the Fortran in both modes.
+    if (f.doing_heavy || f.doing_pion || f.doing_kaon || f.doing_delta || f.doing_semi) hadronAngleJacobian(main, vertex);
+    targetTraversals(main, vertex, s.Mh, rng);
 
     radiator_->initEvent(main, vertex);   // l.1045 radc_init_ev
     return true;

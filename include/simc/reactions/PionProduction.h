@@ -142,6 +142,9 @@ protected:
     bool verbose_{true};  ///< print the Fortran messages.
 
 private:
+    /// event.f:611-698 (doing_pion/kaon/delta): the hadron energy from the two-body kinematics with Fermi motion (the
+    /// Delta mass draw and the root choice of the Delta final states use rng); false without a physical solution.
+    bool solveHadronEnergy(MainEvent& main, Event& vertex, bool deut, bool he, IRandom& rng);
     double mrecStruck_{0};             ///< COMMON targ%Mrec_struck (overwritten per call for Delta final states)
     DeltaMassTable delta_;
     std::unique_ptr<nuclear::SfTable> sf_;   ///< doing_hepi: sf_lookup_init table for generate_em

@@ -131,7 +131,6 @@ bool SidisProduction::generate(MainEvent& main, Event& vertex, Event& orig, IRan
 
 // Fortran: event.f:complete_ev (l.432-1054), doing_semi branch.
 bool SidisProduction::completeEv(MainEvent& main, Event& vertex, IRandom& rng) {
-    using constants::Me;
     using constants::Mp;
     using constants::Mpi0;
     const RunSetup& s = setup();
@@ -139,24 +138,9 @@ bool SidisProduction::completeEv(MainEvent& main, Event& vertex, IRandom& rng) {
 
     main.jacobian = 1.0;   // l.498
 
-    // l.504-511
-    vertex.ue.x = std::sin(vertex.e.theta) * std::cos(vertex.e.phi);
-    vertex.ue.y = std::sin(vertex.e.theta) * std::sin(vertex.e.phi);
-    vertex.ue.z = std::cos(vertex.e.theta);
-    vertex.up.x = std::sin(vertex.p.theta) * std::cos(vertex.p.phi);
-    vertex.up.y = std::sin(vertex.p.theta) * std::sin(vertex.p.phi);
-    vertex.up.z = std::cos(vertex.p.theta);
-
-    // The q vector (l.530-539)
-    vertex.nu = vertex.Ein - vertex.e.E;
-    vertex.Q2 = 2 * vertex.Ein * vertex.e.E * (1. - vertex.ue.z);
-    vertex.q = std::sqrt(vertex.Q2 + sq(vertex.nu));
-    vertex.xbj = vertex.Q2 / 2. / Mp / vertex.nu;
-    vertex.uq.x = -vertex.e.P * vertex.ue.x / vertex.q;
-    vertex.uq.y = -vertex.e.P * vertex.ue.y / vertex.q;
-    vertex.uq.z = (vertex.Ein - vertex.e.P * vertex.ue.z) / vertex.q;
-    if (std::fabs(sq(vertex.uq.x) + sq(vertex.uq.y) + sq(vertex.uq.z) - 1) > 0.01)
-        throw FortranStop("Error in q vector normalization (event.f:538-539)");
+    electronDirection(vertex);   // l.504-511
+    hadronDirection(vertex);
+    virtualPhoton(vertex);       // the q vector (l.530-539)
 
     // semi: no p-side block (the hadron was generated). Pion/kaon stuff (l.723-786), pizero_decay (l.899-901)
     pionMainKinematics(main, vertex);
@@ -170,16 +154,7 @@ bool SidisProduction::completeEv(MainEvent& main, Event& vertex, IRandom& rng) {
     }
 
     // l.914-926
-    vertex.Pmx = vertex.p.P * vertex.up.x - vertex.q * vertex.uq.x;
-    vertex.Pmy = vertex.p.P * vertex.up.y - vertex.q * vertex.uq.y;
-    vertex.Pmz = vertex.p.P * vertex.up.z - vertex.q * vertex.uq.z;
-    vertex.Pmiss = std::sqrt(sq(vertex.Pmx) + sq(vertex.Pmy) + sq(vertex.Pmz));
-    vertex.Emiss = vertex.nu + s.targ.M - vertex.p.E;
-    const double oop_x = -vertex.uq.y;
-    const double oop_y = vertex.uq.x;
-    vertex.PmPar = (vertex.Pmx * vertex.uq.x + vertex.Pmy * vertex.uq.y + vertex.Pmz * vertex.uq.z);
-    vertex.PmOop = (vertex.Pmx * oop_x + vertex.Pmy * oop_y) / std::sqrt(sq(oop_x) + sq(oop_y));
-    vertex.PmPer = std::sqrt(fmaxF(0.e0, sq(vertex.Pm) - sq(vertex.PmPar) - sq(vertex.PmOop)));
+    vertexMissingMomentum(s, vertex);
 
     // l.952-954 (Trec and Mrec are not assigned on the semi branch)
     vertex.Pm = vertex.Pmiss;
@@ -209,26 +184,10 @@ bool SidisProduction::completeEv(MainEvent& main, Event& vertex, IRandom& rng) {
     }
 
     // l.1013-1024: 1/cos**3(theta-theta0) for both arms
-    double r = std::sqrt(1. + sq(vertex.e.yptar) + sq(vertex.e.xptar));
-    main.jacobian = main.jacobian / (r * r * r);
-    r = std::sqrt(1. + sq(vertex.p.yptar) + sq(vertex.p.xptar));
-    main.jacobian = main.jacobian / (r * r * r);
+    electronAngleJacobian(main, vertex);
+    hadronAngleJacobian(main, vertex);
 
-    // l.1029-1040
-    {
-        const ITarget::Traversal te = target_->tripThruTarget(ITarget::kElectron, main.target.z - s.targ.zoffset,
-                                                              vertex.e.E, vertex.e.theta, Me, ITarget::kSample, rng);
-        main.target.Eloss[1] = te.eloss;
-        main.target.teff[1] = te.radlen;
-        const ITarget::Traversal tp = target_->tripThruTarget(ITarget::kHadron, main.target.z - s.targ.zoffset,
-                                                              vertex.p.E, vertex.p.theta, s.Mh, ITarget::kSample, rng);
-        main.target.Eloss[2] = tp.eloss;
-        main.target.teff[2] = tp.radlen;
-    }
-    if (!s.sw.using_Eloss) {
-        main.target.Eloss[1] = 0.0;
-        main.target.Eloss[2] = 0.0;
-    }
+    targetTraversals(main, vertex, s.Mh, rng);   // l.1029-1040
 
     radiator_->initEvent(main, vertex);   // l.1045 radc_init_ev
     return true;

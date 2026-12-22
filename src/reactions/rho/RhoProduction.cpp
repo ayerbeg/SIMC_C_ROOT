@@ -169,8 +169,6 @@ bool RhoProduction::decay(MainEvent& main, Event& orig, bool success, IRandom& r
 
 // Fortran: event.f:complete_ev (l.432-1052), doing_rho branches.
 bool RhoProduction::completeEv(MainEvent& main, Event& vertex, IRandom& rng) {
-    using constants::Me;
-    using constants::Mp;
     const RunSetup& s = setup();
     const ReactionFlags& f = s.flags;
     const simc::FermiMomentum& F = main.pfermi;
@@ -178,21 +176,8 @@ bool RhoProduction::completeEv(MainEvent& main, Event& vertex, IRandom& rng) {
 
     main.jacobian = 1.0;   // l.498
 
-    // l.504-511 (vertex%up is not set for doing_rho)
-    vertex.ue.x = std::sin(vertex.e.theta) * std::cos(vertex.e.phi);
-    vertex.ue.y = std::sin(vertex.e.theta) * std::sin(vertex.e.phi);
-    vertex.ue.z = std::cos(vertex.e.theta);
-
-    // The q vector (l.528-539)
-    vertex.nu = vertex.Ein - vertex.e.E;
-    vertex.Q2 = 2 * vertex.Ein * vertex.e.E * (1. - vertex.ue.z);
-    vertex.q = std::sqrt(vertex.Q2 + sq(vertex.nu));
-    vertex.xbj = vertex.Q2 / 2. / Mp / vertex.nu;
-    vertex.uq.x = -vertex.e.P * vertex.ue.x / vertex.q;
-    vertex.uq.y = -vertex.e.P * vertex.ue.y / vertex.q;
-    vertex.uq.z = (vertex.Ein - vertex.e.P * vertex.ue.z) / vertex.q;
-    if (std::fabs(sq(vertex.uq.x) + sq(vertex.uq.y) + sq(vertex.uq.z) - 1) > 0.01)
-        throw FortranStop("Error in q vector normalization (event.f:538-539)");
+    electronDirection(vertex);   // l.504-511 (vertex%up is not set for doing_rho)
+    virtualPhoton(vertex);       // the q vector (l.528-539)
 
     // l.701-708: generate the rho in 4pi in the CM
     const rho::GenerateRhoResult g = rho::generateRho(vertex, F, main.gnrl, main.ntup.rhomass, gcfg_, rng);
@@ -203,16 +188,7 @@ bool RhoProduction::completeEv(MainEvent& main, Event& vertex, IRandom& rng) {
     if (setup().flags.using_tgt_field) polarizedTargetAngles(main, vertex);   // l.796-896
 
     // l.914-926. FORTRAN-QUIRK: vertex%Pm is never assigned on the rho branch (PmPer uses the stale value, 0 in a run).
-    vertex.Pmx = vertex.p.P * vertex.up.x - vertex.q * vertex.uq.x;
-    vertex.Pmy = vertex.p.P * vertex.up.y - vertex.q * vertex.uq.y;
-    vertex.Pmz = vertex.p.P * vertex.up.z - vertex.q * vertex.uq.z;
-    vertex.Pmiss = std::sqrt(sq(vertex.Pmx) + sq(vertex.Pmy) + sq(vertex.Pmz));
-    vertex.Emiss = vertex.nu + s.targ.M - vertex.p.E;
-    const double oop_x = -vertex.uq.y;
-    const double oop_y = vertex.uq.x;
-    vertex.PmPar = (vertex.Pmx * vertex.uq.x + vertex.Pmy * vertex.uq.y + vertex.Pmz * vertex.uq.z);
-    vertex.PmOop = (vertex.Pmx * oop_x + vertex.Pmy * oop_y) / std::sqrt(sq(oop_x) + sq(oop_y));
-    vertex.PmPer = std::sqrt(fmaxF(0.e0, sq(vertex.Pm) - sq(vertex.PmPar) - sq(vertex.PmOop)));
+    vertexMissingMomentum(s, vertex);
 
     // l.947-951 (vertex%Mrec, vertex%Pm never assigned on the rho branch)
     if (f.doing_hydrho) {
@@ -222,24 +198,10 @@ bool RhoProduction::completeEv(MainEvent& main, Event& vertex, IRandom& rng) {
     }
 
     // krel (l.960-977): SAVEd local, never set for H
-    if (f.doing_deutrho) {
-        const double mm2 = sq(vertex.Emiss) - sq(vertex.Pmiss);
-        if (mm2 < 0 && log_)
-            *log_ << " BAD MM!!!!! Emiss,Pmiss=" << fortran::listReal(vertex.Emiss) << fortran::listReal(vertex.Pmiss)
-                  << "\n";
-        const double MM = std::sqrt(fmaxF(0.e0, mm2));
-        krel_ = std::sqrt(fmaxF(0.e0, sq(MM) - 4. * sq(s.targ.Mrec_struck)));
-    } else if (f.doing_herho) {
-        const double mm2 = sq(vertex.Emiss) - sq(vertex.Pmiss);
-        if (mm2 < 0 && log_)
-            *log_ << " BAD MM!!!!! Emiss,Pmiss=" << fortran::listReal(vertex.Emiss) << fortran::listReal(vertex.Pmiss)
-                  << "\n";
-        const double krelx = vertex.Pmx + 1.5 * F.pferx * F.pfer;
-        const double krely = vertex.Pmy + 1.5 * F.pfery * F.pfer;
-        const double krelz = vertex.Pmz + 1.5 * F.pferz * F.pfer;
-        krel_ = std::sqrt(sq(krelx) + sq(krely) + sq(krelz));
-        if (vertex.Em < 6.0) krel_ = -krel_;   // bound state test???
-    }
+    if (f.doing_deutrho)
+        krelDeuteron(vertex, s.targ.Mrec_struck);
+    else if (f.doing_herho)
+        krelHelium(vertex, F);
     main.ntup.krel = krel_;
 
     // upstream event.f:990-991 (e4dd175): z and pt^2 of the vertex are computed for every reaction (no random numbers).
@@ -248,8 +210,7 @@ bool RhoProduction::completeEv(MainEvent& main, Event& vertex, IRandom& rng) {
     vertex.pt2 = sq(vertex.p.P) * (1.0 - sq(std::cos(main.theta_pq)));
 
     // l.1013-1022: the electron 1/cos**3 only ("we generate rho's in 4pi ... we don't need no stinkin' Jacobian")
-    const double r = std::sqrt(1. + sq(vertex.e.yptar) + sq(vertex.e.xptar));
-    main.jacobian = main.jacobian / (r * r * r);
+    electronAngleJacobian(main, vertex);
 
     if (fixStaleAngle_) {
         // FORTRAN-BUG(D-057 F1): original Fortran event.f:325 + 1034: `call physics_angles(spec%p%theta,spec%p%phi,
@@ -262,20 +223,7 @@ bool RhoProduction::completeEv(MainEvent& main, Event& vertex, IRandom& rng) {
     }
 
     // l.1031-1040: trip_thru_target 2 and 3 (tail 3 with the rho energy and the BW mass)
-    {
-        const ITarget::Traversal te = target_->tripThruTarget(ITarget::kElectron, main.target.z - s.targ.zoffset,
-                                                              vertex.e.E, vertex.e.theta, Me, ITarget::kSample, rng);
-        main.target.Eloss[1] = te.eloss;
-        main.target.teff[1] = te.radlen;
-        const ITarget::Traversal tp = target_->tripThruTarget(ITarget::kHadron, main.target.z - s.targ.zoffset, vertex.p.E,
-                                                              vertex.p.theta, main.gnrl.Mh, ITarget::kSample, rng);
-        main.target.Eloss[2] = tp.eloss;
-        main.target.teff[2] = tp.radlen;
-    }
-    if (!s.sw.using_Eloss) {
-        main.target.Eloss[1] = 0.0;
-        main.target.Eloss[2] = 0.0;
-    }
+    targetTraversals(main, vertex, main.gnrl.Mh, rng);
 
     radiator_->initEvent(main, vertex);   // l.1045 radc_init_ev
     return true;
