@@ -120,14 +120,19 @@ nevent += 1 for a success (ngen > 0) or for every try (ngen < 0)
 `done()` is `nevent >= |ngen|`. Every random number is drawn inside the stages, in a fixed order, so a run is fully
 determined by its random stream: a `ScriptedRandom` fed with a recorded stream reproduces a run bit for bit.
 
-**`MonteCarlo::run`**: beam multiple scattering (`ITarget::multipleScattering`, teff[0]) when `mc_smear`; then the
-**hadron arm first**: spectrometer-frame quantities (energy loss, multiple scattering with teff[2]), conversion to the
-TRANSPORT frame (offsets, drift back to z = 0; `SpecInput.fry`, `raster_fry/frx`), optional target-field tracking
-(`optics::TargetField::trackFromTgt`), `ISpectrometer::transport`, RECON/FP, optional `trackToTgt` with
-`ISpectrometer::reconstructLastTrack`, the reconstructed arm kinematics (physics angles, optional most-probable
-energy-loss correction through `tripThruTarget`); then the **electron arm** the same way (Coulomb correction, teff[1],
-`decay_flag` false). A failed arm returns at once. Calorimeter hadron arms with `doing_pizero` go through
-`driver::PizeroCalorimeter` (two photons, two `calo` calls).
+**`MonteCarlo::run`**: `beginTry` (beam multiple scattering, `ITarget::multipleScattering` with teff[0], when
+`mc_smear`; the fast-raster position), then `transportArm` for the **hadron arm first** and then for the **electron
+arm**, as in the Fortran. A failed arm returns at once. `transportArm` runs the same steps for both arms:
+`targetToSpectrometer` (spectrometer delta after the energy loss in the target, multiple scattering in the target),
+`spectrometerMonteCarlo` (conversion to the TRANSPORT frame with the offsets and the drift back to z = 0, optional
+target-field tracking `optics::TargetField::trackFromTgt`, `ISpectrometer::transport`, optional `trackToTgt` with
+`ISpectrometer::reconstructLastTrack`, RECON and FP), and `reconstructArm` (the reconstructed arm kinematics, physics
+angles, optional most-probable energy-loss correction through `tripThruTarget`). Everything that differs between the
+two arms is a field of `MonteCarlo::ArmRole`, filled by `hadronRole` and `electronRole`: the mass, the energy-loss and
+teff index of the arm, the Coulomb shift (electron only), the ultra-relativistic electron formulas (beta = 1, E = P),
+the charge sign of the target-field tracking, whether the particle may decay, and where the resolution factor goes.
+One step belongs to the hadron arm only: with `doing_pizero` and a calorimeter arm, `pizeroPhotonsToCalorimeter` sends
+the two photons through `driver::PizeroCalorimeter` (two `calo` calls).
 
 **`finish()`**: `Normalise(setup, totals, reaction.genVolume())`, the stop counters of both arms, the end-of-run target
 state (`IReaction::finalTargetState`), `MakeRunSummary`, then for every sink `endRun(summary)` and, if it implements

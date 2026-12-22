@@ -123,14 +123,19 @@ nevent += 1 for a success (ngen > 0) or for every try (ngen < 0)
 \code{done(\allowbreak{})} is \code{nevent\ >\allowbreak{}=\ |\allowbreak{}ngen|}. Every random number is drawn inside the stages, in a fixed order, so a run is fully
 determined by its random stream: a \code{ScriptedRandom}\simcidx{Classes and interfaces!ScriptedRandom@\code{ScriptedRandom}} fed with a recorded stream reproduces a run bit for bit.
 
-\textbf{\code{MonteCarlo::\allowbreak{}run}\simcidx{Classes and interfaces!MonteCarlo@\code{MonteCarlo}}}: beam multiple scattering (\code{ITarget::\allowbreak{}multiple\allowbreak{}Scattering}\simcidx{Classes and interfaces!ITarget@\code{ITarget}}, teff[0]) when \code{mc\_\allowbreak{}smear}\simcidx{Parameters!mc_smear@\code{mc\_smear}}; then the
-\textbf{hadron arm first}: spectrometer-frame quantities (energy loss, multiple scattering with teff[2]), conversion to the
-TRANSPORT frame (offsets, drift back to z = 0; \code{SpecInput.\allowbreak{}fry}, \code{raster\_\allowbreak{}fry/\allowbreak{}frx}), optional target-field tracking
-(\code{optics::\allowbreak{}Target\allowbreak{}Field::\allowbreak{}track\allowbreak{}From\allowbreak{}Tgt}\simcidx{Classes and interfaces!TargetField@\code{TargetField}}), \code{ISpectrometer::\allowbreak{}transport}\simcidx{Classes and interfaces!ISpectrometer@\code{ISpectrometer}}, RECON/FP, optional \code{trackToTgt} with
-\code{ISpectrometer::\allowbreak{}reconstruct\allowbreak{}Last\allowbreak{}Track}\simcidx{Classes and interfaces!ISpectrometer@\code{ISpectrometer}}, the reconstructed arm kinematics (physics angles, optional most-probable
-energy-loss correction through \code{tripThruTarget}); then the \textbf{electron arm} the same way (Coulomb correction, teff[1],
-\code{decay\_\allowbreak{}flag} false). A failed arm returns at once. Calorimeter hadron arms with \code{doing\_\allowbreak{}pizero}\simcidx{Parameters!doing_pizero@\code{doing\_pizero}} go through
-\code{driver::\allowbreak{}Pizero\allowbreak{}Calorimeter}\simcidx{Classes and interfaces!PizeroCalorimeter@\code{PizeroCalorimeter}} (two photons, two \code{calo} calls).
+\textbf{\code{MonteCarlo::\allowbreak{}run}\simcidx{Classes and interfaces!MonteCarlo@\code{MonteCarlo}}}: \code{beginTry} (beam multiple scattering, \code{ITarget::\allowbreak{}multiple\allowbreak{}Scattering}\simcidx{Classes and interfaces!ITarget@\code{ITarget}} with teff[0], when
+\code{mc\_\allowbreak{}smear}\simcidx{Parameters!mc_smear@\code{mc\_smear}}; the fast-raster position), then \code{transportArm} for the \textbf{hadron arm first} and then for the \textbf{electron
+arm}, as in the Fortran. A failed arm returns at once. \code{transportArm} runs the same steps for both arms:
+\code{target\allowbreak{}To\allowbreak{}Spectrometer} (spectrometer delta after the energy loss in the target, multiple scattering in the target),
+\code{spectrometer\allowbreak{}Monte\allowbreak{}Carlo} (conversion to the TRANSPORT frame with the offsets and the drift back to z = 0, optional
+target-field tracking \code{optics::\allowbreak{}Target\allowbreak{}Field::\allowbreak{}track\allowbreak{}From\allowbreak{}Tgt}\simcidx{Classes and interfaces!TargetField@\code{TargetField}}, \code{ISpectrometer::\allowbreak{}transport}\simcidx{Classes and interfaces!ISpectrometer@\code{ISpectrometer}}, optional \code{trackToTgt} with
+\code{ISpectrometer::\allowbreak{}reconstruct\allowbreak{}Last\allowbreak{}Track}\simcidx{Classes and interfaces!ISpectrometer@\code{ISpectrometer}}, RECON and FP), and \code{reconstructArm} (the reconstructed arm kinematics, physics
+angles, optional most-probable energy-loss correction through \code{tripThruTarget}). Everything that differs between the
+two arms is a field of \code{Monte\allowbreak{}Carlo::\allowbreak{}Arm\allowbreak{}Role}\simcidx{Classes and interfaces!MonteCarlo@\code{MonteCarlo}}, filled by \code{hadronRole} and \code{electronRole}: the mass, the energy-loss and
+teff index of the arm, the Coulomb shift (electron only), the ultra-relativistic electron formulas (beta = 1, E = P),
+the charge sign of the target-field tracking, whether the particle may decay, and where the resolution factor goes.
+One step belongs to the hadron arm only: with \code{doing\_\allowbreak{}pizero}\simcidx{Parameters!doing_pizero@\code{doing\_pizero}} and a calorimeter arm, \code{pizero\allowbreak{}Photons\allowbreak{}To\allowbreak{}Calorimeter} sends
+the two photons through \code{driver::\allowbreak{}Pizero\allowbreak{}Calorimeter}\simcidx{Classes and interfaces!PizeroCalorimeter@\code{PizeroCalorimeter}} (two \code{calo} calls).
 
 \textbf{\code{finish(\allowbreak{})}}: \code{Normalise(\allowbreak{}setup,\ totals,\ reaction.\allowbreak{}gen\allowbreak{}Volume(\allowbreak{}))}, the stop counters of both arms, the end-of-run target
 state (\code{IReaction::\allowbreak{}final\allowbreak{}Target\allowbreak{}State}\simcidx{Classes and interfaces!IReaction@\code{IReaction}}), \code{MakeRunSummary}, then for every sink \code{endRun(\allowbreak{}summary)} and, if it implements
