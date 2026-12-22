@@ -8,7 +8,7 @@
  *     main%sigcc       = peepiX(vertex, vertex0, main, survivalprob, .FALSE.)   (sigccMain / sigcc)
  *     main%sigcc_recon = 1.0                                                   (sigccRecon)
  * peepiX also writes main%davejac, ntup%sigcm (= sighad), ntup%xfermi (do_fermi) and, when the decay is not simulated
- * (doing_decay = 0), the survival probability of the hadron into the COMMON decdist (main.ntup.decdist), from where
+ * (doing_decay = 0), the survival probability of the hadron into the COMMON decdist (main.output.decdist), from where
  * the reaction applies it to the weight for doing_semika (event.f:1560-1561; P12.2).
  * Data: the CTEQ5M table cteq5m.tbl (SetCtq5(1)) and, for kaons, the fDSS NLO grid KANLO.GRID, read at init() from the
  * JSON key "data_dir" (default data/sidis of the source tree, SIMC_SIDIS_DATA_DIR; byte copies of the Fortran files).

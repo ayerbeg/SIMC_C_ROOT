@@ -9,7 +9,7 @@
  *     main%sigcc_recon = 1.0                     (sigccRecon)
  *     tgtweight        = targ%Z + targ%N         (applied by the reaction, P13.2)
  * peerho also writes main%w [GeV], main%t [GeV^2], main%pcm, thetacm, phicm, davejac, johnjac and ntup%sigcm, and in
- * the Fortran mode the COMMON efer (main.pfermi.efer, D-057 F6).
+ * the Fortran mode the COMMON efer (main.fermi.efer, D-057 F6).
  *
  * JSON config (all optional): { "verbose": true }. No data files.
  * Run state read from the set-up: targ%Mtar_struck, targ%M, the reaction flags, fortran_compat (D-057 F6, F20). Unsupported input

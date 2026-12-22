@@ -138,7 +138,7 @@ PeepiXKin selectKinematics(const Event& vertex, const Event& vertex0, const Main
     const PeepiXKin k = readKinematics(vertex0);
     centralBinning(vertex, cfg, st.pt2, st.zhad);
     if (st.first_cent) {
-        logCentralKinematics(k, main.theta_pq, st.pt2, st.zhad, cfg, log);
+        logCentralKinematics(k, main.reaction.theta_pq, st.pt2, st.zhad, cfg, log);
         st.first_cent = false;
     }
     return k;
@@ -168,7 +168,7 @@ bool bjorkenX(const PeepiXKin& k, const FermiMomentum& f, double mtar, bool doin
               MainEvent& main, double& xbj, PeepiXTrace& tr, std::ostream* log) {
     if (cfg.do_fermi) {   // xbj = Q2/(2 P.q)
         xbj = k.Q2 / 2. / (f.efer * k.nu - std::abs(f.pfer) * (f.pferx * k.qx + f.pfery * k.qy + f.pferz * k.qz));
-        if (!doing_cent) main.ntup.xfermi = xbj;
+        if (!doing_cent) main.output.xfermi = xbj;
         if (cfg.nonpositive_xbj_zero && !(xbj > 0.)) {
             // FORTRAN-BUG(D-051 F2): original Fortran semi_physics.f:247-248 passes the negative x_Bj of an unphysical
             // P.q <= 0 (large pfer along q) to Ctq5Pdf, which STOPs the run (Ctq5Pdf.f:80-83: no D run with
@@ -455,10 +455,10 @@ void survivalProbability(const PeepiXConfig& cfg, MainEvent& main, PeepiXState& 
     if (cfg.survival_path_fixed)
         // FORTRAN-BUG(D-051 F6, as D-043 F6): original Fortran semi_physics.f:621: zaero*(1+dx**2+dy**2);
         // corrected because the path length along the track is zaero*sqrt(1+dx**2+dy**2).
-        pathlen = main.FP.p.path + st.zaero * std::sqrt(1 + sq(main.FP.p.dx) + sq(main.FP.p.dy));
+        pathlen = main.arms.FP.p.path + st.zaero * std::sqrt(1 + sq(main.arms.FP.p.dx) + sq(main.arms.FP.p.dy));
     else
-        pathlen = main.FP.p.path + st.zaero * (1 + sq(main.FP.p.dx) + sq(main.FP.p.dy));
-    const double p_kaon = cfg.spec_p_P * (1. + main.SP.p.delta / 100.);
+        pathlen = main.arms.FP.p.path + st.zaero * (1 + sq(main.arms.FP.p.dx) + sq(main.arms.FP.p.dy));
+    const double p_kaon = cfg.spec_p_P * (1. + main.arms.SP.p.delta / 100.);
     double betak;
     if (cfg.survival_p_hadron)
         // FORTRAN-BUG(D-051 F6, as D-043 F5): original Fortran semi_physics.f:623: betak =
@@ -469,7 +469,7 @@ void survivalProbability(const PeepiXConfig& cfg, MainEvent& main, PeepiXState& 
         betak = cfg.spec_p_P / std::sqrt(sq(cfg.spec_p_P) + cfg.Mh2);
     const double gammak = 1. / std::sqrt(1. - sq(betak));
     survivalprob = 1. / std::exp(pathlen / (cfg.ctau * betak * gammak));
-    main.ntup.decdist = survivalprob;   // decdist in ntuple
+    main.output.decdist = survivalprob;   // decdist in ntuple
     tr.pathlen = pathlen;
     tr.betak = betak;
     tr.gammak = gammak;
@@ -485,7 +485,7 @@ double peepiX(const Event& vertex, const Event& vertex0, MainEvent& main, double
     using constants::Mp;
     using constants::Mpi;
     using constants::Mpi0;
-    const FermiMomentum& f = main.pfermi;   // COMMON /pfermi/
+    const FermiMomentum& f = main.fermi;   // COMMON /pfermi/
     PeepiXTrace tr;
     // l.141: if(first) FINI=0 — the fDSS grid is (re)initialised on the first call that reaches fDSS; the grid object
     // is loaded once by the model, which is the same (one grid file per run).
@@ -536,10 +536,10 @@ double peepiX(const Event& vertex, const Event& vertex0, MainEvent& main, double
     const double fac = cfg.do_fermi ? 1. / (1. - f.pferz * f.pfer / f.efer) * h.mtar / f.efer : 1.0;
     sigma_eepiX = sigma_eepiX * fac;
     if (doing_cent) {
-        main.johnjac = jacobian * 1000.0;
+        main.reaction.johnjac = jacobian * 1000.0;
     } else {
-        main.davejac = jacobian * 1000.0;
-        main.ntup.sigcm = sighad;
+        main.reaction.davejac = jacobian * 1000.0;
+        main.output.sigcm = sighad;
     }
     tr.sigsemi = sigsemi;
     tr.jacobian = jacobian;

@@ -360,7 +360,7 @@ int runSanity(const std::string& dataDir) {
         auto cp = cfgFor(true, true, 1, 1), cm = cfgFor(true, false, 1, 1);
         const double sigp = sidis::peepiX(v, v, m, sp, false, cp, pdf, nullptr, st, &log, &tr);
         check(sigp > 0 && std::isfinite(sigp), fmt("peepiX H pi+ = %.5g ub/MeV^2/sr^2", sigp));
-        check(m.davejac == tr.jacobian * 1000.0 && m.ntup.sigcm == tr.sighad, "peepiX writes davejac, ntup%sigcm");
+        check(m.reaction.davejac == tr.jacobian * 1000.0 && m.output.sigcm == tr.sighad, "peepiX writes davejac, ntup%sigcm");
         check(std::abs(tr.xbj - 0.35) < 1e-12 && std::abs(tr.cthpq - std::cos(v.theta_pq)) == 0, "peepiX xbj, cthpq");
         check(std::abs(tr.wsq - (0.93827231 * 0.93827231 + 4.0 * (1 / 0.35 - 1))) < 1e-12, "peepiX W^2");
         const double sigm = sidis::peepiX(v, v, m, sp, false, cm, pdf, nullptr, st, &log, &tr);
@@ -382,9 +382,9 @@ int runSanity(const std::string& dataDir) {
         check(skp < sigp, "peepiX K+ < pi+");
         // threshold: z -> 1 gives mmpi2 below (M + mh)^2: 0, davejac unchanged
         Event vt = sidisVertex(10600., 0.35, 4.0e6, 0.98, 0.01e6, Mpi);
-        m.davejac = -7;
+        m.reaction.davejac = -7;
         const double s0 = sidis::peepiX(vt, vt, m, sp, false, cp, pdf, nullptr, st, &log, &tr);
-        check(s0 == 0 && tr.threshold_return && m.davejac == -7, "peepiX threshold return");
+        check(s0 == 0 && tr.threshold_return && m.reaction.davejac == -7, "peepiX threshold return");
         // unknown hadron: STOP
         auto none = cp;
         none.doing_semipi = false;
@@ -422,7 +422,7 @@ int runSanity(const std::string& dataDir) {
             auto c2 = dp;
             c2.do_fermi = true;
             MainEvent m2;
-            m2.pfermi = {6000., 0., 0., 1., std::sqrt(constants::Mp * constants::Mp + 3.6e7)};   // pfer along q
+            m2.fermi = {6000., 0., 0., 1., std::sqrt(constants::Mp * constants::Mp + 3.6e7)};   // pfer along q
             bool stop2 = false;
             try {
                 sidis::peepiX(v, v, m2, sp, false, c2, pdf, nullptr, st, &log, &tr);
@@ -430,18 +430,18 @@ int runSanity(const std::string& dataDir) {
                 stop2 = true;
             }
             c2.nonpositive_xbj_zero = true;
-            m2.davejac = -5;
+            m2.reaction.davejac = -5;
             const double z2 = sidis::peepiX(v, v, m2, sp, false, c2, pdf, nullptr, st, &log, &tr);
-            check(stop2 && z2 == 0.0 && tr.xbj < 0 && m2.ntup.xfermi == tr.xbj && m2.davejac == -5,
+            check(stop2 && z2 == 0.0 && tr.xbj < 0 && m2.output.xfermi == tr.xbj && m2.reaction.davejac == -5,
                   fmt("negative Fermi x_Bj %g: compat STOP, corrected 0 (D-051 F2)", tr.xbj));
         }
         // Fermi motion: xfermi written, fac
         auto cf = dp;
         cf.do_fermi = true;
         MainEvent mf;
-        mf.pfermi = {100., 0., 0., 1., std::sqrt(constants::Mp * constants::Mp + 1e4)};
+        mf.fermi = {100., 0., 0., 1., std::sqrt(constants::Mp * constants::Mp + 1e4)};
         sidis::peepiX(v, v, mf, sp, false, cf, pdf, nullptr, st, &log, &tr);
-        check(mf.ntup.xfermi == tr.xbj && tr.xbj != 0.35 && tr.fac != 1.0, "peepiX do_fermi: xfermi, flux factor");
+        check(mf.output.xfermi == tr.xbj && tr.xbj != 0.35 && tr.fac != 1.0, "peepiX do_fermi: xfermi, flux factor");
         // survival probability (doing_decay = 0), HMS (arm 1, zaero = -331.491) and SHMS (arm 5)
         auto cs = kp;
         cs.doing_decay = false;
@@ -450,15 +450,15 @@ int runSanity(const std::string& dataDir) {
         cs.Mh2 = Mk * Mk;
         cs.hadron_arm = 1;
         MainEvent ms;
-        ms.FP.p.path = 2000.;
-        ms.FP.p.dx = 0.05;
-        ms.FP.p.dy = 0.02;
-        ms.SP.p.delta = 5.;
+        ms.arms.FP.p.path = 2000.;
+        ms.arms.FP.p.dx = 0.05;
+        ms.arms.FP.p.dy = 0.02;
+        ms.arms.SP.p.delta = 5.;
         sidis::PeepiXState ss;
         double spc = 0;
         sidis::peepiX(vk, vk, ms, spc, false, cs, pdf, &kgrid, ss, &log, &tr);
         const double bk = 3000. / std::sqrt(9e6 + Mk * Mk), gk = 1 / std::sqrt(1 - bk * bk);
-        check(spc > 0 && spc < 1 && ms.ntup.decdist == spc && ss.zaero == -331.491 &&
+        check(spc > 0 && spc < 1 && ms.output.decdist == spc && ss.zaero == -331.491 &&
                   spc == 1. / std::exp((2000. + -331.491 * (1 + 0.0025 + 0.0004)) / (371.2 * bk * gk)),
               fmt("survival HMS compat %.6f", spc));
         cs.survival_p_hadron = cs.survival_path_fixed = true;
@@ -483,7 +483,7 @@ int runSanity(const std::string& dataDir) {
         MainEvent mc;
         sidis::PeepiXState sc;
         const double scent = sidis::peepiX(v, v, mc, sp, true, cc, pdf, nullptr, sc, &log, &tr);
-        check(scent > 0 && mc.johnjac == tr.jacobian * 1000.0 && mc.davejac == 0 && std::abs(tr.zhad - 0.45) < 1e-15 &&
+        check(scent > 0 && mc.reaction.johnjac == tr.jacobian * 1000.0 && mc.reaction.davejac == 0 && std::abs(tr.zhad - 0.45) < 1e-15 &&
                   tr.pt2 == 0.1e6 && !sc.first_cent,
               fmt("peepiX doing_cent z bin centre %.3f", tr.zhad));
     }
@@ -519,8 +519,8 @@ int runSanity(const std::string& dataDir) {
         double sp = 0;
         const double ref = sidis::peepiX(v, v, m, sp, false, c, pdf, nullptr, st);
         MainEvent m2;
-        check(model->sigcc(v, m2) == ref && m2.davejac == 0, "plug-in sigcc == peepiX, main unchanged");
-        check(model->sigccMain(v, m2) == ref && m2.davejac == m.davejac, "plug-in sigccMain writes main");
+        check(model->sigcc(v, m2) == ref && m2.reaction.davejac == 0, "plug-in sigcc == peepiX, main unchanged");
+        check(model->sigccMain(v, m2) == ref && m2.reaction.davejac == m.reaction.davejac, "plug-in sigccMain writes main");
         check(model->sigccRecon(v, m2) == 1.0, "plug-in sigcc_recon = 1");
         check(c.sum_sq_guard && c.nonpositive_xbj_zero && c.pizero_fixed && c.survival_p_hadron && c.survival_path_fixed,
               "default mode = corrected");
@@ -805,28 +805,28 @@ int runPeepix(const std::string& dir, const std::string& stateDir, const std::st
         const Event v = readEvent(r, "v_");
         const Event v0 = readEvent(r, "v0_");
         MainEvent m;
-        m.theta_pq = r["in_m_theta_pq"];
-        m.FP.p.path = r["in_m_FP_p_path"];
-        m.FP.p.dx = r["in_m_FP_p_dx"];
-        m.FP.p.dy = r["in_m_FP_p_dy"];
-        m.SP.p.delta = r["in_m_SP_p_delta"];
-        m.davejac = r["in_m_davejac"];
-        m.johnjac = r["in_m_johnjac"];
-        m.ntup.sigcm = r["in_ntup_sigcm"];
-        m.ntup.xfermi = r["in_ntup_xfermi"];
-        m.ntup.decdist = r["decdist_in"];
-        m.pfermi = {r["pfer"], r["pferx"], r["pfery"], r["pferz"], r["efer"]};
+        m.reaction.theta_pq = r["in_m_theta_pq"];
+        m.arms.FP.p.path = r["in_m_FP_p_path"];
+        m.arms.FP.p.dx = r["in_m_FP_p_dx"];
+        m.arms.FP.p.dy = r["in_m_FP_p_dy"];
+        m.arms.SP.p.delta = r["in_m_SP_p_delta"];
+        m.reaction.davejac = r["in_m_davejac"];
+        m.reaction.johnjac = r["in_m_johnjac"];
+        m.output.sigcm = r["in_ntup_sigcm"];
+        m.output.xfermi = r["in_ntup_xfermi"];
+        m.output.decdist = r["decdist_in"];
+        m.fermi = {r["pfer"], r["pferx"], r["pfery"], r["pferz"], r["efer"]};
         double sp = r["in_survivalprob"];
         sidis::PeepiXTrace t;
         const double res = sidis::peepiX(v, v0, m, sp, iv(r, "doing_cent") != 0, c, P.pdf,
                                          c.doing_semika ? &P.fdss : nullptr, P.st, &log, &t);
         o["peepix"] = res;
         o["survivalprob"] = sp;
-        o["m_davejac"] = m.davejac;
-        o["m_johnjac"] = m.johnjac;
-        o["ntup_sigcm"] = m.ntup.sigcm;
-        o["ntup_xfermi"] = m.ntup.xfermi;
-        o["decdist_out"] = m.ntup.decdist;
+        o["m_davejac"] = m.reaction.davejac;
+        o["m_johnjac"] = m.reaction.johnjac;
+        o["ntup_sigcm"] = m.output.sigcm;
+        o["ntup_xfermi"] = m.output.xfermi;
+        o["decdist_out"] = m.output.decdist;
         const std::map<std::string, double> h = {
             {"hx_thr_return", t.threshold_return ? 1 : 0}, {"hx_targA", c.targA}, {"hx_targZ", c.targZ},
             {"hx_targN", c.targA - c.targZ}, {"hx_Mpi_gev", t.Mpi_gev}, {"hx_mhad", t.mhad}, {"hx_mtar", t.mtar},
@@ -917,18 +917,18 @@ int runFortranDiff(const std::string& dir, const std::string& stateDir, const st
             const Event v = readEvent(r, "v_");
             const Event v0 = readEvent(r, "v0_");
             MainEvent m;
-            m.theta_pq = r["in_m_theta_pq"];
-            m.FP.p.path = r["in_m_FP_p_path"];
-            m.FP.p.dx = r["in_m_FP_p_dx"];
-            m.FP.p.dy = r["in_m_FP_p_dy"];
-            m.SP.p.delta = r["in_m_SP_p_delta"];
-            m.ntup.decdist = r["decdist_in"];
-            m.pfermi = {r["pfer"], r["pferx"], r["pfery"], r["pferz"], r["efer"]};
+            m.reaction.theta_pq = r["in_m_theta_pq"];
+            m.arms.FP.p.path = r["in_m_FP_p_path"];
+            m.arms.FP.p.dx = r["in_m_FP_p_dx"];
+            m.arms.FP.p.dy = r["in_m_FP_p_dy"];
+            m.arms.SP.p.delta = r["in_m_SP_p_delta"];
+            m.output.decdist = r["decdist_in"];
+            m.fermi = {r["pfer"], r["pferx"], r["pfery"], r["pferz"], r["efer"]};
             sp[k] = r["in_survivalprob"];
             sidis::PeepiXTrace t;
             res[k] = sidis::peepiX(v, v0, m, sp[k], iv(r, "doing_cent") != 0, c, M.pdf,
                                    c.doing_semika ? &fdss0 : nullptr, M.st, &log, &t);
-            dd[k] = m.ntup.decdist;
+            dd[k] = m.output.decdist;
             pizero = c.doing_pizero && c.doing_semipi;
             decayOff = !c.doing_decay;
             if (k == 0) {

@@ -22,7 +22,7 @@
  *                  tgtweight = targ%Z + targ%N, the Coulomb factor, the weight.
  *   prepareCentral() nothing: calculate_central's peerho sees main0%phi_pq = 0 (D-057 F17, documented, as the Fortran).
  *   genVolume()    EepReactionBase (dOmega_e * 4 pi * dE_e, simc.f:375-391).
- * COMMON /gnrl/ (Mh, Mh2, Mh2_final) changes per try: MainEvent::gnrl with gnrl_per_event = true; the radiation and the
+ * COMMON /gnrl/ (Mh, Mh2, Mh2_final) changes per try: MainEvent::hadronMass with hadronMassPerTry = true; the radiation and the
  * montecarlo use it (the BW rho mass in generate_rad, the decay pion in the spectrometer, recon E and Eloss).
  *
  * fortran_compat (D-031; D-057, docs/translation/markdown/FORTRAN_DIFFERENCES.md):
@@ -86,9 +86,9 @@ public:
     bool lastDecaySuccess() const { return lastDecaySuccess_; }
     /// @return the number of uniforms drawn by rho_decay.
     int lastDecayNUnif() const { return lastDecayNUnif_; }
-    /// Make main.gnrl the per-try COMMON /gnrl/ (initialised from the set-up the first time, dbase.f:210-222).
+    /// Make main.hadronMass the per-try COMMON /gnrl/ (initialised from the set-up the first time, dbase.f:210-222).
     /// @param[in,out] main the main event record.
-    void initGnrl(MainEvent& main) const;
+    void initHadronMass(MainEvent& main) const;
 
 protected:
     /// @return the COMMON Mh2 of the try as complete_recon_ev sees it (the decay pion) [MeV^2].

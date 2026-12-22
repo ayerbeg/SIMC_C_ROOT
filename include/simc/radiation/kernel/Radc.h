@@ -155,7 +155,7 @@ struct RadcInitResult {
 RadcInitResult radcInit(double targ_Z, double targ_L1, double targ_L2, int rad_flag, int extrad_flag, int use_expon,
                         bool debug1);
 
-/// Fortran: init.f:radc_init_ev (l.655-728). Reads main.target.teff(1:2) and the vertex; writes the state.
+/// Fortran: init.f:radc_init_ev (l.655-728). Reads main.target.radiationLengths(1:2) and the vertex; writes the state.
 /// @param run the run constants.
 /// @param st the radiation state (written).
 /// @param main the main event record.
@@ -171,7 +171,7 @@ void basicradInitEv(RadcState& st, double e1, double e2, double e3);
 
 /// Fortran: radc.f:generate_rad (l.120-519). vertex%Ein is reduced by the tail-1 photon and the vertex is
 /// recompleted by `complete_ev` (event.f:complete_ev, which must call radcInitEv on this same state).
-/// Returns success; main.gen_weight is multiplied on success; main.ntup.radphot/radarm are set.
+/// Returns success; main.weights.gen_weight is multiplied on success; main.output.radphot/radarm are set.
 /// @param run the run constants.
 /// @param st the radiation state.
 /// @param main the main event record.

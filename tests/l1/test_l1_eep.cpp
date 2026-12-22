@@ -414,41 +414,41 @@ void getEvent(const std::string& p, const Row& r, Event& v) {
     v.uq = {r[p + "uq_x"], r[p + "uq_y"], r[p + "uq_z"]};
 }
 void putMain(const MainEvent& m, Outputs& o) {
-    o["m_weight"] = m.weight;
-    o["m_SF_weight"] = m.SF_weight;
-    o["m_gen_weight"] = m.gen_weight;
-    o["m_jacobian"] = m.jacobian;
-    o["m_Ein_shift"] = m.Ein_shift;
-    o["m_Ee_shift"] = m.Ee_shift;
-    o["m_sigcc"] = m.sigcc;
-    o["m_sigcc_recon"] = m.sigcc_recon;
-    o["m_sigcent"] = m.sigcent;
-    o["m_epsilon"] = m.epsilon;
-    o["m_theta_pq"] = m.theta_pq;
-    o["m_theta_tarq"] = m.theta_tarq;
-    o["m_phi_pq"] = m.phi_pq;
-    o["m_phi_targ"] = m.phi_targ;
-    o["m_beta"] = m.beta;
-    o["m_w"] = m.w;
-    o["m_t"] = m.t;
-    o["m_tmin"] = m.tmin;
-    o["m_q2"] = m.q2;
-    o["m_pcm"] = m.pcm;
-    o["m_thetacm"] = m.thetacm;
-    o["m_phicm"] = m.phicm;
-    o["m_wcm"] = m.wcm;
-    o["m_davejac"] = m.davejac;
-    o["m_johnjac"] = m.johnjac;
+    o["m_weight"] = m.weights.weight;
+    o["m_SF_weight"] = m.weights.SF_weight;
+    o["m_gen_weight"] = m.weights.gen_weight;
+    o["m_jacobian"] = m.weights.jacobian;
+    o["m_Ein_shift"] = m.target.Ein_shift;
+    o["m_Ee_shift"] = m.target.Ee_shift;
+    o["m_sigcc"] = m.weights.sigcc;
+    o["m_sigcc_recon"] = m.weights.sigcc_recon;
+    o["m_sigcent"] = m.weights.sigcent;
+    o["m_epsilon"] = m.reaction.epsilon;
+    o["m_theta_pq"] = m.reaction.theta_pq;
+    o["m_theta_tarq"] = m.reaction.theta_tarq;
+    o["m_phi_pq"] = m.reaction.phi_pq;
+    o["m_phi_targ"] = m.reaction.phi_targ;
+    o["m_beta"] = m.reaction.beta;
+    o["m_w"] = m.reaction.w;
+    o["m_t"] = m.reaction.t;
+    o["m_tmin"] = m.reaction.tmin;
+    o["m_q2"] = m.reaction.q2;
+    o["m_pcm"] = m.reaction.pcm;
+    o["m_thetacm"] = m.reaction.thetacm;
+    o["m_phicm"] = m.reaction.phicm;
+    o["m_wcm"] = m.reaction.wcm;
+    o["m_davejac"] = m.reaction.davejac;
+    o["m_johnjac"] = m.reaction.johnjac;
     o["m_Trec"] = m.Trec;
 }
-void putTarget(const EventTarget& t, Outputs& o) {
+void putTarget(const TargetPath& t, Outputs& o) {
     o["t_x"] = t.x;
     o["t_y"] = t.y;
     o["t_z"] = t.z;
     o["t_rasterx"] = t.rasterx;
     o["t_rastery"] = t.rastery;
     for (int i = 0; i < 3; ++i) {
-        o["t_teff_" + std::to_string(i + 1)] = t.teff[static_cast<std::size_t>(i)];
+        o["t_teff_" + std::to_string(i + 1)] = t.radiationLengths[static_cast<std::size_t>(i)];
         o["t_Eloss_" + std::to_string(i + 1)] = t.Eloss[static_cast<std::size_t>(i)];
     }
     o["t_Coulomb"] = t.Coulomb;
@@ -559,15 +559,15 @@ int runAuto(const std::string& title, const std::string& dir, double tol, const 
 
 /// One generate call as the SIMC main loop does it (simc.f:174-183 resets, ntried; event.f:generate).
 bool runGenerate(Process& P, long ntried, MainEvent& m, Event& v, Event& o, ScriptedRandom& rng, Outputs& out) {
-    m.ntup.radphot = 0.0;   // simc.f:175-183
-    m.ntup.radarm = 0.0;
-    m.ntup.resfac = 0.0;
-    m.ntup.sigcm = 0.0;
-    m.ntup.krel = 0.0;
-    m.ntup.mm = 0.0;
-    m.ntup.mmA = 0.0;
-    m.ntup.t = 0.0;
-    m.ntup.decdist = 0.0;
+    m.output.radphot = 0.0;   // simc.f:175-183
+    m.output.radarm = 0.0;
+    m.output.resfac = 0.0;
+    m.output.sigcm = 0.0;
+    m.output.krel = 0.0;
+    m.output.mm = 0.0;
+    m.output.mmA = 0.0;
+    m.output.t = 0.0;
+    m.output.decdist = 0.0;
     P.rad.called = false;
     P.reaction->beginTry(ntried);
     const bool ok = reactions::generateEvent(P.beam, *P.reaction, m, v, o, rng);
@@ -577,9 +577,9 @@ bool runGenerate(Process& P, long ntried, MainEvent& m, Event& v, Event& o, Scri
     out["n_unif"] = static_cast<double>(rng.nUniform());
     out["n_gauss"] = static_cast<double>(rng.nGauss());
     out["rng_err"] = rng.error();
-    out["radphot"] = m.ntup.radphot;
-    out["radarm"] = m.ntup.radarm;
-    out["ntup_krel"] = m.ntup.krel;
+    out["radphot"] = m.output.radphot;
+    out["radarm"] = m.output.radarm;
+    out["ntup_krel"] = m.output.krel;
     putMain(m, out);
     putTarget(m.target, out);
     putEvent("v_", v, out);
@@ -645,7 +645,7 @@ int runEventTable(const std::string& name, const std::string& dir, const std::st
             o["in_p_theta"] = v.p.theta;
             o["in_p_phi"] = v.p.phi;
             m.target.z = r["t_z"];
-            m.target.teff[0] = r["t_teff_1"];
+            m.target.radiationLengths[0] = r["t_teff_1"];
             std::vector<double> g;
             for (int i = 1; i <= 12; ++i) g.push_back(r["g" + std::to_string(i)]);
             ScriptedRandom rng;
@@ -658,11 +658,11 @@ int runEventTable(const std::string& name, const std::string& dir, const std::st
             o["rng_err"] = rng.error();
             putEvent("v_", v, o);
             putMain(m, o);
-            o["t_teff_2"] = m.target.teff[1];
-            o["t_teff_3"] = m.target.teff[2];
+            o["t_teff_2"] = m.target.radiationLengths[1];
+            o["t_teff_3"] = m.target.radiationLengths[2];
             o["t_Eloss_2"] = m.target.Eloss[1];
             o["t_Eloss_3"] = m.target.Eloss[2];
-            o["ntup_krel"] = m.ntup.krel;
+            o["ntup_krel"] = m.output.krel;
             putRad(P.rad.inner.state(), o);
         });
     }
@@ -687,12 +687,12 @@ int runEventTable(const std::string& name, const std::string& dir, const std::st
             Event v, rec, v0;
             getEvent("v_", r, v);
             getEvent("r_", r, rec);
-            m.jacobian = r["in_jacobian"];
-            m.SF_weight = r["in_SF_weight"];
-            m.sigcc = r["in_sigcc"];
-            m.sigcc_recon = r["in_sigcc_recon"];
-            m.weight = r["in_weight"];
-            m.gen_weight = r["in_gen_weight"];
+            m.weights.jacobian = r["in_jacobian"];
+            m.weights.SF_weight = r["in_SF_weight"];
+            m.weights.sigcc = r["in_sigcc"];
+            m.weights.sigcc_recon = r["in_sigcc_recon"];
+            m.weights.weight = r["in_weight"];
+            m.weights.gen_weight = r["in_gen_weight"];
             // harness overrides of the COMMON state for this row
             reactions::MainContext ctx = P.ctx;
             IPhysicsModel* model = P.model.get();
@@ -712,21 +712,21 @@ int runEventTable(const std::string& name, const std::string& dir, const std::st
             P.reaction->mainContext() = P.ctx;
             P.reaction->setPhysics(P.model.get());
             o["success"] = ok;
-            o["SF_weight"] = m.SF_weight;
-            o["sigcc"] = m.sigcc;
-            o["sigcc_recon"] = m.sigcc_recon;
-            o["jacobian"] = m.jacobian;
-            o["gen_weight"] = m.gen_weight;
-            o["weight"] = m.weight;
+            o["SF_weight"] = m.weights.SF_weight;
+            o["sigcc"] = m.weights.sigcc;
+            o["sigcc_recon"] = m.weights.sigcc_recon;
+            o["jacobian"] = m.weights.jacobian;
+            o["gen_weight"] = m.weights.gen_weight;
+            o["weight"] = m.weights.weight;
             o["eff_deForest_flag"] = flag;
             o["eff_using_Coulomb"] = ctx.using_Coulomb ? 1. : 0.;
             o["eff_coulomb_ave"] = ctx.Coulomb_ave;
             const double c = 1.0 + ctx.Coulomb_ave / ctx.Ebeam;
             o["hx_coul_fac"] = ctx.using_Coulomb ? c * c : 1.0;
-            o["hx_prod"] = m.SF_weight * m.jacobian * m.gen_weight * m.sigcc;
+            o["hx_prod"] = m.weights.SF_weight * m.weights.jacobian * m.weights.gen_weight * m.weights.sigcc;
             o["hx_deforest_v"] = model->sigcc(v, m);
             o["hx_deforest_r"] = model->sigccRecon(rec, m);
-            if (ok && !same(o["hx_prod"], m.weight)) ++identity_bad;
+            if (ok && !same(o["hx_prod"], m.weights.weight)) ++identity_bad;
         });
         std::printf("  product identity weight == ((SF_weight*jacobian)*gen_weight)*sigcc violated in %zu rows\n",
                     identity_bad);
@@ -998,10 +998,10 @@ int runCapture(const std::string& capdir, const std::string& inp, const std::str
             o["in_v_Pm"] = v.Pm;   // the stale vertex%Pm at entry (D-033 F5)
             runGenerate(*P, nt, m, v, orig, rng, o);
             if (rng.uniformsLeft() || rng.gaussiansLeft() || rng.error()) ++leftover;
-            o["Ein_shift"] = m.Ein_shift;
-            o["Ee_shift"] = m.Ee_shift;
-            o["gen_weight"] = m.gen_weight;
-            o["jacobian"] = m.jacobian;
+            o["Ein_shift"] = m.target.Ein_shift;
+            o["Ee_shift"] = m.target.Ee_shift;
+            o["gen_weight"] = m.weights.gen_weight;
+            o["jacobian"] = m.weights.jacobian;
             o["ntail"] = P->rad.inner.state().ntail;
             o["hardcorfac"] = P->rad.inner.state().hardcorfac;
             for (int k = 1; k <= 3; ++k)
@@ -1040,7 +1040,7 @@ int runCapture(const std::string& capdir, const std::string& inp, const std::str
             v.p.delta = r["p_delta"];
             v.Pm = r["in_v_Pm"];
             m.target.z = r["t_z"];
-            m.target.teff[0] = r["t_teff_1"];
+            m.target.radiationLengths[0] = r["t_teff_1"];
             std::vector<double> g;
             for (int k = 1; k <= iv(r, "ng"); ++k) g.push_back(r["g" + std::to_string(k)]);
             ScriptedRandom rng;
@@ -1050,10 +1050,10 @@ int runCapture(const std::string& capdir, const std::string& inp, const std::str
             const bool ok = P->reaction->completeEv(m, v, rng);
             o["success"] = ok;
             putEvent("v_", v, o);
-            o["jacobian"] = m.jacobian;
-            o["ntup_krel"] = m.ntup.krel;
-            o["t_teff_2"] = m.target.teff[1];
-            o["t_teff_3"] = m.target.teff[2];
+            o["jacobian"] = m.weights.jacobian;
+            o["ntup_krel"] = m.output.krel;
+            o["t_teff_2"] = m.target.radiationLengths[1];
+            o["t_teff_3"] = m.target.radiationLengths[2];
             o["t_Eloss_2"] = m.target.Eloss[1];
             o["t_Eloss_3"] = m.target.Eloss[2];
             putRad(P->rad.inner.state(), o);
@@ -1082,23 +1082,23 @@ int runCapture(const std::string& capdir, const std::string& inp, const std::str
             Event v, rec, v0;
             getEvent("v_", r, v);
             getEvent("r_", r, rec);
-            m.jacobian = r["in_jacobian"];
-            m.gen_weight = r["in_gen_weight"];
-            m.SF_weight = r["in_SF_weight"];
-            m.sigcc = r["in_sigcc"];
-            m.sigcc_recon = r["in_sigcc_recon"];
-            m.weight = r["in_weight"];
+            m.weights.jacobian = r["in_jacobian"];
+            m.weights.gen_weight = r["in_gen_weight"];
+            m.weights.SF_weight = r["in_SF_weight"];
+            m.weights.sigcc = r["in_sigcc"];
+            m.weights.sigcc_recon = r["in_sigcc_recon"];
+            m.weights.weight = r["in_weight"];
             Outputs o;
             const bool ok = P->reaction->completeMain(iv(r, "force_sigcc") == 1, m, v, v0, rec);
             o["success"] = ok;
-            o["SF_weight"] = m.SF_weight;
-            o["sigcc"] = m.sigcc;
-            o["sigcc_recon"] = m.sigcc_recon;
-            o["jacobian"] = m.jacobian;
-            o["gen_weight"] = m.gen_weight;
-            o["weight"] = m.weight;
-            const double prod = m.SF_weight * m.jacobian * m.gen_weight * m.sigcc;
-            if (ok && !same(prod, m.weight)) ++identity_bad;
+            o["SF_weight"] = m.weights.SF_weight;
+            o["sigcc"] = m.weights.sigcc;
+            o["sigcc_recon"] = m.weights.sigcc_recon;
+            o["jacobian"] = m.weights.jacobian;
+            o["gen_weight"] = m.weights.gen_weight;
+            o["weight"] = m.weights.weight;
+            const double prod = m.weights.SF_weight * m.weights.jacobian * m.weights.gen_weight * m.weights.sigcc;
+            if (ok && !same(prod, m.weights.weight)) ++identity_bad;
             cm.row(r, mainT, o, {"ntried"});
         }
         fail += cr.report() ? 0 : 1;

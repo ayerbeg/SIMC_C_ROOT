@@ -220,7 +220,7 @@ struct PeekState {
 /// Fortran: physics_kaon.f:peeK (l.1-168). Reads vertex (Ein, nu, q, Q2, e%E, p%P, p%E, up, uq), main%t, epsilon,
 /// theta_pq, phi_pq, FP%p (path, dx, dy), SP%p%delta and main.pfermi (COMMON /pfermi/). Writes main%thetacm, phicm,
 /// pcm, davejac, johnjac, wcm, ntup%sigcm1 (Saghai), sigcm2 = sigcm (factorized) and, when !doing_decay, the survival
-/// probability into `survivalprob` and the COMMON decdist (main.ntup.decdist), physics_kaon.f:164.
+/// probability into `survivalprob` and the COMMON decdist (main.output.decdist), physics_kaon.f:164.
 /// The |beta| > 1 warning of transform_to_cm and the sig_factorized warning go to `log` (if non-null).
 /// @param vertex the vertex.
 /// @param main the main event record (written).

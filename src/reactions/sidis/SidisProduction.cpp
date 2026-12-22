@@ -38,7 +38,7 @@ bool SidisProduction::generate(MainEvent& main, Event& vertex, Event& orig, IRan
     const GenLimits& gen = s.gen;
 
     bool success = false;
-    main.gen_weight = 1.0;
+    main.weights.gen_weight = 1.0;
 
     // Generate Electron Angles (all cases) (l.276-277)
     vertex.e.yptar = gen.e.yptar.min + rng.uniform() * (gen.e.yptar.max - gen.e.yptar.min);
@@ -52,7 +52,7 @@ bool SidisProduction::generate(MainEvent& main, Event& vertex, Event& orig, IRan
         const double Emin = fmaxF(gen.p.E.min, gen.sumEgen.min - gen.e.E.max);
         const double Emax = fminF(gen.p.E.max, gen.sumEgen.max - gen.e.E.min);
         if (Emin > Emax) return false;   // goto 100
-        main.gen_weight = main.gen_weight * (Emax - Emin) / (gen.p.E.max - gen.p.E.min);
+        main.weights.gen_weight = main.weights.gen_weight * (Emax - Emin) / (gen.p.E.max - gen.p.E.min);
         vertex.p.E = Emin + rng.uniform() * (Emax - Emin);
         vertex.p.P = std::sqrt(sq(vertex.p.E) - s.Mh2);
         vertex.p.delta = 100. * (vertex.p.P - s.spec.p.P) / s.spec.p.P;
@@ -63,7 +63,7 @@ bool SidisProduction::generate(MainEvent& main, Event& vertex, Event& orig, IRan
         const double Emin = gen.e.E.min;
         const double Emax = gen.e.E.max;
         if (Emin > Emax) return false;
-        main.gen_weight = main.gen_weight * (Emax - Emin) / (gen.e.E.max - gen.e.E.min);
+        main.weights.gen_weight = main.weights.gen_weight * (Emax - Emin) / (gen.e.E.max - gen.e.E.min);
         vertex.e.E = Emin + rng.uniform() * (Emax - Emin);
         vertex.e.P = vertex.e.E;
         vertex.e.delta = 100. * (vertex.e.P - s.spec.e.P) / s.spec.e.P;
@@ -75,7 +75,7 @@ bool SidisProduction::generate(MainEvent& main, Event& vertex, Event& orig, IRan
 
     // Fermi momentum (l.329-372): for semi only doing_deutsemi (drawn whatever do_fermi; peepiX uses it only with
     // do_fermi). FORTRAN-DIFF-CANDIDATE(D-051 F10): no Fermi momentum for A > 2 (doing_hesemi is not in the list).
-    simc::FermiMomentum& F = main.pfermi;
+    simc::FermiMomentum& F = main.fermi;
     F.pfer = 0.0;
     F.pferx = 0.0;
     F.pfery = 0.0;
@@ -115,7 +115,7 @@ bool SidisProduction::generate(MainEvent& main, Event& vertex, Event& orig, IRan
 
     // l.380-393
     success = completeEv(main, vertex, rng);
-    main.sigcc = 1.0;
+    main.weights.sigcc = 1.0;
     if (!success) return false;
     main.Trec = vertex.Trec;
 
@@ -136,7 +136,7 @@ bool SidisProduction::completeEv(MainEvent& main, Event& vertex, IRandom& rng) {
     const RunSetup& s = setup();
     const ReactionFlags& f = s.flags;
 
-    main.jacobian = 1.0;   // l.498
+    main.weights.jacobian = 1.0;   // l.498
 
     electronDirection(vertex);   // l.504-511
     hadronDirection(vertex);
@@ -148,8 +148,8 @@ bool SidisProduction::completeEv(MainEvent& main, Event& vertex, IRandom& rng) {
     if (f.doing_pizero) {
         const pion::PizeroDecayResult g = pion::pizeroDecay(vertex, s.Mh, rng, log_);
         if (g.success) {
-            main.ntup.gamma1 = g.gamma1;
-            main.ntup.gamma2 = g.gamma2;
+            main.output.gamma1 = g.gamma1;
+            main.output.gamma2 = g.gamma2;
         }
     }
 
@@ -167,7 +167,7 @@ bool SidisProduction::completeEv(MainEvent& main, Event& vertex, IRandom& rng) {
     }
 
     // l.961-977: krel is not assigned on the semi branch; FORTRAN-QUIRK: ntup%krel = the SAVEd local krel
-    main.ntup.krel = krel_;
+    main.output.krel = krel_;
 
     // l.979-988: the missing mass must be above the two-pion threshold.
     // FORTRAN-DIFF-CANDIDATE(D-051 F8): (Mp+Mpi0)^2 for every hadron (also kaons), with Mtar_struck, no Fermi motion.
@@ -175,7 +175,7 @@ bool SidisProduction::completeEv(MainEvent& main, Event& vertex, IRandom& rng) {
 
     // l.990-996
     vertex.zhad = vertex.p.E / vertex.nu;
-    const double c = std::cos(main.theta_pq);
+    const double c = std::cos(main.reaction.theta_pq);
     vertex.pt2 = sq(vertex.p.P) * (1.0 - c * c);
     if (vertex.zhad > 1.0) {
         // upstream event.f:996 (e4dd175) prints this line for every such try
@@ -199,33 +199,33 @@ bool SidisProduction::completeMain(bool force_sigcc, MainEvent& main, const Even
     if (!physics_) throw std::logic_error("reaction '" + name_ + "': no physics model (StageContext::physics)");
     const RunSetup& s = setup();
     // ntup%mm, mmA, t of complete_recon_ev (event.f:1323-1335, COMMON /ntuple_variables/)
-    main.ntup.mm = reconNtup_.mm;
-    main.ntup.mmA = reconNtup_.mmA;
-    main.ntup.t = reconNtup_.t;
+    main.output.mm = reconNtup_.mm;
+    main.output.mmA = reconNtup_.mmA;
+    main.output.t = reconNtup_.t;
 
-    main.SF_weight = 1.0;   // l.1397-1398
-    if (main.SF_weight <= 0 && !force_sigcc) return false;   // l.1436
+    main.weights.SF_weight = 1.0;   // l.1397-1398
+    if (main.weights.SF_weight <= 0 && !force_sigcc) return false;   // l.1436
 
     const double tgtweight = 1.0;   // l.1444 (not set on the semi branch: the nucleon sum is inside peepiX)
-    main.sigcc = physics_->sigccMain(vertex, main);   // l.1521 peepiX(vertex, vertex0, main, survivalprob, .FALSE.)
+    main.weights.sigcc = physics_->sigccMain(vertex, main);   // l.1521 peepiX(vertex, vertex0, main, survivalprob, .FALSE.)
     // complete_main's SAVEd survivalprob: peepiX sets it when the decay is not simulated (and not below its threshold)
     if (auto* sm = dynamic_cast<sidis::SidisModel*>(physics_))
         survivalprob_ = sm->survivalProbability();
     else if (!s.params.doing_decay)
-        survivalprob_ = main.ntup.decdist;
-    main.sigcc_recon = physics_->sigccRecon(recon, main);   // l.1522: 1.0
-    main.ntup.dilu = 1.0;                                     // l.1525
+        survivalprob_ = main.output.decdist;
+    main.weights.sigcc_recon = physics_->sigccRecon(recon, main);   // l.1522: 1.0
+    main.output.dilu = 1.0;                                     // l.1525
 
     // Coulomb focusing factor (l.1533-1535)
     if (mainCtx_.using_Coulomb) {
         const double c = 1.0 + mainCtx_.Coulomb_ave / mainCtx_.Ebeam;
-        main.sigcc = main.sigcc * (c * c);
+        main.weights.sigcc = main.weights.sigcc * (c * c);
     }
 
     // l.1557-1561
-    main.weight = main.SF_weight * main.jacobian * main.gen_weight * main.sigcc;
-    main.weight = main.weight * tgtweight;
-    if (s.flags.doing_semika && !s.params.doing_decay) main.weight = main.weight * survivalprob_;
+    main.weights.weight = main.weights.SF_weight * main.weights.jacobian * main.weights.gen_weight * main.weights.sigcc;
+    main.weights.weight = main.weights.weight * tgtweight;
+    if (s.flags.doing_semika && !s.params.doing_decay) main.weights.weight = main.weights.weight * survivalprob_;
     return true;
 }
 

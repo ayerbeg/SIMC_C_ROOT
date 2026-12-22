@@ -12,7 +12,7 @@
  * The branch is chosen by the RunSetup flags exactly as in the Fortran.
  *
  *   generate()        event.f:generate l.214-428 after the beam part: electron and hadron angles, electron energy in
- *                     the sumEgen window (gen_weight), physics_angles, COMMON /pfermi/ (MainEvent::pfermi) and Em
+ *                     the sumEgen window (gen_weight), physics_angles, COMMON /pfermi/ (MainEvent::fermi) and Em
  *                     (deut.dat / he3.dat momentum distributions, generate_em), complete_ev, generate_rad or orig = vertex.
  *   completeEv()      event.f:complete_ev l.432-1054, pion branch: Delta mass (l.478-496, 611-631), hadron energy from
  *                     the quadratic incl. Fermi motion (l.633-698), main%W/epsilon/theta_pq/t/tmin/q2/phi_pq

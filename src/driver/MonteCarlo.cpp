@@ -219,8 +219,8 @@ MonteCarlo::ArmRole MonteCarlo::electronRole() const {
 bool MonteCarlo::run(const Event& orig, MainEvent& main, Event& recon, IRandom& rng) {
     info_ = MonteCarloInfo{};
     // COMMON /gnrl/ Mh, Mh2: the set-up values, or the per-try values of doing_rho (the decay pion)
-    const double Mh = main.gnrl_per_event ? main.gnrl.Mh : setup_.Mh;
-    const double Mh2 = main.gnrl_per_event ? main.gnrl.Mh2 : setup_.Mh2;
+    const double Mh = main.hadronMassPerTry ? main.hadronMass.Mh : setup_.Mh;
+    const double Mh2 = main.hadronMassPerTry ? main.hadronMass.Mh2 : setup_.Mh2;
     const TryFrame frame = beginTry(orig, main, rng);                       // simc.f:1357-1379
     if (!transportArm(hadronRole(Mh, Mh2), frame, orig, main, recon, rng)) return false;   // simc.f:1389-1655
     if (!transportArm(electronRole(), frame, orig, main, recon, rng)) return false;        // simc.f:1665-1853
@@ -233,22 +233,22 @@ bool MonteCarlo::run(const Event& orig, MainEvent& main, Event& recon, IRandom& 
 MonteCarlo::TryFrame MonteCarlo::beginTry(const Event& orig, MainEvent& main, IRandom& rng) {
     const RunSetup& S = setup_;
     TryFrame f;
-    main.ntup.resfac = 0.0;   // resfac (see simulate.inc)
+    main.output.resfac = 0.0;   // resfac (see simulate.inc)
     if (S.params.correct_raster) {
         f.fry = -main.target.rastery;
         f.frx = -main.target.rasterx;   // frx positive for beam left
     }
     // fry is the recon argument of mc_sos/mc_hrs* (SpecInput::raster_fry); HMS/SHMS get xtar_init (SpecInput::fry)
     // dang_in.dyptar: yp offset, goes directly to yp of both arms; dang_in.dxptar: xp offset, mult. by cos_th
-    if (S.sw.mc_smear) f.dang_in = target_.multipleScattering(orig.Ein, beta_electron, main.target.teff[0], rng);
+    if (S.sw.mc_smear) f.dang_in = target_.multipleScattering(orig.Ein, beta_electron, main.target.radiationLengths[0], rng);
     return f;
 }
 
 // Fortran: simc.f:montecarlo, one arm block (hadron l.1389-1655, electron l.1665-1853).
 bool MonteCarlo::transportArm(const ArmRole& role, const TryFrame& frame, const Event& orig, MainEvent& main,
                               Event& recon, IRandom& rng) {
-    ArmSP& SP = main.SP.*role.sp;
-    ArmSP& RECON = main.RECON.*role.sp;
+    ArmSP& SP = main.arms.SP.*role.sp;
+    ArmSP& RECON = main.arms.RECON.*role.sp;
     targetToSpectrometer(role, frame, orig.*role.track, main, rng);   // l.1389-1409 / 1665-1678
     if (role.mc_enabled) {
         if (!spectrometerMonteCarlo(role, frame, main, rng)) {         // l.1413-1619 / 1682-1816
@@ -270,7 +270,7 @@ bool MonteCarlo::transportArm(const ArmRole& role, const TryFrame& frame, const 
 void MonteCarlo::targetToSpectrometer(const ArmRole& role, const TryFrame& frame, const ArmFull& o, MainEvent& main,
                                       IRandom& rng) {
     const SpecArm& spec = *role.spec;
-    ArmSP& SP = main.SP.*role.sp;
+    ArmSP& SP = main.arms.SP.*role.sp;
     const double Eloss = main.target.Eloss[role.target_arm - 1];
     const double coulomb = role.applies_coulomb ? main.target.Coulomb : 0.0;
     if (role.ultra_relativistic) {   // l.1665-1666
@@ -285,7 +285,7 @@ void MonteCarlo::targetToSpectrometer(const ArmRole& role, const TryFrame& frame
     ITarget::ScatteringAngles dangles;   // 0 unless mc_smear
     if (setup_.sw.mc_smear) {
         const double beta = role.ultra_relativistic ? beta_electron : o.P / o.E;
-        dangles = target_.multipleScattering(o.P, beta, main.target.teff[role.target_arm - 1], rng);
+        dangles = target_.multipleScattering(o.P, beta, main.target.radiationLengths[role.target_arm - 1], rng);
     }
     SP.yptar = o.yptar + dangles.dyptar + frame.dang_in.dyptar;
     SP.xptar = o.xptar + dangles.dxptar + frame.dang_in.dxptar * spec.cos_th;
@@ -296,9 +296,9 @@ void MonteCarlo::targetToSpectrometer(const ArmRole& role, const TryFrame& frame
 bool MonteCarlo::spectrometerMonteCarlo(const ArmRole& role, const TryFrame& frame, MainEvent& main, IRandom& rng) {
     const RunSetup& S = setup_;
     const SpecArm& spec = *role.spec;
-    ArmSP& SP = main.SP.*role.sp;
-    ArmSP& RECON = main.RECON.*role.sp;
-    ArmFP& FP = main.FP.*role.fp;
+    ArmSP& SP = main.arms.SP.*role.sp;
+    ArmSP& RECON = main.arms.RECON.*role.sp;
+    ArmFP& FP = main.arms.FP.*role.fp;
     const bool mc_smear = S.sw.mc_smear;
     // ... change to arm spectrometer coordinates (TRANSPORT system) (l.1417-1431 / 1686-1700)
     if (std::fabs(std::cos(spec.phi)) > 0.0001 && log_) {
@@ -359,13 +359,13 @@ bool MonteCarlo::spectrometerMonteCarlo(const ArmRole& role, const TryFrame& fra
         // FORTRAN-DIFF-CANDIDATE(D-015): simc.f:1341 tmpfact is a SAVEd local; when the arm routine did not reach the
         // hut it keeps the previous event's value, which is still added to ntup%resfac (l.1777). Question: intended?
         if (r.resolution_factor) tmpfact_ = *r.resolution_factor;
-        main.ntup.resfac = main.ntup.resfac + tmpfact_;
+        main.output.resfac = main.output.resfac + tmpfact_;
     } else if (r.resolution_factor) {
-        main.ntup.resfac = *r.resolution_factor;   // the resmult argument IS ntup%resfac: written only when the routine writes it
+        main.output.resfac = *r.resolution_factor;   // the resmult argument IS ntup%resfac: written only when the routine writes it
     }
     if (role.fills_decay_ntuple) {
-        main.ntup.decdist = r.decay_distance;
-        main.ntup.Mh2_final = r.Mh2_final;
+        main.output.decdist = r.decay_distance;
+        main.output.Mh2_final = r.Mh2_final;
     }
     info_.*role.stop = r.stop_reason;
     const double stheta_field = field_ ? fieldStheta(role.arm_code, std::sin(spec.theta)) : 0.0;   // (STOP check first)
@@ -412,16 +412,16 @@ bool MonteCarlo::spectrometerMonteCarlo(const ArmRole& role, const TryFrame& fra
 // through the calorimeter (PizeroCalorimeter, D-062 G1/G3/G4). One-off step of the hadron role.
 bool MonteCarlo::pizeroPhotonsToCalorimeter(const ArmRole& role, const SpecInput& in, double y_arm, MainEvent& main,
                                             IRandom& rng) {
-    ArmSP& SP = main.SP.*role.sp;
-    ArmSP& RECON = main.RECON.*role.sp;
-    ArmFP& FP = main.FP.*role.fp;
+    ArmSP& SP = main.arms.SP.*role.sp;
+    ArmSP& RECON = main.arms.RECON.*role.sp;
+    ArmFP& FP = main.arms.FP.*role.fp;
     const PizeroCalorimeter pc(role.arm_code, setup_.params.pizero_ngamma, setup_.corrections);
-    const PizeroCaloResult g = pc.detect(*role.spectrometer, in, main.ntup.gamma1, main.ntup.gamma2, rng);
+    const PizeroCaloResult g = pc.detect(*role.spectrometer, in, main.output.gamma1, main.output.gamma2, rng);
     if (field_) fieldStheta(role.arm_code, 0.0);   // l.1593-1595: STOP for a calorimeter arm (T17)
-    main.ntup.xcal_gamma1 = g.xcal_gamma1;
-    main.ntup.ycal_gamma1 = g.ycal_gamma1;
-    main.ntup.xcal_gamma2 = g.xcal_gamma2;
-    main.ntup.ycal_gamma2 = g.ycal_gamma2;
+    main.output.xcal_gamma1 = g.xcal_gamma1;
+    main.output.ycal_gamma1 = g.ycal_gamma1;
+    main.output.xcal_gamma2 = g.xcal_gamma2;
+    main.output.ycal_gamma2 = g.ycal_gamma2;
     info_.*role.stop = g.stop_reason;
     if (!g.ok) return false;
     // l.1605-1619: RECON%p%z = y_P_arm, FP%p = the last photon hit, FP%p%path = pathlen; no pi0 reconstruction:
@@ -442,7 +442,7 @@ bool MonteCarlo::pizeroPhotonsToCalorimeter(const ArmRole& role, const SpecInput
 // physics angles, and the most-probable energy-loss correction (Coulomb deceleration is not corrected, l.1850-1852).
 void MonteCarlo::reconstructArm(const ArmRole& role, const MainEvent& main, ArmFull& rec, IRandom& rng) {
     const SpecArm& spec = *role.spec;
-    const ArmSP& RECON = main.RECON.*role.sp;
+    const ArmSP& RECON = main.arms.RECON.*role.sp;
     rec.delta = RECON.delta;
     rec.yptar = RECON.yptar;
     rec.xptar = RECON.xptar;

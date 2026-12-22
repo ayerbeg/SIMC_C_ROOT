@@ -28,14 +28,14 @@ namespace simc {
 class IPhysicsModel : public IStage {
 public:
     /**
-     * @brief The cross section of a try at the vertex kinematics (main.sigcc).
+     * @brief The cross section of a try at the vertex kinematics (main.weights.sigcc).
      * @param vertex The vertex kinematics.
      * @param main The weights and quantities of the try computed so far.
      * @return The cross section (units of the model).
      */
     virtual double sigcc(const Event& vertex, const MainEvent& main) = 0;
     /**
-     * @brief The cross section at the reconstructed kinematics (main.sigcc_recon).
+     * @brief The cross section at the reconstructed kinematics (main.weights.sigcc_recon).
      * @param recon The reconstructed kinematics.
      * @param main The weights and quantities of the try.
      * @return The cross section, or 1.0 where the original program does not compute it.
@@ -44,7 +44,7 @@ public:
     /**
      * @brief The vertex cross section, for the models that also WRITE fields of the try (what the reaction calls).
      *
-     * The meson models set main.thetacm, phicm, pcm, davejac, johnjac, wcm and ntup.sigcm1/sigcm2/sigcm as their
+     * The meson models set main.reaction.thetacm, phicm, pcm, davejac, johnjac, wcm and output.sigcm1/sigcm2/sigcm as their
      * original functions do (task P9.1).
      * @param vertex The vertex kinematics.
      * @param main The quantities of the try; the model may write its centre-of-mass and ntuple fields.

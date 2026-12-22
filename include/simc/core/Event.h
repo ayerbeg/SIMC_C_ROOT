@@ -8,17 +8,21 @@
  *  - `vertex`: the kinematics generated at the interaction vertex (before radiation and energy loss);
  *  - `orig`:   the same event after radiation, energy loss and Coulomb corrections, i.e. what enters the spectrometers;
  *  - `recon`:  the kinematics reconstructed from the spectrometer tracks (with the energy-loss correction applied).
- * and one simc::MainEvent with the weights, the target position, the spectrometer and focal-plane coordinates and the
- * ntuple-only values.
+ * and one simc::MainEvent with the weights (simc::Weights), the target path (simc::TargetPath), the spectrometer and
+ * focal-plane coordinates (simc::ArmCoordinates), the reaction-specific values (simc::ReactionExtras) and the
+ * output-only values (simc::OutputExtras).
  *
  * Units are the internal units of the framework (simc::units): MeV, MeV/c, MeV^2, cm, rad; delta in %; xptar/yptar and
  * the focal-plane dx/dy are slopes (dx/dz, dy/dz). The structs are plain aggregates with zero defaults; a try
  * overwrites only what it computes, so values that a try does not rewrite keep those of the previous try (defined
  * behaviour, as in the original program). Not thread-safe: each worker of the parallel loop has its own events.
  *
- * @note Origin: Fortran SIMC structures.inc (derived types event, event_main, arm, ...), field by field. The COMMON
- *       blocks /ntuple_variables/, /pfermi/ and the per-try part of /gnrl/ (simulate.inc) are carried per event in
- *       MainEvent::ntup, MainEvent::pfermi and MainEvent::gnrl instead of globals.
+ * Every field names its Fortran counterpart in its comment ("Fortran: main%weight").
+ *
+ * @note Origin: Fortran SIMC structures.inc (derived types event, event_main, arm, ...), field by field; event_main is
+ *       regrouped by owner (simc::MainEvent). The COMMON blocks /ntuple_variables/, /pfermi/ and the per-try part of
+ *       /gnrl/ (simulate.inc) are carried per event in MainEvent::output, MainEvent::fermi and MainEvent::hadronMass
+ *       instead of globals.
  */
 #ifndef SIMC_CORE_EVENT_H
 #define SIMC_CORE_EVENT_H
@@ -32,12 +36,15 @@ namespace simc {
 
 /**
  * @brief A 3-vector in the SIMC lab frame (used for unit direction vectors).
+ *
+ * Lab-frame components: z along the beam; the arm at phi = pi/2 lies at +y, the one at 3 pi/2 at -y. Unit vectors are
+ * normalised.
  * @note Origin: Fortran SIMC structures.inc type Cartesian.
  */
 struct Cartesian {
-    /// Lab-frame components (z along the beam; the arm at phi = pi/2 lies at +y, the one at 3 pi/2 at -y); unit
-    /// vectors are normalised.
-    double x{0}, y{0} /**< @copydoc x */, z{0} /**< @copydoc x */;
+    double x{0};   ///< x component. Fortran: Cartesian%x.
+    double y{0};   ///< y component. Fortran: Cartesian%y.
+    double z{0};   ///< z component (along the beam). Fortran: Cartesian%z.
 };
 
 /**
@@ -45,11 +52,14 @@ struct Cartesian {
  * @note Origin: Fortran SIMC structures.inc type arm_full.
  */
 struct ArmFull {
-    /// delta = (P - P_central)/P_central [%]; xptar, yptar: target slopes in the spectrometer frame [dx/dz, dy/dz];
-    /// z: vertex position along the spectrometer axis ("ytar" coordinate) [cm].
-    double delta{0}, xptar{0} /**< @copydoc delta */, yptar{0} /**< @copydoc delta */, z{0} /**< @copydoc delta */;
-    /// theta, phi: lab polar and azimuthal angles [rad]; E: total energy [MeV]; P: momentum [MeV/c].
-    double theta{0}, phi{0} /**< @copydoc theta */, E{0} /**< @copydoc theta */, P{0} /**< @copydoc theta */;
+    double delta{0};   ///< (P - P_central)/P_central [%]. Fortran: arm_full%delta.
+    double xptar{0};   ///< Target slope dx/dz in the spectrometer frame. Fortran: arm_full%xptar.
+    double yptar{0};   ///< Target slope dy/dz in the spectrometer frame. Fortran: arm_full%yptar.
+    double z{0};       ///< Vertex position along the spectrometer axis ("ytar" coordinate) [cm]. Fortran: arm_full%z.
+    double theta{0};   ///< Lab polar angle [rad]. Fortran: arm_full%theta.
+    double phi{0};     ///< Lab azimuthal angle [rad]. Fortran: arm_full%phi.
+    double E{0};       ///< Total energy [MeV]. Fortran: arm_full%E.
+    double P{0};       ///< Momentum [MeV/c]. Fortran: arm_full%P.
 };
 
 /**
@@ -60,45 +70,66 @@ struct ArmFull {
  * @note Origin: Fortran SIMC structures.inc type event.
  */
 struct Event {
-    /// Incident beam energy at the vertex [MeV].
-    double Ein{0};
-    /// Missing energy Em [MeV] and missing momentum Pm [MeV/c] of the reaction (definition per reaction family).
-    double Em{0}, Pm{0} /**< @copydoc Em */;
-    /// Missing energy nu + M_target - E_hadron [MeV] and magnitude of the missing momentum vector [MeV/c].
-    double Emiss{0}, Pmiss{0} /**< @copydoc Emiss */;
-    /// Missing-momentum vector p_hadron - q in the lab frame [MeV/c].
-    double Pmx{0}, Pmy{0} /**< @copydoc Pmx */, Pmz{0} /**< @copydoc Pmx */;
-    /// Missing-momentum components parallel to q, perpendicular to q (in plane) and out of the scattering plane [MeV/c].
-    double PmPar{0}, PmPer{0} /**< @copydoc PmPar */, PmOop{0} /**< @copydoc PmPar */;
-    /// Energy transfer nu [MeV], |q| [MeV/c], Q^2 [MeV^2], recoil kinetic energy Trec [MeV], invariant mass W [MeV],
-    /// recoil mass Mrec [MeV].
-    double nu{0}, q{0} /**< @copydoc nu */, Q2{0} /**< @copydoc nu */, Trec{0} /**< @copydoc nu */, W{0} /**< @copydoc nu */, Mrec{0} /**< @copydoc nu */;
-    /// Virtual-photon polarisation epsilon; angle between hadron and q (theta_pq) [rad]; angle between the target
-    /// polarisation and q (theta_tarq) [rad]; azimuth of the hadron around q (phi_pq) [rad]; azimuth of the target
-    /// polarisation (phi_targ) [rad].
-    double epsilon{0}, theta_pq{0} /**< @copydoc epsilon */, theta_tarq{0} /**< @copydoc epsilon */, phi_pq{0} /**< @copydoc epsilon */, phi_targ{0} /**< @copydoc epsilon */;
-    /// Polarised-target angles [rad]: beta (target polarisation in the (q, hadron) frame), phi_s = phi_pq - phi_targ
-    /// (Sivers) and phi_c = phi_pq + phi_targ (Collins), each folded into [0, 2 pi).
-    double beta{0}, phi_s{0} /**< @copydoc beta */, phi_c{0} /**< @copydoc beta */;
-    /// SIDIS variables: hadron energy fraction z, transverse momentum squared pt2 [MeV^2], Bjorken x.
-    double zhad{0}, pt2{0} /**< @copydoc zhad */, xbj{0} /**< @copydoc zhad */;
-    /// The electron arm (e) and the hadron arm (p).
-    ArmFull e, p /**< @copydoc e */;
-    /// Unit vectors of the scattered electron (ue), the hadron (up) and the momentum transfer (uq) in the lab.
-    Cartesian ue, up /**< @copydoc ue */, uq /**< @copydoc ue */;
+    double Ein{0};          ///< Incident beam energy at the vertex [MeV]. Fortran: event%Ein.
+    double Em{0};           ///< Missing energy [MeV] (definition per reaction family). Fortran: event%Em.
+    double Pm{0};           ///< Missing momentum [MeV/c] (definition per reaction family). Fortran: event%Pm.
+    double Emiss{0};        ///< Missing energy nu + M_target - E_hadron [MeV]. Fortran: event%Emiss.
+    double Pmiss{0};        ///< Magnitude of the missing-momentum vector [MeV/c]. Fortran: event%Pmiss.
+    double Pmx{0};          ///< Missing-momentum vector p_hadron - q, lab x [MeV/c]. Fortran: event%Pmx.
+    double Pmy{0};          ///< Missing-momentum vector, lab y [MeV/c]. Fortran: event%Pmy.
+    double Pmz{0};          ///< Missing-momentum vector, lab z [MeV/c]. Fortran: event%Pmz.
+    double PmPar{0};        ///< Missing-momentum component parallel to q [MeV/c]. Fortran: event%PmPar.
+    double PmPer{0};        ///< Missing-momentum component perpendicular to q, in plane [MeV/c]. Fortran: event%PmPer.
+    double PmOop{0};        ///< Missing-momentum component out of the scattering plane [MeV/c]. Fortran: event%PmOop.
+    double nu{0};           ///< Energy transfer [MeV]. Fortran: event%nu.
+    double q{0};            ///< |q| [MeV/c]. Fortran: event%q.
+    double Q2{0};           ///< Q^2 [MeV^2]. Fortran: event%Q2.
+    double Trec{0};         ///< Recoil kinetic energy [MeV]. Fortran: event%Trec.
+    double W{0};            ///< Invariant mass [MeV]. Fortran: event%W.
+    double Mrec{0};         ///< Recoil mass [MeV]. Fortran: event%Mrec.
+    double epsilon{0};      ///< Virtual-photon polarisation. Fortran: event%epsilon.
+    double theta_pq{0};     ///< Angle between the hadron and q [rad]. Fortran: event%theta_pq.
+    double theta_tarq{0};   ///< Angle between the target polarisation and q [rad]. Fortran: event%theta_tarq.
+    double phi_pq{0};       ///< Azimuth of the hadron around q [rad]. Fortran: event%phi_pq.
+    double phi_targ{0};     ///< Azimuth of the target polarisation [rad]. Fortran: event%phi_targ.
+    /// Angle of the target polarisation in the (q, hadron) frame [rad], folded into [0, 2 pi). Fortran: event%beta.
+    double beta{0};
+    double phi_s{0};        ///< Sivers angle phi_pq - phi_targ [rad], folded into [0, 2 pi). Fortran: event%phi_s.
+    double phi_c{0};        ///< Collins angle phi_pq + phi_targ [rad], folded into [0, 2 pi). Fortran: event%phi_c.
+    double zhad{0};         ///< SIDIS hadron energy fraction z. Fortran: event%zhad.
+    double pt2{0};          ///< SIDIS transverse momentum squared [MeV^2]. Fortran: event%pt2.
+    double xbj{0};          ///< Bjorken x. Fortran: event%xbj.
+    ArmFull e;              ///< The electron arm. Fortran: event%e.
+    ArmFull p;              ///< The hadron arm. Fortran: event%p.
+    Cartesian ue;           ///< Unit vector of the scattered electron in the lab. Fortran: event%ue.
+    Cartesian up;           ///< Unit vector of the hadron in the lab. Fortran: event%up.
+    Cartesian uq;           ///< Unit vector of the momentum transfer in the lab. Fortran: event%uq.
 };
 
 /**
- * @brief The interaction point of a try and the energy losses on the way in and out of the target.
- * @note Origin: Fortran SIMC structures.inc type event_target.
+ * @brief The path of a try through the target: interaction point, material traversed, energy losses, Coulomb shift.
+ *
+ * Also carries the resulting shifts of the beam and scattered-electron energies, which the generation-limit
+ * bookkeeping subtracts.
+ * @note Origin: Fortran SIMC structures.inc type event_target (main%target) and the fields Ein_shift, Ee_shift of
+ *       type event_main.
  */
-struct EventTarget {
-    /// Vertex position x, y, z [cm] (lab) and the raster offsets rasterx, rastery [cm].
-    double x{0}, y{0} /**< @copydoc x */, z{0} /**< @copydoc x */, rasterx{0} /**< @copydoc x */, rastery{0} /**< @copydoc x */;
-    std::array<double, 3> teff{};    ///< Material traversed [radiation lengths]: [0] beam, [1] electron, [2] hadron (Fortran teff(1:3))
-    std::array<double, 3> Eloss{};   ///< Energy loss [MeV]: [0] beam, [1] electron, [2] hadron (Fortran Eloss(1:3))
-    /// Coulomb energy shift of the electron in the field of the nucleus [MeV].
-    double Coulomb{0};
+struct TargetPath {
+    double x{0};         ///< Vertex position, lab x [cm]. Fortran: main%target%x.
+    double y{0};         ///< Vertex position, lab y [cm]. Fortran: main%target%y.
+    double z{0};         ///< Vertex position, lab z [cm]. Fortran: main%target%z.
+    double rasterx{0};   ///< Raster offset x [cm]. Fortran: main%target%rasterx.
+    double rastery{0};   ///< Raster offset y [cm]. Fortran: main%target%rastery.
+    /// Material traversed [radiation lengths]: [0] beam, [1] electron, [2] hadron. Fortran: main%target%teff(1:3).
+    std::array<double, 3> radiationLengths{};
+    /// Energy loss [MeV]: [0] beam, [1] electron, [2] hadron. Fortran: main%target%Eloss(1:3).
+    std::array<double, 3> Eloss{};
+    double Coulomb{0};   ///< Coulomb energy shift of the electron in the field of the nucleus [MeV]. Fortran: main%target%Coulomb.
+    /// Shift of the vertex beam energy from its run average (Coulomb + energy loss) [MeV]; used to compare generated
+    /// energies with the generation limits. Fortran: main%Ein_shift.
+    double Ein_shift{0};
+    /// Shift of the scattered-electron energy from the run-average Coulomb correction [MeV]. Fortran: main%Ee_shift.
+    double Ee_shift{0};
 };
 
 /**
@@ -106,8 +137,10 @@ struct EventTarget {
  * @note Origin: Fortran SIMC structures.inc types arm / arm2.
  */
 struct ArmSP {
-    /// delta [%], target slopes yptar, xptar [dy/dz, dx/dz], target coordinate z ("ytar") [cm].
-    double delta{0}, yptar{0} /**< @copydoc delta */, xptar{0} /**< @copydoc delta */, z{0} /**< @copydoc delta */;
+    double delta{0};   ///< (P - P_central)/P_central [%]. Fortran: arm%delta.
+    double yptar{0};   ///< Target slope dy/dz. Fortran: arm%yptar.
+    double xptar{0};   ///< Target slope dx/dz. Fortran: arm%xptar.
+    double z{0};       ///< Target coordinate along the spectrometer axis ("ytar") [cm]. Fortran: arm%z.
 };
 
 /**
@@ -115,8 +148,8 @@ struct ArmSP {
  * @note Origin: Fortran SIMC structures.inc type double_arm.
  */
 struct DoubleArm {
-    /// Electron arm (e) and hadron arm (p).
-    ArmSP e, p /**< @copydoc e */;
+    ArmSP e;   ///< Electron arm. Fortran: double_arm%e.
+    ArmSP p;   ///< Hadron arm. Fortran: double_arm%p.
 };
 
 /**
@@ -124,8 +157,11 @@ struct DoubleArm {
  * @note Origin: Fortran SIMC structures.inc type arm_FP.
  */
 struct ArmFP {
-    /// Focal-plane position x, y [cm], slopes dx, dy [dx/dz, dy/dz], path length through the spectrometer [cm].
-    double x{0}, dx{0} /**< @copydoc x */, y{0} /**< @copydoc x */, dy{0} /**< @copydoc x */, path{0} /**< @copydoc x */;
+    double x{0};      ///< Focal-plane position x [cm]. Fortran: arm_FP%x.
+    double dx{0};     ///< Focal-plane slope dx/dz. Fortran: arm_FP%dx.
+    double y{0};      ///< Focal-plane position y [cm]. Fortran: arm_FP%y.
+    double dy{0};     ///< Focal-plane slope dy/dz. Fortran: arm_FP%dy.
+    double path{0};   ///< Path length through the spectrometer [cm]. Fortran: arm_FP%path.
 };
 
 /**
@@ -133,109 +169,165 @@ struct ArmFP {
  * @note Origin: Fortran SIMC structures.inc type double_arm_FP.
  */
 struct DoubleArmFP {
-    /// Electron arm (e) and hadron arm (p).
-    ArmFP e, p /**< @copydoc e */;
+    ArmFP e;   ///< Electron arm. Fortran: double_arm_FP%e.
+    ArmFP p;   ///< Hadron arm. Fortran: double_arm_FP%p.
 };
 
 /**
- * @brief Values of a try that only the outputs (ntuple, histograms) read.
- * @note Origin: Fortran SIMC simulate.inc type ntupvars + decdist (l.161-183); only the fields used by the outputs.
+ * @brief The spectrometer coordinates of a try: true and reconstructed target coordinates, focal-plane tracks.
+ *
+ * Written by the spectrometer stage. An arm that stops early leaves the remaining fields at the values of an earlier
+ * try (see simc::driver::EventState).
+ * @note Origin: Fortran SIMC structures.inc type event_main, fields SP, RECON, FP.
  */
-struct NtupVars {
-    double radphot{0};   ///< total radiated photon energy (MeV)
+struct ArmCoordinates {
+    DoubleArm SP;      ///< True target coordinates of both arms (what entered the spectrometers). Fortran: main%SP.
+    DoubleArm RECON;   ///< Reconstructed target coordinates of both arms. Fortran: main%RECON.
+    DoubleArmFP FP;    ///< Focal-plane tracks of both arms. Fortran: main%FP.
+};
+
+/**
+ * @brief The weights of a try: event weight, its factors and the model cross sections.
+ * @note Origin: Fortran SIMC structures.inc type event_main, fields weight .. sigcent.
+ */
+struct Weights {
+    /// Event weight: cross section x jacobians x spectral-function and generation weights (normalised at the end of
+    /// the run). Fortran: main%weight.
+    double weight{0};
+    double SF_weight{0};     ///< Spectral-function weight. Fortran: main%SF_weight.
+    double gen_weight{0};    ///< Generation weight (phase-space volume factor). Fortran: main%gen_weight.
+    double jacobian{0};      ///< Jacobian of the generation variables. Fortran: main%jacobian.
+    /// Cross section of the try at the vertex kinematics [units of the physics model]. Fortran: main%sigcc.
+    double sigcc{0};
+    double sigcc_recon{0};   ///< Cross section at the reconstructed kinematics. Fortran: main%sigcc_recon.
+    double sigcent{0};       ///< Cross section at the central kinematics (never assigned: 0). Fortran: main%sigcent.
+};
+
+/**
+ * @brief Per-try quantities that only some reactions compute (meson production, polarised target).
+ *
+ * The meson reactions (pion, kaon, delta, rho, SIDIS) fill them; for the other reactions they stay 0. The copies of
+ * the simc::Event angles exist for the outputs and the meson cross sections.
+ * @note Origin: Fortran SIMC structures.inc type event_main, fields epsilon .. johnjac.
+ */
+struct ReactionExtras {
+    double epsilon{0};      ///< Copy of event%epsilon (meson reactions only). Fortran: main%epsilon.
+    double theta_pq{0};     ///< Copy of event%theta_pq [rad]. Fortran: main%theta_pq.
+    double theta_tarq{0};   ///< Angle between the target polarisation and q [rad]. Fortran: main%theta_tarq.
+    double phi_pq{0};       ///< Copy of event%phi_pq [rad]. Fortran: main%phi_pq.
+    double phi_targ{0};     ///< Azimuth of the target polarisation [rad]. Fortran: main%phi_targ.
+    double beta{0};         ///< Angle of the target polarisation in the (q, hadron) frame [rad]. Fortran: main%beta.
+    double w{0};            ///< Meson production: invariant mass [MeV]. Fortran: main%w.
+    double t{0};            ///< Meson production: Mandelstam t [MeV^2]. Fortran: main%t.
+    double tmin{0};         ///< Meson production: minimum of t [MeV^2]. Fortran: main%tmin.
+    double q2{0};           ///< Meson production: Q^2 [MeV^2]. Fortran: main%q2.
+    double pcm{0};          ///< Meson momentum in the centre-of-mass frame [MeV/c]. Fortran: main%pcm.
+    double thetacm{0};      ///< Meson polar angle in the centre-of-mass frame [rad]. Fortran: main%thetacm.
+    double phicm{0};        ///< Meson azimuth in the centre-of-mass frame [rad]. Fortran: main%phicm.
+    double wcm{0};          ///< Energy in the centre-of-mass frame [MeV]. Fortran: main%wcm.
+    double davejac{0};      ///< Meson/SIDIS jacobian written to the ntuple. Fortran: main%davejac.
+    double johnjac{0};      ///< Second (approximate) jacobian written to the ntuple. Fortran: main%johnjac.
+};
+
+/**
+ * @brief Values of a try that the outputs (ntuple, histograms) read, plus a few the cross sections share.
+ * @note Origin: Fortran SIMC simulate.inc type ntupvars (COMMON /ntuple_variables/ ntup, decdist, l.161-183) and
+ *       the per-try Mh2_final of COMMON /gnrl/; only the fields used by the outputs.
+ */
+struct OutputExtras {
+    double radphot{0};   ///< Total radiated photon energy [MeV]. Fortran: ntup%radphot.
     /// Which tail radiated: 0 none, 1 incoming electron, 2 scattered electron, 3 hadron, 12 forced two tails.
+    /// Fortran: ntup%radarm.
     double radarm{0};
-    /// Resolution factor of the reaction (reaction-specific, written as the ntuple column "resfac").
+    /// Resolution factor of the reaction (reaction-specific, written as the ntuple column "resfac"). Fortran: ntup%resfac.
     double resfac{0};
     /// Model cross section in the centre-of-mass frame of the reaction (units of the model, e.g. [ub/MeV^2/rad]).
+    /// Fortran: ntup%sigcm.
     double sigcm{0};
-    /// Relative momentum of the recoil system (krel) [MeV/c] (reaction-specific; may keep a previous value).
+    /// Relative momentum of the recoil system [MeV/c] (reaction-specific; may keep a previous value). Fortran: ntup%krel.
     double krel{0};
-    /// Missing mass on the nucleon (mm) and on the nucleus (mmA) [MeV], Mandelstam t [MeV^2].
-    double mm{0}, mmA{0} /**< @copydoc mm */, t{0} /**< @copydoc mm */;
-    double decdist{0};   ///< decay distance (cm), Fortran decdist
-    double Mh2_final{0}; ///< hadron mass^2 after decay (MeV^2)
-    double sigcm1{0};    ///< pion/kaon: first model cross section (physics_pion.f:126 sig_param_2021) [ub/MeV^2/rad]
-    double sigcm2{0};    ///< pion/kaon: second model (physics_pion.f:148 MAID, W < 2 GeV only) [ub/MeV^2/rad]
-    double dilu{0};      ///< SIDIS dilution (event.f:1525 ntup%dilu = 1.0; semi_dilution is dead code). Not an ntuple column
-    double xfermi{0};    ///< SIDIS with Fermi motion: x_Bjorken = Q2/(2 P.q) (semi_physics.f:250, ntuple column 55)
-    /// pi0 photons (pizero_decay.f, event.f:899-901): (E, px, py, pz) in the lab [MeV] (task P9.2)
-    std::array<double, 4> gamma1{}, gamma2{} /**< @copydoc gamma1 */;
-    /// pi0 photon positions at the calorimeter [cm] (simc.f:1500-1560, mc_calo only; never written with HMS/SHMS)
-    double xcal_gamma1{0}, ycal_gamma1{0} /**< @copydoc xcal_gamma1 */, xcal_gamma2{0} /**< @copydoc xcal_gamma1 */, ycal_gamma2{0} /**< @copydoc xcal_gamma1 */;
-    /// rho: the Breit-Wigner rho mass of the try [MeV] (generate_rho.f:79 ntup%rhomass = Mh; ntuple column Mrho) and
-    /// the decay polar angle in the rho rest frame [rad] (rho_decay.f:66 ntup%rhotheta; column Thrho). Task P13.1.
-    double rhomass{0}, rhotheta{0} /**< @copydoc rhomass */;
+    double mm{0};          ///< Missing mass on the nucleon [MeV]. Fortran: ntup%mm.
+    double mmA{0};         ///< Missing mass on the nucleus [MeV]. Fortran: ntup%mmA.
+    double t{0};           ///< Mandelstam t [MeV^2]. Fortran: ntup%t.
+    double decdist{0};     ///< Decay distance [cm] (or survival probability without decay). Fortran: decdist (COMMON /ntuple_variables/).
+    double Mh2_final{0};   ///< Hadron mass^2 after the decay [MeV^2]. Fortran: Mh2_final (COMMON /gnrl/).
+    /// Pion/kaon: first model cross section (physics_pion.f:126 sig_param_2021) [ub/MeV^2/rad]. Fortran: ntup%sigcm1.
+    double sigcm1{0};
+    /// Pion/kaon: second model (physics_pion.f:148 MAID, W < 2 GeV only) [ub/MeV^2/rad]. Fortran: ntup%sigcm2.
+    double sigcm2{0};
+    /// SIDIS dilution (event.f:1525 sets 1.0; semi_dilution is dead code). Not an ntuple column. Fortran: ntup%dilu.
+    double dilu{0};
+    /// SIDIS with Fermi motion: x_Bjorken = Q2/(2 P.q) (semi_physics.f:250, ntuple column 55). Fortran: ntup%xfermi.
+    double xfermi{0};
+    /// First pi0 photon (pizero_decay.f, event.f:899-901): (E, px, py, pz) in the lab [MeV]. Fortran: ntup%gamma1.
+    std::array<double, 4> gamma1{};
+    std::array<double, 4> gamma2{};   ///< Second pi0 photon, as #gamma1. Fortran: ntup%gamma2.
+    /// pi0 photon 1 x position at the calorimeter [cm] (simc.f:1500-1560, mc_calo only; never written with HMS/SHMS).
+    /// Fortran: ntup%xcal_gamma1.
+    double xcal_gamma1{0};
+    double ycal_gamma1{0};   ///< pi0 photon 1 y position at the calorimeter [cm]. Fortran: ntup%ycal_gamma1.
+    double xcal_gamma2{0};   ///< pi0 photon 2 x position at the calorimeter [cm]. Fortran: ntup%xcal_gamma2.
+    double ycal_gamma2{0};   ///< pi0 photon 2 y position at the calorimeter [cm]. Fortran: ntup%ycal_gamma2.
+    /// rho: the Breit-Wigner rho mass of the try [MeV] (generate_rho.f:79; ntuple column Mrho). Fortran: ntup%rhomass.
+    double rhomass{0};
+    /// rho: decay polar angle in the rho rest frame [rad] (rho_decay.f:66; ntuple column Thrho). Fortran: ntup%rhotheta.
+    double rhotheta{0};
 };
 
 /**
  * @brief Fermi motion of the struck nucleon of this try.
  *
- * pfer [MeV/c] is the momentum, (pferx, pfery, pferz) its unit vector in the lab, efer [MeV] its energy (the struck
- * nucleon mass of the target without Fermi motion). Read by the pion/kaon cross sections and the pion ntuple.
+ * Read by the pion/kaon cross sections and the pion ntuple.
  * @note Origin: Fortran SIMC COMMON /pfermi/ (simulate.inc l.212-217), filled by event.f:generate (l.330-371); read by
  *       physics_pion.f:peepi, jacobians.f:transform_to_cm and results_write.f:141-149.
  */
 struct FermiMomentum {
-    /// Momentum [MeV/c], its lab unit vector (pferx, pfery, pferz), and the nucleon energy efer [MeV].
-    double pfer{0}, pferx{0} /**< @copydoc pfer */, pfery{0} /**< @copydoc pfer */, pferz{0} /**< @copydoc pfer */, efer{0} /**< @copydoc pfer */;
+    double pfer{0};    ///< Fermi momentum [MeV/c]. Fortran: pfer (COMMON /pfermi/).
+    double pferx{0};   ///< Lab x component of its unit vector. Fortran: pferx (COMMON /pfermi/).
+    double pfery{0};   ///< Lab y component of its unit vector. Fortran: pfery (COMMON /pfermi/).
+    double pferz{0};   ///< Lab z component of its unit vector. Fortran: pferz (COMMON /pfermi/).
+    /// Energy of the struck nucleon [MeV] (its mass in the target without Fermi motion). Fortran: efer (COMMON /pfermi/).
+    double efer{0};
 };
 
 /**
  * @brief Hadron mass of the try when it changes per try (rho production).
  *
- * Mh, Mh2 = the hadron mass [MeV] and its square [MeV^2]; Mh2_final the mass squared after the decay [MeV^2]. The set-up
- * fixes them once for every reaction except rho production, where the Breit-Wigner rho mass of the try and the decay
- * pion change them per try. They persist across tries.
+ * The set-up fixes the hadron mass once for every reaction except rho production, where the Breit-Wigner rho mass of
+ * the try and the decay pion change it per try. The values persist across tries.
  * @note Origin: Fortran SIMC the mutable part of COMMON /gnrl/ (simulate.inc:42, 91), set by dbase.f, generate_rho
- *       and rho_decay (task P13.2).
+ *       and rho_decay.
  */
 struct HadronMass {
-    /// Hadron mass [MeV], its square [MeV^2], the final-state mass squared after the decay [MeV^2].
-    double Mh{0}, Mh2{0} /**< @copydoc Mh */, Mh2_final{0} /**< @copydoc Mh */;
+    double Mh{0};          ///< Hadron mass [MeV]. Fortran: Mh (COMMON /gnrl/).
+    double Mh2{0};         ///< Hadron mass squared [MeV^2]. Fortran: Mh2 (COMMON /gnrl/).
+    double Mh2_final{0};   ///< Final-state mass squared after the decay [MeV^2]. Fortran: Mh2_final (COMMON /gnrl/).
 };
 
 /**
- * @brief Everything a try produces besides the three event kinematics: weights, target, spectrometer and focal-plane
- *        coordinates, ntuple values.
- * @note Origin: Fortran SIMC structures.inc type event_main.
+ * @brief Everything a try produces besides the three event kinematics: weights, target path, spectrometer
+ *        coordinates, reaction-specific values and the values only the outputs read.
+ *
+ * One object per run (simc::driver::EventState); a try overwrites only what it computes.
+ * @note Origin: Fortran SIMC structures.inc type event_main (regrouped: #weights, #target, #arms, #reaction, #Trec),
+ *       plus the COMMON blocks /ntuple_variables/ (#output), /pfermi/ (#fermi) and the per-try part of /gnrl/
+ *       (#hadronMass).
  */
 struct MainEvent {
-    /// Event weight (cross section x jacobians x spectral-function and generation weights; normalised at the end of
-    /// the run), spectral-function weight, generation weight (phase-space volume factor), jacobian of the generation
-    /// variables.
-    double weight{0}, SF_weight{0} /**< @copydoc weight */, gen_weight{0} /**< @copydoc weight */, jacobian{0} /**< @copydoc weight */;
-    /// Shift of the vertex beam energy from its run average (Coulomb + energy loss) and of the scattered-electron
-    /// energy (Coulomb) [MeV]; used to compare generated energies with the generation limits.
-    double Ein_shift{0}, Ee_shift{0} /**< @copydoc Ein_shift */;
-    /// Cross section of the try (vertex kinematics), of the reconstructed kinematics, and at the central kinematics
-    /// (sigcent is never assigned: 0) [units of the physics model].
-    double sigcc{0}, sigcc_recon{0} /**< @copydoc sigcc */, sigcent{0} /**< @copydoc sigcc */;
-    /// Copies of the corresponding simc::Event quantities for the outputs (epsilon, angles [rad], beta).
-    double epsilon{0}, theta_pq{0} /**< @copydoc epsilon */, theta_tarq{0} /**< @copydoc epsilon */, phi_pq{0} /**< @copydoc epsilon */, phi_targ{0} /**< @copydoc epsilon */, beta{0} /**< @copydoc epsilon */;
-    /// Meson production: invariant mass w [MeV], Mandelstam t and its minimum tmin [MeV^2], Q^2 [MeV^2].
-    double w{0}, t{0} /**< @copydoc w */, tmin{0} /**< @copydoc w */, q2{0} /**< @copydoc w */;
-    /// Meson production in the centre-of-mass frame: momentum pcm [MeV/c], angles thetacm, phicm [rad], energy wcm
-    /// [MeV].
-    double pcm{0}, thetacm{0} /**< @copydoc pcm */, phicm{0} /**< @copydoc pcm */, wcm{0} /**< @copydoc pcm */;
-    /// Reaction jacobians written to the ntuple (davejac: the SIDIS/meson jacobian; johnjac: never assigned, 0).
-    double davejac{0}, johnjac{0} /**< @copydoc davejac */;
-    /// Interaction point, energy losses and Coulomb shift of the try.
-    EventTarget target;
-    /// Spectrometer target coordinates of both arms: true values (SP) and reconstructed values (RECON).
-    DoubleArm SP, RECON /**< @copydoc SP */;
-    /// Focal-plane tracks of both arms.
-    DoubleArmFP FP;
-    /// Recoil kinetic energy of the try [MeV].
-    double Trec{0};
-    NtupVars ntup;   ///< COMMON /ntuple_variables/ values for this event
-    FermiMomentum pfermi;   ///< COMMON /pfermi/ of this event (task P9.1)
-    /// COMMON /gnrl/ Mh, Mh2, Mh2_final when they change per try (doing_rho, task P13.2): used by the radiation
-    /// (generate_rad), the montecarlo (spectrometer mass, recon energy, Eloss) instead of the set-up values when
-    /// gnrl_per_event is true (set by the reaction).
-    HadronMass gnrl;
-    /// True when #gnrl holds the hadron mass of this try (set by the reaction; rho production only).
-    bool gnrl_per_event{false};
+    Weights weights;          ///< Event weight, its factors and the cross sections. Fortran: main%weight .. main%sigcent.
+    TargetPath target;        ///< Interaction point, material, energy losses. Fortran: main%target, main%Ein_shift, main%Ee_shift.
+    ArmCoordinates arms;      ///< Spectrometer and focal-plane coordinates. Fortran: main%SP, main%RECON, main%FP.
+    ReactionExtras reaction;  ///< Meson and polarised-target quantities. Fortran: main%epsilon .. main%johnjac.
+    double Trec{0};           ///< Recoil kinetic energy of the try [MeV]. Fortran: main%Trec.
+    OutputExtras output;      ///< Values only the outputs read. Fortran: COMMON /ntuple_variables/ (ntup, decdist).
+    FermiMomentum fermi;      ///< Fermi motion of the struck nucleon. Fortran: COMMON /pfermi/.
+    /// Hadron mass of the try when it changes per try (rho production): used by the radiation (generate_rad) and the
+    /// spectrometer stage (spectrometer mass, recon energy, energy loss) instead of the set-up values when
+    /// #hadronMassPerTry is true. Fortran: Mh, Mh2, Mh2_final of COMMON /gnrl/.
+    HadronMass hadronMass;
+    /// True when #hadronMass holds the hadron mass of this try (set by the reaction; rho production only). SIMC++ only:
+    /// the Fortran writes COMMON /gnrl/ directly.
+    bool hadronMassPerTry{false};
 };
 
 /**

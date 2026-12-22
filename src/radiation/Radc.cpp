@@ -280,8 +280,8 @@ void initRadEvent(RadcState& st, MainEvent& main) {
         st.phot[i] = 0;
     }
     for (int i = 1; i <= 3; ++i) st.Egamma_used[i] = 0.0;
-    main.ntup.radphot = 0.;
-    main.ntup.radarm = 0.;
+    main.output.radphot = 0.;
+    main.output.radarm = 0.;
 }
 
 // Fortran: radc.f:generate_rad (l.198-216): which tail has to be radiated (st.ntail); returns peaked_basis_flag.
@@ -433,8 +433,8 @@ bool buildOrig(const RadcRun& run, const RadcState& st, const MainEvent& main, c
     orig.e.delta = (orig.e.P - run.spec_e_P) / run.spec_e_P * 100.;
     orig.p.E = vertex.p.E - st.Egamma_used[3];
     // COMMON /gnrl/ Mh, Mh2: per try for doing_rho (the Breit-Wigner rho mass of generate_rho)
-    const double Mh = main.gnrl_per_event ? main.gnrl.Mh : run.Mh;
-    const double Mh2 = main.gnrl_per_event ? main.gnrl.Mh2 : run.Mh2;
+    const double Mh = main.hadronMassPerTry ? main.hadronMass.Mh : run.Mh;
+    const double Mh2 = main.hadronMassPerTry ? main.hadronMass.Mh2 : run.Mh2;
     if (orig.p.E <= Mh) return false;
     orig.p.P = std::sqrt(sq(orig.p.E) - Mh2);
     orig.p.delta = (orig.p.P - run.spec_p_P) / run.spec_p_P * 100.;
@@ -498,13 +498,13 @@ bool generateRad(const RadcRun& run, RadcState& st, MainEvent& main, Event& vert
     st.phot[1] = st.Egamma_used[1];
     st.phot[2] = st.Egamma_used[2];
     st.phot[3] = st.Egamma_used[3];
-    main.ntup.radphot = st.phot[1] + st.phot[2] + st.phot[3];
-    main.ntup.radarm = ntail;
-    if (force2) main.ntup.radarm = 12;
+    main.output.radphot = st.phot[1] + st.phot[2] + st.phot[3];
+    main.output.radarm = ntail;
+    if (force2) main.output.radarm = 12;
 
     // l.512-515
-    main.gen_weight = main.gen_weight * rad_weight / st.hardcorfac;
-    if (force2) main.gen_weight = main.gen_weight * st.frac[2];
+    main.weights.gen_weight = main.weights.gen_weight * rad_weight / st.hardcorfac;
+    if (force2) main.weights.gen_weight = main.weights.gen_weight * st.frac[2];
     return true;
 }
 

@@ -274,8 +274,8 @@ int runRadcInitEv(const std::string& dir, double tol) {
                            run.brem = bremFlags(r);
                            run.targ_A = r["targ_A"];
                            MainEvent m;
-                           m.target.teff[0] = r["teff_1"];
-                           m.target.teff[1] = r["teff_2"];
+                           m.target.radiationLengths[0] = r["teff_1"];
+                           m.target.radiationLengths[1] = r["teff_2"];
                            Event v;
                            v.Ein = r["Ein"];
                            v.e.E = r["e_E"];
@@ -446,9 +446,9 @@ void generateRadRow(CfgProcess& P, const Row& r, Outputs& o, bool capture, bool 
     m.target.rasterx = r["t_rasterx"];
     m.target.rastery = r["t_rastery"];
     m.target.Eloss[0] = r["t_Eloss_1"];
-    m.target.teff[0] = r["t_teff_1"];
+    m.target.radiationLengths[0] = r["t_teff_1"];
     m.target.Coulomb = r["t_Coulomb"];
-    m.gen_weight = capture ? r["cap_pre_gen_weight"] : 1.0;
+    m.weights.gen_weight = capture ? r["cap_pre_gen_weight"] : 1.0;
     v.Ein = r["Ein"];
     v.e.xptar = r["e_xptar"];
     v.e.yptar = r["e_yptar"];
@@ -462,7 +462,7 @@ void generateRadRow(CfgProcess& P, const Row& r, Outputs& o, bool capture, bool 
     const CompleteEvFn complete_ev = P.reaction->completeEvFn();
     const bool okpre = complete_ev(m, v, rng);
     m.Trec = v.Trec;
-    m.sigcc = 1.0;
+    m.weights.sigcc = 1.0;
     RadcState& st = P.rad.state();
     if (with_pre) {
         o["ok_pre"] = okpre;
@@ -471,8 +471,8 @@ void generateRadRow(CfgProcess& P, const Row& r, Outputs& o, bool capture, bool 
         o["rng_err_pre"] = rng.error();
         o["pre_e_E"] = v.e.E;
         o["pre_p_E"] = v.p.E;
-        o["pre_teff_2"] = m.target.teff[1];
-        o["pre_teff_3"] = m.target.teff[2];
+        o["pre_teff_2"] = m.target.radiationLengths[1];
+        o["pre_teff_3"] = m.target.radiationLengths[2];
         o["pre_hardcorfac"] = st.hardcorfac;
         o["pre_frac_1"] = st.frac[1];
         o["pre_frac_2"] = st.frac[2];
@@ -489,20 +489,20 @@ void generateRadRow(CfgProcess& P, const Row& r, Outputs& o, bool capture, bool 
     for (int i = 1; i <= 12; ++i) g.push_back(r["g" + std::to_string(i)]);
     rng.load(g, u);
     bool success = false;
-    m.ntup.radphot = P.ntup_radphot;   // COMMON /ntuple_variables/: stale if generate_rad is not called
-    m.ntup.radarm = P.ntup_radarm;
+    m.output.radphot = P.ntup_radphot;   // COMMON /ntuple_variables/: stale if generate_rad is not called
+    m.output.radarm = P.ntup_radarm;
     if (okpre) success = P.rad.radiate(m, v, orig, rng, complete_ev);
-    P.ntup_radphot = m.ntup.radphot;
-    P.ntup_radarm = m.ntup.radarm;
+    P.ntup_radphot = m.output.radphot;
+    P.ntup_radarm = m.output.radarm;
 
     o["success"] = success;
     o["n_unif"] = static_cast<double>(rng.nUniform());
     o["n_gauss"] = static_cast<double>(rng.nGauss());
     o["rng_err"] = rng.error();
     o["ntail"] = st.ntail;
-    o["radphot"] = m.ntup.radphot;
-    o["radarm"] = m.ntup.radarm;
-    o["gen_weight"] = m.gen_weight;
+    o["radphot"] = m.output.radphot;
+    o["radarm"] = m.output.radarm;
+    o["gen_weight"] = m.weights.gen_weight;
     for (int i = 1; i <= 3; ++i) {
         const std::string k = std::to_string(i);
         o["Egamma_used_" + k] = st.Egamma_used[i];
@@ -519,8 +519,8 @@ void generateRadRow(CfgProcess& P, const Row& r, Outputs& o, bool capture, bool 
     o["vertex_p_E"] = v.p.E;
     o["vertex_p_P"] = v.p.P;
     o["vertex_Q2"] = v.Q2;
-    o["teff_2"] = m.target.teff[1];
-    o["teff_3"] = m.target.teff[2];
+    o["teff_2"] = m.target.radiationLengths[1];
+    o["teff_3"] = m.target.radiationLengths[2];
     o["Eloss_2"] = m.target.Eloss[1];
     o["Eloss_3"] = m.target.Eloss[2];
     o["orig_Ein"] = orig.Ein;
@@ -692,7 +692,7 @@ int runRadcState(const std::string& dir, double tol, const std::string& fortran_
                            // simc.f:1257-1261: main0%target%teff(2:3) = targ%teff%ave, radc_init_ev(main0, vertex0).
                            // teff(1) of main0 is the teff of the beam from the central calculation = targ%teff(1)%ave.
                            MainEvent m;
-                           for (int i = 0; i < 3; ++i) m.target.teff[i] = s.targ.teff[i].ave;
+                           for (int i = 0; i < 3; ++i) m.target.radiationLengths[i] = s.targ.teff[i].ave;
                            Event v;
                            v.Ein = rr["c_Ein"];
                            v.e.E = rr["c_e_E"];
@@ -907,8 +907,8 @@ int runRadDistributions(const std::string& dir, int cfgid, const std::string& ra
     double el = 0, tf = 0;
     P->target.trip(1, 0.0, s.Ebeam, 0.0, el, tf, constants::Me, 4, rng);
     m0.target.Eloss[0] = el;
-    m0.target.teff[0] = tf;
-    m0.gen_weight = 1.0;
+    m0.target.radiationLengths[0] = tf;
+    m0.weights.gen_weight = 1.0;
     v0.Ein = s.Ebeam_vertex_ave;
     v0.e.theta = s.spec.e.theta;
     v0.e.phi = s.spec.e.phi;
@@ -917,7 +917,7 @@ int runRadDistributions(const std::string& dir, int cfgid, const std::string& ra
         return 1;
     }
     m0.Trec = v0.Trec;
-    m0.sigcc = 1.0;
+    m0.weights.sigcc = 1.0;
     const RadcState st0 = P->rad.state();
     std::printf("  pre: Ein teff1 Eloss1 e_E p_E  %.16e %.16e %.16e %.16e %.16e\n", v0.Ein, tf, el, v0.e.E, v0.p.E);
     std::printf("  pre: frac1..3 g4 hardcorfac   %.16e %.16e %.16e %.16e %.16e\n", st0.frac[1], st0.frac[2], st0.frac[3],
@@ -964,8 +964,8 @@ int runRadDistributions(const std::string& dir, int cfgid, const std::string& ra
             if (ok && st.ntail == 1) e1.push_back(st.Egamma_used[1]);
             if (ok && st.ntail == 2) e2.push_back(st.Egamma_used[2]);
             if (ok && st.ntail == 3) e3.push_back(st.Egamma_used[3]);
-            rp.push_back(m.ntup.radphot);
-            gw.push_back(m.gen_weight);
+            rp.push_back(m.output.radphot);
+            gw.push_back(m.weights.gen_weight);
         }
         // fractions (fractions.txt: Fortran counts) -> binomial z
         const std::string fr = readFile(dir + "/fractions.txt");

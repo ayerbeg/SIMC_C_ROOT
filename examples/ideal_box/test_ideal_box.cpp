@@ -47,7 +47,7 @@ struct Capture : IOutputSink {
     void init(const StageContext&) override {}
     void beginRun(const RunSetup&) override {}
     void fill(const MainEvent& m, const Event&, const Event&, const Event&, bool success) override {
-        if (success) rows.push_back({m.SP.p, m.SP.e, m.RECON.p, m.RECON.e, m.weight});
+        if (success) rows.push_back({m.arms.SP.p, m.arms.SP.e, m.arms.RECON.p, m.arms.RECON.e, m.weights.weight});
     }
     void endRun(const RunSummary&) override {}
 };

@@ -65,7 +65,7 @@ public:
     /**
      * @brief Radiates: generates the photon energies of the tails and builds the orig event from the vertex event.
      *
-     * main.gen_weight is multiplied by the radiative weight. @p vertex is modified like in the original program
+     * main.weights.gen_weight is multiplied by the radiative weight. @p vertex is modified like in the original program
      * (vertex.Ein reduced by the incoming-electron photon and recompleted through @p complete_ev); the caller keeps
      * using it as the vertex event.
      * @param main The quantities of the try (gen_weight and the ntuple radiation fields are written).

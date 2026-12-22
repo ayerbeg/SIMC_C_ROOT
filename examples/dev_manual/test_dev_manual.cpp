@@ -42,7 +42,7 @@ struct SigccCheck : IOutputSink {
     void fill(const MainEvent& m, const Event&, const Event&, const Event&, bool success) override {
         if (!success) return;
         ++successes;
-        if (m.sigcc != 2.5) ++bad;
+        if (m.weights.sigcc != 2.5) ++bad;
     }
     void endRun(const RunSummary&) override {}
 };

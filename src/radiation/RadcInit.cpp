@@ -92,7 +92,7 @@ void radcInitEv(const RadcRun& run, RadcState& st, const MainEvent& main, const 
     double r;
 
     st.etta = 1.0;   // l.682
-    for (int i = 1; i <= 2; ++i) st.bt[i] = run.etatzai * main.target.teff[i - 1];   // l.686-688
+    for (int i = 1; i <= 2; ++i) st.bt[i] = run.etatzai * main.target.radiationLengths[i - 1];   // l.686-688
 
     // l.692-696. FORTRAN-DIFF-CANDIDATE(D-019, Q7): doing_tail(3) is passed as doing_proton (init.f:693), so switching
     // off tail 3 also removes the ep interference term from lambda(1:2). Question: intended?

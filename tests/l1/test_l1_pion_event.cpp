@@ -226,41 +226,41 @@ void getEvent(const std::string& p, const Row& r, Event& v) {
     v.uq = {r[p + "uq_x"], r[p + "uq_y"], r[p + "uq_z"]};
 }
 void putMain(const MainEvent& m, Outputs& o) {
-    o["m_weight"] = m.weight;
-    o["m_SF_weight"] = m.SF_weight;
-    o["m_gen_weight"] = m.gen_weight;
-    o["m_jacobian"] = m.jacobian;
-    o["m_Ein_shift"] = m.Ein_shift;
-    o["m_Ee_shift"] = m.Ee_shift;
-    o["m_sigcc"] = m.sigcc;
-    o["m_sigcc_recon"] = m.sigcc_recon;
-    o["m_sigcent"] = m.sigcent;
-    o["m_epsilon"] = m.epsilon;
-    o["m_theta_pq"] = m.theta_pq;
-    o["m_theta_tarq"] = m.theta_tarq;
-    o["m_phi_pq"] = m.phi_pq;
-    o["m_phi_targ"] = m.phi_targ;
-    o["m_beta"] = m.beta;
-    o["m_w"] = m.w;
-    o["m_t"] = m.t;
-    o["m_tmin"] = m.tmin;
-    o["m_q2"] = m.q2;
-    o["m_pcm"] = m.pcm;
-    o["m_thetacm"] = m.thetacm;
-    o["m_phicm"] = m.phicm;
-    o["m_wcm"] = m.wcm;
-    o["m_davejac"] = m.davejac;
-    o["m_johnjac"] = m.johnjac;
+    o["m_weight"] = m.weights.weight;
+    o["m_SF_weight"] = m.weights.SF_weight;
+    o["m_gen_weight"] = m.weights.gen_weight;
+    o["m_jacobian"] = m.weights.jacobian;
+    o["m_Ein_shift"] = m.target.Ein_shift;
+    o["m_Ee_shift"] = m.target.Ee_shift;
+    o["m_sigcc"] = m.weights.sigcc;
+    o["m_sigcc_recon"] = m.weights.sigcc_recon;
+    o["m_sigcent"] = m.weights.sigcent;
+    o["m_epsilon"] = m.reaction.epsilon;
+    o["m_theta_pq"] = m.reaction.theta_pq;
+    o["m_theta_tarq"] = m.reaction.theta_tarq;
+    o["m_phi_pq"] = m.reaction.phi_pq;
+    o["m_phi_targ"] = m.reaction.phi_targ;
+    o["m_beta"] = m.reaction.beta;
+    o["m_w"] = m.reaction.w;
+    o["m_t"] = m.reaction.t;
+    o["m_tmin"] = m.reaction.tmin;
+    o["m_q2"] = m.reaction.q2;
+    o["m_pcm"] = m.reaction.pcm;
+    o["m_thetacm"] = m.reaction.thetacm;
+    o["m_phicm"] = m.reaction.phicm;
+    o["m_wcm"] = m.reaction.wcm;
+    o["m_davejac"] = m.reaction.davejac;
+    o["m_johnjac"] = m.reaction.johnjac;
     o["m_Trec"] = m.Trec;
 }
-void putTarget(const EventTarget& t, Outputs& o) {
+void putTarget(const TargetPath& t, Outputs& o) {
     o["t_x"] = t.x;
     o["t_y"] = t.y;
     o["t_z"] = t.z;
     o["t_rasterx"] = t.rasterx;
     o["t_rastery"] = t.rastery;
     for (int i = 0; i < 3; ++i) {
-        o["t_teff_" + std::to_string(i + 1)] = t.teff[static_cast<std::size_t>(i)];
+        o["t_teff_" + std::to_string(i + 1)] = t.radiationLengths[static_cast<std::size_t>(i)];
         o["t_Eloss_" + std::to_string(i + 1)] = t.Eloss[static_cast<std::size_t>(i)];
     }
     o["t_Coulomb"] = t.Coulomb;
@@ -281,14 +281,14 @@ void putPfermi(const FermiMomentum& f, Outputs& o) {
     o["pferz"] = f.pferz;
     o["efer"] = f.efer;
 }
-void getPfermi(const Row& r, FermiMomentum& f) {
+void getFermi(const Row& r, FermiMomentum& f) {
     f.pfer = r["pfer"];
     f.pferx = r["pferx"];
     f.pfery = r["pfery"];
     f.pferz = r["pferz"];
     f.efer = r["efer"];
 }
-void putGammas(const NtupVars& n, Outputs& o) {
+void putGammas(const OutputExtras& n, Outputs& o) {
     for (int i = 0; i < 4; ++i) {
         o["ntup_g1_" + std::to_string(i + 1)] = n.gamma1[static_cast<std::size_t>(i)];
         o["ntup_g2_" + std::to_string(i + 1)] = n.gamma2[static_cast<std::size_t>(i)];
@@ -319,7 +319,7 @@ struct Process {
     std::unique_ptr<IPhysicsModel> model;
     std::unique_ptr<reactions::PionProduction> reaction;
     reactions::MainContext ctx;
-    NtupVars centralNtup;   ///< COMMON /ntuple_variables/ as calculate_central leaves it (semi: ntup%xfermi)
+    OutputExtras centralNtup;   ///< COMMON /ntuple_variables/ as calculate_central leaves it (semi: ntup%xfermi)
 };
 
 std::unique_ptr<Process> makeProcess(const std::string& inp, bool compat = true) {
@@ -367,7 +367,7 @@ std::unique_ptr<Process> makeProcess(const std::string& inp, bool compat = true)
     // rho (P13.2): es_init's calculate_central also leaves the radiative COMMON of its radc_init_ev
     // calo (P14.3): the P14.F2 drivers (estate14.f) also end es_init with calculate_central
     if (isDelta() || isSemi() || isRho() || isCalo())
-        P->centralNtup = driver::calculateCentral(P->setup, *P->reaction, P->rad, *P->model).main0.ntup;
+        P->centralNtup = driver::calculateCentral(P->setup, *P->reaction, P->rad, *P->model).main0.output;
     return P;
 }
 
@@ -402,15 +402,15 @@ int runAuto(const std::string& title, const std::string& dir, double tol, const 
 
 /// One generate call as the SIMC main loop does it (simc.f:174-183 resets; event.f:generate).
 bool runGenerate(Process& P, long ntried, MainEvent& m, Event& v, Event& o, ScriptedRandom& rng, Outputs& out) {
-    m.ntup.radphot = 0.0;
-    m.ntup.radarm = 0.0;
-    m.ntup.resfac = 0.0;
-    m.ntup.sigcm = 0.0;
-    m.ntup.krel = 0.0;
-    m.ntup.mm = 0.0;
-    m.ntup.mmA = 0.0;
-    m.ntup.t = 0.0;
-    m.ntup.decdist = 0.0;
+    m.output.radphot = 0.0;
+    m.output.radarm = 0.0;
+    m.output.resfac = 0.0;
+    m.output.sigcm = 0.0;
+    m.output.krel = 0.0;
+    m.output.mm = 0.0;
+    m.output.mmA = 0.0;
+    m.output.t = 0.0;
+    m.output.decdist = 0.0;
     P.rad.called = false;
     P.reaction->beginTry(ntried);
     const bool ok = reactions::generateEvent(P.beam, *P.reaction, m, v, o, rng);
@@ -421,11 +421,11 @@ bool runGenerate(Process& P, long ntried, MainEvent& m, Event& v, Event& o, Scri
         // fail_stage as drv_generate13: 1 = generate_rad not called (complete_ev failed, or rho_decay failed without
         // radiation), 2 = generate_rad called (and it or rho_decay failed)
         out["rad_success"] = R.lastRadSuccess();
-        out["Mh"] = m.gnrl.Mh;
-        out["Mh2"] = m.gnrl.Mh2;
-        out["Mh2_final"] = m.gnrl.Mh2_final;
-        out["ntup_rhomass"] = m.ntup.rhomass;
-        out["ntup_rhotheta"] = m.ntup.rhotheta;
+        out["Mh"] = m.hadronMass.Mh;
+        out["Mh2"] = m.hadronMass.Mh2;
+        out["Mh2_final"] = m.hadronMass.Mh2_final;
+        out["ntup_rhomass"] = m.output.rhomass;
+        out["ntup_rhotheta"] = m.output.rhotheta;
         out["rho_decay_called"] = R.lastDecayCalled();
         out["rho_decay_success"] = R.lastDecaySuccess();
         out["rho_decay_n_unif"] = R.lastDecayNUnif();
@@ -434,13 +434,13 @@ bool runGenerate(Process& P, long ntried, MainEvent& m, Event& v, Event& o, Scri
     out["n_unif"] = static_cast<double>(rng.nUniform());
     out["n_gauss"] = static_cast<double>(rng.nGauss());
     out["rng_err"] = rng.error();
-    out["radphot"] = m.ntup.radphot;
-    out["radarm"] = m.ntup.radarm;
-    out["ntup_krel"] = m.ntup.krel;
-    out["ntup_xfermi"] = m.ntup.xfermi;
+    out["radphot"] = m.output.radphot;
+    out["radarm"] = m.output.radarm;
+    out["ntup_krel"] = m.output.krel;
+    out["ntup_xfermi"] = m.output.xfermi;
     out["targ_Mrec_struck"] = P.reaction->mrecStruck();
-    putPfermi(m.pfermi, out);
-    putGammas(m.ntup, out);
+    putPfermi(m.fermi, out);
+    putGammas(m.output, out);
     putMain(m, out);
     putTarget(m.target, out);
     putEvent("v_", v, out);
@@ -475,16 +475,16 @@ void loadCompleteEvInputs(const Process& P, const Row& r, MainEvent& m, Event& v
         PhysicsAngles(s.spec.e.theta, s.spec.e.phi, v.e.xptar, v.e.yptar, v.e.theta, v.e.phi);
         PhysicsAngles(s.spec.p.theta, s.spec.p.phi, v.p.xptar, v.p.yptar, v.p.theta, v.p.phi);
     }
-    getPfermi(r, m.pfermi);
+    getFermi(r, m.fermi);
     m.target.z = r["t_z"];
-    m.target.teff[0] = r["t_teff_1"];
+    m.target.radiationLengths[0] = r["t_teff_1"];
 }
 
 void putRhoGnrl(const MainEvent& m, Outputs& o) {
-    o["Mh"] = m.gnrl.Mh;
-    o["Mh2"] = m.gnrl.Mh2;
-    o["Mh2_final"] = m.gnrl.Mh2_final;
-    o["ntup_rhomass"] = m.ntup.rhomass;
+    o["Mh"] = m.hadronMass.Mh;
+    o["Mh2"] = m.hadronMass.Mh2;
+    o["Mh2_final"] = m.hadronMass.Mh2_final;
+    o["ntup_rhomass"] = m.output.rhomass;
 }
 
 void putCompleteEv(Process& P, bool ok, const MainEvent& m, const Event& v, const ScriptedRandom& rng, Outputs& o) {
@@ -494,14 +494,14 @@ void putCompleteEv(Process& P, bool ok, const MainEvent& m, const Event& v, cons
     o["rng_err"] = rng.error();
     putEvent("v_", v, o);
     putMain(m, o);
-    o["jacobian"] = m.jacobian;
-    o["t_teff_2"] = m.target.teff[1];
-    o["t_teff_3"] = m.target.teff[2];
+    o["jacobian"] = m.weights.jacobian;
+    o["t_teff_2"] = m.target.radiationLengths[1];
+    o["t_teff_3"] = m.target.radiationLengths[2];
     o["t_Eloss_2"] = m.target.Eloss[1];
     o["t_Eloss_3"] = m.target.Eloss[2];
-    o["ntup_krel"] = m.ntup.krel;
+    o["ntup_krel"] = m.output.krel;
     o["targ_Mrec_struck"] = P.reaction->mrecStruck();
-    putGammas(m.ntup, o);
+    putGammas(m.output, o);
     putRad(P.rad.inner.state(), o);
 }
 
@@ -511,27 +511,27 @@ bool doCompleteMain(Process& P, const Row& r, Outputs& o) {
     Event v, rec, v0;
     getEvent("v_", r, v);
     getEvent("r_", r, rec);
-    m.jacobian = r["in_jacobian"];
-    m.gen_weight = r["in_gen_weight"];
-    m.SF_weight = r["in_SF_weight"];
-    m.sigcc = r["in_sigcc"];
-    m.sigcc_recon = r["in_sigcc_recon"];
-    m.weight = r["in_weight"];
-    if (r.has("in_m_epsilon")) m.epsilon = r["in_m_epsilon"];
-    if (r.has("in_m_t")) m.t = r["in_m_t"];
-    if (r.has("in_m_phi_pq")) m.phi_pq = r["in_m_phi_pq"];
+    m.weights.jacobian = r["in_jacobian"];
+    m.weights.gen_weight = r["in_gen_weight"];
+    m.weights.SF_weight = r["in_SF_weight"];
+    m.weights.sigcc = r["in_sigcc"];
+    m.weights.sigcc_recon = r["in_sigcc_recon"];
+    m.weights.weight = r["in_weight"];
+    if (r.has("in_m_epsilon")) m.reaction.epsilon = r["in_m_epsilon"];
+    if (r.has("in_m_t")) m.reaction.t = r["in_m_t"];
+    if (r.has("in_m_phi_pq")) m.reaction.phi_pq = r["in_m_phi_pq"];
     if (isKaon() || isSemi()) {   // the fields peeK's / peepiX's survival-probability block reads
-        m.theta_pq = r["in_m_theta_pq"];
-        m.FP.p.path = r["in_m_FP_p_path"];
-        m.FP.p.dx = r["in_m_FP_p_dx"];
-        m.FP.p.dy = r["in_m_FP_p_dy"];
-        m.SP.p.delta = r["in_m_SP_p_delta"];
-        m.ntup.decdist = r["decdist_in"];
+        m.reaction.theta_pq = r["in_m_theta_pq"];
+        m.arms.FP.p.path = r["in_m_FP_p_path"];
+        m.arms.FP.p.dx = r["in_m_FP_p_dx"];
+        m.arms.FP.p.dy = r["in_m_FP_p_dy"];
+        m.arms.SP.p.delta = r["in_m_SP_p_delta"];
+        m.output.decdist = r["decdist_in"];
     }
-    getPfermi(r, m.pfermi);
-    if (r.has("in_ntup_sigcm1")) m.ntup.sigcm1 = r["in_ntup_sigcm1"];
-    if (r.has("in_ntup_sigcm2")) m.ntup.sigcm2 = r["in_ntup_sigcm2"];
-    if (r.has("in_ntup_sigcm")) m.ntup.sigcm = r["in_ntup_sigcm"];
+    getFermi(r, m.fermi);
+    if (r.has("in_ntup_sigcm1")) m.output.sigcm1 = r["in_ntup_sigcm1"];
+    if (r.has("in_ntup_sigcm2")) m.output.sigcm2 = r["in_ntup_sigcm2"];
+    if (r.has("in_ntup_sigcm")) m.output.sigcm = r["in_ntup_sigcm"];
     reactions::MainContext ctx = P.ctx;
     if (r.has("ov_coulomb") && iv(r, "ov_coulomb") == 1) {
         ctx.using_Coulomb = iv(r, "ov_using_coulomb") != 0;
@@ -561,17 +561,17 @@ bool doCompleteMain(Process& P, const Row& r, Outputs& o) {
             dm->config().which_pion = iv(r, "ov_which_pion");
             dm->config().Mtar_struck = r["ov_Mtar_struck"];
         }
-        m.ntup.decdist = 0.0;
+        m.output.decdist = 0.0;
     }
     // semi (P12.2): main fields at entry and the row overrides of doing_hplus/doing_pizero/do_fermi/sigc_* (ov_state)
     sidis::SidisModel* sm = isSemi() ? dynamic_cast<sidis::SidisModel*>(P.model.get()) : nullptr;
     sidis::PeepiXConfig savedSidis;
     if (sm) {
-        m.sigcent = r["in_sigcent"];
-        m.ntup.dilu = r["in_ntup_dilu"];
-        m.davejac = r["in_m_davejac"];
-        m.johnjac = r["in_m_johnjac"];
-        m.ntup.xfermi = r["in_ntup_xfermi"];
+        m.weights.sigcent = r["in_sigcent"];
+        m.output.dilu = r["in_ntup_dilu"];
+        m.reaction.davejac = r["in_m_davejac"];
+        m.reaction.johnjac = r["in_m_johnjac"];
+        m.output.xfermi = r["in_ntup_xfermi"];
         savedSidis = sm->config();
         if (r.has("ov_state") && iv(r, "ov_state") == 1) {
             sm->config().doing_hplus = iv(r, "ov_hplus") != 0;
@@ -586,10 +586,10 @@ bool doCompleteMain(Process& P, const Row& r, Outputs& o) {
     }
     const bool ok = P.reaction->completeMain(iv(r, "force_sigcc") == 1, m, v, v0, rec);
     if (sm) {
-        o["decdist_out"] = m.ntup.decdist;
-        o["sigcent"] = m.sigcent;
-        o["ntup_xfermi"] = m.ntup.xfermi;
-        o["ntup_dilu"] = m.ntup.dilu;
+        o["decdist_out"] = m.output.decdist;
+        o["sigcent"] = m.weights.sigcent;
+        o["ntup_xfermi"] = m.output.xfermi;
+        o["ntup_dilu"] = m.output.dilu;
         o["eff_doing_hplus"] = sm->config().doing_hplus ? 1. : 0.;
         o["eff_doing_pizero"] = sm->config().doing_pizero ? 1. : 0.;
         o["eff_do_fermi"] = sm->config().do_fermi ? 1. : 0.;
@@ -597,13 +597,13 @@ bool doCompleteMain(Process& P, const Row& r, Outputs& o) {
     }
     P.reaction->mainContext() = P.ctx;
     if (dm) {
-        o["decdist_out"] = m.ntup.decdist;
+        o["decdist_out"] = m.output.decdist;
         o["eff_which_pion"] = dm->config().which_pion;
         o["eff_Mtar_struck"] = dm->config().Mtar_struck;
         dm->config() = savedDelta;
     }
     if (km) {
-        o["decdist_out"] = m.ntup.decdist;
+        o["decdist_out"] = m.output.decdist;
         o["eff_doing_decay"] = km->config().doing_decay ? 1. : 0.;
         o["eff_hadron_arm"] = km->config().hadron_arm;
         o["eff_ctau"] = km->config().ctau;
@@ -611,31 +611,31 @@ bool doCompleteMain(Process& P, const Row& r, Outputs& o) {
         P.setup.params = savedParams;
     }
     o["success"] = ok;
-    o["SF_weight"] = m.SF_weight;
-    o["sigcc"] = m.sigcc;
-    o["sigcc_recon"] = m.sigcc_recon;
-    o["jacobian"] = m.jacobian;
-    o["gen_weight"] = m.gen_weight;
-    o["weight"] = m.weight;
-    o["m_thetacm"] = m.thetacm;
-    o["m_phicm"] = m.phicm;
-    o["m_pcm"] = m.pcm;
-    o["m_davejac"] = m.davejac;
-    o["m_johnjac"] = m.johnjac;
-    o["m_wcm"] = m.wcm;
-    o["ntup_sigcm1"] = m.ntup.sigcm1;
-    o["ntup_sigcm2"] = m.ntup.sigcm2;
-    o["ntup_sigcm"] = m.ntup.sigcm;
-    o["efer_out"] = m.pfermi.efer;   // rho: peerho writes the COMMON efer (D-057 F6)
-    o["m_w"] = m.w;
-    o["m_t"] = m.t;
+    o["SF_weight"] = m.weights.SF_weight;
+    o["sigcc"] = m.weights.sigcc;
+    o["sigcc_recon"] = m.weights.sigcc_recon;
+    o["jacobian"] = m.weights.jacobian;
+    o["gen_weight"] = m.weights.gen_weight;
+    o["weight"] = m.weights.weight;
+    o["m_thetacm"] = m.reaction.thetacm;
+    o["m_phicm"] = m.reaction.phicm;
+    o["m_pcm"] = m.reaction.pcm;
+    o["m_davejac"] = m.reaction.davejac;
+    o["m_johnjac"] = m.reaction.johnjac;
+    o["m_wcm"] = m.reaction.wcm;
+    o["ntup_sigcm1"] = m.output.sigcm1;
+    o["ntup_sigcm2"] = m.output.sigcm2;
+    o["ntup_sigcm"] = m.output.sigcm;
+    o["efer_out"] = m.fermi.efer;   // rho: peerho writes the COMMON efer (D-057 F6)
+    o["m_w"] = m.reaction.w;
+    o["m_t"] = m.reaction.t;
     o["eff_using_Coulomb"] = ctx.using_Coulomb ? 1. : 0.;
     o["eff_coulomb_ave"] = ctx.Coulomb_ave;
     const double c = 1.0 + ctx.Coulomb_ave / ctx.Ebeam;
     o["hx_coul_fac"] = ctx.using_Coulomb ? c * c : 1.0;
-    const double hp = m.SF_weight * m.jacobian * m.gen_weight * m.sigcc;
+    const double hp = m.weights.SF_weight * m.weights.jacobian * m.weights.gen_weight * m.weights.sigcc;
     o["hx_prod"] = hp;
-    o[(isKaon() || isDelta() || isSemi() || isRho()) ? "hx_ratio" : "hx_tgtweight"] = hp != 0.0 ? m.weight / hp : 0.0;
+    o[(isKaon() || isDelta() || isSemi() || isRho()) ? "hx_ratio" : "hx_tgtweight"] = hp != 0.0 ? m.weights.weight / hp : 0.0;
     return ok;
 }
 
@@ -644,10 +644,10 @@ bool doCompleteMain(Process& P, const Row& r, Outputs& o) {
 void setRhoStale(const Row& r, MainEvent& m, Event& v, Event& orig) {
     v.p.xptar = r["in_v_p_xptar"];
     v.p.yptar = r["in_v_p_yptar"];
-    m.gnrl = HadronMass{r["in_Mh"], r["in_Mh2"], r.has("in_Mh2_final") ? r["in_Mh2_final"] : r["in_Mh2"]};
-    m.gnrl_per_event = true;
-    m.ntup.rhomass = r["in_rhomass"];
-    m.ntup.rhotheta = r["in_rhotheta"];
+    m.hadronMass = HadronMass{r["in_Mh"], r["in_Mh2"], r.has("in_Mh2_final") ? r["in_Mh2_final"] : r["in_Mh2"]};
+    m.hadronMassPerTry = true;
+    m.output.rhomass = r["in_rhomass"];
+    m.output.rhotheta = r["in_rhotheta"];
     if (r.has("in_o_Ein")) getEvent("in_o_", r, orig);
 }
 
@@ -677,12 +677,12 @@ void loadCompleteEvInputsRho(const Process& P, const Row& r, MainEvent& m, Event
         PhysicsAngles(s.spec.e.theta, s.spec.e.phi, v.e.xptar, v.e.yptar, v.e.theta, v.e.phi);
         PhysicsAngles(s.spec.p.theta, s.spec.p.phi, v.p.xptar, v.p.yptar, v.p.theta, v.p.phi);
     }
-    getPfermi(r, m.pfermi);
+    getFermi(r, m.fermi);
     m.target.z = r["t_z"];
-    m.target.teff[0] = r["t_teff_1"];
-    m.gnrl = HadronMass{r["in_Mh"], r["in_Mh2"], r["in_Mh2"]};
-    m.gnrl_per_event = true;
-    m.ntup.rhomass = r["in_rhomass"];
+    m.target.radiationLengths[0] = r["t_teff_1"];
+    m.hadronMass = HadronMass{r["in_Mh"], r["in_Mh2"], r["in_Mh2"]};
+    m.hadronMassPerTry = true;
+    m.output.rhomass = r["in_rhomass"];
 }
 
 int runEventTable(const std::string& name, const std::string& dir, const std::string& inpdir, double tol) {
@@ -698,7 +698,7 @@ int runEventTable(const std::string& name, const std::string& dir, const std::st
                        [&](const Row& r, Outputs& o) {
                            Process& P = proc(iv(r, "cfg"));
                            MainEvent m;   // drv_generate9: main, vertex, orig = 0 per row
-                           if (isSemi()) m.ntup.xfermi = P.centralNtup.xfermi;   // COMMON ntup%xfermi of the central peepiX
+                           if (isSemi()) m.output.xfermi = P.centralNtup.xfermi;   // COMMON ntup%xfermi of the central peepiX
                            Event v, orig;
                            v.Pm = r["in_v_Pm"];
                            if (isRho()) setRhoStale(r, m, v, orig);
@@ -769,13 +769,13 @@ int runEventTable(const std::string& name, const std::string& dir, const std::st
             MainEvent m;
             Event v;
             getEvent("v_", r, v);
-            m.epsilon = r["in_m_epsilon"];
-            m.t = r["in_m_t"];
-            m.phi_pq = r["in_m_phi_pq"];
-            getPfermi(r, m.pfermi);
-            m.ntup.sigcm1 = r["in_ntup_sigcm1"];
-            m.ntup.sigcm2 = r["in_ntup_sigcm2"];
-            m.ntup.sigcm = r["in_ntup_sigcm"];
+            m.reaction.epsilon = r["in_m_epsilon"];
+            m.reaction.t = r["in_m_t"];
+            m.reaction.phi_pq = r["in_m_phi_pq"];
+            getFermi(r, m.fermi);
+            m.output.sigcm1 = r["in_ntup_sigcm1"];
+            m.output.sigcm2 = r["in_ntup_sigcm2"];
+            m.output.sigcm = r["in_ntup_sigcm"];
             delta::DeltaConfig cfg = dynamic_cast<delta::DeltaModel&>(*P.model).config();
             if (r.has("ov_state") && iv(r, "ov_state") == 1) {
                 cfg.which_pion = iv(r, "ov_which_pion");
@@ -784,15 +784,15 @@ int runEventTable(const std::string& name, const std::string& dir, const std::st
             delta::PeedeltaTrace tr;
             const double val = delta::peedelta(v, m, cfg, nullptr, &tr);
             o["peedelta"] = val;
-            o["m_thetacm"] = m.thetacm;
-            o["m_phicm"] = m.phicm;
-            o["m_pcm"] = m.pcm;
-            o["m_davejac"] = m.davejac;
-            o["m_johnjac"] = m.johnjac;
-            o["m_wcm"] = m.wcm;
-            o["ntup_sigcm1"] = m.ntup.sigcm1;
-            o["ntup_sigcm2"] = m.ntup.sigcm2;
-            o["ntup_sigcm"] = m.ntup.sigcm;
+            o["m_thetacm"] = m.reaction.thetacm;
+            o["m_phicm"] = m.reaction.phicm;
+            o["m_pcm"] = m.reaction.pcm;
+            o["m_davejac"] = m.reaction.davejac;
+            o["m_johnjac"] = m.reaction.johnjac;
+            o["m_wcm"] = m.reaction.wcm;
+            o["ntup_sigcm1"] = m.output.sigcm1;
+            o["ntup_sigcm2"] = m.output.sigcm2;
+            o["ntup_sigcm"] = m.output.sigcm;
             o["eff_which_pion"] = cfg.which_pion;
             o["eff_Mtar_struck"] = cfg.Mtar_struck;
             o["hx_tfcos"] = tr.tfcos;
@@ -803,18 +803,18 @@ int runEventTable(const std::string& name, const std::string& dir, const std::st
             o["hx_t_seen"] = tr.t_arg;
             o["hx_q2_seen"] = tr.q2_arg;
             o["hx_s_seen"] = tr.s_arg;
-            o["hx_t_gev"] = m.t / 1.e6;
+            o["hx_t_gev"] = m.reaction.t / 1.e6;
             o["hx_q2_gev"] = v.Q2 / 1.e6;
             o["hx_s_gev"] = tr.s / 1.e6;
-            o["hx_sigblok_seen"] = pion::sigBlok(m.thetacm, m.phicm, tr.t_arg, tr.q2_arg, tr.s_arg, m.epsilon,
+            o["hx_sigblok_seen"] = pion::sigBlok(m.reaction.thetacm, m.reaction.phicm, tr.t_arg, tr.q2_arg, tr.s_arg, m.reaction.epsilon,
                                                  cfg.Mtar_struck / 1000., cfg.which_pion);
             // the corrected path (D-048 F3): peedelta with the doubles must give the intended value
             delta::DeltaConfig cc = cfg;
             cc.sigblok_binary128_quirk = false;
             MainEvent m2 = m;
             delta::peedelta(v, m2, cc);
-            o["hx_sigblok_intended"] = m2.ntup.sigcm1;
-            o["hx_ratio"] = val / (m.davejac * (tr.gtpr * tr.fac));
+            o["hx_sigblok_intended"] = m2.output.sigcm1;
+            o["hx_ratio"] = val / (m.reaction.davejac * (tr.gtpr * tr.fac));
         });
     }
     std::printf("unknown table %s\n", name.c_str());
@@ -1008,19 +1008,19 @@ int runPionState(const std::string& dir, const std::string& inpdir, double tol) 
         o["c_MM"] = C.MM;
         o["c_rad_hardcorfac"] = C.rad.hardcorfac;
         const MainEvent& m0 = run.central().main0;
-        o["c_ntup_sigcm"] = m0.ntup.sigcm;
-        o["c_ntup_sigcm1"] = m0.ntup.sigcm1;
-        o["c_ntup_sigcm2"] = m0.ntup.sigcm2;
-        o["c_efer"] = m0.pfermi.efer;
+        o["c_ntup_sigcm"] = m0.output.sigcm;
+        o["c_ntup_sigcm1"] = m0.output.sigcm1;
+        o["c_ntup_sigcm2"] = m0.output.sigcm2;
+        o["c_efer"] = m0.fermi.efer;
         putEvent("v0_", run.central().vertex0, o);
-        o["c_decdist"] = m0.ntup.decdist;   // COMMON decdist after the central peeK (kaon)
-        o["c_ntup_krel"] = m0.ntup.krel;
-        o["c_ntup_rhomass"] = m0.ntup.rhomass;
-        o["c_ntup_rhotheta"] = m0.ntup.rhotheta;
-        o["c_ntup_t"] = m0.ntup.t;
-        o["c_ntup_mm"] = m0.ntup.mm;
-        o["c_ntup_mmA"] = m0.ntup.mmA;
-        o["c_pfer"] = m0.pfermi.pfer;
+        o["c_decdist"] = m0.output.decdist;   // COMMON decdist after the central peeK (kaon)
+        o["c_ntup_krel"] = m0.output.krel;
+        o["c_ntup_rhomass"] = m0.output.rhomass;
+        o["c_ntup_rhotheta"] = m0.output.rhotheta;
+        o["c_ntup_t"] = m0.output.t;
+        o["c_ntup_mm"] = m0.output.mm;
+        o["c_ntup_mmA"] = m0.output.mmA;
+        o["c_pfer"] = m0.fermi.pfer;
         // rho (P13.2): no 3He spectral function / Em table is loaded (dbase.f:594, D-057 F4)
         o["nume"] = 0.;
         o["sf_numEm"] = 0.;
@@ -1315,10 +1315,10 @@ int runCapture(const std::string& capdir, const std::string& inp, double tol) {
             Outputs o;
             runGenerate(*P, nt, m, v, orig, rng, o);
             if (rng.uniformsLeft() || rng.gaussiansLeft() || rng.error()) ++leftover;
-            o["Ein_shift"] = m.Ein_shift;
-            o["Ee_shift"] = m.Ee_shift;
-            o["gen_weight"] = m.gen_weight;
-            o["jacobian"] = m.jacobian;
+            o["Ein_shift"] = m.target.Ein_shift;
+            o["Ee_shift"] = m.target.Ee_shift;
+            o["gen_weight"] = m.weights.gen_weight;
+            o["jacobian"] = m.weights.jacobian;
             o["ntail"] = P->rad.inner.state().ntail;
             o["hardcorfac"] = P->rad.inner.state().hardcorfac;
             for (int k = 1; k <= 3; ++k)

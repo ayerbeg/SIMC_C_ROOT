@@ -19,18 +19,18 @@ bool KaonProduction::completeMain(bool force_sigcc, MainEvent& main, const Event
     if (!physics_) throw std::logic_error("reaction '" + name_ + "': no physics model (StageContext::physics)");
     const RunSetup& s = setup();
     // ntup%mm, mmA, t of complete_recon_ev (event.f:1323-1335, COMMON /ntuple_variables/)
-    main.ntup.mm = reconNtup_.mm;
-    main.ntup.mmA = reconNtup_.mmA;
-    main.ntup.t = reconNtup_.t;
+    main.output.mm = reconNtup_.mm;
+    main.output.mmA = reconNtup_.mmA;
+    main.output.t = reconNtup_.t;
 
-    main.SF_weight = 1.0;   // l.1397-1398
-    if (main.SF_weight <= 0 && !force_sigcc) return false;   // l.1436
+    main.weights.SF_weight = 1.0;   // l.1397-1398
+    if (main.weights.SF_weight <= 0 && !force_sigcc) return false;   // l.1436
 
     double tgtweight = 1.0;
-    main.sigcc = physics_->sigccMain(vertex, main);   // l.1503 peeK(vertex, main, survivalprob)
+    main.weights.sigcc = physics_->sigccMain(vertex, main);   // l.1503 peeK(vertex, main, survivalprob)
     // peeK sets survivalprob (and decdist = survivalprob) only when the decay is not simulated (physics_kaon.f:148-165)
-    if (!s.params.doing_decay) survivalprob_ = main.ntup.decdist;
-    main.sigcc_recon = physics_->sigccRecon(recon, main);   // l.1504: 1.0
+    if (!s.params.doing_decay) survivalprob_ = main.output.decdist;
+    main.weights.sigcc_recon = physics_->sigccRecon(recon, main);   // l.1504: 1.0
     // FORTRAN-DIFF-CANDIDATE(D-043 F9): "OK for coherent???" (event.f:1505): Z or N also for coherent production.
     const int w = s.params.which_kaon;
     if (w == 2 || w == 12)
@@ -41,13 +41,13 @@ bool KaonProduction::completeMain(bool force_sigcc, MainEvent& main, const Event
     // Coulomb focusing factor (l.1533-1535)
     if (mainCtx_.using_Coulomb) {
         const double c = 1.0 + mainCtx_.Coulomb_ave / mainCtx_.Ebeam;
-        main.sigcc = main.sigcc * (c * c);
+        main.weights.sigcc = main.weights.sigcc * (c * c);
     }
 
     // l.1557-1561
-    main.weight = main.SF_weight * main.jacobian * main.gen_weight * main.sigcc;
-    main.weight = main.weight * tgtweight;   // correct for #/nucleons involved
-    if (!s.params.doing_decay) main.weight = main.weight * survivalprob_;   // survival probability (no decay simulated)
+    main.weights.weight = main.weights.SF_weight * main.weights.jacobian * main.weights.gen_weight * main.weights.sigcc;
+    main.weights.weight = main.weights.weight * tgtweight;   // correct for #/nucleons involved
+    if (!s.params.doing_decay) main.weights.weight = main.weights.weight * survivalprob_;   // survival probability (no decay simulated)
     return true;
 }
 

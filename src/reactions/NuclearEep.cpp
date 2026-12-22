@@ -83,7 +83,7 @@ bool NuclearEep::generate(MainEvent& main, Event& vertex, Event& orig, IRandom& 
 
     // l.216-217
     bool success = false;
-    main.gen_weight = 1.0;
+    main.weights.gen_weight = 1.0;
 
     // Generate Electron Angles (all cases) (l.276-277)
     vertex.e.yptar = gen.e.yptar.min + rng.uniform() * (gen.e.yptar.max - gen.e.yptar.min);
@@ -99,7 +99,7 @@ bool NuclearEep::generate(MainEvent& main, Event& vertex, Event& orig, IRandom& 
         Emin = fmaxF(gen.p.E.min, gen.sumEgen.min - gen.e.E.max);
         Emax = fminF(gen.p.E.max, gen.sumEgen.max - gen.e.E.min);
         if (Emin > Emax) return false;   // goto 100
-        main.gen_weight = main.gen_weight * (Emax - Emin) / (gen.p.E.max - gen.p.E.min);
+        main.weights.gen_weight = main.weights.gen_weight * (Emax - Emin) / (gen.p.E.max - gen.p.E.min);
         vertex.p.E = Emin + rng.uniform() * (Emax - Emin);
         vertex.p.P = std::sqrt(vertex.p.E * vertex.p.E - s.Mh2);
         vertex.p.delta = 100. * (vertex.p.P - s.spec.p.P) / s.spec.p.P;
@@ -116,7 +116,7 @@ bool NuclearEep::generate(MainEvent& main, Event& vertex, Event& orig, IRandom& 
         Emax = fminF(Emax, gen.sumEgen.max - vertex.p.E);
     }
     if (Emin > Emax) return false;   // goto 100
-    main.gen_weight = main.gen_weight * (Emax - Emin) / (gen.e.E.max - gen.e.E.min);
+    main.weights.gen_weight = main.weights.gen_weight * (Emax - Emin) / (gen.e.E.max - gen.e.E.min);
     vertex.e.E = Emin + rng.uniform() * (Emax - Emin);
     vertex.e.P = vertex.e.E;
     vertex.e.delta = 100. * (vertex.e.P - s.spec.e.P) / s.spec.e.P;
@@ -135,7 +135,7 @@ bool NuclearEep::generate(MainEvent& main, Event& vertex, Event& orig, IRandom& 
 
     // l.380-393
     success = completeEv(main, vertex, rng);
-    main.sigcc = 1.0;
+    main.weights.sigcc = 1.0;
     if (!success) return false;
     main.Trec = vertex.Trec;
 

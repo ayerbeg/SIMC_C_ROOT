@@ -37,16 +37,16 @@ double binary128LowBytes(double x) {
 
 // Fortran: physics_delta.f:peedelta (l.1-135)
 double peedelta(const Event& vertex, MainEvent& main, const DeltaConfig& cfg, std::ostream* log, PeedeltaTrace* trace) {
-    const FermiMomentum& f = main.pfermi;   // COMMON /pfermi/
+    const FermiMomentum& f = main.fermi;   // COMMON /pfermi/
 
     // l.50-62: photon-NUCLEON C.M. frame with the proton as the 'hadron' (jacobians.f)
     const reactions::CmTransform cm =
         reactions::transformToCm(vertex, main, f.pfer, f.pferx, f.pfery, f.pferz, f.efer, log);
-    main.thetacm = cm.thetacm;
-    main.phicm = cm.phicm;
-    main.pcm = cm.phadcm;
-    main.davejac = cm.jacobian;
-    main.johnjac = cm.jac_old;   // approx. assuming collinear boost.
+    main.reaction.thetacm = cm.thetacm;
+    main.reaction.phicm = cm.phicm;
+    main.reaction.pcm = cm.phadcm;
+    main.reaction.davejac = cm.jacobian;
+    main.reaction.johnjac = cm.jac_old;   // approx. assuming collinear boost.
 
     // l.73-78. FORTRAN-QUIRK: `tfcos-1..lt.1.d-8` compares in binary128 (1.d-8 is a REAL(16) literal, __lttf2).
     double tfcos = f.pferx * vertex.uq.x + f.pfery * vertex.uq.y + f.pferz * vertex.uq.z;
@@ -54,16 +54,16 @@ double peedelta(const Event& vertex, MainEvent& main, const DeltaConfig& cfg, st
         tfcos = 1.0;
     const double tfsin = std::sqrt(1. - sq(tfcos));
     const double s = sq(vertex.nu + f.efer) - sq(vertex.q + f.pfer * tfcos) - sq(f.pfer * tfsin);
-    main.wcm = std::sqrt(s);
+    main.reaction.wcm = std::sqrt(s);
 
     // l.91 (JRA 2001)
-    const double k_eq = (sq(main.wcm) - sq(cfg.Mtar_struck)) / 2. / cfg.Mtar_struck;
+    const double k_eq = (sq(main.reaction.wcm) - sq(cfg.Mtar_struck)) / 2. / cfg.Mtar_struck;
 
     // l.99-103: the Blok fit (written to the ntuple only)
     double t_arg, q2_arg, s_arg;
     if (cfg.sigblok_binary128_quirk) {
         // fortran_compat: what the REAL*8 dummies of sig_blok read (D-048 F3)
-        t_arg = binary128LowBytes(main.t);
+        t_arg = binary128LowBytes(main.reaction.t);
         q2_arg = binary128LowBytes(vertex.Q2);
         s_arg = binary128LowBytes(s);
     } else {
@@ -71,19 +71,19 @@ double peedelta(const Event& vertex, MainEvent& main, const DeltaConfig& cfg, st
         // `sig_blok(thetacm,phicm,main%t/1.d6,vertex%q2/1.d6,s/1.d6,...)`: 1.d6 is REAL(16) under -fdefault-real-8, so
         // binary128 temporaries are passed to REAL*8 dummies and sig_blok reads their low 8 bytes; corrected because
         // the intended arguments are t, Q2 and s in GeV^2: the doubles are passed (ntup%sigcm becomes the Blok fit).
-        t_arg = main.t / 1.e6;
+        t_arg = main.reaction.t / 1.e6;
         q2_arg = vertex.Q2 / 1.e6;
         s_arg = s / 1.e6;
     }
-    main.ntup.sigcm1 = pion::sigBlok(cm.thetacm, cm.phicm, t_arg, q2_arg, s_arg, main.epsilon, cfg.Mtar_struck / 1000.,
+    main.output.sigcm1 = pion::sigBlok(cm.thetacm, cm.phicm, t_arg, q2_arg, s_arg, main.reaction.epsilon, cfg.Mtar_struck / 1000.,
                                      cfg.which_pion);
-    const double sigma_eepi = main.ntup.sigcm1;
-    main.ntup.sigcm = sigma_eepi;   // sig_cm
+    const double sigma_eepi = main.output.sigcm1;
+    main.output.sigcm = sigma_eepi;   // sig_cm
 
     // l.127-128
     const double fac = 1. / (1. - f.pferz * f.pfer / f.efer) * cfg.Mtar_struck / f.efer;
     const double gtpr =
-        constants::alpha / 2. / (pi * pi) * vertex.e.E / vertex.Ein * k_eq / vertex.Q2 / (1. - main.epsilon);
+        constants::alpha / 2. / (pi * pi) * vertex.e.E / vertex.Ein * k_eq / vertex.Q2 / (1. - main.reaction.epsilon);
 
     if (trace) {
         trace->tfcos = tfcos;

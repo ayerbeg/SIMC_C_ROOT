@@ -15,10 +15,10 @@
  * (__float128 here). x**2 -> x*x, real exponents -> pow, the Fortran operation order is kept.
  *
  * The COMMON state these routines read and write:
- *   /pfermi/ efer, pfer, pferx..z      -> MainEvent::pfermi (FermiMomentum)
+ *   /pfermi/ efer, pfer, pferx..z      -> MainEvent::fermi (FermiMomentum)
  *   /gnrl/   Mh, Mh2, Mh2_final        -> RhoMassState (per-event mutable for rho: the Breit-Wigner rho mass from
  *                                         generate_rho, the pion mass after rho_decay; owned by the P13.2 reaction)
- *   ntup%rhomass, ntup%rhotheta, ntup%sigcm -> NtupVars
+ *   ntup%rhomass, ntup%rhotheta, ntup%sigcm -> OutputExtras
  *
  * Fortran findings (D-057; P13.F1 ids F1..F22, reference/P13.F1_report.md; docs/translation/markdown/FORTRAN_DIFFERENCES.md). Corrected by
  * default, kept by fortran_compat:
@@ -61,7 +61,7 @@ struct PeerhoConfig {
     bool doing_deutpi{false};     ///< rho_physics.f:89 tests the PION flags (always false in a rho run)
     bool doing_hepi{false};  ///< rho_physics.f:89 pion flag (always false in a rho run).
     /// D-057 F6 (FORTRAN-BUG): false = the Fortran (fortran_compat): efer recomputed on shell and written back to
-    /// main.pfermi.efer; true = corrected: the COMMON efer of the generation is used and left unchanged.
+    /// main.fermi.efer; true = corrected: the COMMON efer of the generation is used and left unchanged.
     bool efer_from_common{true};
     /// D-057 F20 (FORTRAN-BUG): true = a NaN cross section is set to 0 like the other 'crazy' values.
     bool nan_guard{true};
@@ -79,8 +79,8 @@ struct PeerhoTrace {
 
 /// Fortran: rho_physics.f:peerho (l.1-402). d5sigma/dEe'dOmega_e'dOmega_rho [ub/MeV/sr^2].
 /// Reads vertex (Ein, nu, q, Q2, e%E, e%theta, p%P, p%E, up, uq), main%phi_pq and main.pfermi (COMMON /pfermi/).
-/// Writes main%w (= sqrt(s) in GeV), main%t (GeV^2), main%pcm, thetacm, phicm, davejac, johnjac, main.ntup.sigcm and,
-/// in the Fortran mode (cfg.efer_from_common = false), main.pfermi.efer. The fort.222 diagnostics go to `diag`.
+/// Writes main%w (= sqrt(s) in GeV), main%t (GeV^2), main%pcm, thetacm, phicm, davejac, johnjac, main.output.sigcm and,
+/// in the Fortran mode (cfg.efer_from_common = false), main.fermi.efer. The fort.222 diagnostics go to `diag`.
 /// @param vertex the vertex.
 /// @param main the main event record (written).
 /// @param cfg the run constants.
@@ -107,18 +107,18 @@ struct GenerateRhoResult {
 
 /// Fortran: generate_rho.f:generate_rho (l.1-128). Reads vertex (nu, Q2, q, uq) and pf (COMMON /pfermi/ efer, pfer,
 /// pferx..z). On success writes vertex%p%delta, P, E, up, xptar (= lab theta, acos(pz/p)) and yptar (= lab phi,
-/// atan2(py, px)); gnrl.Mh, Mh2, Mh2_final and ntup_rhomass are written as soon as the mass is drawn (also when the
+/// atan2(py, px)); hadronMass.Mh, Mh2, Mh2_final and ntup_rhomass are written as soon as the mass is drawn (also when the
 /// threshold test fails afterwards).
 /// Random numbers, in this order: Breit-Wigner u1 (Mh = Mrho + 75.1 tan((2 u1 - 1) atan(1000/150.2))), then
 /// phi = 2 pi u2, cos(theta) = 2 u3 - 1 (u2, u3 only above threshold; none when |beta_cm| > 1).
 /// @param[in,out] vertex the vertex (hadron fields written on success).
 /// @param pf COMMON /pfermi/.
-/// @param[in,out] gnrl COMMON /gnrl/.
-/// @param[out] ntup_rhomass ntup%rhomass.
+/// @param[in,out] hadronMass COMMON /gnrl/.
+/// @param[out] ntup_rhomass the rho mass for the ntuple (ntup%rhomass).
 /// @param cfg the run constants.
 /// @param rng the random generator.
 /// @return success and the number of uniforms drawn.
-GenerateRhoResult generateRho(Event& vertex, const FermiMomentum& pf, RhoMassState& gnrl, double& ntup_rhomass,
+GenerateRhoResult generateRho(Event& vertex, const FermiMomentum& pf, RhoMassState& hadronMass, double& ntup_rhomass,
                               const GenerateRhoConfig& cfg, IRandom& rng);
 
 // --------------------------------------------------------------------------------------------- rho_decay
@@ -140,8 +140,8 @@ struct RhoDecayResult {
 
 /// Fortran: rho_decay.f:rho_decay (l.1-160). The rho in `orig` (p%P, up, Q2) decays into the detected pion:
 /// cos(theta*) from sin^2 + 2 eps R cos^2 (R = 0.33 (Q2/Mrho2)^0.61, accept-reject), phi* flat, E* = rhomass/2.
-/// gnrl.Mh2 (the rho mass squared of generate_rho) gives the boost; on success orig%up, xptar, yptar, delta, P, E, theta,
-/// phi become the pion's and gnrl = (Mpi, Mpi2, Mpi2). ntup.rhotheta is written after the accept-reject loop; ntup.rhomass
+/// hadronMass.Mh2 (the rho mass squared of generate_rho) gives the boost; on success orig%up, xptar, yptar, delta, P, E, theta,
+/// phi become the pion's and hadronMass = (Mpi, Mpi2, Mpi2). output.rhotheta is written after the accept-reject loop; output.rhomass
 /// is read. success_in is returned unchanged when no failure occurs (D-057 F2: the Fortran never sets success = .true.).
 /// Random numbers: phi* = 2 pi u1; then per trial cos(theta*) = 2 u - 1 and norm = (1 + 2 eps R) u'.
 /// hadron_arm outside 1..5 -> simc::FortranStop ('Unknown spectrometer setup dude!', rho_decay.f:96-98).
@@ -150,15 +150,15 @@ struct RhoDecayResult {
 /// @param p_spec central hadron momentum [MeV/c].
 /// @param epsilon virtual photon polarization.
 /// @param success_in the generation success flag.
-/// @param[in,out] gnrl COMMON /gnrl/.
-/// @param[in,out] ntup the ntuple variables.
+/// @param[in,out] hadronMass COMMON /gnrl/.
+/// @param[in,out] output the output-only values of the try (COMMON /ntuple_variables/).
 /// @param cfg the run constants.
 /// @param rng the random generator.
 /// @param log stream for the message (not owned), or nullptr.
 /// @return success and the random-number bookkeeping.
 /// @throws FortranStop for an unknown hadron arm.
-RhoDecayResult rhoDecay(Event& orig, double p_spec, double epsilon, bool success_in, RhoMassState& gnrl,
-                        NtupVars& ntup, const RhoDecayConfig& cfg, IRandom& rng, std::ostream* log = nullptr);
+RhoDecayResult rhoDecay(Event& orig, double p_spec, double epsilon, bool success_in, RhoMassState& hadronMass,
+                        OutputExtras& output, const RhoDecayConfig& cfg, IRandom& rng, std::ostream* log = nullptr);
 
 /// R = sigma_L/sigma_T = 0.33 (Q2/Mrho2)^0.61 (rho_physics.f:250, rho_decay.f:48), Q2 in MeV^2.
 /// @param Q2 Q2 [MeV^2].

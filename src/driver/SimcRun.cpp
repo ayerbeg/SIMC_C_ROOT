@@ -220,7 +220,7 @@ void SimcRun::logSidisCentral() {
     item("Eprime", v0.e.E);
     item("Ppi", v0.p.P);
     item("The", v0.e.theta);
-    item("multiplicity", central_.main0.ntup.sigcm);
+    item("multiplicity", central_.main0.output.sigcm);
     item("lab cross section (nb/Gev2/sr2)", central_.central.sigcc * 1000.0 * 1000.0 * 1000.0);
 }
 
@@ -270,7 +270,7 @@ bool SimcRun::done() const {
 
 // simc.f:174-183
 void SimcRun::resetForTry() {
-    NtupVars& nt = ev_.main.ntup;
+    OutputExtras& nt = ev_.main.output;
     nt.Mh2_final = setup_.Mh2;   // Mh2_final = Mh2 (COMMON, carried in ntup)
     nt.radphot = 0.0;
     nt.radarm = 0.0;
@@ -328,7 +328,7 @@ void SimcRun::step() {
     }
     ev.success = success;
     // l.245
-    if (success) T.sum_sigcc = T.sum_sigcc + main.sigcc;
+    if (success) T.sum_sigcc = T.sum_sigcc + main.weights.sigcc;
 
     // --- 4. output and counters
     // l.250-287 histograms (geni every try; RECON/gen for successes) and l.333 results_ntu_write: the sinks
@@ -343,15 +343,15 @@ void SimcRun::step() {
             const Event& r = ev.recon;
             const Event& v = ev.vertex;
             T.npasscuts = T.npasscuts + 1;
-            T.wtcontribute = T.wtcontribute + main.weight;
-            const double de = r.e.delta - main.SP.e.delta, xe = r.e.xptar - v.e.xptar, ye = r.e.yptar - v.e.yptar,
-                         ze = r.e.z - main.SP.e.z;
+            T.wtcontribute = T.wtcontribute + main.weights.weight;
+            const double de = r.e.delta - main.arms.SP.e.delta, xe = r.e.xptar - v.e.xptar, ye = r.e.yptar - v.e.yptar,
+                         ze = r.e.z - main.arms.SP.e.z;
             // FORTRAN-BUG(D-057 F18): original Fortran simc.f:316-317, 324-325 use vertex%p%xptar/yptar, the RHO's lab
             // theta/phi for doing_rho (the .hist 'Hadron arm' resolution lines); corrected: the decay pion (orig%p).
             const ArmFull& hp =
                 GeneratedHadronArm(S.flags.doing_rho && S.corrections.rho_p_arm_report_from_orig, v, ev.orig);
-            const double dp = r.p.delta - main.SP.p.delta, xp = r.p.xptar - hp.xptar, yp = r.p.yptar - hp.yptar,
-                         zp = r.p.z - main.SP.p.z;
+            const double dp = r.p.delta - main.arms.SP.p.delta, xp = r.p.xptar - hp.xptar, yp = r.p.yptar - hp.yptar,
+                         zp = r.p.z - main.arms.SP.p.z;
             T.sumerr.e.delta = T.sumerr.e.delta + de;
             T.sumerr.e.xptar = T.sumerr.e.xptar + xe;
             T.sumerr.e.yptar = T.sumerr.e.yptar + ye;

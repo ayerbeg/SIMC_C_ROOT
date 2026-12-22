@@ -153,7 +153,7 @@ bool PionProduction::generate(MainEvent& main, Event& vertex, Event& orig, IRand
 
     // l.216-217
     bool success = false;
-    main.gen_weight = 1.0;
+    main.weights.gen_weight = 1.0;
 
     // Generate Electron Angles (all cases) (l.276-277)
     vertex.e.yptar = gen.e.yptar.min + rng.uniform() * (gen.e.yptar.max - gen.e.yptar.min);
@@ -168,7 +168,7 @@ bool PionProduction::generate(MainEvent& main, Event& vertex, Event& orig, IRand
     Emin = fmaxF(Emin, gen.sumEgen.min);
     Emax = fminF(Emax, gen.sumEgen.max);
     if (Emin > Emax) return false;   // goto 100
-    main.gen_weight = main.gen_weight * (Emax - Emin) / (gen.e.E.max - gen.e.E.min);
+    main.weights.gen_weight = main.weights.gen_weight * (Emax - Emin) / (gen.e.E.max - gen.e.E.min);
     vertex.e.E = Emin + rng.uniform() * (Emax - Emin);
     vertex.e.P = vertex.e.E;
     vertex.e.delta = 100. * (vertex.e.P - s.spec.e.P) / s.spec.e.P;
@@ -177,8 +177,8 @@ bool PionProduction::generate(MainEvent& main, Event& vertex, Event& orig, IRand
     PhysicsAngles(s.spec.e.theta, s.spec.e.phi, vertex.e.xptar, vertex.e.yptar, vertex.e.theta, vertex.e.phi, log_);
     PhysicsAngles(s.spec.p.theta, s.spec.p.phi, vertex.p.xptar, vertex.p.yptar, vertex.p.theta, vertex.p.phi, log_);
 
-    // Generate Fermi Momentum and Em for A(e,e'pi) (l.329-372). COMMON /pfermi/ = main.pfermi.
-    simc::FermiMomentum& F = main.pfermi;
+    // Generate Fermi Momentum and Em for A(e,e'pi) (l.329-372). COMMON /pfermi/ = main.fermi.
+    simc::FermiMomentum& F = main.fermi;
     F.pfer = 0.0;
     F.pferx = 0.0;
     F.pfery = 0.0;
@@ -229,7 +229,7 @@ bool PionProduction::generate(MainEvent& main, Event& vertex, Event& orig, IRand
 
     // l.380-393
     success = completeEv(main, vertex, rng);
-    main.sigcc = 1.0;
+    main.weights.sigcc = 1.0;
     if (!success) return false;
     main.Trec = vertex.Trec;
 
@@ -254,12 +254,12 @@ void PionProduction::pionMainKinematics(MainEvent& main, const Event& vertex, do
     const RunSetup& s = setup();
     const double Mts = s.targ.Mtar_struck;
     const double W2 = sq(Mts) + 2. * Mts * vertex.nu - vertex.Q2;
-    main.w = std::sqrt(std::fabs(W2)) * W2 / std::fabs(W2);
-    main.epsilon = 1. / (1. + 2. * (1 + sq(vertex.nu) / vertex.Q2) * sq(std::tan(vertex.e.theta / 2.)));
-    main.theta_pq = std::acos(vertex.up.x * vertex.uq.x + vertex.up.y * vertex.uq.y + vertex.up.z * vertex.uq.z);
-    main.t = vertex.Q2 - Mh2 + 2 * vertex.nu * vertex.p.E - 2 * vertex.p.P * vertex.q * std::cos(main.theta_pq);
-    main.tmin = vertex.Q2 - Mh2 + 2 * vertex.p.E * vertex.nu - 2 * vertex.p.P * vertex.q;
-    main.q2 = vertex.Q2;
+    main.reaction.w = std::sqrt(std::fabs(W2)) * W2 / std::fabs(W2);
+    main.reaction.epsilon = 1. / (1. + 2. * (1 + sq(vertex.nu) / vertex.Q2) * sq(std::tan(vertex.e.theta / 2.)));
+    main.reaction.theta_pq = std::acos(vertex.up.x * vertex.uq.x + vertex.up.y * vertex.uq.y + vertex.up.z * vertex.uq.z);
+    main.reaction.t = vertex.Q2 - Mh2 + 2 * vertex.nu * vertex.p.E - 2 * vertex.p.P * vertex.q * std::cos(main.reaction.theta_pq);
+    main.reaction.tmin = vertex.Q2 - Mh2 + 2 * vertex.p.E * vertex.nu - 2 * vertex.p.P * vertex.q;
+    main.reaction.q2 = vertex.Q2;
 
     // phi between the scattering and the reaction plane, in the 'replay' coordinate system (l.761-786)
     const double qx = -vertex.uq.y, qy = vertex.uq.x, qz = vertex.uq.z;
@@ -274,8 +274,8 @@ void PionProduction::pionMainKinematics(MainEvent& main, const Event& vertex, do
     const double new_y_z = 0.0;
     const double p_new_x = px * new_x_x + py * new_x_y + pz * new_x_z;
     const double p_new_y = px * new_y_x + py * new_y_y + pz * new_y_z;
-    main.phi_pq = std::atan2(p_new_y, p_new_x);
-    if (main.phi_pq < 0.e0) main.phi_pq = main.phi_pq + 2. * pi;
+    main.reaction.phi_pq = std::atan2(p_new_y, p_new_x);
+    if (main.reaction.phi_pq < 0.e0) main.reaction.phi_pq = main.reaction.phi_pq + 2. * pi;
 }
 
 // Fortran: event.f:796-896 (complete_ev, using_tgt_field: polarized-target azimuthal angles of the vertex)
@@ -300,8 +300,8 @@ void PionProduction::polarizedTargetAngles(MainEvent& main, Event& vertex) const
     double new_y_z = 0.0;
     const double p_new_x = targx * new_x_x + targy * new_x_y + targz * new_x_z;
     const double p_new_y = targx * new_y_x + targy * new_y_y + targz * new_y_z;
-    main.phi_targ = std::atan2(p_new_y, p_new_x);
-    if (main.phi_targ < 0.) main.phi_targ = 2. * pi + main.phi_targ;
+    main.reaction.phi_targ = std::atan2(p_new_y, p_new_x);
+    if (main.reaction.phi_targ < 0.) main.reaction.phi_targ = 2. * pi + main.reaction.phi_targ;
 
     // CALCULATE ANGLE BETA BETWEEN REACTION PLANE AND TRANSVERSE TARGET POLARIZATION
     qx = -vertex.uq.y;
@@ -321,17 +321,17 @@ void PionProduction::polarizedTargetAngles(MainEvent& main, Event& vertex) const
     new_x_z = (new_y_x * qy - new_y_y * qx) / dummy;
     const double targ_new_x = targx * new_x_x + targy * new_x_y + targz * new_x_z;
     const double targ_new_y = targx * new_y_x + targy * new_y_y + targz * new_y_z;
-    main.beta = std::atan2(targ_new_y, targ_new_x);
-    if (main.beta < 0.) main.beta = 2 * pi + main.beta;
+    main.reaction.beta = std::atan2(targ_new_y, targ_new_x);
+    if (main.reaction.beta < 0.) main.reaction.beta = 2 * pi + main.reaction.beta;
 
     // the "Collins" (phi_pq+phi_targ) and "Sivers" (phi_pq-phi_targ) angles
-    vertex.phi_s = main.phi_pq - main.phi_targ;
+    vertex.phi_s = main.reaction.phi_pq - main.reaction.phi_targ;
     if (vertex.phi_s < 0.) vertex.phi_s = 2 * pi + vertex.phi_s;
-    vertex.phi_c = main.phi_pq + main.phi_targ;
+    vertex.phi_c = main.reaction.phi_pq + main.reaction.phi_targ;
     if (vertex.phi_c > 2. * pi) vertex.phi_c = vertex.phi_c - 2 * pi;
     if (vertex.phi_c < 0.0) vertex.phi_c = 2 * pi + vertex.phi_c;
     dummy = std::sqrt((sq(qx) + sq(qy) + sq(qz))) * std::sqrt((sq(targx) + sq(targy) + sq(targz)));
-    main.theta_tarq = std::acos((qx * targx + qy * targy + qz * targz) / dummy);   // T16: NaN for targ_pol = 0
+    main.reaction.theta_tarq = std::acos((qx * targx + qy * targy + qz * targz) / dummy);   // T16: NaN for targ_pol = 0
 }
 
 // Fortran: event.f:complete_ev (l.611-698), pion/kaon/delta branch: E of the hadron from the quadratic of the
@@ -340,7 +340,7 @@ bool PionProduction::solveHadronEnergy(MainEvent& main, Event& vertex, bool deut
     const RunSetup& s = setup();
     const ReactionFlags& f = s.flags;
     const double Mh2 = s.Mh2;
-    const simc::FermiMomentum& F = main.pfermi;
+    const simc::FermiMomentum& F = main.fermi;
     // pion branch (l.611-698)
     // Delta final states: generate the Delta mass (relativistic Breit-Wigner, l.620-631).
     // FORTRAN-DIFF-CANDIDATE(D-038 F9): the COMMON targ%Mrec_struck is overwritten on every call, also by the second
@@ -393,9 +393,9 @@ bool PionProduction::solveHadronEnergy(MainEvent& main, Event& vertex, bool deut
 bool PionProduction::completeEv(MainEvent& main, Event& vertex, IRandom& rng) {
     const RunSetup& s = setup();
     const ReactionFlags& f = s.flags;
-    const simc::FermiMomentum& F = main.pfermi;
+    const simc::FermiMomentum& F = main.fermi;
 
-    main.jacobian = 1.0;   // l.498
+    main.weights.jacobian = 1.0;   // l.498
 
     electronDirection(vertex);   // l.504-511
     hadronDirection(vertex);
@@ -412,8 +412,8 @@ bool PionProduction::completeEv(MainEvent& main, Event& vertex, IRandom& rng) {
     if (f.doing_pizero) {   // l.899-901: decay the pi0 into 2 photons (2 grnd)
         const pion::PizeroDecayResult g = pion::pizeroDecay(vertex, s.Mh, rng, log_);
         if (g.success) {
-            main.ntup.gamma1 = g.gamma1;
-            main.ntup.gamma2 = g.gamma2;
+            main.output.gamma1 = g.gamma1;
+            main.output.gamma2 = g.gamma2;
         }
     }
 
@@ -432,12 +432,12 @@ bool PionProduction::completeEv(MainEvent& main, Event& vertex, IRandom& rng) {
         krelDeuteron(vertex, mrecStruck_);
     else if (he)
         krelHelium(vertex, F);
-    main.ntup.krel = krel_;
+    main.output.krel = krel_;
 
     // upstream event.f:990-991 (e4dd175): z and pt^2 of the vertex are computed for every reaction (no random numbers).
-    // main.theta_pq is the value of the meson block (event.f:727), i.e. the previous value for the (e,e'p) branches.
+    // main.reaction.theta_pq is the value of the meson block (event.f:727), i.e. the previous value for the (e,e'p) branches.
     vertex.zhad = vertex.p.E / vertex.nu;
-    vertex.pt2 = sq(vertex.p.P) * (1.0 - sq(std::cos(main.theta_pq)));
+    vertex.pt2 = sq(vertex.p.P) * (1.0 - sq(std::cos(main.reaction.theta_pq)));
 
     // l.1013-1024: 1/cos**3(theta-theta0) for both arms
     electronAngleJacobian(main, vertex);
@@ -456,43 +456,43 @@ bool PionProduction::completeMain(bool force_sigcc, MainEvent& main, const Event
     const RunSetup& s = setup();
     const ReactionFlags& f = s.flags;
     // ntup%mm, mmA, t of complete_recon_ev (event.f:1323-1335, COMMON /ntuple_variables/)
-    main.ntup.mm = reconNtup_.mm;
-    main.ntup.mmA = reconNtup_.mmA;
-    main.ntup.t = reconNtup_.t;
+    main.output.mm = reconNtup_.mm;
+    main.output.mmA = reconNtup_.mmA;
+    main.output.t = reconNtup_.t;
 
-    main.SF_weight = 1.0;   // l.1397-1398
-    if (main.SF_weight <= 0 && !force_sigcc) return false;   // l.1436
+    main.weights.SF_weight = 1.0;   // l.1397-1398
+    if (main.weights.SF_weight <= 0 && !force_sigcc) return false;   // l.1436
 
     double tgtweight = 1.0;
-    main.sigcc = physics_->sigccMain(vertex, main);   // l.1459 peepi(vertex, main)
+    main.weights.sigcc = physics_->sigccMain(vertex, main);   // l.1459 peepi(vertex, main)
     // Clebsch-Gordan factors for the Delta final states (l.1464-1494)
     const int w = s.params.which_pion;
     if (w == 2) {
         if (f.doing_hydpi) {
             if (f.doing_pizero)
-                main.sigcc = 0.55 * main.sigcc;   // g* p -> pi0 Delta+
+                main.weights.sigcc = 0.55 * main.weights.sigcc;   // g* p -> pi0 Delta+
             else
-                main.sigcc = 0.4 * main.sigcc;    // (pi+ Delta0)/(pi+ n)
+                main.weights.sigcc = 0.4 * main.weights.sigcc;    // (pi+ Delta0)/(pi+ n)
         } else if (f.doing_deutpi) {
             if (f.doing_pizero)
-                main.sigcc = 0.55 * main.sigcc;
+                main.weights.sigcc = 0.55 * main.weights.sigcc;
             else
-                main.sigcc = 0.4 * main.sigcc + 0.8 * main.sigcc;   // + (pi+ Delta-)/(pi+ n)
+                main.weights.sigcc = 0.4 * main.weights.sigcc + 0.8 * main.weights.sigcc;   // + (pi+ Delta-)/(pi+ n)
         }
     } else if (w == 3) {
         if (f.doing_hydpi) {
             if (f.doing_pizero)
-                main.sigcc = 0;                   // can't do gamma* n -> pi0 Delta0 for hydpi
+                main.weights.sigcc = 0;                   // can't do gamma* n -> pi0 Delta0 for hydpi
             else
-                main.sigcc = 0.55 * main.sigcc;   // (pi- Delta++)/(pi- p)
+                main.weights.sigcc = 0.55 * main.weights.sigcc;   // (pi- Delta++)/(pi- p)
         } else if (f.doing_deutpi) {
             if (f.doing_pizero)
-                main.sigcc = 0.99 * main.sigcc;   // g* n -> pi0 Delta0
+                main.weights.sigcc = 0.99 * main.weights.sigcc;   // g* n -> pi0 Delta0
             else
-                main.sigcc = 0.55 * main.sigcc + 0.99 * main.sigcc;   // + (pi- Delta+)/(pi- p)
+                main.weights.sigcc = 0.55 * main.weights.sigcc + 0.99 * main.weights.sigcc;   // + (pi- Delta+)/(pi- p)
         }
     }
-    main.sigcc_recon = physics_->sigccRecon(recon, main);   // l.1505: 1.0
+    main.weights.sigcc_recon = physics_->sigccRecon(recon, main);   // l.1505: 1.0
     // FORTRAN-DIFF-CANDIDATE(D-038 F4): "OK for coherent???" (event.f:1496): Z or N also for coherent production.
     if (w == 1 || w == 11)
         tgtweight = s.targ.N;
@@ -500,11 +500,11 @@ bool PionProduction::completeMain(bool force_sigcc, MainEvent& main, const Event
         tgtweight = s.targ.Z;
 
     // Coulomb focusing factor (l.1533-1535)
-    if (mainCtx_.using_Coulomb) main.sigcc = main.sigcc * sq(1.0 + mainCtx_.Coulomb_ave / mainCtx_.Ebeam);
+    if (mainCtx_.using_Coulomb) main.weights.sigcc = main.weights.sigcc * sq(1.0 + mainCtx_.Coulomb_ave / mainCtx_.Ebeam);
 
     // l.1557-1560
-    main.weight = main.SF_weight * main.jacobian * main.gen_weight * main.sigcc;
-    main.weight = main.weight * tgtweight;   // correct for #/nucleons involved
+    main.weights.weight = main.weights.SF_weight * main.weights.jacobian * main.weights.gen_weight * main.weights.sigcc;
+    main.weights.weight = main.weights.weight * tgtweight;   // correct for #/nucleons involved
     return true;
 }
 

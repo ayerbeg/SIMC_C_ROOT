@@ -595,7 +595,7 @@ double sigFactorized(double q2, double w, double t, double pk, double mrec, SigF
 double peeK(const Event& vertex, MainEvent& main, double& survivalprob, const PeekConfig& cfg, const SaghaiTables& tab,
             PeekState& st, std::ostream* log) {
     using constants::pi;
-    const FermiMomentum& f = main.pfermi;   // COMMON /pfermi/
+    const FermiMomentum& f = main.fermi;   // COMMON /pfermi/
 
     // l.41-59: photon-NUCLEON C.M. frame (jacobians.f)
     const reactions::CmTransform cm =
@@ -605,40 +605,40 @@ double peeK(const Event& vertex, MainEvent& main, double& survivalprob, const Pe
     // dOmega_cm --> dt dphi_cm jacobian 1/(2 pk_cm q_cm)
     const double jacobian = cm.jacobian / (2. * pkcm * qstar);
     const double jac_old = cm.jac_old / (2. * pkcm * qstar);
-    main.thetacm = cm.thetacm;
-    main.phicm = cm.phicm;
-    main.pcm = pkcm;
-    main.davejac = jacobian;
-    main.johnjac = jac_old;   // approx. assuming collinear boost.
+    main.reaction.thetacm = cm.thetacm;
+    main.reaction.phicm = cm.phicm;
+    main.reaction.pcm = pkcm;
+    main.reaction.davejac = jacobian;
+    main.reaction.johnjac = jac_old;   // approx. assuming collinear boost.
 
     // l.66-71
     double tfcos = f.pferx * vertex.uq.x + f.pfery * vertex.uq.y + f.pferz * vertex.uq.z;
     if (tfcos - 1. > 0. && tfcos - 1. < 1.e-8) tfcos = 1.0;
     const double tfsin = std::sqrt(1. - sq(tfcos));
     const double s = sq(vertex.nu + f.efer) - sq(vertex.q + f.pfer * tfcos) - sq(f.pfer * tfsin);
-    main.wcm = std::sqrt(s);
+    main.reaction.wcm = std::sqrt(s);
 
     // l.82-87: Saghai model. FORTRAN-DIFF-CANDIDATE(D-043 F8): phi is a never-assigned SAVEd local (0), the theta
     // argument is main%theta_pq. FORTRAN-DIFF-CANDIDATE(D-043 F9): coherent Lambda (Mrec_struck > 1150) uses eekeeks.
     double sigma_saghai;
     if (cfg.Mrec_struck < 1150.)   // lambda production.
-        sigma_saghai = eekeek(s / 1.e6, vertex.Q2, main.thetacm, main.theta_pq, st.phi, main.epsilon, cfg.Mrec_struck, tab,
+        sigma_saghai = eekeek(s / 1.e6, vertex.Q2, main.reaction.thetacm, main.reaction.theta_pq, st.phi, main.reaction.epsilon, cfg.Mrec_struck, tab,
                               cfg.saghai);
     else
-        sigma_saghai = eekeeks(s / 1.e6, vertex.Q2, main.thetacm, main.theta_pq, st.phi, main.epsilon, cfg.Mrec_struck,
+        sigma_saghai = eekeeks(s / 1.e6, vertex.Q2, main.reaction.thetacm, main.reaction.theta_pq, st.phi, main.reaction.epsilon, cfg.Mrec_struck,
                                tab, cfg.saghai);
-    main.ntup.sigcm1 = sigma_saghai;
+    main.output.sigcm1 = sigma_saghai;
 
     // l.92-98: factorization model (the model used)
-    main.ntup.sigcm2 = sigFactorized(vertex.Q2, main.wcm, main.t, pkcm, cfg.Mrec_struck, st.sf, log);
-    const double sigma_eek = main.ntup.sigcm2;
-    main.ntup.sigcm = sigma_eek;
+    main.output.sigcm2 = sigFactorized(vertex.Q2, main.reaction.wcm, main.reaction.t, pkcm, cfg.Mrec_struck, st.sf, log);
+    const double sigma_eek = main.output.sigcm2;
+    main.output.sigcm = sigma_eek;
 
     // l.108: k_eq from wcm**2 (JRA 2001)
-    const double k_eq = (sq(main.wcm) - sq(cfg.Mtar_struck)) / 2. / cfg.Mtar_struck;
+    const double k_eq = (sq(main.reaction.wcm) - sq(cfg.Mtar_struck)) / 2. / cfg.Mtar_struck;
     // l.132-135
     const double fac = 1. / (1. - f.pferz * f.pfer / f.efer) * cfg.Mtar_struck / f.efer;
-    const double gtpr = constants::alpha / 2. / (pi * pi) * vertex.e.E / vertex.Ein * k_eq / vertex.Q2 / (1. - main.epsilon);
+    const double gtpr = constants::alpha / 2. / (pi * pi) * vertex.e.E / vertex.Ein * k_eq / vertex.Q2 / (1. - main.reaction.epsilon);
     const double peek = sigma_eek * jacobian * (gtpr * fac);   // ub/MeV^2/rad-->ub/sr-->ub/MeV/sr
 
     // l.148-165: survival probability when the decay is not simulated
@@ -661,10 +661,10 @@ double peeK(const Event& vertex, MainEvent& main, double& survivalprob, const Pe
         if (cfg.survival_path_fixed)
             // FORTRAN-BUG(D-043 F6): original Fortran physics_kaon.f:159: zaero*(1+dx**2+dy**2); corrected because the
             // path length along the track is zaero*sqrt(1+dx**2+dy**2) (no effect for the HMS/SHMS, zaero = 0).
-            pathlen = main.FP.p.path + st.zaero * std::sqrt(1 + sq(main.FP.p.dx) + sq(main.FP.p.dy));
+            pathlen = main.arms.FP.p.path + st.zaero * std::sqrt(1 + sq(main.arms.FP.p.dx) + sq(main.arms.FP.p.dy));
         else
-            pathlen = main.FP.p.path + st.zaero * (1 + sq(main.FP.p.dx) + sq(main.FP.p.dy));
-        const double p_kaon = cfg.spec_p_P * (1. + main.SP.p.delta / 100.);
+            pathlen = main.arms.FP.p.path + st.zaero * (1 + sq(main.arms.FP.p.dx) + sq(main.arms.FP.p.dy));
+        const double p_kaon = cfg.spec_p_P * (1. + main.arms.SP.p.delta / 100.);
         double betak;
         if (cfg.survival_p_kaon)
             // FORTRAN-BUG(D-043 F5): original Fortran physics_kaon.f:161: betak = spec%p%P/sqrt(spec%p%P**2+Mh2) (the
@@ -675,7 +675,7 @@ double peeK(const Event& vertex, MainEvent& main, double& survivalprob, const Pe
             betak = cfg.spec_p_P / std::sqrt(sq(cfg.spec_p_P) + cfg.Mh2);
         const double gammak = 1. / std::sqrt(1. - sq(betak));
         survivalprob = 1. / std::exp(pathlen / (cfg.ctau * betak * gammak));
-        main.ntup.decdist = survivalprob;   // decdist in ntuple
+        main.output.decdist = survivalprob;   // decdist in ntuple
     }
     return peek;
 }

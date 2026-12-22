@@ -240,7 +240,7 @@ int runTransform(const std::string& dir, double tol) {
                            v.p.E = r["p_E"];
                            v.uq = {r["uq_x"], r["uq_y"], r["uq_z"]};
                            v.up = {r["up_x"], r["up_y"], r["up_z"]};
-                           m.phi_pq = r["phi_pq"];
+                           m.reaction.phi_pq = r["phi_pq"];
                            const reactions::CmTransform c = reactions::transformToCm(
                                v, m, r["pfer"], r["pferx"], r["pfery"], r["pferz"], r["efer"]);
                            const double vals[] = {c.gstar,   c.bstar,    c.bstarx,   c.bstary,   c.bstarz,  c.nustar,
@@ -298,26 +298,26 @@ void readEvent(const Row& r, const std::string& pre, Event& v) {
 }
 
 void readMain(const Row& r, MainEvent& m) {
-    m.epsilon = r["in_m_epsilon"];
-    m.t = r["in_m_t"];
-    m.phi_pq = r["in_m_phi_pq"];
-    m.ntup.sigcm1 = r["in_ntup_sigcm1"];
-    m.ntup.sigcm2 = r["in_ntup_sigcm2"];
-    m.ntup.sigcm = r["in_ntup_sigcm"];
-    m.pfermi = FermiMomentum{r["pfer"], r["pferx"], r["pfery"], r["pferz"], r["efer"]};
+    m.reaction.epsilon = r["in_m_epsilon"];
+    m.reaction.t = r["in_m_t"];
+    m.reaction.phi_pq = r["in_m_phi_pq"];
+    m.output.sigcm1 = r["in_ntup_sigcm1"];
+    m.output.sigcm2 = r["in_ntup_sigcm2"];
+    m.output.sigcm = r["in_ntup_sigcm"];
+    m.fermi = FermiMomentum{r["pfer"], r["pferx"], r["pfery"], r["pferz"], r["efer"]};
 }
 
 void putPeepi(double sig, const MainEvent& m, Outputs& o) {
     o["peepi"] = sig;
-    o["m_thetacm"] = m.thetacm;
-    o["m_phicm"] = m.phicm;
-    o["m_pcm"] = m.pcm;
-    o["m_davejac"] = m.davejac;
-    o["m_johnjac"] = m.johnjac;
-    o["m_wcm"] = m.wcm;
-    o["ntup_sigcm1"] = m.ntup.sigcm1;
-    o["ntup_sigcm2"] = m.ntup.sigcm2;
-    o["ntup_sigcm"] = m.ntup.sigcm;
+    o["m_thetacm"] = m.reaction.thetacm;
+    o["m_phicm"] = m.reaction.phicm;
+    o["m_pcm"] = m.reaction.pcm;
+    o["m_davejac"] = m.reaction.davejac;
+    o["m_johnjac"] = m.reaction.johnjac;
+    o["m_wcm"] = m.reaction.wcm;
+    o["ntup_sigcm1"] = m.output.sigcm1;
+    o["ntup_sigcm2"] = m.output.sigcm2;
+    o["ntup_sigcm"] = m.output.sigcm;
 }
 
 const std::vector<std::string> kPeepiCols = {"peepi",   "m_thetacm", "m_phicm",     "m_pcm",       "m_davejac",
@@ -432,8 +432,8 @@ int runPlugin(const std::string& dir, const std::string& stateDir, const std::st
         readMain(r, m);
         const MainEvent before = m;
         const double c1 = model.sigcc(v, m);   // const: main must not change
-        const bool unchanged = std::memcmp(&before.thetacm, &m.thetacm, sizeof(double)) == 0 &&
-                               std::memcmp(&before.ntup.sigcm, &m.ntup.sigcm, sizeof(double)) == 0;
+        const bool unchanged = std::memcmp(&before.reaction.thetacm, &m.reaction.thetacm, sizeof(double)) == 0 &&
+                               std::memcmp(&before.output.sigcm, &m.output.sigcm, sizeof(double)) == 0;
         const double c2 = model.sigccMain(v, m);
         const double rr = model.sigccRecon(v, m);
         Outputs o;
@@ -480,21 +480,21 @@ int runFortranDiffF10(const std::string& dir, const std::string& stateDir, const
         const double sc = pion::peepi(v, mc, pion::PeepiConfig{c.which_pion, c.doing_pizero, c.Mtar_struck, /*sigcm2_reset=*/false}, maid);
         const double sd = pion::peepi(v, md, pion::PeepiConfig{c.which_pion, c.doing_pizero, c.Mtar_struck, /*sigcm2_reset=*/true}, maid);
         // the cross section and every other output are the same in both modes
-        bool ok = same(sc, sd) && same(mc.ntup.sigcm, md.ntup.sigcm) && same(mc.ntup.sigcm1, md.ntup.sigcm1) &&
-                  same(mc.wcm, md.wcm) && same(sc, f["peepi"]);
-        if (mc.wcm < 2000) {
+        bool ok = same(sc, sd) && same(mc.output.sigcm, md.output.sigcm) && same(mc.output.sigcm1, md.output.sigcm1) &&
+                  same(mc.reaction.wcm, md.reaction.wcm) && same(sc, f["peepi"]);
+        if (mc.reaction.wcm < 2000) {
             ++lowW;
-            ok = ok && same(mc.ntup.sigcm2, md.ntup.sigcm2) && same(mc.ntup.sigcm2, f["ntup_sigcm2"]);
+            ok = ok && same(mc.output.sigcm2, md.output.sigcm2) && same(mc.output.sigcm2, f["ntup_sigcm2"]);
         } else {
             ++highW;
             // compat: the Fortran keeps the incoming (stale) value; corrected: 0
-            ok = ok && same(mc.ntup.sigcm2, r["in_ntup_sigcm2"]) && same(mc.ntup.sigcm2, f["ntup_sigcm2"]) &&
-                 md.ntup.sigcm2 == 0.0;
+            ok = ok && same(mc.output.sigcm2, r["in_ntup_sigcm2"]) && same(mc.output.sigcm2, f["ntup_sigcm2"]) &&
+                 md.output.sigcm2 == 0.0;
             if (r["in_ntup_sigcm2"] != 0.0) ++staleNonzero;
         }
         if (!ok && bad++ < 5)
-            std::printf("  row %zu: W %.6f compat sigcm2 %.17g corrected %.17g ref %.17g\n", i + 1, mc.wcm, mc.ntup.sigcm2,
-                        md.ntup.sigcm2, f["ntup_sigcm2"]);
+            std::printf("  row %zu: W %.6f compat sigcm2 %.17g corrected %.17g ref %.17g\n", i + 1, mc.reaction.wcm, mc.output.sigcm2,
+                        md.output.sigcm2, f["ntup_sigcm2"]);
     }
     std::printf("D-038 F10 (physics_pion.f:133-154 stale ntup%%sigcm2): %zu rows W >= 2 GeV (%zu with a non-zero stale "
                 "value: compat keeps it, corrected 0), %zu rows W < 2 GeV (same in both modes); peepi/sigcm/sigcm1 "

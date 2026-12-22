@@ -45,12 +45,12 @@ void synthetic(int i, MainEvent& m, Event& v, Event& o, Event& r) {
     r.q = 3000; r.nu = 2200; r.Q2 = 4.2e6; r.W = 940; r.epsilon = 0.95; r.Em = 12; r.Pm = 34;
     r.theta_pq = 0.01; r.phi_pq = 1.2; r.Pmx = 5; r.Pmy = 6; r.Pmz = 7; r.PmPar = 8; r.PmPer = 9; r.PmOop = 10;
     r.uq = {0.0, -0.6, 0.8};
-    m.FP.e = {1.1, 0.002, 2.2, 0.003, 1800};
-    m.FP.p = {-3.3, -0.004, 4.4, 0.005, 2000};
+    m.arms.FP.e = {1.1, 0.002, 2.2, 0.003, 1800};
+    m.arms.FP.p = {-3.3, -0.004, 4.4, 0.005, 2000};
     m.target.z = 1.7; m.target.rastery = 0.05;
-    m.ntup.radphot = 123.0; m.sigcc = 5.9e-4; m.weight = 3.2e-4 * (1 + x);
-    m.RECON.e = {r.e.delta, r.e.yptar, r.e.xptar, r.e.z};
-    m.RECON.p = {r.p.delta, r.p.yptar, r.p.xptar, r.p.z};
+    m.output.radphot = 123.0; m.weights.sigcc = 5.9e-4; m.weights.weight = 3.2e-4 * (1 + x);
+    m.arms.RECON.e = {r.e.delta, r.e.yptar, r.e.xptar, r.e.z};
+    m.arms.RECON.p = {r.p.delta, r.p.yptar, r.p.xptar, r.p.z};
 }
 
 }  // namespace
@@ -116,7 +116,7 @@ int main(int argc, char** argv) {
     check(gh && gh->hist("gen_Pm")->GetEntries() == 0, "gen_Pm never filled (as the Fortran)");
     check(gh && gh->hist("geni_Pm")->GetEntries() == ntried, "geni_Pm filled with vertex Pm");
     check(gh && std::abs(gh->hist("recon_e_delta")->Integral() - [&] { double w = 0; for (int i = 0; i < ntried; i += 2) w += 3.2e-4 * (1 + 0.01 * i); return w; }()) < 1e-12,
-          "recon histograms weighted by main.weight");
+          "recon histograms weighted by main.weights.weight");
     {
         HistAxis ax{-10, 0.5};
         check(GenHistSink::FortranBin(-10.0, ax) == 1, "inc(): val=min -> bin 1");
@@ -155,7 +155,7 @@ int main(int argc, char** argv) {
             synthetic(2, m, v, o, r);
             // electron_arm=5 (left): hs* = hadron (HMS), ss* = electron (results_write.f:89-117)
             check(near(val[0], r.p.delta), "hsdelta = recon.p.delta");
-            check(near(val[4], m.FP.p.x), "hsxfp = FP.p.x");
+            check(near(val[4], m.arms.FP.p.x), "hsxfp = FP.p.x");
             check(near(val[8], o.p.delta), "hsdeltai = orig.p.delta");
             check(near(val[11], m.target.z * setup.p_sin_th), "hsytari = z*sin(theta_p)");
             check(near(val[12], r.e.delta), "ssdelta = recon.e.delta");
@@ -169,8 +169,8 @@ int main(int argc, char** argv) {
             check(near(val[42], (r.Pmz * r.uq.y - r.Pmy * r.uq.z) / 1.0 / 1000.), "Pmy (Heep)");
             check(near(val[43], -(r.Pmy * r.uq.y + r.Pmz * r.uq.z) / 1.0 / 1000.), "Pmz (Heep)");
             check(near(val[47], -m.target.rastery), "fry = -rastery");
-            check(near(val[48], m.ntup.radphot / 1000.), "radphot GeV");
-            check(near(val[50], m.weight), "Weight");
+            check(near(val[48], m.output.radphot / 1000.), "radphot GeV");
+            check(near(val[50], m.weights.weight), "Weight");
             check(near(val[51], r.e.theta) && near(val[52], r.p.theta), "theta_e, theta_p");
         }
     }

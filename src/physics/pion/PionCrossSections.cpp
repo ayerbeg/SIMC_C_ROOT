@@ -321,17 +321,17 @@ SigmaidResult sigmaid(int ipi, double q2, double w, double e0, double costh, dou
 // ------------------------------------------------------------------------------------------------ peepi
 // Fortran: physics_pion.f:peepi (l.1-194)
 double peepi(const Event& vertex, MainEvent& main, const PeepiConfig& cfg, const MaidTables& maid, std::ostream* log) {
-    const FermiMomentum& f = main.pfermi;   // COMMON /pfermi/
+    const FermiMomentum& f = main.fermi;   // COMMON /pfermi/
 
     // l.47-60: photon-NUCLEON C.M. frame (jacobians.f)
     const reactions::CmTransform cm =
         reactions::transformToCm(vertex, main, f.pfer, f.pferx, f.pfery, f.pferz, f.efer, log);
 
-    main.thetacm = cm.thetacm;
-    main.phicm = cm.phicm;
-    main.pcm = cm.phadcm;
-    main.davejac = cm.jacobian;
-    main.johnjac = cm.jac_old;   // approx. assuming collinear boost
+    main.reaction.thetacm = cm.thetacm;
+    main.reaction.phicm = cm.phicm;
+    main.reaction.pcm = cm.phadcm;
+    main.reaction.davejac = cm.jacobian;
+    main.reaction.johnjac = cm.jac_old;   // approx. assuming collinear boost
 
     // l.74-79
     double tfcos = f.pferx * vertex.uq.x + f.pfery * vertex.uq.y + f.pferz * vertex.uq.z;
@@ -339,21 +339,21 @@ double peepi(const Event& vertex, MainEvent& main, const PeepiConfig& cfg, const
     const double tfsin = std::sqrt(1. - sq(tfcos));
 
     const double s = sq(vertex.nu + f.efer) - sq(vertex.q + f.pfer * tfcos) - sq(f.pfer * tfsin);
-    main.wcm = std::sqrt(s);
+    main.reaction.wcm = std::sqrt(s);
 
     // l.93 (JRA 2001): k_eq from wcm**2 (not s)
-    const double k_eq = (sq(main.wcm) - sq(cfg.Mtar_struck)) / 2. / cfg.Mtar_struck;
+    const double k_eq = (sq(main.reaction.wcm) - sq(cfg.Mtar_struck)) / 2. / cfg.Mtar_struck;
 
     // l.126-127: P. Bosted's 2021 fit (the model choice of the Fortran; sig_blok/param04/param_3000 and the multipole
     // model are commented out, l.114-123 and 157-163)
-    main.ntup.sigcm1 = sigParam2021(cm.thetacm, cm.phicm, main.t / 1.e6, vertex.Q2 / 1.e6, s / 1.e6, main.epsilon,
+    main.output.sigcm1 = sigParam2021(cm.thetacm, cm.phicm, main.reaction.t / 1.e6, vertex.Q2 / 1.e6, s / 1.e6, main.reaction.epsilon,
                                     cfg.which_pion, cfg.doing_pizero);
-    double sigma_eepi = main.ntup.sigcm1;
+    double sigma_eepi = main.output.sigcm1;
 
     // l.133-154: MAID for W < 2.0 GeV, blended between 1.5 and 1.9 GeV
-    if (main.wcm < 2000) {
+    if (main.reaction.wcm < 2000) {
         const double Q2gev = vertex.Q2 / 1.e6;
-        const double Wgev = main.wcm / 1000.0;
+        const double Wgev = main.reaction.wcm / 1000.0;
         const double cthcm = std::cos(cm.thetacm);
         const double E0 = vertex.Ein / 1000.0;
         int ipi;
@@ -366,20 +366,20 @@ double peepi(const Event& vertex, MainEvent& main, const PeepiConfig& cfg, const
         }
         const double sig0 = sigmaid(ipi, Q2gev, Wgev, E0, cthcm, cm.phicm, maid).sig0;
         // mub/dOmega* -> mub/dt/dphi*
-        main.ntup.sigcm2 = sig0 / cm.phadcm / cm.qstar / 2.;
+        main.output.sigcm2 = sig0 / cm.phadcm / cm.qstar / 2.;
         const double fac1 = std::min(1., std::max(0., (Wgev - 1.5) / 0.4));
-        sigma_eepi = main.ntup.sigcm1 * fac1 + main.ntup.sigcm2 * (1 - fac1);
+        sigma_eepi = main.output.sigcm1 * fac1 + main.output.sigcm2 * (1 - fac1);
     } else if (cfg.sigcm2_reset) {
         // FORTRAN-BUG(D-038 F10): original Fortran physics_pion.f:133-154: ntup%sigcm2 is assigned only inside
         // `if(main%wcm.lt.2000)`; corrected because for W >= 2 GeV it kept the value of an earlier event (or of the
         // central event): the MAID model is not evaluated there, so sigcm2 = 0.
-        main.ntup.sigcm2 = 0.0;
+        main.output.sigcm2 = 0.0;
     }
-    main.ntup.sigcm = sigma_eepi;
+    main.output.sigcm = sigma_eepi;
 
     // l.186-190: flux factor with the non-collinear correction
     const double fac = 1. / (1. - f.pferz * f.pfer / f.efer) * cfg.Mtar_struck / f.efer;
-    const double gtpr = constants::alpha / 2. / (pi * pi) * vertex.e.E / vertex.Ein * k_eq / vertex.Q2 / (1. - main.epsilon);
+    const double gtpr = constants::alpha / 2. / (pi * pi) * vertex.e.E / vertex.Ein * k_eq / vertex.Q2 / (1. - main.reaction.epsilon);
 
     return sigma_eepi * cm.jacobian * (gtpr * fac);   // ub/MeV^2/rad -> ub/sr -> ub/MeV/sr^2
 }

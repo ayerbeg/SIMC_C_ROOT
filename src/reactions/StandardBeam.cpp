@@ -78,7 +78,7 @@ void StandardBeam::generate(MainEvent& main, Event& vertex, IRandom& rng) {
         target_->tripThruTarget(ITarget::kBeam, main.target.z - zoffset_, Ebeam_, 0.0e0, constants::Me, ITarget::kSample,
                                 rng);
     main.target.Eloss[0] = tb.eloss;
-    main.target.teff[0] = tb.radlen;
+    main.target.radiationLengths[0] = tb.radlen;
     // FORTRAN-DIFF-CANDIDATE(D-024): trip_thru_target drew its gaussians above even with using_Eloss = 0 (event.f:193-205);
     // harmless (random stream only), kept so that the Fortran replays stay aligned.
     if (!using_Eloss_) main.target.Eloss[0] = 0.0;
@@ -90,8 +90,8 @@ void StandardBeam::generate(MainEvent& main, Event& vertex, IRandom& rng) {
     // only); kept so that the replays of the Fortran captures stay aligned.
     vertex.Ein = Ebeam_ + (rng.uniform() - 0.5) * dEbeam_ + main.target.Coulomb - main.target.Eloss[0];
 
-    main.Ein_shift = vertex.Ein - Ebeam_vertex_ave_;   // l.211-212
-    main.Ee_shift = main.target.Coulomb - Coulomb_ave_;
+    main.target.Ein_shift = vertex.Ein - Ebeam_vertex_ave_;   // l.211-212
+    main.target.Ee_shift = main.target.Coulomb - Coulomb_ave_;
 }
 
 SIMC_REGISTER(IBeam, "standard", StandardBeam)

@@ -10,7 +10,7 @@
  * The weight uses the factorized model (sig_factorized, ntup%sigcm2 = ntup%sigcm); the Saghai model (eekeek/eekeeks
  * with the /sigkaon/ tables) only fills ntup%sigcm1 (the "saghai" ntuple column). When the decay is not simulated
  * (doing_decay = 0), peeK also returns the survival probability of the kaon; it is written to the COMMON decdist
- * (main.ntup.decdist, physics_kaon.f:164), from where the reaction applies it to the weight (event.f:1560-1561).
+ * (main.output.decdist, physics_kaon.f:164), from where the reaction applies it to the weight (event.f:1560-1561).
  * The model reads the run state from the set-up: targ%Mtar_struck, targ%Mrec_struck, doing_decay, hadron_arm, ctau,
  * spec%p%P, Mh2.
  *

@@ -60,7 +60,7 @@ struct PeedeltaTrace {
 
 /// Fortran: physics_delta.f:peedelta (l.1-135). Reads vertex (Ein, nu, q, Q2, e%E, p%P, p%E, up, uq), main%t,
 /// main%epsilon, main%phi_pq and main.pfermi (COMMON /pfermi/). Writes main%thetacm, phicm, pcm, davejac, johnjac, wcm,
-/// main.ntup.sigcm1 and main.ntup.sigcm. Returns 1.0*jacobian*(gtpr*fac) [D-048 F4: no cross section].
+/// main.output.sigcm1 and main.output.sigcm. Returns 1.0*jacobian*(gtpr*fac) [D-048 F4: no cross section].
 /// @param vertex the vertex.
 /// @param main the main event record (written).
 /// @param cfg the run constants.

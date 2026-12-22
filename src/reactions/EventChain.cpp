@@ -46,26 +46,26 @@ bool assembleWeight(bool force_sigcc, MainEvent& main, const Event& vertex, cons
     (void)vertex0;   // used only by the semi-inclusive model (peepiX)
     const ReactionFlags& f = ctx.flags;
     // ... if we have come up with weight<=0, quit now unless FORCE_SIGCC is on (l.1436). NaN passes, as in the Fortran.
-    if (main.SF_weight <= 0 && !force_sigcc) return false;
+    if (main.weights.SF_weight <= 0 && !force_sigcc) return false;
 
     // Cross section (l.1444-1529)
     if (f.doing_phsp) {
-        main.sigcc = 1.0;
-        main.sigcc_recon = 1.0;
+        main.weights.sigcc = 1.0;
+        main.weights.sigcc_recon = 1.0;
     } else if (f.doing_hyd_elast || f.doing_nuc_elast || f.doing_deuterium || f.doing_heavy) {   // + l.1457 (20d46fc)
-        main.sigcc = model.sigcc(vertex, main);
-        main.sigcc_recon = model.sigccRecon(recon, main);
+        main.weights.sigcc = model.sigcc(vertex, main);
+        main.weights.sigcc_recon = model.sigccRecon(recon, main);
     } else {
         // (the meson-production reactions assemble their own weight and never come here)
         throw NotPorted("assembleWeight: the pion/kaon/delta/rho/semi weights are assembled by their own reactions");
     }
 
     // Coulomb focusing factor (l.1533-1535)
-    if (ctx.using_Coulomb) main.sigcc = main.sigcc * sq(1.0 + ctx.Coulomb_ave / ctx.Ebeam);
+    if (ctx.using_Coulomb) main.weights.sigcc = main.weights.sigcc * sq(1.0 + ctx.Coulomb_ave / ctx.Ebeam);
 
     // l.1557-1560
-    main.weight = main.SF_weight * main.jacobian * main.gen_weight * main.sigcc;
-    main.weight = main.weight * tgtweight;
+    main.weights.weight = main.weights.SF_weight * main.weights.jacobian * main.weights.gen_weight * main.weights.sigcc;
+    main.weights.weight = main.weights.weight * tgtweight;
     return true;
 }
 
@@ -149,29 +149,29 @@ void limitsUpdate(const MainEvent& main, const Event& vertex, const Event& orig,
     updateRange(hp.xptar, contrib.gen.p.xptar);
     updateRange(main.Trec, contrib.gen.Trec);
     if (f.doing_deuterium || f.doing_pion || f.doing_kaon || f.doing_delta || f.doing_rho)
-        updateRange(vertex.e.E - main.Ein_shift, contrib.gen.sumEgen);
+        updateRange(vertex.e.E - main.target.Ein_shift, contrib.gen.sumEgen);
     else
-        updateRange(vertex.e.E + vertex.p.E - main.Ein_shift, contrib.gen.sumEgen);
+        updateRange(vertex.e.E + vertex.p.E - main.target.Ein_shift, contrib.gen.sumEgen);
 
     // TRUE values (FORTRAN-QUIRK: orig%e%xptar is updated twice, l.36/38)
-    updateRange(orig.e.E - main.Ee_shift, contrib.tru.e.E);
+    updateRange(orig.e.E - main.target.Ee_shift, contrib.tru.e.E);
     updateRange(orig.e.xptar, contrib.tru.e.xptar);
     updateRange(orig.e.yptar, contrib.tru.e.yptar);
     updateRange(orig.e.xptar, contrib.tru.e.xptar);
     updateRange(orig.p.E, contrib.tru.p.E);
     updateRange(orig.p.yptar, contrib.tru.p.yptar);
     updateRange(orig.p.xptar, contrib.tru.p.xptar);
-    updateRange(orig.Em - main.Ein_shift + main.Ee_shift, contrib.tru.Em);
+    updateRange(orig.Em - main.target.Ein_shift + main.target.Ee_shift, contrib.tru.Em);
     updateRange(orig.Pm, contrib.tru.Pm);
     updateRange(orig.Trec, contrib.tru.Trec);
 
     // SPECTROMETER values
-    updateRange(main.SP.e.delta, contrib.SP.e.delta);
-    updateRange(main.SP.e.yptar, contrib.SP.e.yptar);
-    updateRange(main.SP.e.xptar, contrib.SP.e.xptar);
-    updateRange(main.SP.p.delta, contrib.SP.p.delta);
-    updateRange(main.SP.p.yptar, contrib.SP.p.yptar);
-    updateRange(main.SP.p.xptar, contrib.SP.p.xptar);
+    updateRange(main.arms.SP.e.delta, contrib.SP.e.delta);
+    updateRange(main.arms.SP.e.yptar, contrib.SP.e.yptar);
+    updateRange(main.arms.SP.e.xptar, contrib.SP.e.xptar);
+    updateRange(main.arms.SP.p.delta, contrib.SP.p.delta);
+    updateRange(main.arms.SP.p.yptar, contrib.SP.p.yptar);
+    updateRange(main.arms.SP.p.xptar, contrib.SP.p.xptar);
 
     // VERTEX values
     updateRange(vertex.Trec, contrib.vertex.Trec);
@@ -183,14 +183,14 @@ void limitsUpdate(const MainEvent& main, const Event& vertex, const Event& orig,
     updateRange(Egamma_used[0] + Egamma_used[1] + Egamma_used[2], contrib.rad.Egamma_total);
 
     // MC slops
-    updateSlopRange(main.RECON.e.delta - main.SP.e.delta, slop.MC.e.delta);
-    updateSlopRange(main.RECON.e.yptar - main.SP.e.yptar, slop.MC.e.yptar);
-    updateSlopRange(main.RECON.e.xptar - main.SP.e.xptar, slop.MC.e.xptar);
-    updateSlopRange(main.RECON.p.delta - main.SP.p.delta, slop.MC.p.delta);
-    updateSlopRange(main.RECON.p.yptar - main.SP.p.yptar, slop.MC.p.yptar);
-    updateSlopRange(main.RECON.p.xptar - main.SP.p.xptar, slop.MC.p.xptar);
+    updateSlopRange(main.arms.RECON.e.delta - main.arms.SP.e.delta, slop.MC.e.delta);
+    updateSlopRange(main.arms.RECON.e.yptar - main.arms.SP.e.yptar, slop.MC.e.yptar);
+    updateSlopRange(main.arms.RECON.e.xptar - main.arms.SP.e.xptar, slop.MC.e.xptar);
+    updateSlopRange(main.arms.RECON.p.delta - main.arms.SP.p.delta, slop.MC.p.delta);
+    updateSlopRange(main.arms.RECON.p.yptar - main.arms.SP.p.yptar, slop.MC.p.yptar);
+    updateSlopRange(main.arms.RECON.p.xptar - main.arms.SP.p.xptar, slop.MC.p.xptar);
     // total slops
-    updateSlopRange(recon.Em - (orig.Em - main.Ein_shift + main.Ee_shift), slop.total.Em);
+    updateSlopRange(recon.Em - (orig.Em - main.target.Ein_shift + main.target.Ee_shift), slop.total.Em);
     updateSlopRange(std::fabs(recon.Pm) - std::fabs(orig.Pm), slop.total.Pm);
 }
 
@@ -209,8 +209,8 @@ LabAngles labAngles(const Event& v, const MainEvent& main, double pferx, double 
     a.tfcos = pferx * v.uq.x + pfery * v.uq.y + pferz * v.uq.z;
     if (a.tfcos - 1. > 0. && a.tfcos - 1. < 1.e-8) a.tfcos = 1.0;
     a.tfsin = std::sqrt(1. - sq(a.tfcos));
-    a.cospq = std::cos(main.phi_pq);
-    a.sinpq = std::sin(main.phi_pq);
+    a.cospq = std::cos(main.reaction.phi_pq);
+    a.sinpq = std::sin(main.reaction.phi_pq);
     return a;
 }
 

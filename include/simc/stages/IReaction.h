@@ -62,8 +62,8 @@ public:
     /**
      * @brief Assembles the event weight.
      *
-     * main.SF_weight (the reaction's spectral function), main.sigcc / sigcc_recon (the run's simc::IPhysicsModel), the
-     * Coulomb focusing factor and main.weight = SF_weight * jacobian * gen_weight * sigcc * (nucleon count). Task
+     * main.SF_weight (the reaction's spectral function), main.weights.sigcc / sigcc_recon (the run's simc::IPhysicsModel), the
+     * Coulomb focusing factor and main.weights.weight = SF_weight * jacobian * gen_weight * sigcc * (nucleon count). Task
      * P8.2, decision D-030.
      * @param force_sigcc True for the central event: the cross section is computed even if the event cannot
      *        contribute.
@@ -71,7 +71,7 @@ public:
      * @param vertex The vertex kinematics.
      * @param vertex0 The central vertex kinematics (used by some models for reference quantities).
      * @param recon The reconstructed kinematics.
-     * @return False (main.weight not written) when the event cannot contribute (SF_weight <= 0), unless
+     * @return False (main.weights.weight not written) when the event cannot contribute (SF_weight <= 0), unless
      *         @p force_sigcc.
      * @note Origin: Fortran SIMC event.f:complete_main (l.1363-1569).
      */
@@ -87,7 +87,7 @@ public:
      * @brief Lets a reaction set the central-event quantities its cross section reads.
      *
      * Called while the central event is computed, after completeRecon(vertex0) and before completeMain(true, main0,
-     * ...). The pion reaction fills main0.epsilon, t, phi_pq in the corrected mode (D-038 F5). Default: nothing.
+     * ...). The pion reaction fills main0.reaction.epsilon, t, phi_pq in the corrected mode (D-038 F5). Default: nothing.
      * @param main0 In/out: the central-event quantities.
      * @param vertex0 The central vertex kinematics.
      * @note Origin: Fortran SIMC simc.f:calculate_central (l.1143-1300).

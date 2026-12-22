@@ -32,10 +32,10 @@ const std::vector<NtupleColumn>& ArmColumns() {
         {"hsyptar", "recon.R.yptar", "slope (rad)", "results_write.f:47/97"},
         {"hsxptar", "recon.R.xptar", "slope (rad)", "results_write.f:49/99"},
         {"hsytar", "recon.R.z", "cm", "results_write.f:51/101"},
-        {"hsxfp", "main.FP.R.x", "cm", "results_write.f:53/103"},
-        {"hsxpfp", "main.FP.R.dx", "slope (rad)", "results_write.f:55/105"},
-        {"hsyfp", "main.FP.R.y", "cm", "results_write.f:57/107"},
-        {"hsypfp", "main.FP.R.dy", "slope (rad)", "results_write.f:59/109"},
+        {"hsxfp", "main.arms.FP.R.x", "cm", "results_write.f:53/103"},
+        {"hsxpfp", "main.arms.FP.R.dx", "slope (rad)", "results_write.f:55/105"},
+        {"hsyfp", "main.arms.FP.R.y", "cm", "results_write.f:57/107"},
+        {"hsypfp", "main.arms.FP.R.dy", "slope (rad)", "results_write.f:59/109"},
         {"hsdeltai", "orig.R.delta", "%", "results_write.f:61/111"},
         {"hsyptari", "orig.R.yptar", "slope (rad)", "results_write.f:63/113"},
         {"hsxptari", "orig.R.xptar", "slope (rad)", "results_write.f:65/115"},
@@ -44,10 +44,10 @@ const std::vector<NtupleColumn>& ArmColumns() {
         {"ssyptar", "recon.L.yptar", "slope (rad)", "results_write.f:71/121"},
         {"ssxptar", "recon.L.xptar", "slope (rad)", "results_write.f:73/123"},
         {"ssytar", "recon.L.z", "cm", "results_write.f:75/125"},
-        {"ssxfp", "main.FP.L.x", "cm", "results_write.f:77/127"},
-        {"ssxpfp", "main.FP.L.dx", "slope (rad)", "results_write.f:79/129"},
-        {"ssyfp", "main.FP.L.y", "cm", "results_write.f:81/131"},
-        {"ssypfp", "main.FP.L.dy", "slope (rad)", "results_write.f:83/133"},
+        {"ssxfp", "main.arms.FP.L.x", "cm", "results_write.f:77/127"},
+        {"ssxpfp", "main.arms.FP.L.dx", "slope (rad)", "results_write.f:79/129"},
+        {"ssyfp", "main.arms.FP.L.y", "cm", "results_write.f:81/131"},
+        {"ssypfp", "main.arms.FP.L.dy", "slope (rad)", "results_write.f:83/133"},
         {"ssdeltai", "orig.L.delta", "%", "results_write.f:85/135"},
         {"ssyptari", "orig.L.yptar", "slope (rad)", "results_write.f:87/137"},
         {"ssxptari", "orig.L.xptar", "slope (rad)", "results_write.f:89/139"},
@@ -68,9 +68,9 @@ const std::vector<NtupleColumn>& EepBlockColumns() {
         {"PmPer", "recon.PmPer/1000", "GeV/c", "results_write.f:299"},
         {"PmOop", "recon.PmOop/1000", "GeV/c", "results_write.f:301"},
         {"fry", "-main.target.rastery", "cm", "results_write.f:303"},
-        {"radphot", "main.ntup.radphot/1000", "GeV", "results_write.f:305"},
-        {"sigcc", "main.sigcc", "ub/sr (H) or ub*MeV^2/sr^2", "results_write.f:307"},
-        {"Weight", "main.weight", "", "results_write.f:309"},
+        {"radphot", "main.output.radphot/1000", "GeV", "results_write.f:305"},
+        {"sigcc", "main.weights.sigcc", "ub/sr (H) or ub*MeV^2/sr^2", "results_write.f:307"},
+        {"Weight", "main.weights.weight", "", "results_write.f:309"},
         {"theta_e", "recon.e.theta", "rad", "results_write.f:311"},
         {"theta_p", "recon.p.theta", "rad", "results_write.f:313"},
     };
@@ -80,18 +80,18 @@ const std::vector<NtupleColumn>& EepBlockColumns() {
 // The 12 pi0-photon columns (doing_pizero). Fortran: results_write.f:243-267.
 const std::vector<NtupleColumn>& PhotonColumns() {
     static const std::vector<NtupleColumn> cols = {
-        {"xcal_gamma1", "main.ntup.xcal_gamma1 (calorimeter only; 0 with HMS/SHMS)", "cm", "results_write.f:243-267"},
-        {"ycal_gamma1", "main.ntup.ycal_gamma1", "cm", "results_write.f:243-267"},
-        {"Egamma1", "main.ntup.gamma1[0]", "MeV", "results_write.f:243-267"},
-        {"Pgamma1x", "main.ntup.gamma1[1]", "MeV/c", "results_write.f:243-267"},
-        {"Pgamma1y", "main.ntup.gamma1[2]", "MeV/c", "results_write.f:243-267"},
-        {"Pgamma1z", "main.ntup.gamma1[3]", "MeV/c", "results_write.f:243-267"},
-        {"xcal_gamma2", "main.ntup.xcal_gamma2", "cm", "results_write.f:243-267"},
-        {"ycal_gamma2", "main.ntup.ycal_gamma2", "cm", "results_write.f:243-267"},
-        {"Egamma2", "main.ntup.gamma2[0]", "MeV", "results_write.f:243-267"},
-        {"Pgamma2x", "main.ntup.gamma2[1]", "MeV/c", "results_write.f:243-267"},
-        {"Pgamma2y", "main.ntup.gamma2[2]", "MeV/c", "results_write.f:243-267"},
-        {"Pgamma2z", "main.ntup.gamma2[3]", "MeV/c", "results_write.f:243-267"},
+        {"xcal_gamma1", "main.output.xcal_gamma1 (calorimeter only; 0 with HMS/SHMS)", "cm", "results_write.f:243-267"},
+        {"ycal_gamma1", "main.output.ycal_gamma1", "cm", "results_write.f:243-267"},
+        {"Egamma1", "main.output.gamma1[0]", "MeV", "results_write.f:243-267"},
+        {"Pgamma1x", "main.output.gamma1[1]", "MeV/c", "results_write.f:243-267"},
+        {"Pgamma1y", "main.output.gamma1[2]", "MeV/c", "results_write.f:243-267"},
+        {"Pgamma1z", "main.output.gamma1[3]", "MeV/c", "results_write.f:243-267"},
+        {"xcal_gamma2", "main.output.xcal_gamma2", "cm", "results_write.f:243-267"},
+        {"ycal_gamma2", "main.output.ycal_gamma2", "cm", "results_write.f:243-267"},
+        {"Egamma2", "main.output.gamma2[0]", "MeV", "results_write.f:243-267"},
+        {"Pgamma2x", "main.output.gamma2[1]", "MeV/c", "results_write.f:243-267"},
+        {"Pgamma2y", "main.output.gamma2[2]", "MeV/c", "results_write.f:243-267"},
+        {"Pgamma2z", "main.output.gamma2[3]", "MeV/c", "results_write.f:243-267"},
     };
     return cols;
 }
@@ -149,11 +149,11 @@ ArmSide FillArms(const RunSetup& s, const MainEvent& main, const Event& orig, co
         ntu[off + 11] = ytari;
     };
     if (side == ArmSide::ElectronRight) {          // results_write.f:43-91
-        fillArm(0, recon.e, main.FP.e, orig.e, TrueYtarSign(s, s.params.electron_arm, +1.) * main.target.z * s.e_sin_th);
-        fillArm(12, recon.p, main.FP.p, orig.p, TrueYtarSign(s, s.params.hadron_arm, -1.) * main.target.z * s.p_sin_th);
+        fillArm(0, recon.e, main.arms.FP.e, orig.e, TrueYtarSign(s, s.params.electron_arm, +1.) * main.target.z * s.e_sin_th);
+        fillArm(12, recon.p, main.arms.FP.p, orig.p, TrueYtarSign(s, s.params.hadron_arm, -1.) * main.target.z * s.p_sin_th);
     } else if (side == ArmSide::ElectronLeft) {    // results_write.f:92-141
-        fillArm(0, recon.p, main.FP.p, orig.p, TrueYtarSign(s, s.params.hadron_arm, +1.) * main.target.z * s.p_sin_th);
-        fillArm(12, recon.e, main.FP.e, orig.e, TrueYtarSign(s, s.params.electron_arm, -1.) * main.target.z * s.e_sin_th);
+        fillArm(0, recon.p, main.arms.FP.p, orig.p, TrueYtarSign(s, s.params.hadron_arm, +1.) * main.target.z * s.p_sin_th);
+        fillArm(12, recon.e, main.arms.FP.e, orig.e, TrueYtarSign(s, s.params.electron_arm, -1.) * main.target.z * s.e_sin_th);
     }
     return side;
 }
@@ -184,9 +184,9 @@ void FillEepBlock(const RunSetup& s, const MainEvent& main, const Event& recon, 
     ntu[at + 5] = recon.PmPer / units::kMeVPerGeV;
     ntu[at + 6] = recon.PmOop / units::kMeVPerGeV;
     ntu[at + 7] = -main.target.rastery;
-    ntu[at + 8] = main.ntup.radphot / units::kMeVPerGeV;
-    ntu[at + 9] = main.sigcc;
-    ntu[at + 10] = main.weight;
+    ntu[at + 8] = main.output.radphot / units::kMeVPerGeV;
+    ntu[at + 9] = main.weights.sigcc;
+    ntu[at + 10] = main.weights.weight;
     ntu[at + 11] = recon.e.theta;
     ntu[at + 12] = recon.p.theta;
 }
@@ -199,18 +199,18 @@ void FillTargetFieldColumns(const MainEvent& main, const Event& vertex, const Ev
     ntu[at + 2] = recon.beta;
     ntu[at + 3] = recon.phi_s;
     ntu[at + 4] = recon.phi_c;
-    ntu[at + 5] = main.beta;
+    ntu[at + 5] = main.reaction.beta;
     ntu[at + 6] = vertex.phi_s;
     ntu[at + 7] = vertex.phi_c;
 }
 // results_write.f:243-267: the pi0 photons (12 columns from `at`)
 void FillPhotonColumns(const MainEvent& main, std::vector<double>& ntu, std::size_t at) {
-    ntu[at + 0] = main.ntup.xcal_gamma1;
-    ntu[at + 1] = main.ntup.ycal_gamma1;
-    for (std::size_t i = 0; i < 4; ++i) ntu[at + 2 + i] = main.ntup.gamma1[i];
-    ntu[at + 6] = main.ntup.xcal_gamma2;
-    ntu[at + 7] = main.ntup.ycal_gamma2;
-    for (std::size_t i = 0; i < 4; ++i) ntu[at + 8 + i] = main.ntup.gamma2[i];
+    ntu[at + 0] = main.output.xcal_gamma1;
+    ntu[at + 1] = main.output.ycal_gamma1;
+    for (std::size_t i = 0; i < 4; ++i) ntu[at + 2 + i] = main.output.gamma1[i];
+    ntu[at + 6] = main.output.xcal_gamma2;
+    ntu[at + 7] = main.output.ycal_gamma2;
+    for (std::size_t i = 0; i < 4; ++i) ntu[at + 8 + i] = main.output.gamma2[i];
 }
 }  // namespace
 
@@ -223,7 +223,7 @@ const std::vector<NtupleColumn>& TargetFieldNtupleColumns() {
         {"beta", "recon.beta", "rad", "results_write.f:269-285"},
         {"phis", "recon.phi_s (Sivers angle)", "rad", "results_write.f:269-285"},
         {"phic", "recon.phi_c (Collins angle)", "rad", "results_write.f:269-285"},
-        {"betai", "main.beta", "rad", "results_write.f:269-285"},
+        {"betai", "main.reaction.beta", "rad", "results_write.f:269-285"},
         {"phisi", "vertex.phi_s", "rad", "results_write.f:269-285"},
         {"phici", "vertex.phi_c", "rad", "results_write.f:269-285"},
     };
@@ -257,7 +257,7 @@ const std::vector<NtupleColumn>& UpstreamCommonColumns() {
             {"qi", "vertex.q/1000", "GeV/c", "results_write.f:163"},
             {"nui", "vertex.nu/1000", "GeV", "results_write.f:165"},
             {"Q2i", "vertex.Q2/1e6", "(GeV/c)^2", "results_write.f:167"},
-            {"Wi", "main.w/1000 (set in the meson block only: 0 for (e,e'p), U-B1; rho: GeV/1000, D-056 R5)", "GeV",
+            {"Wi", "main.reaction.w/1000 (set in the meson block only: 0 for (e,e'p), U-B1; rho: GeV/1000, D-056 R5)", "GeV",
              "results_write.f:169"},
             {"xbji", "vertex.xbj", "", "results_write.f:171"},
             {"epsiloni", "main.epsilon (set in the meson block only: 0 for (e,e'p), U-B1)", "", "results_write.f:173"},
@@ -274,47 +274,47 @@ const std::vector<NtupleColumn>& UpstreamCommonColumns() {
 std::vector<NtupleColumn> UpstreamMesonColumns(bool semi, bool kaon, bool rho, bool pizero, bool field) {
     std::vector<NtupleColumn> c = UpstreamCommonColumns();
     const std::vector<NtupleColumn> mid = {
-        {"missmass", "main.ntup.mm/1000 (nucleon)", "GeV", "results_write.f:180"},
-        {"mmnuc", "main.ntup.mmA/1000 (nucleus)", "GeV", "results_write.f:182"},
+        {"missmass", "main.output.mm/1000 (nucleon)", "GeV", "results_write.f:180"},
+        {"mmnuc", "main.output.mmA/1000 (nucleus)", "GeV", "results_write.f:182"},
         {"phad", "recon.p.P/1000", "GeV/c", "results_write.f:184"},
-        {"t", "main.ntup.t/1e6 (recon)", "GeV^2", "results_write.f:186"},
-        {"ti", "main.t/1e6 (vertex; rho: GeV^2/1e6, D-056 R5)", "GeV^2", "results_write.f:188"},
+        {"t", "main.output.t/1e6 (recon)", "GeV^2", "results_write.f:186"},
+        {"ti", "main.reaction.t/1e6 (vertex; rho: GeV^2/1e6, D-056 R5)", "GeV^2", "results_write.f:188"},
         {"z", "recon.zhad", "", "results_write.f:190"},
         {"zi", "vertex.zhad", "", "results_write.f:192"},
         {"pt2", "recon.pt2/1e6", "GeV^2", "results_write.f:194"},
         {"pt2i", "vertex.pt2/1e6", "GeV^2", "results_write.f:196"},
         {"thetapq", "recon.theta_pq", "rad", "results_write.f:198"},
         {"phipq", "recon.phi_pq", "rad", "results_write.f:200"},
-        {"thetapqi", "main.theta_pq", "rad", "results_write.f:202"},
-        {"phipqi", "main.phi_pq", "rad", "results_write.f:204"},
+        {"thetapqi", "main.reaction.theta_pq", "rad", "results_write.f:202"},
+        {"phipqi", "main.reaction.phi_pq", "rad", "results_write.f:204"},
         {"pmpar", "recon.PmPar/1000", "GeV/c", "results_write.f:206"},
         {"pmper", "recon.PmPer/1000", "GeV/c", "results_write.f:208"},
         {"pmoop", "recon.PmOop/1000", "GeV/c", "results_write.f:210"},
         {"fry", "-main.target.rastery", "cm", "results_write.f:212"},
-        {"radphot", "main.ntup.radphot/1000", "GeV", "results_write.f:214"},
+        {"radphot", "main.output.radphot/1000", "GeV", "results_write.f:214"},
         {"pfermi", "pfer/1000*sign(pfermi_hat.uq) (vertex uq; 0 for pfer = 0)", "GeV/c", "results_write.f:215-218"},
-        {"siglab", "main.sigcc", "ub/MeV/sr^2 (or /MeV^2)", "results_write.f:220"},
+        {"siglab", "main.weights.sigcc", "ub/MeV/sr^2 (or /MeV^2)", "results_write.f:220"},
     };
     c.insert(c.end(), mid.begin(), mid.end());
     if (semi)
-        c.push_back({"sighad", "main.ntup.sigcm (SIDIS sig_had)", "GeV^-2", "results_write.f:222"});
+        c.push_back({"sighad", "main.output.sigcm (SIDIS sig_had)", "GeV^-2", "results_write.f:222"});
     else
-        c.push_back({"sigcm", "main.ntup.sigcm", "ub/MeV^2/rad", "results_write.f:222"});
+        c.push_back({"sigcm", "main.output.sigcm", "ub/MeV^2/rad", "results_write.f:222"});
     if (kaon) {
         // FORTRAN-BUG(U-A2): upstream NtupleInit.f:155-163 declares only saghai, factor for doing_kaon (no sigcm) while
         // results_write.f:222-227 writes sigcm, sigcm1, sigcm2, so the Fortran STOPs at the first event
         // (results_write.f:316-320). Corrected in both modes: every written value has its tag (66 columns).
-        c.push_back({"saghai", "main.ntup.sigcm1 (Saghai model; 0 as built, D-043 F1)", "ub/MeV^2/rad", "results_write.f:225"});
-        c.push_back({"factor", "main.ntup.sigcm2 (factorized model)", "ub/MeV^2/rad", "results_write.f:227"});
+        c.push_back({"saghai", "main.output.sigcm1 (Saghai model; 0 as built, D-043 F1)", "ub/MeV^2/rad", "results_write.f:225"});
+        c.push_back({"factor", "main.output.sigcm2 (factorized model)", "ub/MeV^2/rad", "results_write.f:227"});
     }
-    c.push_back({"Weight", "main.weight", "", "results_write.f:230"});
-    c.push_back({"decdist", "main.ntup.decdist", "cm", "results_write.f:232"});
-    c.push_back({"Mhadron", "sqrt(main.ntup.Mh2_final)", "MeV", "results_write.f:234"});
+    c.push_back({"Weight", "main.weights.weight", "", "results_write.f:230"});
+    c.push_back({"decdist", "main.output.decdist", "cm", "results_write.f:232"});
+    c.push_back({"Mhadron", "sqrt(main.output.Mh2_final)", "MeV", "results_write.f:234"});
     if (rho) {
-        c.push_back({"Mrho", "main.ntup.rhomass", "MeV", "results_write.f:237"});
-        c.push_back({"Thrho", "main.ntup.rhotheta", "rad", "results_write.f:239"});
+        c.push_back({"Mrho", "main.output.rhomass", "MeV", "results_write.f:237"});
+        c.push_back({"Thrho", "main.output.rhotheta", "rad", "results_write.f:239"});
         // (a second tag "mmnuc", as upstream NtupleInit.f:180: the tree has two branches of that name)
-        c.push_back({"mmnuc", "main.ntup.mmA/1000 (missing mass, nucleus; same value as column 42)", "GeV",
+        c.push_back({"mmnuc", "main.output.mmA/1000 (missing mass, nucleus; same value as column 42)", "GeV",
                      "results_write.f:241"});
     }
     if (pizero) {
@@ -387,49 +387,49 @@ bool FillUpstreamNtuple(const RunSetup& s, const MainEvent& main, const Event& v
     ntu[m++] = vertex.q / 1000.;
     ntu[m++] = vertex.nu / 1000.;
     ntu[m++] = vertex.Q2 / 1.e6;
-    ntu[m++] = main.w / 1000.;        // FORTRAN-QUIRK(U-B1): 0 for (e,e'p) (main%W set in the meson block only)
+    ntu[m++] = main.reaction.w / 1000.;        // FORTRAN-QUIRK(U-B1): 0 for (e,e'p) (main%W set in the meson block only)
     ntu[m++] = vertex.xbj;
-    ntu[m++] = main.epsilon;          // FORTRAN-QUIRK(U-B1): idem
+    ntu[m++] = main.reaction.epsilon;          // FORTRAN-QUIRK(U-B1): idem
     ntu[m++] = vertex.Emiss / 1000.;
     ntu[m++] = vertex.Pmiss / 1000.;
     if (!meson) return side != ArmSide::Unknown;   // (e,e'p) block already in ntu[40..52]
 
     // results_write.f:178-286
-    const FermiMomentum& F = main.pfermi;
-    ntu[m++] = main.ntup.mm / 1000.;
-    ntu[m++] = main.ntup.mmA / 1000.;
+    const FermiMomentum& F = main.fermi;
+    ntu[m++] = main.output.mm / 1000.;
+    ntu[m++] = main.output.mmA / 1000.;
     ntu[m++] = recon.p.P / 1000.;
-    ntu[m++] = main.ntup.t / 1.e6;
-    ntu[m++] = main.t / 1.e6;
+    ntu[m++] = main.output.t / 1.e6;
+    ntu[m++] = main.reaction.t / 1.e6;
     ntu[m++] = recon.zhad;
     ntu[m++] = vertex.zhad;
     ntu[m++] = recon.pt2 / 1.e06;
     ntu[m++] = vertex.pt2 / 1.e06;
     ntu[m++] = recon.theta_pq;
     ntu[m++] = recon.phi_pq;
-    ntu[m++] = main.theta_pq;
-    ntu[m++] = main.phi_pq;
+    ntu[m++] = main.reaction.theta_pq;
+    ntu[m++] = main.reaction.phi_pq;
     ntu[m++] = recon.PmPar / 1000.;
     ntu[m++] = recon.PmPer / 1000.;
     ntu[m++] = recon.PmOop / 1000.;
     ntu[m++] = -main.target.rastery;
-    ntu[m++] = main.ntup.radphot / 1000.;
+    ntu[m++] = main.output.radphot / 1000.;
     double dummy = F.pferx * vertex.uq.x + F.pfery * vertex.uq.y + F.pferz * vertex.uq.z;
     if (dummy == 0) dummy = 1.e-20;
     ntu[m++] = F.pfer / 1000. * std::fabs(dummy) / dummy;
-    ntu[m++] = main.sigcc;
-    ntu[m++] = main.ntup.sigcm;
+    ntu[m++] = main.weights.sigcc;
+    ntu[m++] = main.output.sigcm;
     if (f.doing_kaon) {
-        ntu[m++] = main.ntup.sigcm1;   // sigcm - saghai model
-        ntu[m++] = main.ntup.sigcm2;   // sigcm - factorized.
+        ntu[m++] = main.output.sigcm1;   // sigcm - saghai model
+        ntu[m++] = main.output.sigcm2;   // sigcm - factorized.
     }
-    ntu[m++] = main.weight;
-    ntu[m++] = main.ntup.decdist;
-    ntu[m++] = std::sqrt(main.ntup.Mh2_final);
+    ntu[m++] = main.weights.weight;
+    ntu[m++] = main.output.decdist;
+    ntu[m++] = std::sqrt(main.output.Mh2_final);
     if (f.doing_rho) {
-        ntu[m++] = main.ntup.rhomass;
-        ntu[m++] = main.ntup.rhotheta;
-        ntu[m++] = main.ntup.mmA / 1000;
+        ntu[m++] = main.output.rhomass;
+        ntu[m++] = main.output.rhotheta;
+        ntu[m++] = main.output.mmA / 1000;
     }
     if (f.doing_pizero) {
         FillPhotonColumns(main, ntu, m);

@@ -11,11 +11,11 @@
  * EventState for the whole run and handing the same object to every stage on every try. The persistence is
  * part of the physics output (D-024), not an accident of the implementation:
  *   * orig        is not written when generate_rad fails (radc.f) -> keeps the previous try's values;
- *   * main.SP / main.RECON / main.FP and recon arm fields: montecarlo returns early on a failed arm
+ *   * main.arms.SP / main.arms.RECON / main.arms.FP and recon arm fields: montecarlo returns early on a failed arm
  *     (simc.f:1310-1853), so the remaining fields keep earlier values (they feed pass_cuts and the geni
  *     histograms of failed tries, and limits_update of later successes only through fields that ARE rewritten);
  *   * vertex.p.xptar/yptar are read by generate before complete_ev rewrites them (event.f:325, harmless);
- *   * main.ntup: the loop resets radphot, radarm, resfac, sigcm, krel, mm, mmA, t, decdist, Mh2_final at the
+ *   * main.output: the loop resets radphot, radarm, resfac, sigcm, krel, mm, mmA, t, decdist, Mh2_final at the
  *     start of every try (simc.f:174-183) — done by SimcRun::resetForTry().
  * Stage-internal Fortran state (COMMON blocks / SAVEd locals of the radiation code, the spectrometer counters,
  * enerloss_new statics, the montecarlo tmpfact ...) lives inside the stage objects, not here.

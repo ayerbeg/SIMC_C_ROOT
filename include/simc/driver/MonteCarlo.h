@@ -21,10 +21,10 @@
  *
  * How the main loop calls it (simc.f:204-221): after a successful generate,
  *     bool ok = mc.run(orig, main, recon, rng);
- * with the SAME `main` and `recon` objects for every try: montecarlo writes main.SP/RECON/FP and the recon arm
+ * with the SAME `main` and `recon` objects for every try: montecarlo writes main.arms.SP/RECON/FP and the recon arm
  * fields in place and returns early on a failed arm, so (as in SIMC) those structures keep partly stale values of
- * earlier tries; main.ntup.resfac is reset here (simc.f:1358) and must also be reset by the loop (simc.f:185).
- * main.ntup.decdist / Mh2_final are set from the hadron arm (the loop resets them per event, simc.f:181-184).
+ * earlier tries; main.output.resfac is reset here (simc.f:1358) and must also be reset by the loop (simc.f:185).
+ * main.output.decdist / Mh2_final are set from the hadron arm (the loop resets them per event, simc.f:181-184).
  *
  * Calorimeter arms 7/8 (P14.3): "calo"; with doing_pizero the two photons go through driver::PizeroCalorimeter.
  * Polarized-target field (using_tgt_field, P15.2b): optics::TargetField (trg_track.f), owned here: track_from_tgt on
@@ -112,7 +112,7 @@ public:
 
     /// Fortran: simc.f:montecarlo(orig,main,recon,success). Returns success.
     /// @param orig the event after radiation (input).
-    /// @param main per-event main record; SP/RECON/FP and ntup fields written in place (may keep stale values).
+    /// @param main per-event main record; arms.SP/RECON/FP and output fields written in place (may keep stale values).
     /// @param recon reconstructed event, written in place (may keep stale values on a failed arm).
     /// @param rng the random generator of the run.
     /// @return true if both arms passed.

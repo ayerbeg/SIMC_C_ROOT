@@ -167,8 +167,8 @@ int sanity() {
         rho::generateRho(vr, pfH, gr, rhomass, gc, rng);
     }
     MainEvent m0;
-    m0.pfermi = pfH;
-    m0.phi_pq = phiPq(vr);
+    m0.fermi = pfH;
+    m0.reaction.phi_pq = phiPq(vr);
     rho::PeerhoConfig pc;
     pc.Mtar_struck = K::Mp;
     pc.targ_M = K::Mp;
@@ -179,13 +179,13 @@ int sanity() {
         const double sig = rho::peerho(vr, m, pc, &diag, &tr);
         check(std::isfinite(sig) && sig > 0 && !tr.crazy && diag.str().empty(), "peerho: finite, positive, no fort.222 line");
         const double W2 = K::Mp2 + 2 * K::Mp * vr.nu - vr.Q2;
-        check(near(m.w * m.w * 1e6, W2, 1e-12), "peerho: main%w = sqrt(s) in GeV (D-057 F7)");
-        check(m.t == (vr.Q2 - K::Mrho2 + 2. * vr.nu * vr.p.E - 2. * vr.p.P * vr.q * tr.tcos) / 1.e6,
+        check(near(m.reaction.w * m.reaction.w * 1e6, W2, 1e-12), "peerho: main%w = sqrt(s) in GeV (D-057 F7)");
+        check(m.reaction.t == (vr.Q2 - K::Mrho2 + 2. * vr.nu * vr.p.E - 2. * vr.p.P * vr.q * tr.tcos) / 1.e6,
               "peerho: main%t in GeV^2 with the nominal Mrho2 (D-057 F7)");
-        check(m.ntup.sigcm == tr.sig && m.davejac == tr.jacobian && m.pcm == tr.ppicm && m.thetacm == tr.thetacm &&
-                  m.phicm == tr.phicm,
+        check(m.output.sigcm == tr.sig && m.reaction.davejac == tr.jacobian && m.reaction.pcm == tr.ppicm && m.reaction.thetacm == tr.thetacm &&
+                  m.reaction.phicm == tr.phicm,
               "peerho: main%davejac, pcm, thetacm, phicm, ntup%sigcm written");
-        check(m.phicm >= 0 && m.phicm < 2 * 3.141592654 + 1e-12, "peerho: phicm in [0, 2*3.141592654)");
+        check(m.reaction.phicm >= 0 && m.reaction.phicm < 2 * 3.141592654 + 1e-12, "peerho: phicm in [0, 2*3.141592654)");
         // pcm: the rho CM momentum must match the generation (pfer = 0: exact two-body)
         const double W = std::sqrt(W2);
         const double Ecm = (W2 + gr.Mh2 - K::Mp2) / 2. / W;
@@ -208,10 +208,10 @@ int sanity() {
         rho::PeerhoConfig pcc = pc;
         pcc.efer_from_common = false;
         const double sigc = rho::peerho(vr, mc, pcc);
-        check(sigc == sig && mc.pfermi.efer == K::Mp && mc.davejac == m.davejac, "peerho: H, fortran_compat == corrected (D-057 F6)");
+        check(sigc == sig && mc.fermi.efer == K::Mp && mc.reaction.davejac == m.reaction.davejac, "peerho: H, fortran_compat == corrected (D-057 F6)");
         // phi_pq: with pfer = 0 the cross section does not depend on it
         MainEvent mp = m0;
-        mp.phi_pq = m0.phi_pq + 1.0;
+        mp.reaction.phi_pq = m0.reaction.phi_pq + 1.0;
         const double sigp = rho::peerho(vr, mp, pc);
         check(near(sigp, sig, 1e-12), "peerho: H, independent of phi_pq");
         // a crazy value is clamped: Q2 tiny -> gtpr huge
@@ -228,23 +228,23 @@ int sanity() {
     // ---- peerho with Fermi motion (D-like): R1 changes efer
     {
         MainEvent m = m0;
-        m.pfermi.pfer = 150.;
-        m.pfermi.pferx = 0.48;
-        m.pfermi.pfery = 0.6;
-        m.pfermi.pferz = 0.64;
+        m.fermi.pfer = 150.;
+        m.fermi.pferx = 0.48;
+        m.fermi.pfery = 0.6;
+        m.fermi.pferz = 0.64;
         const double Md = K::Md;
-        m.pfermi.efer = Md - std::sqrt(K::Mn2 + sq(150.));   // event.f:366 (m_spec = Mn)
+        m.fermi.efer = Md - std::sqrt(K::Mn2 + sq(150.));   // event.f:366 (m_spec = Mn)
         MainEvent mc = m;
         rho::PeerhoConfig pd = pc, pdc = pc;
         pdc.efer_from_common = false;
         rho::PeerhoTrace t1, t2;
         const double s1 = rho::peerho(vr, m, pd, nullptr, &t1);
         const double s2 = rho::peerho(vr, mc, pdc, nullptr, &t2);
-        check(t1.efer == Md - std::sqrt(K::Mn2 + sq(150.)) && m.pfermi.efer == t1.efer,
+        check(t1.efer == Md - std::sqrt(K::Mn2 + sq(150.)) && m.fermi.efer == t1.efer,
               "peerho F6 corrected: the generated off-shell efer is used and kept");
-        check(t2.efer == std::sqrt(sq(150.) + K::Mp2) && mc.pfermi.efer == t2.efer && s1 != s2,
+        check(t2.efer == std::sqrt(sq(150.) + K::Mp2) && mc.fermi.efer == t2.efer && s1 != s2,
               "peerho F6 fortran_compat: on-shell efer, written back to COMMON /pfermi/");
-        check(std::isfinite(s1) && std::isfinite(s2) && std::isfinite(m.davejac) && std::isfinite(m.johnjac),
+        check(std::isfinite(s1) && std::isfinite(s2) && std::isfinite(m.reaction.davejac) && std::isfinite(m.reaction.johnjac),
               "peerho: finite with Fermi motion (jacobians included)");
     }
 
@@ -260,7 +260,7 @@ int sanity() {
     {
         Event o = vr;
         rho::RhoMassState g = gr;
-        NtupVars nt;
+        OutputExtras nt;
         nt.rhomass = rhomass;
         ScriptedRandom rng;
         // phi* = 2 pi 0.25; trial 1: cos = 2*1-1 = 1 (dist = 2 eps R), norm = (1+2 eps R)*0.999 -> reject when
@@ -296,17 +296,17 @@ int sanity() {
         // success_in = false is returned unchanged (D-057 F2)
         Event o2 = vr;
         rho::RhoMassState g2 = gr;
-        NtupVars n2;
+        OutputExtras n2;
         n2.rhomass = rhomass;
         rng.load({}, {0.25, 1.0, 0.999, 0.5, 0.01});
         const auto r2 = rho::rhoDecay(o2, 4000., eps, false, g2, n2, dc, rng);
         check(!r2.success && o2.p.P == o.p.P && g2.Mh == K::Mpi, "rho_decay: success_in = .false. is kept (D-057 F2), event decayed");
     }
     {
-        // rhomass < 2 Mpi: fail after the angle loop; rhotheta written, gnrl unchanged
+        // rhomass < 2 Mpi: fail after the angle loop; rhotheta written, hadronMass unchanged
         Event o = vr;
         rho::RhoMassState g = gr;
-        NtupVars nt;
+        OutputExtras nt;
         nt.rhomass = 270.;
         ScriptedRandom rng;
         rng.load({}, {0.25, 0.5, 0.0});
@@ -318,7 +318,7 @@ int sanity() {
         // spectrometer on the other side at 90 degrees: pzprime < 0
         Event o = vr;
         rho::RhoMassState g = gr;
-        NtupVars nt;
+        OutputExtras nt;
         nt.rhomass = rhomass;
         rho::RhoDecayConfig d2 = dc;
         d2.hadron_arm = vr.up.y > 0 ? 1 : 5;
@@ -380,21 +380,21 @@ int fortranDiff() {
     corr.targ_M = compat.targ_M = K::Mp;
     compat.efer_from_common = false;
     MainEvent mH;
-    mH.pfermi = pfH;
-    mH.phi_pq = phiPq(v);
+    mH.fermi = pfH;
+    mH.reaction.phi_pq = phiPq(v);
     MainEvent a = mH, b = mH;
-    check(rho::peerho(v, a, corr) == rho::peerho(v, b, compat) && a.davejac == b.davejac && a.pfermi.efer == b.pfermi.efer,
+    check(rho::peerho(v, a, corr) == rho::peerho(v, b, compat) && a.reaction.davejac == b.reaction.davejac && a.fermi.efer == b.fermi.efer,
           "F6 H: corrected == compat (bitwise)");
     MainEvent mD = mH;
-    mD.pfermi.pfer = 200.;
-    mD.pfermi.pferx = 0.;
-    mD.pfermi.pfery = 0.6;
-    mD.pfermi.pferz = 0.8;
-    mD.pfermi.efer = K::Md - std::sqrt(K::Mn2 + 200. * 200.);
+    mD.fermi.pfer = 200.;
+    mD.fermi.pferx = 0.;
+    mD.fermi.pfery = 0.6;
+    mD.fermi.pferz = 0.8;
+    mD.fermi.efer = K::Md - std::sqrt(K::Mn2 + 200. * 200.);
     MainEvent c = mD, d = mD;
     const double sc = rho::peerho(v, c, corr), sd = rho::peerho(v, d, compat);
     std::printf("  D-like event: corrected %.10g, compat %.10g (ratio %.6f)\n", sc, sd, sc / sd);
-    check(sc != sd && c.pfermi.efer == mD.pfermi.efer && d.pfermi.efer == std::sqrt(200. * 200. + K::Mp2),
+    check(sc != sd && c.fermi.efer == mD.fermi.efer && d.fermi.efer == std::sqrt(200. * 200. + K::Mp2),
           "F6 D: corrected keeps the generated efer, compat writes the on-shell efer back");
 
     // F20: a NaN cross section (s < 0: nu + efer < q) passes the Fortran guard; corrected 0
@@ -424,12 +424,12 @@ int fortranDiff() {
             const double a = -0.05 + 0.0005 * k;   // rho near the beam, slightly on either side
             o.up = {0.0, std::sin(a), std::cos(a)};
             rho::RhoMassState g0{K::Mrho, K::Mrho2, K::Mrho2};
-            NtupVars n0;
+            OutputExtras n0;
             n0.rhomass = K::Mrho;
             for (const double u1 : {0.1, 0.6}) {
                 Event oc = o, ok = o;
                 rho::RhoMassState gc = g0, gk = g0;
-                NtupVars nc = n0, nk = n0;
+                OutputExtras nc = n0, nk = n0;
                 rho::RhoDecayConfig cc = dc, kk = dc;
                 cc.yptar_sign_fixed = false;
                 cc.acos_clamp = false;
@@ -579,24 +579,24 @@ int runPeerho(const std::string& dir, SetupCache& sc, double tol) {
         Event v;
         getEvent("v_", r, v);
         MainEvent m;
-        m.phi_pq = r["in_m_phi_pq"];
-        m.pfermi.pfer = r["pfer"];
-        m.pfermi.pferx = r["pferx"];
-        m.pfermi.pfery = r["pfery"];
-        m.pfermi.pferz = r["pferz"];
-        m.pfermi.efer = r["efer_in"];
+        m.reaction.phi_pq = r["in_m_phi_pq"];
+        m.fermi.pfer = r["pfer"];
+        m.fermi.pferx = r["pferx"];
+        m.fermi.pfery = r["pfery"];
+        m.fermi.pferz = r["pferz"];
+        m.fermi.efer = r["efer_in"];
         std::ostringstream diag;
         o["peerho"] = rho::peerho(v, m, c, &diag);
-        o["efer_out"] = m.pfermi.efer;
+        o["efer_out"] = m.fermi.efer;
         o["diag222_written"] = diag.str().empty() ? 0. : 1.;
-        o["ntup_sigcm"] = m.ntup.sigcm;
-        o["m_w"] = m.w;
-        o["m_t"] = m.t;
-        o["m_pcm"] = m.pcm;
-        o["m_thetacm"] = m.thetacm;
-        o["m_phicm"] = m.phicm;
-        o["m_davejac"] = m.davejac;
-        o["m_johnjac"] = m.johnjac;
+        o["ntup_sigcm"] = m.output.sigcm;
+        o["m_w"] = m.reaction.w;
+        o["m_t"] = m.reaction.t;
+        o["m_pcm"] = m.reaction.pcm;
+        o["m_thetacm"] = m.reaction.thetacm;
+        o["m_phicm"] = m.reaction.phicm;
+        o["m_davejac"] = m.reaction.davejac;
+        o["m_johnjac"] = m.reaction.johnjac;
     });
 }
 
@@ -669,7 +669,7 @@ int runRhoDecay(const std::string& dir, SetupCache& sc, double tol) {
         Event v;
         getEvent("in_o_", r, v);
         rho::RhoMassState g{r["in_Mh"], r["in_Mh2"], r["in_Mh2_final"]};
-        NtupVars nt;
+        OutputExtras nt;
         nt.rhomass = r["in_rhomass"];
         nt.rhotheta = r["in_rhotheta"];
         std::vector<double> u;
@@ -699,7 +699,7 @@ int runRhoDecay(const std::string& dir, SetupCache& sc, double tol) {
         v.up = {0., 0.2, std::sqrt(1. - 0.04)};
         v.Q2 = 2.5e6;
         rho::RhoMassState g{K::Mrho, K::Mrho2, K::Mrho2};
-        NtupVars nt;
+        OutputExtras nt;
         nt.rhomass = K::Mrho;
         rho::RhoDecayConfig c;
         c.hadron_arm = arm;

@@ -14,7 +14,7 @@
  *                   targ%N (which_kaon 2/12) or targ%Z (l.1502-1509; FORTRAN-DIFF-CANDIDATE D-043 F9 "OK for coherent???"),
  *                   Coulomb focusing factor, weight; when the decay is not simulated (doing_decay = 0) the weight is
  *                   multiplied by the survival probability (l.1560-1561), which peeK leaves in the COMMON decdist
- *                   (main.ntup.decdist, physics_kaon.f:164).
+ *                   (main.output.decdist, physics_kaon.f:164).
  *   prepareCentral() FORTRAN-BUG(D-043 F13) = D-038 F5: calculate_central evaluates the central cross section with
  *                   main0%epsilon = t = theta_pq = phi_pq = 0; corrected: the central kinematics (as for the pion).
  * Decay in flight (doing_decay = 1) happens in the hadron spectrometer (optics::CosyEngine, K -> mu nu / pi pi).

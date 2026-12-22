@@ -675,7 +675,7 @@ bool completeEvRow(EepProc& P, const simcl1::Row& r, Event& v, MainEvent& m) {
         PhysicsAngles(P.s.spec.p.theta, P.s.spec.p.phi, v.p.xptar, v.p.yptar, v.p.theta, v.p.phi);
     }
     m.target.z = r["t_z"];
-    m.target.teff[0] = r["t_teff_1"];
+    m.target.radiationLengths[0] = r["t_teff_1"];
     std::vector<double> g;
     for (int i = 1; i <= 12; ++i) g.push_back(r["g" + std::to_string(i)]);
     ScriptedRandom rng;
@@ -1182,15 +1182,15 @@ int testCentralSigcc() {
     // the Fortran value (reference/functions/pion_state cfg 1 c_sigcc; .hist CENTRAL.sigcc 0.839106E-06)
     expect(sameBits(sig[1], 8.3910606773484538e-07) || std::fabs(sig[1] / 0.839106e-6 - 1) < 1e-6,
            "compat: CENTRAL.sigcc = " + fortran::E(sig[1], 13, 6) + " (Fortran 0.839106E-06)");
-    expect(m0[1].epsilon == 0 && m0[1].t == 0 && m0[1].phi_pq == 0, "compat: main0 epsilon, t, phi_pq stay 0");
+    expect(m0[1].reaction.epsilon == 0 && m0[1].reaction.t == 0 && m0[1].reaction.phi_pq == 0, "compat: main0 epsilon, t, phi_pq stay 0");
     const Event& v = v0[0];
     const double tt = v.Q2 - constants::Mpi * constants::Mpi + 2 * v.nu * v.p.E -
-                      2 * v.p.P * v.q * std::cos(m0[0].theta_pq);
-    expect(sameBits(m0[0].epsilon, 1. / (1. + 2. * (1 + v.nu * v.nu / v.Q2) * (std::tan(v.e.theta / 2.) * std::tan(v.e.theta / 2.)))) ||
-               std::fabs(m0[0].epsilon - v.epsilon) < 1e-12,
-           "corrected: main0 epsilon = the central epsilon (" + std::to_string(m0[0].epsilon) + ")");
-    expect(std::fabs(m0[0].t - tt) <= 1e-9 * std::fabs(tt) && m0[0].t > 0,   // SIMC t = -t_Mandelstam
-           "corrected: main0 t = the central t (" + std::to_string(m0[0].t / 1e6) + " GeV^2)");
+                      2 * v.p.P * v.q * std::cos(m0[0].reaction.theta_pq);
+    expect(sameBits(m0[0].reaction.epsilon, 1. / (1. + 2. * (1 + v.nu * v.nu / v.Q2) * (std::tan(v.e.theta / 2.) * std::tan(v.e.theta / 2.)))) ||
+               std::fabs(m0[0].reaction.epsilon - v.epsilon) < 1e-12,
+           "corrected: main0 epsilon = the central epsilon (" + std::to_string(m0[0].reaction.epsilon) + ")");
+    expect(std::fabs(m0[0].reaction.t - tt) <= 1e-9 * std::fabs(tt) && m0[0].reaction.t > 0,   // SIMC t = -t_Mandelstam
+           "corrected: main0 t = the central t (" + std::to_string(m0[0].reaction.t / 1e6) + " GeV^2)");
     char b[160];
     std::snprintf(b, sizeof b, "corrected CENTRAL.sigcc %.6E differs from the Fortran %.6E (ratio %.4f)", sig[0], sig[1],
                   sig[0] / sig[1]);
@@ -1226,9 +1226,9 @@ int testCentralSigccKaon() {
     // the Fortran value (reference/functions/kaon_state cfg 1 c_sigcc; .hist CENTRAL.sigcc 0.143536E-06)
     expect(std::fabs(sig[1] / 0.143536e-6 - 1) < 5e-6, "compat: CENTRAL.sigcc = " + fortran::E(sig[1], 13, 6) +
                                                             " (Fortran 0.143536E-06)");
-    expect(m0[1].epsilon == 0 && m0[1].t == 0 && m0[1].theta_pq == 0 && m0[1].phi_pq == 0,
+    expect(m0[1].reaction.epsilon == 0 && m0[1].reaction.t == 0 && m0[1].reaction.theta_pq == 0 && m0[1].reaction.phi_pq == 0,
            "compat: main0 epsilon, t, theta_pq, phi_pq stay 0");
-    expect(m0[0].epsilon > 0.8 && m0[0].epsilon < 1 && m0[0].t > 0, "corrected: main0 epsilon, t = the central values");
+    expect(m0[0].reaction.epsilon > 0.8 && m0[0].reaction.epsilon < 1 && m0[0].reaction.t > 0, "corrected: main0 epsilon, t = the central values");
     char b[160];
     std::snprintf(b, sizeof b, "corrected CENTRAL.sigcc %.6E differs from the Fortran %.6E (ratio %.4f)", sig[0], sig[1],
                   sig[0] / sig[1]);
@@ -1287,7 +1287,7 @@ struct DeltaCheckSink : IOutputSink {
     void fill(const MainEvent& m, const Event& v, const Event&, const Event&, bool success) override {
         if (!success) return;
         ++n;
-        const FermiMomentum& f = m.pfermi;
+        const FermiMomentum& f = m.fermi;
         const double ap = std::fabs(f.pfer);
         const double rx = v.q * v.uq.x + ap * f.pferx - v.p.P * v.up.x;
         const double ry = v.q * v.uq.y + ap * f.pfery - v.p.P * v.up.y;
@@ -1297,13 +1297,13 @@ struct DeltaCheckSink : IOutputSink {
         const double rel = std::fabs(m2 - mrec2) / (er * er);   // relative to the terms that cancel
         maxrel = std::max(maxrel, rel);
         if (!(rel < 1e-9)) ++bad;
-        if (!std::isfinite(m.weight) || !(m.weight > 0)) ++nonfinite;
-        sumw += m.weight;
-        wmin = std::min(wmin, m.weight);
-        wmax = std::max(wmax, m.weight);
+        if (!std::isfinite(m.weights.weight) || !(m.weights.weight > 0)) ++nonfinite;
+        sumw += m.weights.weight;
+        wmin = std::min(wmin, m.weights.weight);
+        wmax = std::max(wmax, m.weights.weight);
         pmin = std::min(pmin, v.p.P);
         pmax = std::max(pmax, v.p.P);
-        if (m.ntup.radarm == 1) ++tail1;
+        if (m.output.radarm == 1) ++tail1;
         if (f.pfer != 0) ++pferNonZero;
     }
     void endRun(const RunSummary&) override {}
@@ -1435,10 +1435,10 @@ int testDeltaSigblok() {
         v.up = {r["v_up_x"], r["v_up_y"], r["v_up_z"]};
         v.uq = {r["v_uq_x"], r["v_uq_y"], r["v_uq_z"]};
         MainEvent m;
-        m.epsilon = r["in_m_epsilon"];
-        m.t = r["in_m_t"];
-        m.phi_pq = r["in_m_phi_pq"];
-        m.pfermi = {r["pfer"], r["pferx"], r["pfery"], r["pferz"], r["efer"]};
+        m.reaction.epsilon = r["in_m_epsilon"];
+        m.reaction.t = r["in_m_t"];
+        m.reaction.phi_pq = r["in_m_phi_pq"];
+        m.fermi = {r["pfer"], r["pferx"], r["pfery"], r["pferz"], r["efer"]};
         delta::DeltaConfig c;
         c.which_pion = static_cast<int>(std::lround(r["eff_which_pion"]));
         c.Mtar_struck = r["eff_Mtar_struck"];
@@ -1449,12 +1449,12 @@ int testDeltaSigblok() {
         const double v2 = delta::peedelta(v, m2, c);
         ++nrow;
         auto same = [](double a, double b) { return (std::isnan(a) && std::isnan(b)) || std::memcmp(&a, &b, 8) == 0; };
-        if (!same(m1.ntup.sigcm1, r["ntup_sigcm1"])) ++compatBad;
-        if (!same(m2.ntup.sigcm1, r["hx_sigblok_intended"])) ++corrBad;
+        if (!same(m1.output.sigcm1, r["ntup_sigcm1"])) ++compatBad;
+        if (!same(m2.output.sigcm1, r["hx_sigblok_intended"])) ++corrBad;
         if (!same(v1, r["peedelta"]) || !same(v2, v1)) ++valBad;
-        if (!std::isfinite(m1.ntup.sigcm1)) ++nonfiniteCompat;
-        if (!std::isfinite(m2.ntup.sigcm1)) ++nonfiniteCorr;
-        if (!same(m1.ntup.sigcm1, m2.ntup.sigcm1)) ++diffModes;
+        if (!std::isfinite(m1.output.sigcm1)) ++nonfiniteCompat;
+        if (!std::isfinite(m2.output.sigcm1)) ++nonfiniteCorr;
+        if (!same(m1.output.sigcm1, m2.output.sigcm1)) ++diffModes;
     }
     char b[300];
     std::snprintf(b, sizeof b, "compat: ntup%%sigcm = the Fortran (low 8 bytes of the binary128 arguments) on %ld of %ld rows "
@@ -1516,8 +1516,8 @@ int testCentralSigccDelta() {
     // the Fortran value (.hist of delta_h_d1_rad_A / p11f1_dh_d1_rad_cap: CENTRAL.sigcc = 0.227051E+01)
     expect(std::fabs(sig[1] / 2.27051 - 1) < 5e-6, "compat: CENTRAL.sigcc = " + fortran::E(sig[1], 13, 6) +
                                                        " (Fortran 0.227051E+01)");
-    expect(m0[1].epsilon == 0 && m0[1].t == 0 && m0[1].phi_pq == 0, "compat: main0 epsilon, t, phi_pq stay 0");
-    expect(m0[0].epsilon > 0.8 && m0[0].epsilon < 1, "corrected: main0 epsilon = the central epsilon");
+    expect(m0[1].reaction.epsilon == 0 && m0[1].reaction.t == 0 && m0[1].reaction.phi_pq == 0, "compat: main0 epsilon, t, phi_pq stay 0");
+    expect(m0[0].reaction.epsilon > 0.8 && m0[0].reaction.epsilon < 1, "corrected: main0 epsilon = the central epsilon");
     char b[160];
     std::snprintf(b, sizeof b, "corrected CENTRAL.sigcc %.6E vs Fortran %.6E (ratio %.4f)", sig[0], sig[1], sig[0] / sig[1]);
     expect(sig[0] != sig[1] && sig[0] > 0, b);
@@ -1710,8 +1710,8 @@ struct WeightSink : IOutputSink {
     void beginRun(const RunSetup&) override {}
     void fill(const MainEvent& m, const Event&, const Event&, const Event&, bool success) override {
         if (success) {
-            w.push_back(m.weight);
-            path.push_back(m.FP.p.path);
+            w.push_back(m.weights.weight);
+            path.push_back(m.arms.FP.p.path);
         }
     }
     void endRun(const RunSummary&) override {}
@@ -1817,9 +1817,9 @@ struct PathSink : IOutputSink {
     void beginRun(const RunSetup&) override {}
     void fill(const MainEvent& m, const Event&, const Event&, const Event&, bool success) override {
         if (success) {
-            path.push_back(m.FP.p.path);
-            xcal1.push_back(m.ntup.xcal_gamma1);
-            xcal2.push_back(m.ntup.xcal_gamma2);
+            path.push_back(m.arms.FP.p.path);
+            xcal1.push_back(m.output.xcal_gamma1);
+            xcal2.push_back(m.output.xcal_gamma2);
         }
     }
     void endRun(const RunSummary&) override {}
@@ -1977,7 +1977,7 @@ int testUpstreamLayoutKaonPi0Field() {
     s.flags.doing_kaon = true;
     MainEvent main;
     Event vertex, orig, recon;
-    main.ntup.sigcm = 1.5, main.ntup.sigcm1 = 2.5, main.ntup.sigcm2 = 3.5, main.weight = 4.5;
+    main.output.sigcm = 1.5, main.output.sigcm1 = 2.5, main.output.sigcm2 = 3.5, main.weights.weight = 4.5;
     const auto& kc = NtupleColumnsFor(s);
     expect(kc.size() == 66 && std::string(kc[60].name) == "sigcm" && std::string(kc[61].name) == "saghai" &&
                std::string(kc[62].name) == "factor" && std::string(kc[63].name) == "Weight",
@@ -1997,7 +1997,7 @@ int testUpstreamLayoutKaonPi0Field() {
     p.flags.using_tgt_field = true;
     p.params.using_tgt_field = true;
     recon.theta_tarq = 0.11, vertex.phi_c = 0.18;
-    main.ntup.xcal_gamma1 = 1.1, main.ntup.gamma2[3] = 23.;
+    main.output.xcal_gamma1 = 1.1, main.output.gamma2[3] = 23.;
     const auto& pc = NtupleColumnsFor(p);
     expect(pc.size() == 84 && std::string(pc[64].name) == "xcal_gamma1" && std::string(pc[75].name) == "Pgamma2z" &&
                std::string(pc[76].name) == "th_tarq" && std::string(pc[83].name) == "phici",

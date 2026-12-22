@@ -112,8 +112,8 @@ bool deuteriumHadron(const RunSetup& s, MainEvent& main, Event& vertex, long ntr
     vertex.p.P = std::sqrt(sq(vertex.p.E) - Mh2);
     vertex.p.delta = (vertex.p.P - s.spec.p.P) * 100. / s.spec.p.P;
     // ........ the Jacobian here is |dEp'/dEm|
-    main.jacobian = (t * (c - vertex.p.E) + 2 * c * vertex.p.E * (vertex.p.E - c)) / (2 * (sq(a) - sq(c)) * vertex.p.E + c * t);
-    main.jacobian = std::fabs(main.jacobian);
+    main.weights.jacobian = (t * (c - vertex.p.E) + 2 * c * vertex.p.E * (vertex.p.E - c)) / (2 * (sq(a) - sq(c)) * vertex.p.E + c * t);
+    main.weights.jacobian = std::fabs(main.weights.jacobian);
     return true;
 }
 
@@ -197,13 +197,13 @@ void EepReactionBase::vertexMissingMomentum(const RunSetup& s, Event& vertex) {
 // Fortran: event.f:complete_ev (l.1013-1016): r = cos(theta-theta0) of the electron, jacobian / r**3 (powi: (r*r)*r)
 void EepReactionBase::electronAngleJacobian(MainEvent& main, const Event& vertex) {
     const double r = std::sqrt(1. + sq(vertex.e.yptar) + sq(vertex.e.xptar));
-    main.jacobian = main.jacobian / (r * r * r);
+    main.weights.jacobian = main.weights.jacobian / (r * r * r);
 }
 
 // Fortran: event.f:complete_ev (l.1020-1024): the same for the hadron
 void EepReactionBase::hadronAngleJacobian(MainEvent& main, const Event& vertex) {
     const double r = std::sqrt(1. + sq(vertex.p.yptar) + sq(vertex.p.xptar));
-    main.jacobian = main.jacobian / (r * r * r);
+    main.weights.jacobian = main.weights.jacobian / (r * r * r);
 }
 
 // Fortran: event.f:complete_ev (l.1029-1040): energy loss and radiation length of both particles in the target
@@ -213,11 +213,11 @@ void EepReactionBase::targetTraversals(MainEvent& main, const Event& vertex, dou
     const ITarget::Traversal te = target_->tripThruTarget(ITarget::kElectron, main.target.z - s.targ.zoffset, vertex.e.E,
                                                           vertex.e.theta, constants::Me, ITarget::kSample, rng);
     main.target.Eloss[1] = te.eloss;
-    main.target.teff[1] = te.radlen;
+    main.target.radiationLengths[1] = te.radlen;
     const ITarget::Traversal tp = target_->tripThruTarget(ITarget::kHadron, main.target.z - s.targ.zoffset, vertex.p.E,
                                                           vertex.p.theta, hadron_mass, ITarget::kSample, rng);
     main.target.Eloss[2] = tp.eloss;
-    main.target.teff[2] = tp.radlen;
+    main.target.radiationLengths[2] = tp.radlen;
     if (!s.sw.using_Eloss) {
         main.target.Eloss[1] = 0.0;
         main.target.Eloss[2] = 0.0;
@@ -251,7 +251,7 @@ bool EepReactionBase::completeEv(MainEvent& main, Event& vertex, IRandom& rng) {
     const RunSetup& s = setup();
     const ReactionFlags& f = s.flags;
 
-    main.jacobian = 1.0;   // l.498
+    main.weights.jacobian = 1.0;   // l.498
     electronDirection(vertex);
     if (!f.doing_hyd_elast && !f.doing_rho && !f.doing_nuc_elast) hadronDirection(vertex);   // upstream l.507 adds nuc_elast
     if ((f.doing_hyd_elast || f.doing_nuc_elast) && !elasticElectronEnergy(s, vertex)) return false;
@@ -274,12 +274,12 @@ bool EepReactionBase::completeEv(MainEvent& main, Event& vertex, IRandom& rng) {
 
     // l.964-977: krel only for deut/he pion/kaon. FORTRAN-QUIRK(D-033 F8): ntup%krel = the SAVEd local krel, never
     // assigned on the (e,e'p) branches (0).
-    main.ntup.krel = krel_;
+    main.output.krel = krel_;
 
     // upstream event.f:990-991 (e4dd175): z and pt^2 of the vertex are computed for every reaction (no random numbers).
-    // main.theta_pq is the value of the meson block (event.f:727), i.e. the previous value for the (e,e'p) branches.
+    // main.reaction.theta_pq is the value of the meson block (event.f:727), i.e. the previous value for the (e,e'p) branches.
     vertex.zhad = vertex.p.E / vertex.nu;
-    vertex.pt2 = sq(vertex.p.P) * (1.0 - sq(std::cos(main.theta_pq)));
+    vertex.pt2 = sq(vertex.p.P) * (1.0 - sq(std::cos(main.reaction.theta_pq)));
 
     // l.1013-1024
     electronAngleJacobian(main, vertex);
@@ -492,7 +492,7 @@ bool EepReactionBase::completeRecon(Event& recon) {
 bool EepReactionBase::completeMain(bool force_sigcc, MainEvent& main, const Event& vertex, const Event& vertex0,
                                    const Event& recon) {
     if (!physics_) throw std::logic_error("reaction '" + name_ + "': no physics model (StageContext::physics)");
-    main.SF_weight = spectralWeight(vertex);
+    main.weights.SF_weight = spectralWeight(vertex);
     return assembleWeight(force_sigcc, main, vertex, vertex0, recon, *physics_, mainCtx_);
 }
 

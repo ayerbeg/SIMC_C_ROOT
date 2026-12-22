@@ -243,12 +243,12 @@ struct PeepiConfig {
 
 /// Fortran: physics_pion.f:peepi (l.1-194). d5sigma/dEe'dOmega_e'dOmega_pi [ub/MeV/sr^2].
 /// Reads vertex (Ein, nu, q, Q2, e%E, p%P, p%E, up, uq), main%t, main%epsilon, main%phi_pq and main.pfermi (COMMON
-/// /pfermi/). Writes main%thetacm, phicm, pcm, davejac, johnjac, wcm and main.ntup.sigcm1, sigcm2, sigcm, as the
+/// /pfermi/). Writes main%thetacm, phicm, pcm, davejac, johnjac, wcm and main.output.sigcm1, sigcm2, sigcm, as the
 /// Fortran. The |beta| > 1 warning of transform_to_cm goes to `log` (if non-null).
 ///
 /// FORTRAN-BUG(D-038 F10): physics_pion.f:133-154 assigns ntup%sigcm2 only for W < 2000 MeV, so for W >= 2 GeV it
 /// keeps the value of an earlier event. Corrected (default): sigcm2 = 0 for W >= 2 GeV (not evaluated);
-/// cfg.sigcm2_reset = false keeps the stale value (main.ntup.sigcm2 is left unchanged).
+/// cfg.sigcm2_reset = false keeps the stale value (main.output.sigcm2 is left unchanged).
 /// @param vertex the vertex.
 /// @param main the main event record (written).
 /// @param cfg the run constants.

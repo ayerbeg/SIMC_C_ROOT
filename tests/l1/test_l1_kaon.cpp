@@ -318,34 +318,34 @@ void readEvent(const Row& r, const std::string& pre, Event& v) {
 }
 
 void readMain(const Row& r, MainEvent& m) {
-    m.epsilon = r["in_m_epsilon"];
-    m.t = r["in_m_t"];
-    m.theta_pq = r["in_m_theta_pq"];
-    m.phi_pq = r["in_m_phi_pq"];
-    m.FP.p.path = r["in_m_FP_p_path"];
-    m.FP.p.dx = r["in_m_FP_p_dx"];
-    m.FP.p.dy = r["in_m_FP_p_dy"];
-    m.SP.p.delta = r["in_m_SP_p_delta"];
-    m.ntup.decdist = r["decdist_in"];
-    m.ntup.sigcm1 = r["in_ntup_sigcm1"];
-    m.ntup.sigcm2 = r["in_ntup_sigcm2"];
-    m.ntup.sigcm = r["in_ntup_sigcm"];
-    m.pfermi = FermiMomentum{r["pfer"], r["pferx"], r["pfery"], r["pferz"], r["efer"]};
+    m.reaction.epsilon = r["in_m_epsilon"];
+    m.reaction.t = r["in_m_t"];
+    m.reaction.theta_pq = r["in_m_theta_pq"];
+    m.reaction.phi_pq = r["in_m_phi_pq"];
+    m.arms.FP.p.path = r["in_m_FP_p_path"];
+    m.arms.FP.p.dx = r["in_m_FP_p_dx"];
+    m.arms.FP.p.dy = r["in_m_FP_p_dy"];
+    m.arms.SP.p.delta = r["in_m_SP_p_delta"];
+    m.output.decdist = r["decdist_in"];
+    m.output.sigcm1 = r["in_ntup_sigcm1"];
+    m.output.sigcm2 = r["in_ntup_sigcm2"];
+    m.output.sigcm = r["in_ntup_sigcm"];
+    m.fermi = FermiMomentum{r["pfer"], r["pferx"], r["pfery"], r["pferz"], r["efer"]};
 }
 
 void putPeek(double sig, double sp, const MainEvent& m, const kaon::PeekConfig& p, Outputs& o) {
     o["peek"] = sig;
     o["survivalprob"] = sp;
-    o["decdist_out"] = m.ntup.decdist;
-    o["m_thetacm"] = m.thetacm;
-    o["m_phicm"] = m.phicm;
-    o["m_pcm"] = m.pcm;
-    o["m_davejac"] = m.davejac;
-    o["m_johnjac"] = m.johnjac;
-    o["m_wcm"] = m.wcm;
-    o["ntup_sigcm1"] = m.ntup.sigcm1;
-    o["ntup_sigcm2"] = m.ntup.sigcm2;
-    o["ntup_sigcm"] = m.ntup.sigcm;
+    o["decdist_out"] = m.output.decdist;
+    o["m_thetacm"] = m.reaction.thetacm;
+    o["m_phicm"] = m.reaction.phicm;
+    o["m_pcm"] = m.reaction.pcm;
+    o["m_davejac"] = m.reaction.davejac;
+    o["m_johnjac"] = m.reaction.johnjac;
+    o["m_wcm"] = m.reaction.wcm;
+    o["ntup_sigcm1"] = m.output.sigcm1;
+    o["ntup_sigcm2"] = m.output.sigcm2;
+    o["ntup_sigcm"] = m.output.sigcm;
     o["eff_doing_decay"] = p.doing_decay ? 1. : 0.;
     o["eff_hadron_arm"] = p.hadron_arm;
     o["eff_ctau"] = p.ctau;
@@ -443,9 +443,9 @@ int runPlugin(const std::string& dir, const std::string& stateDir, const std::st
         readMain(r, m);
         const MainEvent before = m;
         const double c1 = model.sigcc(v, m);   // const: main must not change
-        const bool unchanged = std::memcmp(&before.thetacm, &m.thetacm, sizeof(double)) == 0 &&
-                               std::memcmp(&before.ntup.sigcm, &m.ntup.sigcm, sizeof(double)) == 0 &&
-                               std::memcmp(&before.ntup.decdist, &m.ntup.decdist, sizeof(double)) == 0;
+        const bool unchanged = std::memcmp(&before.reaction.thetacm, &m.reaction.thetacm, sizeof(double)) == 0 &&
+                               std::memcmp(&before.output.sigcm, &m.output.sigcm, sizeof(double)) == 0 &&
+                               std::memcmp(&before.output.decdist, &m.output.decdist, sizeof(double)) == 0;
         const double c2 = model.sigccMain(v, m);
         const double rr = model.sigccRecon(v, m);
         Outputs o;
@@ -561,20 +561,20 @@ int runFortranDiff(const std::string& peekDir, const std::string& stateDir, cons
             const double sc = kaon::peeK(v, mc, spc, cc, tc, pc[cfg]);
             const double sd = kaon::peeK(v, md, spd, cd, td, pd[cfg]);
             ++rows;
-            bool ok = same(sc, f["peek"]) && same(spc, f["survivalprob"]) && same(mc.ntup.decdist, f["decdist_out"]) &&
-                      same(sc, sd) && same(mc.ntup.sigcm2, md.ntup.sigcm2) && same(mc.wcm, md.wcm);
+            bool ok = same(sc, f["peek"]) && same(spc, f["survivalprob"]) && same(mc.output.decdist, f["decdist_out"]) &&
+                      same(sc, sd) && same(mc.output.sigcm2, md.output.sigcm2) && same(mc.reaction.wcm, md.reaction.wcm);
             if (!cc.doing_decay) {
                 ++decOff;
                 // corrected: beta*gamma of p_kaon = spec%p%P*(1+delta/100); zaero = 0 for the SHMS; sqrt
-                const double pk = cd.spec_p_P * (1. + md.SP.p.delta / 100.);
+                const double pk = cd.spec_p_P * (1. + md.arms.SP.p.delta / 100.);
                 const double bk = pk / std::sqrt(pk * pk + cd.Mh2);
                 const double gk = 1. / std::sqrt(1. - bk * bk);
                 double za = 0.;
                 if (cd.hadron_arm == 2) za = -82.8;
                 if (cd.hadron_arm == 3 || cd.hadron_arm == 4) za = -183.;
-                const double path = md.FP.p.path + za * std::sqrt(1 + md.FP.p.dx * md.FP.p.dx + md.FP.p.dy * md.FP.p.dy);
+                const double path = md.arms.FP.p.path + za * std::sqrt(1 + md.arms.FP.p.dx * md.arms.FP.p.dx + md.arms.FP.p.dy * md.arms.FP.p.dy);
                 const double expect = 1. / std::exp(path / (cd.ctau * bk * gk));
-                ok = ok && std::fabs(spd - expect) <= 1e-15 * std::fabs(expect) && same(md.ntup.decdist, spd);
+                ok = ok && std::fabs(spd - expect) <= 1e-15 * std::fabs(expect) && same(md.output.decdist, spd);
                 if (!same(spc, spd)) {
                     ++spChanged;
                     maxRelSp = std::max(maxRelSp, std::fabs(spd / spc - 1.));
@@ -584,7 +584,7 @@ int runFortranDiff(const std::string& peekDir, const std::string& stateDir, cons
                     if (pd[cfg].zaero == 0.) ++shmsStaleFixed;
                 }
             } else {
-                ok = ok && same(spd, spc) && same(md.ntup.decdist, mc.ntup.decdist);
+                ok = ok && same(spd, spc) && same(md.output.decdist, mc.output.decdist);
             }
             if (!ok && bad++ < 5)
                 std::printf("  peek row %zu (cfg %d): compat %.17g ref %.17g corrected %.17g sp %.17g/%.17g\n", i + 1, cfg, sc,

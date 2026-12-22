@@ -307,15 +307,15 @@ int replay(const std::string& capdir, const std::string& rundir, const std::stri
         main.target.rasterx = g("t_rasterx");
         main.target.rastery = g("t_rastery");
         main.target.Eloss = {g("t_Eloss_1"), g("t_Eloss_2"), g("t_Eloss_3")};
-        main.target.teff = {g("t_teff_1"), g("t_teff_2"), g("t_teff_3")};
+        main.target.radiationLengths = {g("t_teff_1"), g("t_teff_2"), g("t_teff_3")};
         main.target.Coulomb = g("t_Coulomb");
-        main.ntup.resfac = 0.0;   // simc.f:178
-        main.ntup.decdist = 0.0;  // simc.f:177
-        main.ntup.Mh2_final = setup.Mh2;
+        main.output.resfac = 0.0;   // simc.f:178
+        main.output.decdist = 0.0;  // simc.f:177
+        main.output.Mh2_final = setup.Mh2;
         if (setup.flags.doing_rho) {   // COMMON /gnrl/ as rho_decay left it (the decay pion; P13.2)
-            main.gnrl = HadronMass{g("Mh"), g("Mh2"), g("Mh2_final")};
-            main.gnrl_per_event = true;
-            main.ntup.Mh2_final = g("Mh2_final");
+            main.hadronMass = HadronMass{g("Mh"), g("Mh2"), g("Mh2_final")};
+            main.hadronMassPerTry = true;
+            main.output.Mh2_final = g("Mh2_final");
         }
         auto s = stream[nt];
         srng.load(s.first, s.second);
@@ -340,27 +340,27 @@ int replay(const std::string& capdir, const std::string& rundir, const std::stri
             // semi with doing_decay = 0 (P12.2): the captured decdist of a success is the survival probability that
             // peepiX (complete_main, after montecarlo) wrote to the COMMON; montecarlo itself leaves it 0
             if (!(setup.flags.doing_semi && !setup.params.doing_decay))
-                check(c, "decdist", main.ntup.decdist, m("decdist"), nt);
-            check(c, "Mh2_final", main.ntup.Mh2_final, m("Mh2_final"), nt);
+                check(c, "decdist", main.output.decdist, m("decdist"), nt);
+            check(c, "Mh2_final", main.output.Mh2_final, m("Mh2_final"), nt);
         }
         check(c, "shms_stop_id", shmsArm ? shmsArm->kernel().stopId() : 0., m("shms_stop_id"), nt);
         // n_unif of the capture counts phase 2 only; the decay draws (phases 7/8) are n_dec_unif (pion captures)
         check(c, "n_unif", static_cast<double>(srng.nUniform()), m("n_unif") + (pion ? m("n_dec_unif") : 0.), nt);
         check(c, "n_gauss", static_cast<double>(srng.nGauss()), m("n_gauss"), nt);
-        const double sp[8] = {main.SP.e.delta, main.SP.e.yptar, main.SP.e.xptar, main.SP.e.z,
-                              main.SP.p.delta, main.SP.p.yptar, main.SP.p.xptar, main.SP.p.z};
-        const double re[8] = {main.RECON.e.delta, main.RECON.e.yptar, main.RECON.e.xptar, main.RECON.e.z,
-                              main.RECON.p.delta, main.RECON.p.yptar, main.RECON.p.xptar, main.RECON.p.z};
+        const double sp[8] = {main.arms.SP.e.delta, main.arms.SP.e.yptar, main.arms.SP.e.xptar, main.arms.SP.e.z,
+                              main.arms.SP.p.delta, main.arms.SP.p.yptar, main.arms.SP.p.xptar, main.arms.SP.p.z};
+        const double re[8] = {main.arms.RECON.e.delta, main.arms.RECON.e.yptar, main.arms.RECON.e.xptar, main.arms.RECON.e.z,
+                              main.arms.RECON.p.delta, main.arms.RECON.p.yptar, main.arms.RECON.p.xptar, main.arms.RECON.p.z};
         for (int k = 0; k < 8; ++k) {
             check(c, SP[k], sp[k], m(SP[k]), nt);
             check(c, RE[k], re[k], m(RE[k]), nt);
         }
-        const double fp[10] = {main.FP.e.x, main.FP.e.dx, main.FP.e.y, main.FP.e.dy, main.FP.e.path,
-                               main.FP.p.x, main.FP.p.dx, main.FP.p.y, main.FP.p.dy, main.FP.p.path};
+        const double fp[10] = {main.arms.FP.e.x, main.arms.FP.e.dx, main.arms.FP.e.y, main.arms.FP.e.dy, main.arms.FP.e.path,
+                               main.arms.FP.p.x, main.arms.FP.p.dx, main.arms.FP.p.y, main.arms.FP.p.dy, main.arms.FP.p.path};
         const char* FPn[] = {"FP_e_x", "FP_e_dx", "FP_e_y", "FP_e_dy", "FP_e_path",
                              "FP_p_x", "FP_p_dx", "FP_p_y", "FP_p_dy", "FP_p_path"};
         for (int k = 0; k < 10; ++k) check(c, FPn[k], fp[k], m(FPn[k]), nt);
-        check(c, "resfac", main.ntup.resfac, m("resfac"), nt);
+        check(c, "resfac", main.output.resfac, m("resfac"), nt);
         const ArmFull* arms[2] = {&recon.e, &recon.p};
         const char* an[2] = {"rec_e_", "rec_p_"};
         for (int a = 0; a < 2; ++a) {
@@ -447,10 +447,10 @@ int replay(const std::string& capdir, const std::string& rundir, const std::stri
             ntu[2] = Rc.p.yptar;
             ntu[3] = Rc.p.xptar;
             ntu[4] = Rc.p.z;
-            ntu[5] = Mn.FP.p.x;
-            ntu[6] = Mn.FP.p.dx;
-            ntu[7] = Mn.FP.p.y;
-            ntu[8] = Mn.FP.p.dy;
+            ntu[5] = Mn.arms.FP.p.x;
+            ntu[6] = Mn.arms.FP.p.dx;
+            ntu[7] = Mn.arms.FP.p.y;
+            ntu[8] = Mn.arms.FP.p.dy;
             ntu[9] = e("o_p_delta");
             ntu[10] = e("o_p_yptar");
             ntu[11] = e("o_p_xptar");
@@ -459,10 +459,10 @@ int replay(const std::string& capdir, const std::string& rundir, const std::stri
             ntu[14] = Rc.e.yptar;
             ntu[15] = Rc.e.xptar;
             ntu[16] = Rc.e.z;
-            ntu[17] = Mn.FP.e.x;
-            ntu[18] = Mn.FP.e.dx;
-            ntu[19] = Mn.FP.e.y;
-            ntu[20] = Mn.FP.e.dy;
+            ntu[17] = Mn.arms.FP.e.x;
+            ntu[18] = Mn.arms.FP.e.dx;
+            ntu[19] = Mn.arms.FP.e.y;
+            ntu[20] = Mn.arms.FP.e.dy;
             ntu[21] = e("o_e_delta");
             ntu[22] = e("o_e_yptar");
             ntu[23] = e("o_e_xptar");

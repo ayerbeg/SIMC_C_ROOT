@@ -34,7 +34,7 @@ namespace simc {
 class ISpectralFunction : public IStage {
 public:
     /**
-     * @brief The spectral-function weight main.SF_weight for the vertex (Em, Pm) of a try.
+     * @brief The spectral-function weight main.weights.SF_weight for the vertex (Em, Pm) of a try.
      *
      * Not const: a faithful implementation may keep saved state between calls (sf_lookup in fortran_compat mode).
      * @param vertex The vertex kinematics (Em [MeV], Pm [MeV/c]).

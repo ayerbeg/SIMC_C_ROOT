@@ -31,7 +31,7 @@ public:
         ++tries_;
         if (success) {
             ++successes_;
-            sumWeight_ += main.weight;
+            sumWeight_ += main.weights.weight;
         }
     }
     void endRun(const simc::RunSummary& summary) override {

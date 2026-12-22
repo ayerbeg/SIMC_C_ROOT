@@ -44,11 +44,11 @@ void RhoProduction::init(const StageContext& ctx) {
     decayOnlyOnSuccess_ = s.corrections.rho_decay_on_success;  // D-057 F2
 }
 
-void RhoProduction::initGnrl(MainEvent& main) const {
-    if (main.gnrl_per_event) return;
+void RhoProduction::initHadronMass(MainEvent& main) const {
+    if (main.hadronMassPerTry) return;
     const RunSetup& s = setup();
-    main.gnrl = HadronMass{s.Mh, s.Mh2, s.Mh2_final};
-    main.gnrl_per_event = true;
+    main.hadronMass = HadronMass{s.Mh, s.Mh2, s.Mh2_final};
+    main.hadronMassPerTry = true;
 }
 
 // Fortran: event.f:generate (l.214-428) after the beam part (StandardBeam), doing_rho branches.
@@ -59,11 +59,11 @@ bool RhoProduction::generate(MainEvent& main, Event& vertex, Event& orig, IRando
     const RunSetup& s = setup();
     const ReactionFlags& f = s.flags;
     const GenLimits& gen = s.gen;
-    initGnrl(main);
-    main.gnrl.Mh2_final = main.gnrl.Mh2;   // simc.f:174 (per try, before generate)
+    initHadronMass(main);
+    main.hadronMass.Mh2_final = main.hadronMass.Mh2;   // simc.f:174 (per try, before generate)
 
     bool success = false;
-    main.gen_weight = 1.0;   // l.216-217
+    main.weights.gen_weight = 1.0;   // l.216-217
     lastCompleteEvOk_ = lastRadSuccess_ = lastDecayCalled_ = lastDecaySuccess_ = false;
     lastDecayNUnif_ = 0;
 
@@ -77,7 +77,7 @@ bool RhoProduction::generate(MainEvent& main, Event& vertex, Event& orig, IRando
     Emin = fmaxF(Emin, gen.sumEgen.min);
     Emax = fminF(Emax, gen.sumEgen.max);
     if (Emin > Emax) return false;   // goto 100 (no rho_decay)
-    main.gen_weight = main.gen_weight * (Emax - Emin) / (gen.e.E.max - gen.e.E.min);
+    main.weights.gen_weight = main.weights.gen_weight * (Emax - Emin) / (gen.e.E.max - gen.e.E.min);
     vertex.e.E = Emin + rng.uniform() * (Emax - Emin);
     vertex.e.P = vertex.e.E;
     vertex.e.delta = 100. * (vertex.e.P - s.spec.e.P) / s.spec.e.P;
@@ -87,8 +87,8 @@ bool RhoProduction::generate(MainEvent& main, Event& vertex, Event& orig, IRando
     PhysicsAngles(s.spec.e.theta, s.spec.e.phi, vertex.e.xptar, vertex.e.yptar, vertex.e.theta, vertex.e.phi, log_);
     PhysicsAngles(s.spec.p.theta, s.spec.p.phi, vertex.p.xptar, vertex.p.yptar, vertex.p.theta, vertex.p.phi, log_);
 
-    // Fermi block (l.329-372). COMMON /pfermi/ = main.pfermi.
-    simc::FermiMomentum& F = main.pfermi;
+    // Fermi block (l.329-372). COMMON /pfermi/ = main.fermi.
+    simc::FermiMomentum& F = main.fermi;
     F.pfer = 0.0;
     F.pferx = 0.0;
     F.pfery = 0.0;
@@ -128,7 +128,7 @@ bool RhoProduction::generate(MainEvent& main, Event& vertex, Event& orig, IRando
 
     // l.380-393
     success = completeEv(main, vertex, rng);
-    main.sigcc = 1.0;
+    main.weights.sigcc = 1.0;
     if (!success) return false;   // goto 100 (no rho_decay)
     lastCompleteEvOk_ = true;
     main.Trec = vertex.Trec;
@@ -145,7 +145,7 @@ bool RhoProduction::generate(MainEvent& main, Event& vertex, Event& orig, IRando
 
     // l.417-422: decay the rho before the spectrometers
     success = decay(main, orig, success, rng);
-    reconMh2_ = main.gnrl.Mh2;
+    reconMh2_ = main.hadronMass.Mh2;
     return success;
 }
 
@@ -160,7 +160,7 @@ bool RhoProduction::decay(MainEvent& main, Event& orig, bool success, IRandom& r
         return false;
     }
     const rho::RhoDecayResult r =
-        rho::rhoDecay(orig, setup().spec.p.P, main.epsilon, success, main.gnrl, main.ntup, dcfg_, rng, log_);
+        rho::rhoDecay(orig, setup().spec.p.P, main.reaction.epsilon, success, main.hadronMass, main.output, dcfg_, rng, log_);
     lastDecayCalled_ = true;
     lastDecaySuccess_ = r.success;
     lastDecayNUnif_ = r.n_uniform;
@@ -171,20 +171,20 @@ bool RhoProduction::decay(MainEvent& main, Event& orig, bool success, IRandom& r
 bool RhoProduction::completeEv(MainEvent& main, Event& vertex, IRandom& rng) {
     const RunSetup& s = setup();
     const ReactionFlags& f = s.flags;
-    const simc::FermiMomentum& F = main.pfermi;
-    initGnrl(main);
+    const simc::FermiMomentum& F = main.fermi;
+    initHadronMass(main);
 
-    main.jacobian = 1.0;   // l.498
+    main.weights.jacobian = 1.0;   // l.498
 
     electronDirection(vertex);   // l.504-511 (vertex%up is not set for doing_rho)
     virtualPhoton(vertex);       // the q vector (l.528-539)
 
     // l.701-708: generate the rho in 4pi in the CM
-    const rho::GenerateRhoResult g = rho::generateRho(vertex, F, main.gnrl, main.ntup.rhomass, gcfg_, rng);
+    const rho::GenerateRhoResult g = rho::generateRho(vertex, F, main.hadronMass, main.output.rhomass, gcfg_, rng);
     if (!g.success) return false;
 
     // l.723-786 (t and tmin with the COMMON Mh2 = the BW mass of this try)
-    pionMainKinematics(main, vertex, main.gnrl.Mh2);
+    pionMainKinematics(main, vertex, main.hadronMass.Mh2);
     if (setup().flags.using_tgt_field) polarizedTargetAngles(main, vertex);   // l.796-896
 
     // l.914-926. FORTRAN-QUIRK: vertex%Pm is never assigned on the rho branch (PmPer uses the stale value, 0 in a run).
@@ -202,12 +202,12 @@ bool RhoProduction::completeEv(MainEvent& main, Event& vertex, IRandom& rng) {
         krelDeuteron(vertex, s.targ.Mrec_struck);
     else if (f.doing_herho)
         krelHelium(vertex, F);
-    main.ntup.krel = krel_;
+    main.output.krel = krel_;
 
     // upstream event.f:990-991 (e4dd175): z and pt^2 of the vertex are computed for every reaction (no random numbers).
-    // main.theta_pq is the value of the meson block (event.f:727), i.e. the previous value for the (e,e'p) branches.
+    // main.reaction.theta_pq is the value of the meson block (event.f:727), i.e. the previous value for the (e,e'p) branches.
     vertex.zhad = vertex.p.E / vertex.nu;
-    vertex.pt2 = sq(vertex.p.P) * (1.0 - sq(std::cos(main.theta_pq)));
+    vertex.pt2 = sq(vertex.p.P) * (1.0 - sq(std::cos(main.reaction.theta_pq)));
 
     // l.1013-1022: the electron 1/cos**3 only ("we generate rho's in 4pi ... we don't need no stinkin' Jacobian")
     electronAngleJacobian(main, vertex);
@@ -223,7 +223,7 @@ bool RhoProduction::completeEv(MainEvent& main, Event& vertex, IRandom& rng) {
     }
 
     // l.1031-1040: trip_thru_target 2 and 3 (tail 3 with the rho energy and the BW mass)
-    targetTraversals(main, vertex, main.gnrl.Mh, rng);
+    targetTraversals(main, vertex, main.hadronMass.Mh, rng);
 
     radiator_->initEvent(main, vertex);   // l.1045 radc_init_ev
     return true;
@@ -235,23 +235,23 @@ bool RhoProduction::completeMain(bool force_sigcc, MainEvent& main, const Event&
     if (!physics_) throw std::logic_error("reaction '" + name_ + "': no physics model (StageContext::physics)");
     const RunSetup& s = setup();
     // ntup%mm, mmA, t of complete_recon_ev (COMMON /ntuple_variables/)
-    main.ntup.mm = reconNtup_.mm;
-    main.ntup.mmA = reconNtup_.mmA;
-    main.ntup.t = reconNtup_.t;
+    main.output.mm = reconNtup_.mm;
+    main.output.mmA = reconNtup_.mmA;
+    main.output.t = reconNtup_.t;
 
-    main.SF_weight = 1.0;   // l.1397-1398
-    if (main.SF_weight <= 0 && !force_sigcc) return false;
+    main.weights.SF_weight = 1.0;   // l.1397-1398
+    if (main.weights.SF_weight <= 0 && !force_sigcc) return false;
 
-    main.sigcc = physics_->sigccMain(vertex, main);         // l.1516 peerho(vertex, main)
-    main.sigcc_recon = physics_->sigccRecon(recon, main);   // l.1517: 1.0
+    main.weights.sigcc = physics_->sigccMain(vertex, main);         // l.1516 peerho(vertex, main)
+    main.weights.sigcc_recon = physics_->sigccRecon(recon, main);   // l.1517: 1.0
     const double tgtweight = s.targ.Z + s.targ.N;           // l.1518
 
     // Coulomb focusing factor (l.1533-1535)
-    if (mainCtx_.using_Coulomb) main.sigcc = main.sigcc * sq(1.0 + mainCtx_.Coulomb_ave / mainCtx_.Ebeam);
+    if (mainCtx_.using_Coulomb) main.weights.sigcc = main.weights.sigcc * sq(1.0 + mainCtx_.Coulomb_ave / mainCtx_.Ebeam);
 
     // l.1557-1559
-    main.weight = main.SF_weight * main.jacobian * main.gen_weight * main.sigcc;
-    main.weight = main.weight * tgtweight;
+    main.weights.weight = main.weights.SF_weight * main.weights.jacobian * main.weights.gen_weight * main.weights.sigcc;
+    main.weights.weight = main.weights.weight * tgtweight;
     return true;
 }
 

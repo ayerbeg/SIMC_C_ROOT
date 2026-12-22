@@ -26,11 +26,11 @@ CentralResult calculateCentral(const RunSetup& s, IReaction& reaction, IRadiator
     main0.target.rastery = 0.0;
     main0.target.Eloss[0] = s.targ.Eloss[0].ave;
     main0.target.Coulomb = s.targ.Coulomb.ave;
-    main0.target.teff[0] = s.targ.teff[0].ave;
+    main0.target.radiationLengths[0] = s.targ.teff[0].ave;
     vertex0.Ein = s.Ebeam_vertex_ave;
-    main0.Ein_shift = 0.0;
-    main0.Ee_shift = 0.0;
-    main0.gen_weight = 1.0;
+    main0.target.Ein_shift = 0.0;
+    main0.target.Ee_shift = 0.0;
+    main0.weights.gen_weight = 1.0;
 
     // --- 2. both arms on their central ray: delta = xptar = yptar = 0 (l.1181-1195)
     vertex0.e.delta = 0.0;
@@ -50,15 +50,15 @@ CentralResult calculateCentral(const RunSetup& s, IReaction& reaction, IRadiator
     vertex0.p.E = std::sqrt(vertex0.p.P * vertex0.p.P + s.Mh2);
 
     // l.1197-1204: /pfermi/ = 0, efer = M - sqrt(m_spec**2 + pfer**2) (= M - Mrec). COMMON /pfermi/ is
-    // MainEvent::pfermi; the central peepi call (pion reaction) reads it.
-    main0.pfermi.pfer = 0.0;
-    main0.pfermi.pferx = 0.0;
-    main0.pfermi.pfery = 0.0;
-    main0.pfermi.pferz = 0.0;
+    // MainEvent::fermi; the central peepi call (pion reaction) reads it.
+    main0.fermi.pfer = 0.0;
+    main0.fermi.pferx = 0.0;
+    main0.fermi.pfery = 0.0;
+    main0.fermi.pferz = 0.0;
     vertex0.Em = s.targ.Mtar_struck + s.targ.Mrec - s.targ.M;
     {
         const double m_spec = s.targ.M - s.targ.Mtar_struck + vertex0.Em;   // =targ.Mrec
-        main0.pfermi.efer = s.targ.M - std::sqrt(m_spec * m_spec + main0.pfermi.pfer * main0.pfermi.pfer);
+        main0.fermi.efer = s.targ.M - std::sqrt(m_spec * m_spec + main0.fermi.pfer * main0.fermi.pfer);
     }
 
     // --- 3. complete the kinematics as for a reconstructed event (l.1240-1242)
@@ -85,8 +85,8 @@ CentralResult calculateCentral(const RunSetup& s, IReaction& reaction, IRadiator
 
     // --- 4. radiative-correction values of the central event (l.1262-1281)
     // l.1262-1266
-    main0.target.teff[1] = s.targ.teff[1].ave;
-    main0.target.teff[2] = s.targ.teff[2].ave;
+    main0.target.radiationLengths[1] = s.targ.teff[1].ave;
+    main0.target.radiationLengths[2] = s.targ.teff[2].ave;
     radiator.initEvent(main0, vertex0);
     // l.1268-1281
     if (s.sw.using_rad) central.rad = radiator.currentValues();
@@ -97,7 +97,7 @@ CentralResult calculateCentral(const RunSetup& s, IReaction& reaction, IRadiator
     reaction.prepareCentral(main0, vertex0);   // reaction hook (pion: D-038 F5 in corrected mode); no-op otherwise
     model.beginEvent(0);   // nevent = 0 before the loop
     reaction.completeMain(true, main0, vertex0, vertex0, recon0);
-    central.sigcc = main0.sigcc;
+    central.sigcc = main0.weights.sigcc;
     return res;
 }
 

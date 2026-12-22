@@ -114,7 +114,7 @@ struct PeepiXTrace {
 /// Reads vertex (nu, q, uq, Q2, Ein, e%E, ue, pt2, zhad, theta_pq), vertex0 and main%theta_pq (doing_cent only),
 /// main.pfermi (COMMON /pfermi/, do_fermi), main%FP%p (path, dx, dy) and main%SP%p%delta (!doing_decay).
 /// Writes main%davejac (or main%johnjac for doing_cent), ntup%sigcm = sighad, ntup%xfermi (do_fermi, !doing_cent),
-/// and when !doing_decay the survival probability into `survivalprob` and the COMMON decdist (main.ntup.decdist).
+/// and when !doing_decay the survival probability into `survivalprob` and the COMMON decdist (main.output.decdist).
 /// The early return below the mmpi2 threshold (l.280-284) leaves all of these unchanged.
 /// `pdf` must be loaded (SetCtq5(1)); `fdss` (fDSS kaon NLO grid) is needed for doing_semika. Messages (xbj > 1, PDF
 /// and FF range warnings, the doing_cent banner) go to `log`. Neither doing_semipi nor doing_semika: FortranStop

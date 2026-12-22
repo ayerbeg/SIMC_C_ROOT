@@ -129,13 +129,13 @@ RhoLabKin labKinematics(const Event& vertex, const FermiMomentum& f, double efer
 
     k.s = k.s / 1.e6;   // (GeV)**2
     // FORTRAN-QUIRK(D-057 F7): main%w and main%t are overwritten in GeV units.
-    main.w = std::sqrt(k.s);
+    main.reaction.w = std::sqrt(k.s);
 
     // FORTRAN-DIFF-CANDIDATE(D-057 F7): t (and tmin, l.233) use the nominal Mrho2, not the Breit-Wigner mass of the
     // event. Question: intended (model defined at the pole mass) or should Mh2 be used as in complete_ev's main%t?
     k.t = vertex.Q2 - Mrho2 + 2. * vertex.nu * vertex.p.E - 2. * vertex.p.P * vertex.q * k.tcos;
     k.t = k.t / 1.e6;   // (GeV/c)**2
-    main.t = k.t;
+    main.reaction.t = k.t;
     return k;
 }
 
@@ -225,7 +225,7 @@ CmFrame cmFrame(const Event& vertex, const RhoLabKin& k, const QFrame& qf, const
     const LorenResult Lp = Loren(b.gstar, b.bstarx, b.bstary, b.bstarz, vertex.p.E, ppix, ppiy, ppiz);
     c.ppicmx = Lp.pxf, c.ppicmy = Lp.pyf, c.ppicmz = Lp.pzf, c.ppicm = Lp.pf1;
     c.thetacm = std::acos((c.ppicmx * c.qstarx + c.ppicmy * c.qstary + c.ppicmz * c.qstarz) / c.ppicm / c.qstar);
-    main.pcm = c.ppicm;
+    main.reaction.pcm = c.ppicm;
 
     // l.188-189: beam to the CM
     const LorenResult Lb = Loren(b.gstar, b.bstarx, b.bstary, b.bstarz, vertex.Ein, beam_newx, beam_newy, beam_newz);
@@ -238,8 +238,8 @@ CmFrame cmFrame(const Event& vertex, const RhoLabKin& k, const QFrame& qf, const
     // l.220-228 (sintcm, costcm, sinto2cm, costo2cm are unused)
     c.phicm = std::atan2(c.ppicm_newy, c.ppicm_newx);
     if (c.phicm < 0.) c.phicm = 2. * fortran_literals::pi_rho_physics + c.phicm;   // FORTRAN-QUIRK: 3.141592654
-    main.thetacm = c.thetacm;
-    main.phicm = c.phicm;
+    main.reaction.thetacm = c.thetacm;
+    main.reaction.phicm = c.phicm;
     return c;
 }
 
@@ -390,14 +390,14 @@ double johnJacobian(const Event& vertex, const RhoLabKin& k, const FermiMomentum
 // Fortran: rho_physics.f:peerho (l.1-402). The steps: struck-nucleon energy, lab kinematics, q frame, CM boost and
 // CM frame, CM cross section, photon flux, Jacobians, sigma = flux x sig (the Jacobian is not applied).
 double peerho(const Event& vertex, MainEvent& main, const PeerhoConfig& cfg, std::ostream* diag, PeerhoTrace* trace) {
-    FermiMomentum& f = main.pfermi;   // COMMON /pfermi/
+    FermiMomentum& f = main.fermi;   // COMMON /pfermi/
     const double pfer = f.pfer;
     const double Mts = cfg.Mtar_struck;
     PeerhoTrace tr;
 
     // l.77-81
-    const double cospq = std::cos(main.phi_pq);
-    const double sinpq = std::sin(main.phi_pq);
+    const double cospq = std::cos(main.reaction.phi_pq);
+    const double sinpq = std::sin(main.reaction.phi_pq);
 
     const double efer = struckNucleonEnergy(cfg, f);
     const RhoLabKin k = labKinematics(vertex, f, efer, main);
@@ -410,8 +410,8 @@ double peerho(const Event& vertex, MainEvent& main, const PeerhoConfig& cfg, std
     const double factor = Mts / (Mts + vertex.nu - vertex.q * vertex.p.E / vertex.p.P * k.tcos);
     const LabDerivatives d = labDerivatives(vertex, k, qf.phiqn, efer, pfer, cospq, sinpq);
     const double jacobian = rhoJacobian(vertex, k, b, c, d, cospq, sinpq);
-    main.davejac = jacobian;
-    main.johnjac = johnJacobian(vertex, k, f, efer);
+    main.reaction.davejac = jacobian;
+    main.reaction.johnjac = johnJacobian(vertex, k, f, efer);
 
     // l.383-395: davesig = gtpr*sig (the jacobian is NOT applied, l.381 is commented out)
     const double davesig = gtpr * sig;
@@ -425,7 +425,7 @@ double peerho(const Event& vertex, MainEvent& main, const PeerhoConfig& cfg, std
         sigma_eerho = 0.;
         crazy = true;
     }
-    main.ntup.sigcm = sig;   // sig_cm
+    main.output.sigcm = sig;   // sig_cm
 
     if (trace) {
         tr.efer = efer;
@@ -446,7 +446,7 @@ double peerho(const Event& vertex, MainEvent& main, const PeerhoConfig& cfg, std
         tr.gtpr = gtpr;
         tr.factor = factor;
         tr.jacobian = jacobian;
-        tr.johnjac = main.johnjac;
+        tr.johnjac = main.reaction.johnjac;
         tr.davesig = davesig;
         tr.crazy = crazy;
         *trace = tr;
@@ -456,7 +456,7 @@ double peerho(const Event& vertex, MainEvent& main, const PeerhoConfig& cfg, std
 
 // ============================================================================================ generate_rho
 // Fortran: generate_rho.f:generate_rho (l.1-128)
-GenerateRhoResult generateRho(Event& vertex, const FermiMomentum& pf, RhoMassState& gnrl, double& ntup_rhomass,
+GenerateRhoResult generateRho(Event& vertex, const FermiMomentum& pf, RhoMassState& hadronMass, double& ntup_rhomass,
                               const GenerateRhoConfig& cfg, IRandom& rng) {
     GenerateRhoResult res;
     const double efer = pf.efer, pfer = pf.pfer;
@@ -487,26 +487,26 @@ GenerateRhoResult generateRho(Event& vertex, const FermiMomentum& pf, RhoMassSta
     const double s = -Q2 + sq(efer) + 2. * nu * efer;
 
     // l.75-80: non-relativistic Breit-Wigner rho mass (Gamma = 150.2 MeV, cut at +-500 MeV)
-    gnrl.Mh = constants::Mrho;
-    gnrl.Mh = gnrl.Mh + 0.5 * 150.2 * std::tan((2. * rng.uniform() - 1.) * std::atan(2. * 500. / 150.2));
+    hadronMass.Mh = constants::Mrho;
+    hadronMass.Mh = hadronMass.Mh + 0.5 * 150.2 * std::tan((2. * rng.uniform() - 1.) * std::atan(2. * 500. / 150.2));
     res.n_uniform = 1;
-    gnrl.Mh2 = gnrl.Mh * gnrl.Mh;
-    ntup_rhomass = gnrl.Mh;
+    hadronMass.Mh2 = hadronMass.Mh * hadronMass.Mh;
+    ntup_rhomass = hadronMass.Mh;
     if (cfg.mh2_final_fixed) {
         // FORTRAN-BUG(D-057 F3): original Fortran generate_rho.f:80: `Mh2_final = Mh`; corrected because Mh2_final is
         // a mass squared (dbase.f:222, rho_decay.f:151). Not observable in a run (simc.f:174 / rho_decay reset it).
-        gnrl.Mh2_final = gnrl.Mh2;
+        hadronMass.Mh2_final = hadronMass.Mh2;
     } else {
-        gnrl.Mh2_final = gnrl.Mh;
+        hadronMass.Mh2_final = hadronMass.Mh;
     }
 
     // l.82-90
-    const double Erhocm = (s + gnrl.Mh2 - sq(cfg.Mrec_struck)) / 2. / std::sqrt(s);
-    if (Erhocm < gnrl.Mh) {
+    const double Erhocm = (s + hadronMass.Mh2 - sq(cfg.Mrec_struck)) / 2. / std::sqrt(s);
+    if (Erhocm < hadronMass.Mh) {
         res.success = false;
         return res;
     }
-    const double Prhocm = std::sqrt(sq(Erhocm) - gnrl.Mh2);
+    const double Prhocm = std::sqrt(sq(Erhocm) - hadronMass.Mh2);
 
     // l.94-101: flat in phi and cos(theta) in the CM
     const double rph = rng.uniform() * 2. * pi;
@@ -637,8 +637,8 @@ PionSpecAngles pionSpectrometerAngles(const LorenResult& L, const RhoDecayConfig
     return a;
 }
 
-// Fortran: rho_decay.f:rho_decay (l.138-157): the decay pion replaces the rho in `orig`; gnrl gets the pion mass
-void storeDecayPion(Event& orig, const LorenResult& L, const PionSpecAngles& a, double p_spec, RhoMassState& gnrl,
+// Fortran: rho_decay.f:rho_decay (l.138-157): the decay pion replaces the rho in `orig`; hadronMass gets the pion mass
+void storeDecayPion(Event& orig, const LorenResult& L, const PionSpecAngles& a, double p_spec, RhoMassState& hadronMass,
                     const RhoDecayConfig& cfg, std::ostream* log) {
     const double pf = L.pf1;
     orig.up.x = L.pxf / pf;
@@ -649,19 +649,19 @@ void storeDecayPion(Event& orig, const LorenResult& L, const PionSpecAngles& a, 
     orig.p.delta = 100. * (pf / p_spec - 1.);
     orig.p.P = pf;
 
-    gnrl.Mh = constants::Mpi;
-    gnrl.Mh2 = constants::Mpi2;
-    gnrl.Mh2_final = gnrl.Mh2;
+    hadronMass.Mh = constants::Mpi;
+    hadronMass.Mh2 = constants::Mpi2;
+    hadronMass.Mh2_final = hadronMass.Mh2;
 
-    orig.p.E = std::sqrt(sq(orig.p.P) + gnrl.Mh2);
+    orig.p.E = std::sqrt(sq(orig.p.P) + hadronMass.Mh2);
 
     PhysicsAngles(cfg.spec_p_theta, cfg.spec_p_phi, orig.p.xptar, orig.p.yptar, orig.p.theta, orig.p.phi, log);
 }
 }  // namespace
 
 // Fortran: rho_decay.f:rho_decay (l.1-160)
-RhoDecayResult rhoDecay(Event& orig, double p_spec, double epsilon, bool success_in, RhoMassState& gnrl,
-                        NtupVars& ntup, const RhoDecayConfig& cfg, IRandom& rng, std::ostream* log) {
+RhoDecayResult rhoDecay(Event& orig, double p_spec, double epsilon, bool success_in, RhoMassState& hadronMass,
+                        OutputExtras& output, const RhoDecayConfig& cfg, IRandom& rng, std::ostream* log) {
     RhoDecayResult res;
     res.success = success_in;   // FORTRAN-QUIRK(D-057 F2): never set to .true. by rho_decay
 
@@ -670,14 +670,14 @@ RhoDecayResult rhoDecay(Event& orig, double p_spec, double epsilon, bool success
 
     // l.51-54 (dlen = ctaurho*beta*gamma is not used, D-057 F22)
     const double ph = orig.p.P;
-    const double beta = ph / std::sqrt(sq(ph) + gnrl.Mh2);
+    const double beta = ph / std::sqrt(sq(ph) + hadronMass.Mh2);
     const double gamma = 1. / std::sqrt(1. - beta * beta);
 
     const DecayAngles ang = drawDecayAngles(epsilon, R_rho, rng, res);
-    ntup.rhotheta = ang.rth;   // l.66
+    output.rhotheta = ang.rth;   // l.66
 
     // l.69-72
-    const double er = ntup.rhomass / 2.0;
+    const double er = output.rhomass / 2.0;
     if (er < constants::Mpi) {
         res.success = false;
         return res;
@@ -698,7 +698,7 @@ RhoDecayResult rhoDecay(Event& orig, double p_spec, double epsilon, bool success
         return res;
     }
 
-    storeDecayPion(orig, L, a, p_spec, gnrl, cfg, log);
+    storeDecayPion(orig, L, a, p_spec, hadronMass, cfg, log);
     return res;
 }
 
