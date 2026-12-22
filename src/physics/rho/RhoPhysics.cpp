@@ -539,80 +539,73 @@ GenerateRhoResult generateRho(Event& vertex, const FermiMomentum& pf, RhoMassSta
 }
 
 // ============================================================================================ rho_decay
-// Fortran: rho_decay.f:rho_decay (l.1-160)
-RhoDecayResult rhoDecay(Event& orig, double p_spec, double epsilon, bool success_in, RhoMassState& gnrl,
-                        NtupVars& ntup, const RhoDecayConfig& cfg, IRandom& rng, std::ostream* log) {
-    RhoDecayResult res;
-    res.success = success_in;   // FORTRAN-QUIRK(D-057 F2): never set to .true. by rho_decay
+namespace {
+// Decay angles of the pion in the rho rest frame (lab z and x axes).
+struct DecayAngles {
+    double rph{0}, rth{0};
+};
 
-    // l.48: R = sigma_L/sigma_T (the same parameterisation as rho_physics.f:250)
-    const double R_rho = 0.33 * std::pow(orig.Q2 / constants::Mrho2, 0.61);
-
-    // l.51-54 (dlen = ctaurho*beta*gamma is not used, D-057 F22)
-    const double ph = orig.p.P;
-    const double beta = ph / std::sqrt(sq(ph) + gnrl.Mh2);
-    const double gamma = 1. / std::sqrt(1. - beta * beta);
-
-    // l.57-64: phi* flat; cos(theta*) by accept-reject from sin**2 + 2 eps R cos**2.
-    // FORTRAN-DIFF-CANDIDATE(D-057 F8): theta*, phi* are taken w.r.t. the LAB z and x axes in the rho rest frame (the
-    // pion is boosted with -beta*up below), not w.r.t. the helicity axis (rho direction in the photon-nucleon CM) in
-    // which sin**2 + 2 eps R cos**2 is the s-channel-helicity-conserving decay distribution. Question: intended
-    // approximation? Kept.
-    const double rph = rng.uniform() * 2. * pi;
+// Fortran: rho_decay.f:rho_decay (l.57-64): phi* flat; cos(theta*) by accept-reject from sin**2 + 2 eps R cos**2.
+// FORTRAN-DIFF-CANDIDATE(D-057 F8): theta*, phi* are taken w.r.t. the LAB z and x axes in the rho rest frame (the
+// pion is boosted with -beta*up below), not w.r.t. the helicity axis (rho direction in the photon-nucleon CM) in
+// which sin**2 + 2 eps R cos**2 is the s-channel-helicity-conserving decay distribution. Question: intended
+// approximation? Kept.
+DecayAngles drawDecayAngles(double epsilon, double R_rho, IRandom& rng, RhoDecayResult& res) {
+    DecayAngles a;
+    a.rph = rng.uniform() * 2. * pi;
     res.n_uniform = 1;
-    double rth;
     for (;;) {
         const double rth1 = rng.uniform() * 2. - 1.;
-        rth = std::acos(rth1);
+        a.rth = std::acos(rth1);
         const double norm = (1.0 + 2.0 * epsilon * R_rho) * rng.uniform();
         res.n_uniform += 2;
         ++res.n_trials;
-        const double dist = sq(std::sin(rth)) + 2.0 * epsilon * R_rho * sq(std::cos(rth));
+        const double dist = sq(std::sin(a.rth)) + 2.0 * epsilon * R_rho * sq(std::cos(a.rth));
         if (!(dist < norm)) break;   // `if(dist.lt.norm) goto 100`
     }
-    ntup.rhotheta = rth;   // l.66
+    return a;
+}
 
-    // l.69-77: the pion in the rho rest frame
-    const double er = ntup.rhomass / 2.0;
-    if (er < constants::Mpi) {
-        res.success = false;
-        return res;
-    }
+// Fortran: rho_decay.f:rho_decay (l.69-84): the pion in the rho rest frame (E* = rhomass/2, er >= Mpi checked by the
+// caller), boosted to the lab with -beta*up
+LorenResult boostDecayPion(const Event& orig, double beta, double gamma, double er, const DecayAngles& a) {
     const double pr = std::sqrt(sq(er) - constants::Mpi2);
-    const double pxr = pr * std::sin(rth) * std::cos(rph);
-    const double pyr = pr * std::sin(rth) * std::sin(rph);
-    const double pzr = pr * std::cos(rth);
+    const double pxr = pr * std::sin(a.rth) * std::cos(a.rph);
+    const double pyr = pr * std::sin(a.rth) * std::sin(a.rph);
+    const double pzr = pr * std::cos(a.rth);
 
-    // l.81-84: boost to the lab
     const double bx = -beta * orig.up.x;
     const double by = -beta * orig.up.y;
     const double bz = -beta * orig.up.z;
-    const LorenResult L = Loren(gamma, bx, by, bz, er, pxr, pyr, pzr);
-    const double pxf = L.pxf, pyf = L.pyf, pzf = L.pzf, pf = L.pf1;
+    return Loren(gamma, bx, by, bz, er, pxr, pyr, pzr);
+}
 
-    // l.92-106: is the pion going toward the spectrometer? (rotate by theta_spec about x)
+// Fortran: rho_decay.f:rho_decay (l.92-106): pz' of the pion in the spectrometer frame (rotation by theta_spec about
+// x); `right` is set for the beam-right arms. STOP for an unknown arm.
+double pionAlongSpectrometer(const LorenResult& L, const RhoDecayConfig& cfg, bool& right) {
     const int arm = cfg.hadron_arm;
-    const bool right = Is(arm, SpectrometerId::HMS) || Is(arm, SpectrometerId::HRSR);
+    right = Is(arm, SpectrometerId::HMS) || Is(arm, SpectrometerId::HRSR);
     const bool left = Is(arm, SpectrometerId::SOS) || Is(arm, SpectrometerId::HRSL) || Is(arm, SpectrometerId::SHMS);
     const double th = cfg.spec_p_theta;
-    double pzprime;
-    if (right)
-        pzprime = pzf * std::cos(th) - pyf * std::sin(th);
-    else if (left)
-        pzprime = pzf * std::cos(th) + pyf * std::sin(th);
-    else
-        throw FortranStop("rho_decay.f:97-98: Unknown spectrometer setup dude! (hadron_arm = " + std::to_string(arm) +
-                          ")");
-    if (pzprime < 0.0) {
-        res.success = false;
-        return res;
-    }
+    if (right) return L.pzf * std::cos(th) - L.pyf * std::sin(th);
+    if (left) return L.pzf * std::cos(th) + L.pyf * std::sin(th);
+    throw FortranStop("rho_decay.f:97-98: Unknown spectrometer setup dude! (hadron_arm = " + std::to_string(arm) + ")");
+}
 
-    // l.110-128: xptar and yptar.
-    // FORTRAN-DIFF-CANDIDATE(D-057 F10): xptar = tan(th_oop) = px/sqrt(py**2+pz**2) is dx/dz' * cos(in-plane offset)
-    // (the exact spectrometer slope is px/pz'). Question: approximation accepted? Kept.
-    const double th_oop = std::asin(pxf / pf);
-    double cos_th_inp = pzf / pf / std::cos(th_oop);
+// Out-of-plane and in-plane angles of the pion relative to the spectrometer.
+struct PionSpecAngles {
+    double th_oop{0}, th_inp{0};
+};
+
+// Fortran: rho_decay.f:rho_decay (l.110-128): xptar and yptar angles.
+// FORTRAN-DIFF-CANDIDATE(D-057 F10): xptar = tan(th_oop) = px/sqrt(py**2+pz**2) is dx/dz' * cos(in-plane offset)
+// (the exact spectrometer slope is px/pz'). Question: approximation accepted? Kept.
+PionSpecAngles pionSpectrometerAngles(const LorenResult& L, const RhoDecayConfig& cfg, bool right) {
+    const double pxf = L.pxf, pyf = L.pyf, pzf = L.pzf, pf = L.pf1;
+    const double th = cfg.spec_p_theta;
+    PionSpecAngles a;
+    a.th_oop = std::asin(pxf / pf);
+    double cos_th_inp = pzf / pf / std::cos(a.th_oop);
     if (cfg.acos_clamp) {
         // FORTRAN-BUG(D-057 F21): original Fortran rho_decay.f:111-112: `cos_th_inp = pzf/pf/cos(th_oop)`,
         // `th_inp = acos(cos_th_inp)`; corrected because rounding can push the argument above 1 for a pion in the
@@ -640,20 +633,19 @@ RhoDecayResult rhoDecay(Event& orig, double p_spec, double epsilon, bool success
         else
             th_inp = th_inp + th;
     }
+    a.th_inp = th_inp;
+    return a;
+}
 
-    // l.132-136 ("This should never happen!!!"; unreachable after the pzprime test, D-057 F22)
-    if ((th_inp > pi / 2.) || (th_oop > pi / 2.)) {
-        if (log) *log << " Decay pion going backwards - fahgettaboutit!\n";
-        res.success = false;
-        return res;
-    }
-
-    // l.138-157
-    orig.up.x = pxf / pf;
-    orig.up.y = pyf / pf;
-    orig.up.z = pzf / pf;
-    orig.p.xptar = std::tan(th_oop);
-    orig.p.yptar = std::tan(th_inp);
+// Fortran: rho_decay.f:rho_decay (l.138-157): the decay pion replaces the rho in `orig`; gnrl gets the pion mass
+void storeDecayPion(Event& orig, const LorenResult& L, const PionSpecAngles& a, double p_spec, RhoMassState& gnrl,
+                    const RhoDecayConfig& cfg, std::ostream* log) {
+    const double pf = L.pf1;
+    orig.up.x = L.pxf / pf;
+    orig.up.y = L.pyf / pf;
+    orig.up.z = L.pzf / pf;
+    orig.p.xptar = std::tan(a.th_oop);
+    orig.p.yptar = std::tan(a.th_inp);
     orig.p.delta = 100. * (pf / p_spec - 1.);
     orig.p.P = pf;
 
@@ -664,6 +656,49 @@ RhoDecayResult rhoDecay(Event& orig, double p_spec, double epsilon, bool success
     orig.p.E = std::sqrt(sq(orig.p.P) + gnrl.Mh2);
 
     PhysicsAngles(cfg.spec_p_theta, cfg.spec_p_phi, orig.p.xptar, orig.p.yptar, orig.p.theta, orig.p.phi, log);
+}
+}  // namespace
+
+// Fortran: rho_decay.f:rho_decay (l.1-160)
+RhoDecayResult rhoDecay(Event& orig, double p_spec, double epsilon, bool success_in, RhoMassState& gnrl,
+                        NtupVars& ntup, const RhoDecayConfig& cfg, IRandom& rng, std::ostream* log) {
+    RhoDecayResult res;
+    res.success = success_in;   // FORTRAN-QUIRK(D-057 F2): never set to .true. by rho_decay
+
+    // l.48: R = sigma_L/sigma_T (the same parameterisation as rho_physics.f:250)
+    const double R_rho = 0.33 * std::pow(orig.Q2 / constants::Mrho2, 0.61);
+
+    // l.51-54 (dlen = ctaurho*beta*gamma is not used, D-057 F22)
+    const double ph = orig.p.P;
+    const double beta = ph / std::sqrt(sq(ph) + gnrl.Mh2);
+    const double gamma = 1. / std::sqrt(1. - beta * beta);
+
+    const DecayAngles ang = drawDecayAngles(epsilon, R_rho, rng, res);
+    ntup.rhotheta = ang.rth;   // l.66
+
+    // l.69-72
+    const double er = ntup.rhomass / 2.0;
+    if (er < constants::Mpi) {
+        res.success = false;
+        return res;
+    }
+    const LorenResult L = boostDecayPion(orig, beta, gamma, er, ang);
+
+    bool right = false;
+    if (pionAlongSpectrometer(L, cfg, right) < 0.0) {
+        res.success = false;
+        return res;
+    }
+    const PionSpecAngles a = pionSpectrometerAngles(L, cfg, right);
+
+    // l.132-136 ("This should never happen!!!"; unreachable after the pzprime test, D-057 F22)
+    if ((a.th_inp > pi / 2.) || (a.th_oop > pi / 2.)) {
+        if (log) *log << " Decay pion going backwards - fahgettaboutit!\n";
+        res.success = false;
+        return res;
+    }
+
+    storeDecayPion(orig, L, a, p_spec, gnrl, cfg, log);
     return res;
 }
 

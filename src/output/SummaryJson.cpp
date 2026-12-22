@@ -120,11 +120,10 @@ std::string SpectrometerName(int arm) {
 }
 
 // ------------------------------------------------------------------ C++ side
-Json BuildSummaryJson(const RunSetup& s, const RunSummary& r) {
+namespace {
+// The "run" and "counters" blocks.
+void addRunAndCounters(Json& j, const RunSetup& s, const RunSummary& r) {
     const SimcParameters& p = s.params;
-    Json j;
-    j["schema"] = kSummarySchemaName;
-    j["schema_version"] = kSummarySchemaVersion;
     j["run"] = {{"tag", r.run_name.empty() ? s.run_name : r.run_name},
                 {"producer", "simc++"},
                 {"random_seed", r.random_seed},
@@ -135,22 +134,28 @@ Json BuildSummaryJson(const RunSetup& s, const RunSummary& r) {
                      {"ntried", r.ntried},
                      {"ncontribute", r.ncontribute},
                      {"nco_no_rad_prot", r.ncontribute_no_rad_proton}};
-    const double nev = r.nevent > 0 ? static_cast<double>(r.nevent) : 1.0;
-    // simc.f:report — wtcontr = wtcontribute/nevent (l.920), AVERAGE.sigcc = sum_sigcc/nevent
-    j["normalization"] = {{"wtcontr", r.wtcontribute / nev},
-                          {"sigcc_central", r.central_sigcc},
-                          {"sigcc_average", r.sum_sigcc / nev},
-                          {"charge_mC", r.charge},
-                          {"targetfac", r.targetfac},
-                          {"luminosity_ub", r.luminosity},
-                          {"luminosity_GeV2", r.luminosity * ((constants::hbarc / 100000.) * (constants::hbarc / 100000.))},
-                          {"genvol", r.genvol},
-                          {"normfac", r.normfac}};
+}
 
-    // Flags echo: the logical values of the .hist FLAGS / RADIATIVE blocks, keyed exactly as printed
-    // (including the a19 truncation of using_E/P_arm_monteca and a14 of use_offshell_r).
+// Fortran: simc.f:report — wtcontr = wtcontribute/nevent (l.920), AVERAGE.sigcc = sum_sigcc/nevent
+Json normalizationJson(const RunSummary& r) {
+    const double nev = r.nevent > 0 ? static_cast<double>(r.nevent) : 1.0;
+    return {{"wtcontr", r.wtcontribute / nev},
+            {"sigcc_central", r.central_sigcc},
+            {"sigcc_average", r.sum_sigcc / nev},
+            {"charge_mC", r.charge},
+            {"targetfac", r.targetfac},
+            {"luminosity_ub", r.luminosity},
+            {"luminosity_GeV2", r.luminosity * ((constants::hbarc / 100000.) * (constants::hbarc / 100000.))},
+            {"genvol", r.genvol},
+            {"normfac", r.normfac}};
+}
+
+// Flags echo: the logical values of the .hist FLAGS / RADIATIVE blocks, keyed exactly as printed
+// (including the a19 truncation of using_E/P_arm_monteca and a14 of use_offshell_r).
+Json flagsJson(const RunSetup& s) {
+    const SimcParameters& p = s.params;
     const ReactionFlags& f = s.flags;
-    j["flags"] = {{"doing_eep", f.doing_eep},       {"doing_kaon", f.doing_kaon},
+    Json flags = {{"doing_eep", f.doing_eep},       {"doing_kaon", f.doing_kaon},
                   {"doing_pion", f.doing_pion},     {"doing_semi", f.doing_semi},
                   {"doing_rho", f.doing_rho},       {"doing_hplus", f.doing_hplus},
                   {"doing_semipi", f.doing_semipi}, {"doing_semika", f.doing_semika},
@@ -174,34 +179,36 @@ Json BuildSummaryJson(const RunSetup& s, const RunSummary& r) {
                   {"use_benhar_sf", p.use_benhar_sf},
                   {"using_rad", p.using_rad}};
     if (p.using_rad) {
-        j["flags"]["use_expon"] = p.use_expon != 0;
-        j["flags"]["use_offshell_r"] = p.use_offshell_rad;
+        flags["use_expon"] = p.use_expon != 0;
+        flags["use_offshell_r"] = p.use_offshell_rad;
     }
-    j["settings"] = {{"which_pion", p.which_pion}, {"which_kaon", p.which_kaon},
-                     {"pizero_ngamma", p.pizero_ngamma}, {"electron_arm", p.electron_arm},
-                     {"hadron_arm", p.hadron_arm}, {"ctau", p.ctau}};
+    return flags;
+}
 
-    // Kinematics echo (simc.f:report l.791-815), .hist units
+// Kinematics echo (simc.f:report l.791-815), .hist units
+Json kinematicsJson(const SimcParameters& p) {
     auto arm = [](const SimcParameters::Arm& a) {
         return Json{{"angle_deg", std::abs(a.theta)}, {"momentum", a.P},
                     {"offset_x", a.offset.x},       {"offset_y", a.offset.y},
                     {"offset_z", a.offset.z},       {"offset_xptar_mr", a.offset.xptar},
                     {"offset_yptar_mr", a.offset.yptar}};
     };
-    j["kinematics"] = {{"Ebeam", p.Ebeam},
-                       {"dE_over_E", p.dEbeam / units::kPercent},
-                       {"x_width", p.gen.xwid},
-                       {"y_width", p.gen.ywid},
-                       {"fr_pattern", p.targ.fr_pattern},
-                       {"fr1", p.targ.fr1},
-                       {"fr2", p.targ.fr2},
-                       {"e", arm(p.spec.e)},
-                       {"p", arm(p.spec.p)}};
+    return {{"Ebeam", p.Ebeam},
+            {"dE_over_E", p.dEbeam / units::kPercent},
+            {"x_width", p.gen.xwid},
+            {"y_width", p.gen.ywid},
+            {"fr_pattern", p.targ.fr_pattern},
+            {"fr1", p.targ.fr1},
+            {"fr2", p.targ.fr2},
+            {"e", arm(p.spec.e)},
+            {"p", arm(p.spec.p)}};
+}
 
-    // SPedge echo, as the Fortran .hist prints it (simc.f:990-1002): after the dbase.f conversions and the
-    // slop%MC widening of limits_init (init.f:201-212), i.e. RunSetup::SPedge from BuildRunSetup.
-    // A setup filled only by RunSetup::FromParameters falls back to the converted input (and says so).
-    j["notes"] = Json::array();
+// SPedge echo, as the Fortran .hist prints it (simc.f:990-1002): after the dbase.f conversions and the
+// slop%MC widening of limits_init (init.f:201-212), i.e. RunSetup::SPedge from BuildRunSetup.
+// A setup filled only by RunSetup::FromParameters falls back to the converted input (and says so in j["notes"]).
+void addSpedge(Json& j, const RunSetup& s, const RunSummary& r) {
+    const SimcParameters& p = s.params;
     if (s.built) {
         auto edge = [](const ArmCuts& a) {
             return Json{{"delta", {a.delta.min, a.delta.max}},
@@ -220,8 +227,10 @@ Json BuildSummaryJson(const RunSetup& s, const RunSummary& r) {
         if (!r.extra.contains("spedge"))
             j["notes"].push_back("spedge is the converted input, not widened by slop%MC (setup not built by BuildRunSetup)");
     }
+}
 
-    // Stop counters: stops.<spectrometer>.<key> (flat integers), roles in stop_roles.
+// Stop counters: stops.<spectrometer>.<key> (flat integers), roles in stop_roles.
+void addStops(Json& j, const RunSummary& r) {
     j["stops"] = Json::object();
     j["stop_roles"] = Json::object();
     for (const auto& sc : r.stops) {
@@ -233,6 +242,25 @@ Json BuildSummaryJson(const RunSetup& s, const RunSummary& r) {
         j["stops"][sc.spectrometer] = c;
         if (!sc.role.empty()) j["stop_roles"][sc.spectrometer] = sc.role;
     }
+}
+}  // namespace
+
+// Fortran: simc.f:report (l.644-1142): the quantities of the .hist, as JSON
+Json BuildSummaryJson(const RunSetup& s, const RunSummary& r) {
+    const SimcParameters& p = s.params;
+    Json j;
+    j["schema"] = kSummarySchemaName;
+    j["schema_version"] = kSummarySchemaVersion;
+    addRunAndCounters(j, s, r);
+    j["normalization"] = normalizationJson(r);
+    j["flags"] = flagsJson(s);
+    j["settings"] = {{"which_pion", p.which_pion}, {"which_kaon", p.which_kaon},
+                     {"pizero_ngamma", p.pizero_ngamma}, {"electron_arm", p.electron_arm},
+                     {"hadron_arm", p.hadron_arm}, {"ctau", p.ctau}};
+    j["kinematics"] = kinematicsJson(p);
+    j["notes"] = Json::array();
+    addSpedge(j, s, r);
+    addStops(j, r);
 
     // Tree written by RootTreeSink (default file name, relative to the summary JSON).
     j["tree"] = {{"file", s.run_name + ".root"}, {"name", "h10"}, {"weight_branch", "Weight"}};
