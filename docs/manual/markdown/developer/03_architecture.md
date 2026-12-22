@@ -382,7 +382,7 @@ Every branch of the code that depends on the mode reads exactly one field, so a 
 <!-- from: src/driver/SimcRun.cpp -->
 ```cpp
 bool PassCuts(const RunSetup& S, const Event& r) {
-    const auto& E = S.SPedge;
+    const auto& E = S.acceptanceEdges;
     const auto& M = S.slop.MC;
     const double p_delta_max = S.corrections.pass_cuts_hadron_delta ? E.p.delta.max : E.e.delta.max;
 ```

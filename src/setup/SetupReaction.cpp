@@ -345,8 +345,8 @@ void offsetsAndEdges(RunSetup& s, const SimcParameters& p) {
     s.spec.e.offset.yptar = s.spec.e.offset.yptar / units::kMradPerRad;
     s.spec.p.offset.xptar = s.spec.p.offset.xptar / units::kMradPerRad;
     s.spec.p.offset.yptar = s.spec.p.offset.yptar / units::kMradPerRad;
-    armEdge(p.SPedge.e, s.SPedge.e);
-    armEdge(p.SPedge.p, s.SPedge.p);
+    armEdge(p.SPedge.e, s.acceptanceEdges.e);
+    armEdge(p.SPedge.p, s.acceptanceEdges.p);
 }
 
 // Fortran: dbase.f:dbase_read (l.494-518): radiation tails

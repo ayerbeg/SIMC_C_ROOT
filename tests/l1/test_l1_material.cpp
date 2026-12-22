@@ -253,7 +253,7 @@ int runTargetInit(const std::string& dir) {
                              o["X0_cm"] = t.X0_cm;
                              for (int i = 0; i < 3; ++i) {
                                  o["Eloss_ave_" + std::to_string(i + 1)] = t.Eloss[i].ave;
-                                 o["teff_ave_" + std::to_string(i + 1)] = t.teff[i].ave;
+                                 o["teff_ave_" + std::to_string(i + 1)] = t.radiationLengths[i].ave;
                              }
                              o["Coulomb_ave"] = t.Coulomb.ave;
                              o["Coulomb_const"] = t.Coulomb_constant;
@@ -283,8 +283,8 @@ int runExtreme(const std::string& dir) {
             const std::string k = std::to_string(i + 1);
             o["Eloss_min_" + k] = t.Eloss[i].min;
             o["Eloss_max_" + k] = t.Eloss[i].max;
-            o["teff_min_" + k] = t.teff[i].min;
-            o["teff_max_" + k] = t.teff[i].max;
+            o["teff_min_" + k] = t.radiationLengths[i].min;
+            o["teff_max_" + k] = t.radiationLengths[i].max;
             o["musc_max_" + k] = t.musc_max[i];
         }
         o["musc_nsig_max"] = t.musc_nsig_max;
@@ -604,7 +604,7 @@ int runSelftest() {
         expect(H != nullptr, "hallc_cryo is a HallCCryoTarget");
         // target_init table cfg 1: Eloss_ave_1 = 2.3356216853792564E-01, teff_ave_2 = 1.2757750340418495E-02
         expect(H && H->targ().Eloss[0].ave == 2.3356216853792564E-01, "configure+init reproduce target_init cfg 1 Eloss_ave_1");
-        expect(H && H->targ().teff[1].ave == 1.2757750340418495E-02, "configure+init reproduce target_init cfg 1 teff_ave_2");
+        expect(H && H->targ().radiationLengths[1].ave == 1.2757750340418495E-02, "configure+init reproduce target_init cfg 1 teff_ave_2");
         expect(H && H->targ().Coulomb.ave == 0.0, "using_Coulomb forced off for Z=1 (dbase.f:547)");
         Mt64Random r(1);
         bool zok = true;

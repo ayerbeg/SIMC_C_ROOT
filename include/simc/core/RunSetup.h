@@ -163,7 +163,9 @@ struct TargetInfo {
     int fr_pattern{0}, can{0} /**< @copydoc fr_pattern */;
     std::array<TargetFunction, 3> Eloss{};   ///< [MeV] 1 beam, 2 e', 3 hadron. ave: target_init (hook),
                                              ///< min/max: extreme_trip_thru_target (hook); zeroed if !using_Eloss
-    std::array<TargetFunction, 3> teff{};    ///< [rad. len.] same origin (never zeroed)
+    /// Material traversed [radiation lengths]: 1 beam, 2 e', 3 hadron; same origin as Eloss (never zeroed).
+    /// Fortran: targ%teff(1:3).
+    std::array<TargetFunction, 3> radiationLengths{};
     TargetFunction Coulomb;                  ///< [MeV] init.f:target_init l.62-82
     double Coulomb_constant{0};              ///< [MeV] init.f:75/79
     std::array<double, 3> musc_max{};        ///< [rad] extreme_target_musc (hook); zeroed if !mc_smear (init.f:254-258)
@@ -360,7 +362,12 @@ struct RunSetup {
     struct { SpecArm e, p; } spec;        ///< dbase.f:238-262, 472-475
     TargetInfo targ;                      ///< The target after the dbase.f/init.f conversions.
     double targ_Bangle{0} /**< @copydoc targ_Bphi */, targ_Bphi{0};  ///< [rad] dbase.f:455-456
-    struct { ArmCuts e, p; } SPedge;      ///< dbase.f:479-490 then + slop%MC (init.f:209-220)
+    /// Acceptance edges of the spectrometer target coordinates (pass_cuts): dbase.f:479-490, then + slop%MC
+    /// (init.f:209-220). Fortran: SPedge (type double_arm_cuts).
+    struct {
+        ArmCuts e;   ///< Electron arm. Fortran: SPedge%e.
+        ArmCuts p;   ///< Hadron arm. Fortran: SPedge%p.
+    } acceptanceEdges;
     struct { Cut Em, Pm; } cuts;          ///< [MeV] dbase.f:536-540 (±1e6 for pion/kaon/delta or Em.min=Em.max)
     EdgeTrue edge;                        ///< init.f:limits_init
     EdgeTrue VERTEXedge;                  ///< init.f:limits_init

@@ -960,7 +960,7 @@ int runPionState(const std::string& dir, const std::string& inpdir, double tol) 
             const std::string ks = std::to_string(k + 1);
             const std::size_t kk = static_cast<std::size_t>(k);
             o["targ_Eloss_ave_" + ks] = t.Eloss[kk].ave;
-            o["targ_teff_ave_" + ks] = t.teff[kk].ave;
+            o["targ_teff_ave_" + ks] = t.radiationLengths[kk].ave;
             o["targ_musc_max_" + ks] = t.musc_max[kk];
         }
         o["Mh"] = s.Mh;
@@ -1031,10 +1031,10 @@ int runPionState(const std::string& dir, const std::string& inpdir, double tol) 
         o["spec_p_P"] = s.spec.p.P;
         o["spec_p_theta"] = s.spec.p.theta;
         o["spec_p_phi"] = s.spec.p.phi;
-        o["SPedge_p_delta_min"] = s.SPedge.p.delta.min;
-        o["SPedge_p_delta_max"] = s.SPedge.p.delta.max;
-        o["SPedge_e_delta_min"] = s.SPedge.e.delta.min;
-        o["SPedge_e_delta_max"] = s.SPedge.e.delta.max;
+        o["SPedge_p_delta_min"] = s.acceptanceEdges.p.delta.min;
+        o["SPedge_p_delta_max"] = s.acceptanceEdges.p.delta.max;
+        o["SPedge_e_delta_min"] = s.acceptanceEdges.e.delta.min;
+        o["SPedge_e_delta_max"] = s.acceptanceEdges.e.delta.max;
         o["dE_edge_test"] = s.params.dE_edge_test;
         if (isKaon()) {   // spot values of /sigkaon/ (the kaon model's tables)
             const kaon::SaghaiTables& T = dynamic_cast<const kaon::KaonModel&>(run.model()).tables();

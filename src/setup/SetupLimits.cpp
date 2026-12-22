@@ -62,8 +62,8 @@ void mcSlops(RunSetup& s, const SimcParameters& p) {
         slop.MC.p.yptar.used = sp.t;
         slop.MC.p.xptar.used = sp.p;
     }
-    widenEdges(s.SPedge.e, slop.MC.e);
-    widenEdges(s.SPedge.p, slop.MC.p);
+    widenEdges(s.acceptanceEdges.e, slop.MC.e);
+    widenEdges(s.acceptanceEdges.p, slop.MC.p);
 }
 
 // Fortran: init.f:limits_init (l.216-225): TRUE energy edges; returns the hadron momentum edges pp
@@ -73,11 +73,11 @@ Cut trueEdges(RunSetup& s, const SimcParameters& p) {
     const double dE = p.dE_edge_test;
     const SpecArm& se = s.spec.e;
     const SpecArm& spp = s.spec.p;
-    edge.e.E.min = (1. + s.SPedge.e.delta.min / 100.) * se.P + t.Coulomb.min - dE;
-    edge.e.E.max = (1. + s.SPedge.e.delta.max / 100.) * se.P + t.Coulomb.max + dE;
+    edge.e.E.min = (1. + s.acceptanceEdges.e.delta.min / 100.) * se.P + t.Coulomb.min - dE;
+    edge.e.E.max = (1. + s.acceptanceEdges.e.delta.max / 100.) * se.P + t.Coulomb.max + dE;
     Cut pp;
-    pp.min = (1. + s.SPedge.p.delta.min / 100.) * spp.P - dE;
-    pp.max = (1. + s.SPedge.p.delta.max / 100.) * spp.P + dE;
+    pp.min = (1. + s.acceptanceEdges.p.delta.min / 100.) * spp.P - dE;
+    pp.max = (1. + s.acceptanceEdges.p.delta.max / 100.) * spp.P + dE;
     pp.min = std::max(0.001e0, pp.min);
     edge.p.E.min = std::sqrt(pp.min * pp.min + s.Mh2);
     edge.p.E.max = std::sqrt(pp.max * pp.max + s.Mh2);
@@ -96,13 +96,13 @@ void targetExtremes(RunSetup& s, const SimcParameters& p, ITargetLossProvider* l
     xa.corrections = s.corrections;
     xa.Ebeam = s.Ebeam;
     {
-        const ArmCuts& a = s.SPedge.e;
+        const ArmCuts& a = s.acceptanceEdges.e;
         xa.the.max = std::acos((se.cos_th - se.sin_th * a.yptar.max) /
                                std::sqrt(1. + a.yptar.max * a.yptar.max + a.xptar.max * a.xptar.max));
         xa.the.min = std::acos((se.cos_th - se.sin_th * a.yptar.min) / std::sqrt(1. + a.yptar.min * a.yptar.min));
     }
     {
-        const ArmCuts& a = s.SPedge.p;
+        const ArmCuts& a = s.acceptanceEdges.p;
         xa.thp.max = std::acos((spp.cos_th - spp.sin_th * a.yptar.max) /
                                std::sqrt(1. + a.yptar.max * a.yptar.max + a.xptar.max * a.xptar.max));
         xa.thp.min = std::acos((spp.cos_th - spp.sin_th * a.yptar.min) / std::sqrt(1. + a.yptar.min * a.yptar.min));
@@ -133,14 +133,14 @@ void vertexSideEdges(RunSetup& s) {
     edge.e.E.max = edge.e.E.max + t.Eloss[1].max;
     edge.p.E.min = edge.p.E.min + t.Eloss[2].min;
     edge.p.E.max = edge.p.E.max + t.Eloss[2].max;
-    edge.e.yptar.min = s.SPedge.e.yptar.min - t.musc_max[1];
-    edge.e.yptar.max = s.SPedge.e.yptar.max + t.musc_max[1];
-    edge.e.xptar.min = s.SPedge.e.xptar.min - t.musc_max[1];
-    edge.e.xptar.max = s.SPedge.e.xptar.max + t.musc_max[1];
-    edge.p.yptar.min = s.SPedge.p.yptar.min - t.musc_max[2];
-    edge.p.yptar.max = s.SPedge.p.yptar.max + t.musc_max[2];
-    edge.p.xptar.min = s.SPedge.p.xptar.min - t.musc_max[2];
-    edge.p.xptar.max = s.SPedge.p.xptar.max + t.musc_max[2];
+    edge.e.yptar.min = s.acceptanceEdges.e.yptar.min - t.musc_max[1];
+    edge.e.yptar.max = s.acceptanceEdges.e.yptar.max + t.musc_max[1];
+    edge.e.xptar.min = s.acceptanceEdges.e.xptar.min - t.musc_max[1];
+    edge.e.xptar.max = s.acceptanceEdges.e.xptar.max + t.musc_max[1];
+    edge.p.yptar.min = s.acceptanceEdges.p.yptar.min - t.musc_max[2];
+    edge.p.yptar.max = s.acceptanceEdges.p.yptar.max + t.musc_max[2];
+    edge.p.xptar.min = s.acceptanceEdges.p.xptar.min - t.musc_max[2];
+    edge.p.xptar.max = s.acceptanceEdges.p.xptar.max + t.musc_max[2];
     // init.f:283 measured beam energy used in recon
     s.Ebeam_vertex_ave = s.Ebeam + t.Coulomb.ave - t.Eloss[0].ave;
 }

@@ -369,24 +369,24 @@ void HallCCryoTarget::extremeElectronLosses(const Limits& the, const Limits& pe,
                  2, none);
             if (E1 < targ.Eloss[1].min) {
                 targ.Eloss[1].min = E1;
-                targ.teff[1].min = t1;
+                targ.radiationLengths[1].min = t1;
             }
         }
     };
     if (!(targ.Z < 2.4)) {   // ... solid target is infinitely wide
-        trip(2, z.min, energymax, the.max, targ.Eloss[1].max, targ.teff[1].max, Me, 3, none);
-        trip(2, z.max, energymin, the.min, targ.Eloss[1].min, targ.teff[1].min, Me, 2, none);
+        trip(2, z.min, energymax, the.max, targ.Eloss[1].max, targ.radiationLengths[1].max, Me, 3, none);
+        trip(2, z.max, energymin, the.min, targ.Eloss[1].min, targ.radiationLengths[1].min, Me, 2, none);
     } else if (targ.can == 1) {   // beer can
         beerCanCorner(targ, the, z, zz, th1, th2);
         trip(2, zz, energymax, th1, E1, t1, Me, 3, none);
         trip(2, zz, energymax, th2, E2, t2, Me, 3, none);
         targ.Eloss[1].max = std::max(E1, E2);
-        targ.teff[1].max = std::max(t1, t2);
+        targ.radiationLengths[1].max = std::max(t1, t2);
         minLoss();
     } else if (targ.can == 2 || targ.can == 3) {   // pudding can or cryo 17
         zz = -(targ.length / 2.) / std::tan(the.min);
         zz = std::max(zz, (-targ.length / 2.));
-        trip(2, zz, energymax, the.min, targ.Eloss[1].max, targ.teff[1].max, Me, 3, none);
+        trip(2, zz, energymax, the.min, targ.Eloss[1].max, targ.radiationLengths[1].max, Me, 3, none);
         minLoss();
     }
 }
@@ -407,7 +407,7 @@ void HallCCryoTarget::extremeHadronLosses(const Limits& the, const Limits& thp, 
                  2, none);
             if (E1 < targ.Eloss[2].min) {
                 targ.Eloss[2].min = E1;
-                targ.teff[2].min = t1;
+                targ.radiationLengths[2].min = t1;
                 zz = z.min + (i / 2) * (z.max - z.min);
                 th1 = thp.min + (i % 2) * (thp.max - thp.min);
             }
@@ -419,12 +419,12 @@ void HallCCryoTarget::extremeHadronLosses(const Limits& the, const Limits& thp, 
         trip(3, z.min, energymin, thp.max, E1, t1, m, 3, none);
         trip(3, z.min, energymax, thp.max, E2, t2, m, 3, none);
         targ.Eloss[2].max = std::max(E1, E2);
-        targ.teff[2].max = std::max(t1, t2);
+        targ.radiationLengths[2].max = std::max(t1, t2);
 
         trip(3, z.max, energymin, thp.min, E1, t1, m, 2, none);
         trip(3, z.max, energymax, thp.min, E2, t2, m, 2, none);
         targ.Eloss[2].min = std::min(E1, E2);
-        targ.teff[2].min = std::min(t1, t2);
+        targ.radiationLengths[2].min = std::min(t1, t2);
     } else if (targ.can == 1) {   // beer can
         beerCanCorner(targ, thp, z, zz, th1, th2);
         trip(3, zz, energymin, th1, E1, t1, m, 3, none);
@@ -432,7 +432,7 @@ void HallCCryoTarget::extremeHadronLosses(const Limits& the, const Limits& thp, 
         trip(3, zz, energymax, th1, E3, t3, m, 3, none);
         trip(3, zz, energymax, th2, E4, t4, m, 3, none);
         targ.Eloss[2].max = std::max(std::max(std::max(E1, E2), E3), E4);
-        targ.teff[2].max = std::max(std::max(std::max(t1, t2), t3), t4);
+        targ.radiationLengths[2].max = std::max(std::max(std::max(t1, t2), t3), t4);
         minLoss();
     } else if (targ.can == 2 || targ.can == 3) {   // pudding can or cryo17
         // FORTRAN-BUG(D-017): original Fortran target.f:501: `zz = -(targ%length/2.)/tan(the%min)` in the HADRON
@@ -445,7 +445,7 @@ void HallCCryoTarget::extremeHadronLosses(const Limits& the, const Limits& thp, 
         trip(3, zz, energymin, thp.min, E1, t1, m, 3, none);
         trip(3, zz, energymax, thp.min, E2, t2, m, 3, none);
         targ.Eloss[2].max = std::max(E1, E2);
-        targ.teff[2].max = std::max(t1, t2);
+        targ.radiationLengths[2].max = std::max(t1, t2);
         minLoss();
     }
 }
@@ -458,8 +458,8 @@ void HallCCryoTarget::extremeTripThruTarget(double ebeam, const Limits& the, con
     constexpr double zero = 0.0e0;
 
     // Incoming electron
-    trip(1, z.max, ebeam, zero, targ.Eloss[0].max, targ.teff[0].max, constants::Me, 3, none);
-    trip(1, z.min, ebeam, zero, targ.Eloss[0].min, targ.teff[0].min, constants::Me, 2, none);
+    trip(1, z.max, ebeam, zero, targ.Eloss[0].max, targ.radiationLengths[0].max, constants::Me, 3, none);
+    trip(1, z.min, ebeam, zero, targ.Eloss[0].min, targ.radiationLengths[0].min, constants::Me, 2, none);
 
     extremeElectronLosses(the, pe, z, none);
     extremeHadronLosses(the, thp, pp, z, m, corr, none);
@@ -468,9 +468,9 @@ void HallCCryoTarget::extremeTripThruTarget(double ebeam, const Limits& the, con
     Limits betap;
     betap.min = pp.min / std::sqrt(pp.min * pp.min + m * m);
     betap.max = pp.max / std::sqrt(pp.max * pp.max + m * m);
-    extremeTargetMusc(ebeam, 1.e0, targ.teff[0].max, targ.musc_max[0], targ.musc_nsig_max);
-    extremeTargetMusc(pe.min, 1.e0, targ.teff[1].max, targ.musc_max[1], targ.musc_nsig_max);
-    extremeTargetMusc(pp.min, betap.min, targ.teff[2].max, targ.musc_max[2], targ.musc_nsig_max);
+    extremeTargetMusc(ebeam, 1.e0, targ.radiationLengths[0].max, targ.musc_max[0], targ.musc_nsig_max);
+    extremeTargetMusc(pe.min, 1.e0, targ.radiationLengths[1].max, targ.musc_max[1], targ.musc_nsig_max);
+    extremeTargetMusc(pp.min, betap.min, targ.radiationLengths[2].max, targ.musc_max[2], targ.musc_nsig_max);
 }
 
 // Fortran: target.f:target_musc (l.548-577). Task MSC.1: routed through the injected material model (default
@@ -520,11 +520,11 @@ void HallCCryoTarget::targetInit(bool using_Eloss, bool using_Coulomb, double th
 
     // 'Average' ionization losses (MOST PROBABLE, REALLY)
     double energy = ebeam;
-    trip(1, zero, energy, zero, targ.Eloss[0].ave, targ.teff[0].ave, constants::Me, 4, none);
+    trip(1, zero, energy, zero, targ.Eloss[0].ave, targ.radiationLengths[0].ave, constants::Me, 4, none);
     energy = Pe_cent;
-    trip(2, zero, energy, the_cent, targ.Eloss[1].ave, targ.teff[1].ave, constants::Me, 4, none);
+    trip(2, zero, energy, the_cent, targ.Eloss[1].ave, targ.radiationLengths[1].ave, constants::Me, 4, none);
     energy = std::sqrt(Pp_cent * Pp_cent + Mh2);
-    trip(3, zero, energy, thp_cent, targ.Eloss[2].ave, targ.teff[2].ave, std::sqrt(Mh2), 4, none);
+    trip(3, zero, energy, thp_cent, targ.Eloss[2].ave, targ.radiationLengths[2].ave, std::sqrt(Mh2), 4, none);
     if (!using_Eloss) {
         for (int i = 0; i < 3; ++i) targ.Eloss[i].ave = 0.0;
     }
@@ -572,7 +572,7 @@ void HallCCryoTarget::targetInit(const TargetInitArgs& a, simc::TargetInfo& t, s
     t.X0_cm = targ_.X0_cm;
     for (int i = 0; i < 3; ++i) {
         t.Eloss[i].ave = targ_.Eloss[i].ave;
-        t.teff[i].ave = targ_.teff[i].ave;
+        t.radiationLengths[i].ave = targ_.radiationLengths[i].ave;
     }
     t.Coulomb = {targ_.Coulomb.ave, targ_.Coulomb.min, targ_.Coulomb.max};
     t.Coulomb_constant = targ_.Coulomb_constant;
@@ -592,8 +592,8 @@ void HallCCryoTarget::extremeLosses(const ExtremeTripArgs& x, simc::TargetInfo& 
     for (int i = 0; i < 3; ++i) {
         t.Eloss[i].min = targ_.Eloss[i].min;
         t.Eloss[i].max = targ_.Eloss[i].max;
-        t.teff[i].min = targ_.teff[i].min;
-        t.teff[i].max = targ_.teff[i].max;
+        t.radiationLengths[i].min = targ_.radiationLengths[i].min;
+        t.radiationLengths[i].max = targ_.radiationLengths[i].max;
         t.musc_max[i] = targ_.musc_max[i];
     }
     t.musc_nsig_max = targ_.musc_nsig_max;

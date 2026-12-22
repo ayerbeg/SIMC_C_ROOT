@@ -91,9 +91,9 @@ void writeTarget(Out& o, const RunSetup& s, const RunReport& /*r*/) {
     o.line(targ3("Eloss_beam", tg.Eloss[0], "MeV"));
     o.line(targ3("Eloss_e", tg.Eloss[1], "MeV"));
     o.line(targ3("Eloss_p", tg.Eloss[2], "MeV"));
-    o.line(targ3("teff_beam", tg.teff[0], "radlen"));
-    o.line(targ3("teff_e", tg.teff[1], "radlen"));
-    o.line(targ3("teff_p", tg.teff[2], "radlen"));
+    o.line(targ3("teff_beam", tg.radiationLengths[0], "radlen"));
+    o.line(targ3("teff_e", tg.radiationLengths[1], "radlen"));
+    o.line(targ3("teff_p", tg.radiationLengths[2], "radlen"));
     o.line(targ1("musc_nsig_max", tg.musc_nsig_max, " "));
     o.line(targ1("musc_max_beam", tg.musc_max[0] * units::kMradPerRad, "mr"));
     o.line(targ1("musc_max_e", tg.musc_max[1] * units::kMradPerRad, "mr"));
@@ -286,12 +286,12 @@ void writeReconSummary(Out& o, const RunSetup& /*s*/, const RunReport& r) {
 // Fortran: simc.f:report (l.991-1003): input spectrometer limits (SPedge)
 void writeInputLimits(Out& o, const RunSetup& s, const RunReport& /*r*/) {
     o.list("Input Spectrometer Limits:");
-    o.line(spedge("SPedge.e.delta.min/max", s.SPedge.e.delta, "%"));
-    o.line(spedge("SPedge.e.yptar.min/max", s.SPedge.e.yptar, "rad"));
-    o.line(spedge("SPedge.e.xptar.min/max", s.SPedge.e.xptar, "rad"));
-    o.line(spedge("SPedge.p.delta.min/max", s.SPedge.p.delta, "%"));
-    o.line(spedge("SPedge.p.yptar.min/max", s.SPedge.p.yptar, "rad"));
-    o.line(spedge("SPedge.p.xptar.min/max", s.SPedge.p.xptar, "rad"));
+    o.line(spedge("SPedge.e.delta.min/max", s.acceptanceEdges.e.delta, "%"));
+    o.line(spedge("SPedge.e.yptar.min/max", s.acceptanceEdges.e.yptar, "rad"));
+    o.line(spedge("SPedge.e.xptar.min/max", s.acceptanceEdges.e.xptar, "rad"));
+    o.line(spedge("SPedge.p.delta.min/max", s.acceptanceEdges.p.delta, "%"));
+    o.line(spedge("SPedge.p.yptar.min/max", s.acceptanceEdges.p.yptar, "rad"));
+    o.line(spedge("SPedge.p.xptar.min/max", s.acceptanceEdges.p.xptar, "rad"));
 }
 
 // Fortran: simc.f:report (l.1010-1050): generation and VERTEXedge limits
@@ -342,7 +342,7 @@ void writeSpectrometerLimits(Out& o, const RunSetup& s, const RunReport& r) {
     o.list("Limiting SPECTROMETER values");
     o.line(limHeader1());
     o.line(limHeader2());
-    const auto& SE = s.SPedge;
+    const auto& SE = s.acceptanceEdges;
     o.line(lim("E arm delta", SE.e.delta.min, SE.e.delta.max, c.SP.e.delta.lo, c.SP.e.delta.hi, "%"));
     o.line(lim("E arm  yptar", SE.e.yptar.min * 1000., SE.e.yptar.max * 1000., c.SP.e.yptar.lo * 1000., c.SP.e.yptar.hi * 1000., "mr"));
     o.line(lim("E arm  xptar", SE.e.xptar.min * 1000., SE.e.xptar.max * 1000., c.SP.e.xptar.lo * 1000., c.SP.e.xptar.hi * 1000., "mr"));

@@ -673,7 +673,7 @@ int runRadcState(const std::string& dir, double tol, const std::string& fortran_
                            o["Egamma2_max"] = run.Egamma2_max;
                            o["Egamma3_max"] = run.Egamma3_max;
                            o["Ebeam_vertex_ave"] = s.Ebeam_vertex_ave;
-                           for (int i = 1; i <= 3; ++i) o["teff_ave_" + std::to_string(i)] = s.targ.teff[i - 1].ave;
+                           for (int i = 1; i <= 3; ++i) o["teff_ave_" + std::to_string(i)] = s.targ.radiationLengths[i - 1].ave;
                            o["edge_e_E_min"] = run.edge_e_E.min;
                            o["edge_e_E_max"] = run.edge_e_E.max;
                            o["edge_p_E_min"] = run.edge_p_E.min;
@@ -692,7 +692,7 @@ int runRadcState(const std::string& dir, double tol, const std::string& fortran_
                            // simc.f:1257-1261: main0%target%teff(2:3) = targ%teff%ave, radc_init_ev(main0, vertex0).
                            // teff(1) of main0 is the teff of the beam from the central calculation = targ%teff(1)%ave.
                            MainEvent m;
-                           for (int i = 0; i < 3; ++i) m.target.radiationLengths[i] = s.targ.teff[i].ave;
+                           for (int i = 0; i < 3; ++i) m.target.radiationLengths[i] = s.targ.radiationLengths[i].ave;
                            Event v;
                            v.Ein = rr["c_Ein"];
                            v.e.E = rr["c_e_E"];

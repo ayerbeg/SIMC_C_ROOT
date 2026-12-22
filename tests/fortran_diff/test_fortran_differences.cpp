@@ -147,8 +147,8 @@ bool sameBits(double a, double b) { return std::memcmp(&a, &b, sizeof a) == 0; }
 // simc.f:237 tests the hadron delta against SPedge%e%delta%max.
 int testPassCuts() {
     RunSetup s;
-    s.SPedge.e.delta = {-10.0, 22.0};   // SHMS-like electron arm
-    s.SPedge.p.delta = {-10.0, 10.0};   // HMS-like hadron arm
+    s.acceptanceEdges.e.delta = {-10.0, 22.0};   // SHMS-like electron arm
+    s.acceptanceEdges.p.delta = {-10.0, 10.0};   // HMS-like hadron arm
     Event r;                            // every other recon value is 0: inside the +-1e10 defaults
     r.p.delta = 15.0;                   // above the hadron limit, below the electron limit
     s.setFortranCompat(true);
@@ -213,7 +213,7 @@ int testExtremeTrip() {
         double E1, E2, t1, t2;
         T.trip(3, zz, emin, thp.min, E1, t1, m, 3, none);
         T.trip(3, zz, emax, thp.min, E2, t2, m, 3, none);
-        expect(sameBits(result.Eloss[2].max, std::max(E1, E2)) && sameBits(result.teff[2].max, std::max(t1, t2)),
+        expect(sameBits(result.Eloss[2].max, std::max(E1, E2)) && sameBits(result.radiationLengths[2].max, std::max(t1, t2)),
                std::string(compat ? "  compat" : "  corrected") + ": hadron Eloss/teff max = trip from z = " +
                    std::to_string(zz) + " cm (angle " + (compat ? "the_min" : "thp_min") + ")");
         return result;
@@ -228,7 +228,7 @@ int testExtremeTrip() {
         double zc, zr;
         const auto tc = run(r, true, r["thp_min"], r["thp_max"], zc);
         const auto tr = run(r, false, r["thp_min"], r["thp_max"], zr);
-        expect(sameBits(tc.Eloss[2].max, o["Eloss_max_3"]) && sameBits(tc.teff[2].max, o["teff_max_3"]),
+        expect(sameBits(tc.Eloss[2].max, o["Eloss_max_3"]) && sameBits(tc.radiationLengths[2].max, o["teff_max_3"]),
                "  compat Eloss_max_3/teff_max_3 = Fortran table bitwise");
         // both angles < 45 deg: -L/2/tan(angle) < -L/2, so z is clamped to -L/2 with either angle -> no effect here
         expect(zc == zr && sameBits(tr.Eloss[2].max, tc.Eloss[2].max),
@@ -243,10 +243,10 @@ int testExtremeTrip() {
         if (!sameBits(sc.Eloss[2].max, sr.Eloss[2].max)) ++nEffect;
         bool restSame = true;
         for (int k = 0; k < 3; ++k) {
-            restSame = restSame && sameBits(sc.Eloss[k].min, sr.Eloss[k].min) && sameBits(sc.teff[k].min, sr.teff[k].min);
+            restSame = restSame && sameBits(sc.Eloss[k].min, sr.Eloss[k].min) && sameBits(sc.radiationLengths[k].min, sr.radiationLengths[k].min);
             if (k < 2)
                 restSame = restSame && sameBits(sc.Eloss[k].max, sr.Eloss[k].max) &&
-                           sameBits(sc.teff[k].max, sr.teff[k].max) && sameBits(sc.musc_max[k], sr.musc_max[k]);
+                           sameBits(sc.radiationLengths[k].max, sr.radiationLengths[k].max) && sameBits(sc.musc_max[k], sr.musc_max[k]);
         }
         expect(restSame, "  all other extreme values identical in both modes");
     }

@@ -118,8 +118,8 @@ Json targetJson(const TargetInfo& tg) {
             {"musc_nsig_max", tg.musc_nsig_max}, {"musc_max_beam_mr", tg.musc_max[0] * units::kMradPerRad},
             {"musc_max_e_mr", tg.musc_max[1] * units::kMradPerRad}, {"musc_max_p_mr", tg.musc_max[2] * units::kMradPerRad},
             {"losses", {{"Coulomb", tf(tg.Coulomb)}, {"Eloss_beam", tf(tg.Eloss[0])}, {"Eloss_e", tf(tg.Eloss[1])},
-                        {"Eloss_p", tf(tg.Eloss[2])}, {"teff_beam", tf(tg.teff[0])}, {"teff_e", tf(tg.teff[1])},
-                        {"teff_p", tf(tg.teff[2])}}}};
+                        {"Eloss_p", tf(tg.Eloss[2])}, {"teff_beam", tf(tg.radiationLengths[0])}, {"teff_e", tf(tg.radiationLengths[1])},
+                        {"teff_p", tf(tg.radiationLengths[2])}}}};
 }
 
 // The radiative block (using_rad): flags and the central radiative quantities
@@ -160,7 +160,7 @@ Json limitsJson(const RunSetup& s, const reactions::Contrib& cb) {
     const GenLimits& g = s.gen;
     const EdgeTrue& V = s.VERTEXedge;
     const EdgeTrue& E = s.edge;
-    const auto& SE = s.SPedge;
+    const auto& SE = s.acceptanceEdges;
     l["vertex"] = Json::array({
         row("E arm delta", g.e.delta.min, g.e.delta.max, cb.gen.e.delta.lo, cb.gen.e.delta.hi, "%"),
         row("E arm yptar", g.e.yptar.min * 1000., g.e.yptar.max * 1000., cb.gen.e.yptar.lo * 1000., cb.gen.e.yptar.hi * 1000., "mr"),

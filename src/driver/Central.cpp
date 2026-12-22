@@ -26,7 +26,7 @@ CentralResult calculateCentral(const RunSetup& s, IReaction& reaction, IRadiator
     main0.target.rastery = 0.0;
     main0.target.Eloss[0] = s.targ.Eloss[0].ave;
     main0.target.Coulomb = s.targ.Coulomb.ave;
-    main0.target.radiationLengths[0] = s.targ.teff[0].ave;
+    main0.target.radiationLengths[0] = s.targ.radiationLengths[0].ave;
     vertex0.Ein = s.Ebeam_vertex_ave;
     main0.target.Ein_shift = 0.0;
     main0.target.Ee_shift = 0.0;
@@ -85,8 +85,8 @@ CentralResult calculateCentral(const RunSetup& s, IReaction& reaction, IRadiator
 
     // --- 4. radiative-correction values of the central event (l.1262-1281)
     // l.1262-1266
-    main0.target.radiationLengths[1] = s.targ.teff[1].ave;
-    main0.target.radiationLengths[2] = s.targ.teff[2].ave;
+    main0.target.radiationLengths[1] = s.targ.radiationLengths[1].ave;
+    main0.target.radiationLengths[2] = s.targ.radiationLengths[2].ave;
     radiator.initEvent(main0, vertex0);
     // l.1268-1281
     if (s.sw.using_rad) central.rad = radiator.currentValues();

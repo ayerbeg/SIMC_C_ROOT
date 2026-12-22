@@ -801,7 +801,7 @@ int runEepState(const std::string& dir, const std::string& inpdir, const std::st
             o["targ_Eloss_ave_" + ks] = t.Eloss[kk].ave;
             o["targ_Eloss_min_" + ks] = t.Eloss[kk].min;
             o["targ_Eloss_max_" + ks] = t.Eloss[kk].max;
-            o["targ_teff_ave_" + ks] = t.teff[kk].ave;
+            o["targ_teff_ave_" + ks] = t.radiationLengths[kk].ave;
             o["targ_musc_max_" + ks] = t.musc_max[kk];
         }
         o["Mh"] = s.Mh;
