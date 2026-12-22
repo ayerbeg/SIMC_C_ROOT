@@ -6,6 +6,7 @@
 #include "simc/core/DataPath.h"
 #include "simc/core/SimcConstants.h"
 #include "simc/spectrometers/hms/HmsGeometry.h"
+#include "simc/spectrometers/hms/kernel/HmsApertureSteps.h"
 
 #include <cmath>
 #include <iostream>
@@ -35,22 +36,9 @@ const char* counterName(int idx) {
     return kNames[idx];
 }
 
-// Fortran: mc_hms.f:hit_dipole (l.445-492). Returns .true. if the point is OUTSIDE the dipole aperture.
-bool hitDipole(double x, double y) {
-    const double x_local = std::fabs(x);   // symmetry: first quadrant only
-    const double y_local = std::fabs(y);
-    const bool check1 = (x_local <= x_d1) && (y_local <= y_d1);
-    const bool check2 = (x_local <= x_d2) && (y_local <= y_d2);
-    const bool check3 = (x_local <= x_d3) && (y_local <= y_d3);
-    const bool check4 = (x_local <= x_d4) && (y_local <= y_d4);
-    // the rounded corner ((x-x_d5)**2 + (y-y_d5)**2 .le. r_d5**2)
-    const double dx5 = x_local - x_d5, dy5 = y_local - y_d5;
-    const bool check5 = (dx5 * dx5 + dy5 * dy5) <= r_d5 * r_d5;
-    // the slanted piece
-    const bool check6 = (x_local >= x_d4) && (x_local <= x_d3) && ((y_local - a_d6 * x_local - b_d6) <= 0.0);
-    const bool miss_dipole = check1 || check2 || check3 || check4 || check5 || check6;
-    return !miss_dipole;
-}
+// Fortran: mc_hms.f:hit_dipole (l.445-492). Returns .true. if the point is OUTSIDE the dipole aperture. The expression
+// is the aperture predicate of the step table (HmsApertureSteps.h).
+bool hitDipole(double x, double y) { return steps::outsideDipole(steps::dipole, x, y); }
 
 std::string McHms::defaultMatrixDir() { return simc::DataDir("matrices/simc_fortran"); }
 
@@ -152,10 +140,11 @@ StopCode McHms::body(const McHmsInput& in, McHmsResult& r, optics::DecayState& d
     optics::CosyEngine& eng = *eng_;
     double& pathlen = r.pathlen;
     double zdrift;
+    // The aperture chain (ApertureChain.h) over the tables of HmsApertureSteps.h.
+    optics::aperture::ChainState chain{eng, spectr, t, pathlen, &d, log_};
 
-    // Check front of fixed slit.
-    zdrift = z_entr;
-    optics::project(t, zdrift, pathlen, &d);   // project and decay
+    // Check front of fixed slit (mc_hms.f:201-202).
+    optics::aperture::run(steps::kEntrance, chain);
 
     // SECTION ADDED FOR HMS COLLIMATOR (mc_hms.f:206-254)
     if (in.using_HMScoll && (d.m2 > 100.0 * 100.0) && (d.m2 < 200.0 * 200.0)) {   // pions/muons
@@ -164,109 +153,12 @@ StopCode McHms::body(const McHmsInput& in, McHmsResult& r, optics::DecayState& d
             saveCollSuccess_ = 1.5;   // COMMON /save_coll/, never read in SIMC (D-037 F10)
             return stop(StopCode::Coll);
         }
-    } else {   // just apertures at front and back
-        if (std::fabs(t.ys - y_off) > h_entr) return stop(StopCode::SlitHor);
-        if (std::fabs(t.xs - x_off) > v_entr) return stop(StopCode::SlitVert);
-        if (std::fabs(t.xs - x_off) > (-v_entr / h_entr * std::fabs(t.ys - y_off) + 3 * v_entr / 2))
-            return stop(StopCode::SlitOct);
-
-        // Check back of fixed slit.
-        zdrift = z_exit - z_entr;
-        optics::project(t, zdrift, pathlen, &d);
-        if (std::fabs(t.ys - y_off) > h_exit) return stop(StopCode::SlitHor);
-        if (std::fabs(t.xs - x_off) > v_exit) return stop(StopCode::SlitVert);
-        if (std::fabs(t.xs - x_off) > (-v_exit / h_exit * std::fabs(t.ys - y_off) + 3 * v_exit / 2))
-            return stop(StopCode::SlitOct);
+    } else if (const steps::Step* s = optics::aperture::run(steps::kFixedSlit, chain)) {   // apertures at front and back
+        return stop(s->stop);
     }
 
-    // Go to Q1 IN mag bound. Drift rather than using COSY matrices
-    if (!eng.adrift(spectr, 1) && log_) *log_ << " Transformation #1 is NOT a drift\n";
-    zdrift = eng.driftdist(spectr, 1) - z_exit;
-    optics::project(t, zdrift, pathlen, &d);
-    if ((t.xs * t.xs + t.ys * t.ys) > r_Q1 * r_Q1) return stop(StopCode::Q1In);
-
-    // Check aperture at 2/3 of Q1.
-    eng.transp(spectr, 2, t, zd_q1mid, pathlen, &d);
-    if ((t.xs * t.xs + t.ys * t.ys) > r_Q1 * r_Q1) return stop(StopCode::Q1Mid);
-
-    // Go to Q1 OUT mag boundary.
-    eng.transp(spectr, 3, t, zd_q1out, pathlen, &d);
-    if ((t.xs * t.xs + t.ys * t.ys) > r_Q1 * r_Q1) return stop(StopCode::Q1Out);
-
-    // Go to Q2 IN mag bound.
-    if (!eng.adrift(spectr, 4) && log_) *log_ << " Transformation #4 is NOT a drift\n";
-    zdrift = eng.driftdist(spectr, 4);
-    optics::project(t, zdrift, pathlen, &d);
-    if ((t.xs * t.xs + t.ys * t.ys) > r_Q2 * r_Q2) return stop(StopCode::Q2In);
-
-    // Check aperture at 2/3 of Q2.
-    eng.transp(spectr, 5, t, zd_q2mid, pathlen, &d);
-    if ((t.xs * t.xs + t.ys * t.ys) > r_Q2 * r_Q2) return stop(StopCode::Q2Mid);
-
-    // Go to Q2 OUT mag boundary.
-    eng.transp(spectr, 6, t, zd_q2out, pathlen, &d);
-    if ((t.xs * t.xs + t.ys * t.ys) > r_Q2 * r_Q2) return stop(StopCode::Q2Out);
-
-    // Go to Q3 IN mag bound.
-    if (!eng.adrift(spectr, 7) && log_) *log_ << " Transformation #7 is NOT a drift\n";
-    zdrift = eng.driftdist(spectr, 7);
-    optics::project(t, zdrift, pathlen, &d);
-    if ((t.xs * t.xs + t.ys * t.ys) > r_Q3 * r_Q3) return stop(StopCode::Q3In);
-
-    // Check aperture at 2/3 of Q3.
-    eng.transp(spectr, 8, t, zd_q3mid, pathlen, &d);
-    if ((t.xs * t.xs + t.ys * t.ys) > r_Q3 * r_Q3) return stop(StopCode::Q3Mid);
-
-    // Go to Q3 OUT mag boundary.
-    eng.transp(spectr, 9, t, zd_q3out, pathlen, &d);
-    if ((t.xs * t.xs + t.ys * t.ys) > r_Q3 * r_Q3) return stop(StopCode::Q3Out);
-
-    // Go to D1 IN magnetic boundary, find intersection with rotated aperture plane.
-    if (!eng.adrift(spectr, 10) && log_) *log_ << " Transformation #10 is NOT a drift\n";
-    zdrift = eng.driftdist(spectr, 10);
-    optics::project(t, zdrift, pathlen, &d);
-    xt = t.xs;
-    yt = t.ys;
-    optics::rotateHaxis(t, d1_in_ang, xt, yt, corrections());
-    if (hitDipole(xt, yt)) return stop(StopCode::D1In);
-
-    // Go to D1 OUT magnetic boundary.
-    eng.transp(spectr, 11, t, zd_d1, pathlen, &d);
-    xt = t.xs;
-    yt = t.ys;
-    optics::rotateHaxis(t, d1_out_ang, xt, yt, corrections());
-    if (hitDipole(xt, yt)) return stop(StopCode::D1Out);
-
-    // Vacuum pipes following the dipole. First the odd piece interfacing with the dipole itself (mc_hms.f:363)
-    {
-        const double ddx = xt - x_offset_pipes, ddy = yt - y_offset_pipes;
-        if (((ddx * ddx + ddy * ddy) > 30.48 * 30.48) || (std::fabs(yt - y_offset_pipes) > 20.5232))
-            return stop(StopCode::D1Out);
-    }
-
-    // Check the exit of the 26.65 inch pipe
-    zdrift = z_dip1;
-    optics::project(t, zdrift, pathlen, &d);
-    {
-        const double ddx = t.xs - x_offset_pipes, ddy = t.ys - y_offset_pipes;
-        if ((ddx * ddx + ddy * ddy) > 1145.518) return stop(StopCode::D1Out);
-    }
-
-    // check exit of long (117 inch) pipe
-    zdrift = z_dip2 - z_dip1;
-    optics::project(t, zdrift, pathlen, &d);
-    {
-        const double ddx = t.xs - x_offset_pipes, ddy = t.ys - y_offset_pipes;
-        if ((ddx * ddx + ddy * ddy) > 1512.2299) return stop(StopCode::D1Out);
-    }
-
-    // lastly check the exit of the last piece of pipe. 45.5 inches long, 30.62 dia.
-    zdrift = z_dip3 - z_dip2;
-    optics::project(t, zdrift, pathlen, &d);
-    {
-        const double ddx = t.xs - x_offset_pipes, ddy = t.ys - y_offset_pipes;
-        if ((ddx * ddx + ddy * ddy) > 2162.9383) return stop(StopCode::D1Out);
-    }
+    // Q1, Q2, Q3, D1 and the vacuum pipes after the dipole (mc_hms.f:256-396).
+    if (const steps::Step* s = optics::aperture::run(steps::kMagnets, chain)) return stop(s->stop);
 
     // If we get this far, the particle is in the hut.
     cnt_.count(StopCode::Hut);

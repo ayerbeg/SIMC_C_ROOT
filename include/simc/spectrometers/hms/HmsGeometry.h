@@ -10,7 +10,7 @@
  *
  * Not here: the hut (detector stack) PARAMETERs, src/spectrometers/hms/HmsHutConstants.h; radiation lengths,
  * include/simc/material/DetectorMaterials.h; the inline aperture literals of the post-dipole vacuum pipes
- * (mc_hms.f:363-395), kept at their test in McHms.cpp.
+ * (mc_hms.f:363-395), kept in their rows of kernel/HmsApertureSteps.h.
  */
 #ifndef SIMC_SPECTROMETERS_HMS_HMSGEOMETRY_H
 #define SIMC_SPECTROMETERS_HMS_HMSGEOMETRY_H
