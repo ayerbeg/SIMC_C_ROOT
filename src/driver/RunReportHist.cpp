@@ -48,17 +48,17 @@ void writeKinematics(Out& o, const RunSetup& s, const RunReport& r) {
     o.line(kin1("fr2", s.targ.fr2, "cm"));
     o.list(" ");
     { Record x; x.x(9).x(18).a("____E arm____", 15).x(2).a("____P arm____", 15).x(2); o.line(x); }
-    o.line(kin2("angle", s.spec.e.theta * degrad, s.spec.p.theta * degrad, "deg"));
-    o.line(kin2("momentum", s.spec.e.P, s.spec.p.P, "MeV/c"));
-    o.line(kin2("x offset", s.spec.e.offset.x, s.spec.p.offset.x, "cm"));
-    o.line(kin2("y offset", s.spec.e.offset.y, s.spec.p.offset.y, "cm"));
-    o.line(kin2("z offset", s.spec.e.offset.z, s.spec.p.offset.z, "cm"));
+    o.line(kin2("angle", s.arms.e.theta * degrad, s.arms.p.theta * degrad, "deg"));
+    o.line(kin2("momentum", s.arms.e.P, s.arms.p.P, "MeV/c"));
+    o.line(kin2("x offset", s.arms.e.offset.x, s.arms.p.offset.x, "cm"));
+    o.line(kin2("y offset", s.arms.e.offset.y, s.arms.p.offset.y, "cm"));
+    o.line(kin2("z offset", s.arms.e.offset.z, s.arms.p.offset.z, "cm"));
     // FORTRAN-BUG(D-018): original Fortran simc.f:815-818: `write(iun,...) 'xptar offset', spec%e%offset%xptar,
     // spec%p%offset%xptar, 'mr'` (and yptar) -- the values are in rad (dbase.f:472-475 divides the mrad input by 1000);
     // corrected because the label says mr: the corrected .hist prints mrad (= the input values).
     const double offFac = s.corrections.hist_offsets_mrad ? units::kMradPerRad : 1.0;
-    o.line(kin2("xptar offset", s.spec.e.offset.xptar * offFac, s.spec.p.offset.xptar * offFac, "mr"));
-    o.line(kin2("yptar offset", s.spec.e.offset.yptar * offFac, s.spec.p.offset.yptar * offFac, "mr"));
+    o.line(kin2("xptar offset", s.arms.e.offset.xptar * offFac, s.arms.p.offset.xptar * offFac, "mr"));
+    o.line(kin2("yptar offset", s.arms.e.offset.yptar * offFac, s.arms.p.offset.yptar * offFac, "mr"));
 
     o.list("                      VALUES FOR \"CENTRAL\" EVENT:");
     o.line(kin2("delta", central.e.delta, central.p.delta, "%"));
@@ -124,7 +124,7 @@ void writeFlags(Out& o, const RunSetup& s, const RunReport& /*r*/) {
     o.line(flags({{"doing_hydrho", f.doing_hydrho}, {"doing_deutrho", f.doing_deutrho}, {"doing_herho", f.doing_herho}}));
     {
         Record x;
-        x.x(5).x(2).a("mc_smear", 19).lit("=").l(s.sw.mc_smear, 2);
+        x.x(5).x(2).a("mc_smear", 19).lit("=").l(s.spectrometers.mc_smear, 2);
         x.x(2).a("electron_arm", 19).lit("=").i(p.electron_arm, 2);
         x.x(2).a("hadron_arm", 19).lit("=").i(p.hadron_arm, 2);
         o.line(x);
@@ -140,8 +140,8 @@ void writeFlags(Out& o, const RunSetup& s, const RunReport& /*r*/) {
         o.line(flags({{"using_Eloss", s.sw.using_Eloss}, {"using_Coulomb", s.sw.using_Coulomb}, {"deForest_flag", p.deForest_flag != 0}}));
     }
     o.line(flags({{"correct_Eloss", s.sw.correct_Eloss}, {"correct_raster", p.correct_raster}, {"doing_decay", p.doing_decay}}));
-    o.line(flags({{"using_E_arm_montecarlo", s.sw.using_E_arm_montecarlo},
-                  {"using_P_arm_montecarlo", s.sw.using_P_arm_montecarlo},
+    o.line(flags({{"using_E_arm_montecarlo", s.arms.e.using_montecarlo},
+                  {"using_P_arm_montecarlo", s.arms.p.using_montecarlo},
                   {"use_benhar_sf", p.use_benhar_sf}}));
     // simc.f:907-909 (the Fortran also lists the retired code 6; rejected at input, D-032)
     if (Is(p.electron_arm, SpectrometerId::SHMS) || Is(p.hadron_arm, SpectrometerId::SHMS)) {

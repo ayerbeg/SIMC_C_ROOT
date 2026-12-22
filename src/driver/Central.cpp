@@ -36,17 +36,17 @@ CentralResult calculateCentral(const RunSetup& s, IReaction& reaction, IRadiator
     vertex0.e.delta = 0.0;
     vertex0.e.yptar = 0.0;
     vertex0.e.xptar = 0.0;
-    vertex0.e.theta = s.spec.e.theta;
-    vertex0.e.phi = s.spec.e.phi;
-    vertex0.e.P = s.spec.e.P * (1. + vertex0.e.delta / 100.);
+    vertex0.e.theta = s.arms.e.theta;
+    vertex0.e.phi = s.arms.e.phi;
+    vertex0.e.P = s.arms.e.P * (1. + vertex0.e.delta / 100.);
     vertex0.e.E = vertex0.e.P;
 
     vertex0.p.delta = 0.0;
     vertex0.p.yptar = 0.0;
     vertex0.p.xptar = 0.0;
-    vertex0.p.theta = s.spec.p.theta;
-    vertex0.p.phi = s.spec.p.phi;
-    vertex0.p.P = s.spec.p.P * (1. + vertex0.p.delta / 100.);
+    vertex0.p.theta = s.arms.p.theta;
+    vertex0.p.phi = s.arms.p.phi;
+    vertex0.p.P = s.arms.p.P * (1. + vertex0.p.delta / 100.);
     vertex0.p.E = std::sqrt(vertex0.p.P * vertex0.p.P + s.Mh2);
 
     // l.1197-1204: /pfermi/ = 0, efer = M - sqrt(m_spec**2 + pfer**2) (= M - Mrec). COMMON /pfermi/ is

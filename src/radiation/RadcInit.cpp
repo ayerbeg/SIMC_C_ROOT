@@ -52,8 +52,8 @@ RadcRun RadcRun::FromSetup(const RunSetup& s) {
     r.doing_nuc_elast = s.flags.doing_nuc_elast;
     r.Mh = s.Mh;
     r.Mh2 = s.Mh2;
-    r.spec_e_P = s.spec.e.P;
-    r.spec_p_P = s.spec.p.P;
+    r.spec_e_P = s.arms.e.P;
+    r.spec_p_P = s.arms.p.P;
     r.edge_e_E = s.edge.e.E;
     r.edge_p_E = s.edge.p.E;
     r.edge_Em = s.edge.Em;

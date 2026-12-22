@@ -472,8 +472,8 @@ void loadCompleteEvInputs(const Process& P, const Row& r, MainEvent& m, Event& v
         v.Pm = r["in_v_Pm"];
     }
     if (calcAngles) {
-        PhysicsAngles(s.spec.e.theta, s.spec.e.phi, v.e.xptar, v.e.yptar, v.e.theta, v.e.phi);
-        PhysicsAngles(s.spec.p.theta, s.spec.p.phi, v.p.xptar, v.p.yptar, v.p.theta, v.p.phi);
+        PhysicsAngles(s.arms.e.theta, s.arms.e.phi, v.e.xptar, v.e.yptar, v.e.theta, v.e.phi);
+        PhysicsAngles(s.arms.p.theta, s.arms.p.phi, v.p.xptar, v.p.yptar, v.p.theta, v.p.phi);
     }
     getFermi(r, m.fermi);
     m.target.z = r["t_z"];
@@ -675,8 +675,8 @@ void loadCompleteEvInputsRho(const Process& P, const Row& r, MainEvent& m, Event
     v.Pm = r["in_v_Pm"];
     v.Mrec = r["in_v_Mrec"];
     if (calcAngles) {
-        PhysicsAngles(s.spec.e.theta, s.spec.e.phi, v.e.xptar, v.e.yptar, v.e.theta, v.e.phi);
-        PhysicsAngles(s.spec.p.theta, s.spec.p.phi, v.p.xptar, v.p.yptar, v.p.theta, v.p.phi);
+        PhysicsAngles(s.arms.e.theta, s.arms.e.phi, v.e.xptar, v.e.yptar, v.e.theta, v.e.phi);
+        PhysicsAngles(s.arms.p.theta, s.arms.p.phi, v.p.xptar, v.p.yptar, v.p.theta, v.p.phi);
     }
     getFermi(r, m.fermi);
     m.target.z = r["t_z"];
@@ -940,7 +940,7 @@ int runPionState(const std::string& dir, const std::string& inpdir, double tol) 
         o["using_rad"] = s.sw.using_rad;
         o["using_Eloss"] = s.sw.using_Eloss;
         o["using_Coulomb"] = s.sw.using_Coulomb;
-        o["mc_smear"] = s.sw.mc_smear;
+        o["mc_smear"] = s.spectrometers.mc_smear;
         o["sign_hadron"] = s.sign_hadron;
         o["targ_A"] = t.A;
         o["targ_Z"] = t.Z;
@@ -1027,12 +1027,12 @@ int runPionState(const std::string& dir, const std::string& inpdir, double tol) 
         o["nume"] = 0.;
         o["sf_numEm"] = 0.;
         o["sf_numPm"] = 0.;
-        o["spec_e_P"] = s.spec.e.P;
-        o["spec_e_theta"] = s.spec.e.theta;
-        o["spec_e_phi"] = s.spec.e.phi;
-        o["spec_p_P"] = s.spec.p.P;
-        o["spec_p_theta"] = s.spec.p.theta;
-        o["spec_p_phi"] = s.spec.p.phi;
+        o["spec_e_P"] = s.arms.e.P;
+        o["spec_e_theta"] = s.arms.e.theta;
+        o["spec_e_phi"] = s.arms.e.phi;
+        o["spec_p_P"] = s.arms.p.P;
+        o["spec_p_theta"] = s.arms.p.theta;
+        o["spec_p_phi"] = s.arms.p.phi;
         o["SPedge_p_delta_min"] = s.acceptanceEdges.p.delta.min;
         o["SPedge_p_delta_max"] = s.acceptanceEdges.p.delta.max;
         o["SPedge_e_delta_min"] = s.acceptanceEdges.e.delta.min;

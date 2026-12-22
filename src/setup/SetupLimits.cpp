@@ -50,14 +50,13 @@ void widenEdges(ArmCuts& c, const Slops::Arm& a) {
 // Fortran: init.f:limits_init (l.151-212): the MC slops of both arms and the widened SPedges
 void mcSlops(RunSetup& s, const SimcParameters& p) {
     Slops& slop = s.slop;
-    const RunSwitches& sw = s.sw;
     SlopParam sp;
-    if (sw.using_E_arm_montecarlo && slopFor(p.electron_arm, sp)) {   // init.f:151-173
+    if (s.arms.e.using_montecarlo && slopFor(p.electron_arm, sp)) {   // init.f:151-173
         slop.MC.e.delta.used = sp.d;
         slop.MC.e.yptar.used = sp.t;
         slop.MC.e.xptar.used = sp.p;
     }
-    if (sw.using_P_arm_montecarlo && slopFor(p.hadron_arm, sp)) {     // init.f:174-196
+    if (s.arms.p.using_montecarlo && slopFor(p.hadron_arm, sp)) {     // init.f:174-196
         slop.MC.p.delta.used = sp.d;
         slop.MC.p.yptar.used = sp.t;
         slop.MC.p.xptar.used = sp.p;
@@ -71,8 +70,8 @@ Cut trueEdges(RunSetup& s, const SimcParameters& p) {
     EdgeTrue& edge = s.edge;
     const TargetInfo& t = s.targ;
     const double dE = p.dE_edge_test;
-    const SpecArm& se = s.spec.e;
-    const SpecArm& spp = s.spec.p;
+    const ArmSetup& se = s.arms.e;
+    const ArmSetup& spp = s.arms.p;
     edge.e.E.min = (1. + s.acceptanceEdges.e.delta.min / 100.) * se.P + t.Coulomb.min - dE;
     edge.e.E.max = (1. + s.acceptanceEdges.e.delta.max / 100.) * se.P + t.Coulomb.max + dE;
     Cut pp;
@@ -87,8 +86,8 @@ Cut trueEdges(RunSetup& s, const SimcParameters& p) {
 // Fortran: init.f:limits_init (l.228-258): extreme theta/z, extreme_trip_thru_target (through the target model), then
 // Eloss off without using_Eloss and musc_max off without mc_smear
 void targetExtremes(RunSetup& s, const SimcParameters& p, ITargetLossProvider* losses, const Cut& pp) {
-    const SpecArm& se = s.spec.e;
-    const SpecArm& spp = s.spec.p;
+    const ArmSetup& se = s.arms.e;
+    const ArmSetup& spp = s.arms.p;
     TargetInfo& t = s.targ;
     ExtremeTripArgs xa;
     xa.electron_arm = p.electron_arm;
@@ -120,7 +119,7 @@ void targetExtremes(RunSetup& s, const SimcParameters& p, ITargetLossProvider* l
             e.max = 0.0;
         }
     }
-    if (!s.sw.mc_smear) t.musc_max = {0., 0., 0.};   // init.f:254-258
+    if (!s.spectrometers.mc_smear) t.musc_max = {0., 0., 0.};   // init.f:254-258
 }
 
 // Fortran: init.f:limits_init (l.260-283): the vertex-side edges = the spectrometer edges widened by the energy loss and
@@ -156,8 +155,8 @@ BeamRange energySlops(RunSetup& s, const SimcParameters& p) {
     EdgeTrue& edge = s.edge;
     Slops& slop = s.slop;
     const TargetInfo& t = s.targ;
-    const SpecArm& se = s.spec.e;
-    const SpecArm& spp = s.spec.p;
+    const ArmSetup& se = s.arms.e;
+    const ArmSetup& spp = s.arms.p;
     const double dE = p.dE_edge_test;
     const double Ebeam_max = s.beam.Ebeam + s.beam.dEbeam / 2. - t.Eloss[0].min + t.Coulomb.max;
     const double Ebeam_min = s.beam.Ebeam - s.beam.dEbeam / 2. - t.Eloss[0].max + t.Coulomb.min;
@@ -333,7 +332,7 @@ void electronArmGenLimits(RunSetup& s) {
     const ReactionFlags& f = s.flags;
     const EdgeTrue& edge = s.edge;
     const RadSetup& rad = s.rad;
-    const SpecArm& se = s.spec.e;
+    const ArmSetup& se = s.arms.e;
     GenLimits& gen = s.gen;
     if (f.doing_hyd_elast || f.doing_nuc_elast) {   // upstream init.f:474
         gen.e.E.min = edge.e.E.min;
@@ -360,7 +359,7 @@ void hadronArmGenLimits(RunSetup& s) {
     const ReactionFlags& f = s.flags;
     const EdgeTrue& edge = s.edge;
     const RadSetup& rad = s.rad;
-    const SpecArm& spp = s.spec.p;
+    const ArmSetup& spp = s.arms.p;
     GenLimits& gen = s.gen;
     // upstream init.f:500 adds doing_nuc_elast
     if (f.doing_hyd_elast || f.doing_nuc_elast || s.flags.doing_deuterium || f.doing_pion || f.doing_kaon ||

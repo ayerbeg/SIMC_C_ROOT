@@ -9,7 +9,7 @@
  * two-photon logic (rotation to the calorimeter frame, two calls, ok_gamma, pizero_ngamma) is driver::PizeroCalorimeter
  * (driver/PizeroCalorimeter.h), used by the driver for a pi0 hadron arm.
  *
- * JSON config (all optional): "drift_to_cal" (cm, default params.drift_to_cal: the distance target -> calorimeter face;
+ * JSON config (all optional): "drift_to_cal" (cm, default spectrometers.drift_to_cal: the distance target -> calorimeter face;
  * FORTRAN-DIFF-CANDIDATE D-062 G5: 0 by default, unchecked, as dbase.f:1104), "ctau" (cm), "verbose".
  * Outputs: the focal plane = the position and slopes at the calorimeter face (on success); the "recon" values are the
  * input values unchanged (no reconstruction, mc_calo.f:167); no resolution factor (resmult is not written, D-062 G7).

@@ -63,7 +63,7 @@ void hmsGeniBlock(GeniRows& g, const RunSetup& s) {
     // up to the trials (1253 of 3932 HMS pions in reference/runs/p6f2_pi_hms_cap). Corrected: an extra line with
     // the collimator stops (absorbed or ranged out) whenever the collimator simulation is on.
     // corrections.geni_coll_stops_line = false writes the Fortran .geni.
-    if (s.corrections.geni_coll_stops_line && (s.params.using_HMScoll || cnt(r, "hms", "coll") != 0))
+    if (s.corrections.geni_coll_stops_line && (s.spectrometers.using_HMScoll || cnt(r, "hms", "coll") != 0))
         g.row("Collimator stops (pi/mu)", "hms", {"coll"});
     g.row("Q1 entrance/mid/exit  ", "hms", {"Q1_in", "Q1_mid", "Q1_out"});
     g.row("Q2 entrance/mid/exit  ", "hms", {"Q2_in", "Q2_mid", "Q2_out"});
@@ -122,7 +122,7 @@ void shmsGeniBlock(GeniRows& g, const RunSetup& s) {
     g.row("SHMS Trials:          ", "shms", {"trials"});
     g.row("HB phys entrance/mag entr/mag exit/phys exit  ", "shms", {"hb_in", "hb_men", "hb_mex", "hb_out"});
     g.row("Slit hor/vert/corners ", "shms", {"slit_hor", "slit_vert", "slit_oct"});
-    if (s.corrections.geni_coll_stops_line && (s.params.using_SHMScoll || cnt(r, "shms", "coll") != 0))   // FORTRAN-BUG(D-037 F2)
+    if (s.corrections.geni_coll_stops_line && (s.spectrometers.using_SHMScoll || cnt(r, "shms", "coll") != 0))   // FORTRAN-BUG(D-037 F2)
         g.row("Collimator stops (pi/mu)", "shms", {"coll"});
     g.row("Q1 phys entrance/mag entr/mid/mag exit/phys exit  ", "shms", {"q1_in", "q1_men", "q1_mid", "q1_mex", "q1_out"});
     g.row("Q2 phys entrance/mag entr/mid/mag exit/phys exit  ", "shms", {"q2_in", "q2_men", "q2_mid", "q2_mex", "q2_out"});
@@ -164,7 +164,7 @@ void pluginGeniBlocks(Out& o, const RunReport& r) {
 std::string FormatGeni(const RunSetup& s, const RunReport& r) {
     Out o;
     GeniRows g{o, r};
-    const int ea = s.params.electron_arm, ha = s.params.hadron_arm;
+    const int ea = s.arms.e.code, ha = s.arms.p.code;
     // The Fortran blocks (by arm code) are written for the Fortran spectrometers; an arm served by another ISpectrometer
     // plug-in (e.g. examples/ideal_box) gets a generic block at the end.
     auto uses = [&](SpectrometerId id) { return Is(ea, id) || Is(ha, id); };   // D-032 spectrometer table

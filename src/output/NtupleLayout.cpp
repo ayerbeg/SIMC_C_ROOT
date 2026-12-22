@@ -133,7 +133,7 @@ double TrueYtarSign(const RunSetup& s, int arm, double columnSign) {
 /// results_write.f:43-141: columns 1-24 (right-side "hs", left-side "ss" arm). Unknown arm: untouched (the Fortran
 /// ntu array is static, -fno-automatic).
 ArmSide FillArms(const RunSetup& s, const MainEvent& main, const Event& orig, const Event& recon, double* ntu) {
-    const ArmSide side = ElectronArmSide(s.params.electron_arm);
+    const ArmSide side = ElectronArmSide(s.arms.e.code);
     auto fillArm = [&](int off, const ArmFull& r, const ArmFP& fp, const ArmFull& o, double ytari) {
         ntu[off + 0] = r.delta;
         ntu[off + 1] = r.yptar;
@@ -149,15 +149,15 @@ ArmSide FillArms(const RunSetup& s, const MainEvent& main, const Event& orig, co
         ntu[off + 11] = ytari;
     };
     if (side == ArmSide::ElectronRight) {          // results_write.f:43-91
-        fillArm(0, recon.e, main.arms.FP.e, orig.e, TrueYtarSign(s, s.params.electron_arm,
-                                                                 +1.) * main.target.z * s.e_sin_th);
-        fillArm(12, recon.p, main.arms.FP.p, orig.p, TrueYtarSign(s, s.params.hadron_arm,
-                                                                  -1.) * main.target.z * s.p_sin_th);
+        fillArm(0, recon.e, main.arms.FP.e, orig.e, TrueYtarSign(s, s.arms.e.code,
+                                                                 +1.) * main.target.z * s.arms.e.sin_th);
+        fillArm(12, recon.p, main.arms.FP.p, orig.p, TrueYtarSign(s, s.arms.p.code,
+                                                                  -1.) * main.target.z * s.arms.p.sin_th);
     } else if (side == ArmSide::ElectronLeft) {    // results_write.f:92-141
-        fillArm(0, recon.p, main.arms.FP.p, orig.p, TrueYtarSign(s, s.params.hadron_arm,
-                                                                 +1.) * main.target.z * s.p_sin_th);
-        fillArm(12, recon.e, main.arms.FP.e, orig.e, TrueYtarSign(s, s.params.electron_arm,
-                                                                  -1.) * main.target.z * s.e_sin_th);
+        fillArm(0, recon.p, main.arms.FP.p, orig.p, TrueYtarSign(s, s.arms.p.code,
+                                                                 +1.) * main.target.z * s.arms.p.sin_th);
+        fillArm(12, recon.e, main.arms.FP.e, orig.e, TrueYtarSign(s, s.arms.e.code,
+                                                                  -1.) * main.target.z * s.arms.e.sin_th);
     }
     return side;
 }

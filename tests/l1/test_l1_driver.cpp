@@ -237,16 +237,16 @@ int replay(const std::string& capdir, const std::string& rundir, const std::stri
     {
         const auto& F = fin.rows.at(0);
         auto f = [&](const char* n) { return F[fin.col(n)]; };
-        check(cs, "spec_e_P", setup.spec.e.P, f("spec_e_P"), 0);
-        check(cs, "spec_e_theta", setup.spec.e.theta, f("spec_e_theta"), 0);
-        check(cs, "spec_e_phi", setup.spec.e.phi, f("spec_e_phi"), 0);
-        check(cs, "spec_e_cos_th", setup.spec.e.cos_th, f("spec_e_cos_th"), 0);
-        check(cs, "spec_e_sin_th", setup.spec.e.sin_th, f("spec_e_sin_th"), 0);
-        check(cs, "spec_p_P", setup.spec.p.P, f("spec_p_P"), 0);
-        check(cs, "spec_p_theta", setup.spec.p.theta, f("spec_p_theta"), 0);
-        check(cs, "spec_p_phi", setup.spec.p.phi, f("spec_p_phi"), 0);
-        check(cs, "spec_p_cos_th", setup.spec.p.cos_th, f("spec_p_cos_th"), 0);
-        check(cs, "spec_p_sin_th", setup.spec.p.sin_th, f("spec_p_sin_th"), 0);
+        check(cs, "spec_e_P", setup.arms.e.P, f("spec_e_P"), 0);
+        check(cs, "spec_e_theta", setup.arms.e.theta, f("spec_e_theta"), 0);
+        check(cs, "spec_e_phi", setup.arms.e.phi, f("spec_e_phi"), 0);
+        check(cs, "spec_e_cos_th", setup.arms.e.cos_th, f("spec_e_cos_th"), 0);
+        check(cs, "spec_e_sin_th", setup.arms.e.sin_th, f("spec_e_sin_th"), 0);
+        check(cs, "spec_p_P", setup.arms.p.P, f("spec_p_P"), 0);
+        check(cs, "spec_p_theta", setup.arms.p.theta, f("spec_p_theta"), 0);
+        check(cs, "spec_p_phi", setup.arms.p.phi, f("spec_p_phi"), 0);
+        check(cs, "spec_p_cos_th", setup.arms.p.cos_th, f("spec_p_cos_th"), 0);
+        check(cs, "spec_p_sin_th", setup.arms.p.sin_th, f("spec_p_sin_th"), 0);
         // rho (P13.2): cap_final records the COMMON Mh2 as the run ends: the decay pion's Mpi2 (rho_decay of the last
         // event), not the dbase.f Mrho2
         check(cs, "Mh2", setup.flags.doing_rho ? constants::Mpi2 : setup.Mh2, f("Mh2"), 0);
@@ -456,7 +456,7 @@ int replay(const std::string& capdir, const std::string& rundir, const std::stri
             ntu[9] = e("o_p_delta");
             ntu[10] = e("o_p_yptar");
             ntu[11] = e("o_p_xptar");
-            ntu[12] = e("m_t_z") * setup.spec.p.sin_th;
+            ntu[12] = e("m_t_z") * setup.arms.p.sin_th;
             ntu[13] = Rc.e.delta;
             ntu[14] = Rc.e.yptar;
             ntu[15] = Rc.e.xptar;
@@ -468,7 +468,7 @@ int replay(const std::string& capdir, const std::string& rundir, const std::stri
             ntu[21] = e("o_e_delta");
             ntu[22] = e("o_e_yptar");
             ntu[23] = e("o_e_xptar");
-            ntu[24] = -e("m_t_z") * setup.spec.e.sin_th;
+            ntu[24] = -e("m_t_z") * setup.arms.e.sin_th;
             ntu[25] = r("r_q") / 1000.;
             ntu[26] = r("r_nu") / 1000.;
             ntu[27] = r("r_Q2") / 1.e6;

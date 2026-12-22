@@ -60,7 +60,7 @@ std::string slurp(const std::string& path) {
 }
 
 /// Perfect-resolution and box checks for one arm.
-void checkArm(const char* arm, const Json& box, const SpecArm& spec, const std::vector<Capture::Row>& rows,
+void checkArm(const char* arm, const Json& box, const ArmSetup& spec, const std::vector<Capture::Row>& rows,
               bool hadron) {
     long bad = 0, outside = 0;
     for (const auto& r : rows) {
@@ -156,8 +156,8 @@ int main(int argc, char** argv) {
     }
 
     // perfect resolution
-    if (hadronBox) checkArm("hadron", specs["hadron"], run.setup().spec.p, cap->rows, true);
-    if (electronBox) checkArm("electron", specs["electron"], run.setup().spec.e, cap->rows, false);
+    if (hadronBox) checkArm("hadron", specs["hadron"], run.setup().arms.p, cap->rows, true);
+    if (electronBox) checkArm("electron", specs["electron"], run.setup().arms.e, cap->rows, false);
 
     // files
     const std::string base = outdir + "/ideal_box";

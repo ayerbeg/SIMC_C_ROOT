@@ -911,8 +911,8 @@ int runRadDistributions(const std::string& dir, int cfgid, const std::string& ra
     m0.target.radiationLengths[0] = tf;
     m0.weights.gen_weight = 1.0;
     v0.Ein = s.beam.Ebeam_vertex_ave;
-    v0.e.theta = s.spec.e.theta;
-    v0.e.phi = s.spec.e.phi;
+    v0.e.theta = s.arms.e.theta;
+    v0.e.phi = s.arms.e.phi;
     if (!complete_ev(m0, v0, rng)) {
         std::printf("  complete_ev failed for the central pre-state\n");
         return 1;

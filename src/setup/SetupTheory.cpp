@@ -202,12 +202,12 @@ void targetInit(RunSetup& s, const SimcParameters& p, ITargetLossProvider* losse
     a.hadron_arm = p.hadron_arm;
     a.using_Eloss = s.sw.using_Eloss;
     a.using_Coulomb = s.sw.using_Coulomb;
-    a.the_cent = s.spec.e.theta;
-    a.thp_cent = s.spec.p.theta;
-    a.Pp_cent = s.spec.p.P;
+    a.the_cent = s.arms.e.theta;
+    a.thp_cent = s.arms.p.theta;
+    a.Pp_cent = s.arms.p.P;
     a.Mh2 = s.Mh2;
     a.Ebeam = s.beam.Ebeam;
-    a.Pe_cent = s.spec.e.P;
+    a.Pe_cent = s.arms.e.P;
     losses->targetInit(a, s.targ, s.messages);
 }
 

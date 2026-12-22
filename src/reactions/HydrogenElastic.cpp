@@ -72,8 +72,8 @@ bool HydrogenElastic::generate(MainEvent& main, Event& vertex, Event& orig, IRan
 
     // l.320-325. FORTRAN-QUIRK(D-024): the hadron call uses the previous try's p%xptar/yptar for H elastic;
     // complete_ev overwrites the result.
-    PhysicsAngles(s.spec.e.theta, s.spec.e.phi, vertex.e.xptar, vertex.e.yptar, vertex.e.theta, vertex.e.phi, log_);
-    PhysicsAngles(s.spec.p.theta, s.spec.p.phi, vertex.p.xptar, vertex.p.yptar, vertex.p.theta, vertex.p.phi, log_);
+    PhysicsAngles(s.arms.e.theta, s.arms.e.phi, vertex.e.xptar, vertex.e.yptar, vertex.e.theta, vertex.e.phi, log_);
+    PhysicsAngles(s.arms.p.theta, s.arms.p.phi, vertex.p.xptar, vertex.p.yptar, vertex.p.theta, vertex.p.phi, log_);
 
     // l.329-335 (/pfermi/ and Em; the Fermi-motion generation l.336-372 is for A(e,e'pi/K) only)
     fermi_.pfer = 0.0;

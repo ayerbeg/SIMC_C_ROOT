@@ -175,18 +175,44 @@ struct TargetInfo {
 
 /// Fortran: structures.inc spectrometer offsets (after dbase.f:472-475 xptar/yptar mrad -> rad).
 struct SpecOffset {
-    double x{0} /**< @copydoc z */, y{0} /**< @copydoc z */, z{0};          ///< [cm]
-    double xptar{0} /**< @copydoc yptar */, yptar{0};        ///< [rad] (NB: the .hist prints these under 'mr' without *1000)
+    double x{0};       ///< [cm] Fortran: spec%?%offset%x
+    double y{0};       ///< [cm] Fortran: spec%?%offset%y
+    double z{0};       ///< [cm] Fortran: spec%?%offset%z
+    double xptar{0};   ///< [rad] (the .hist prints it under 'mr' without *1000). Fortran: spec%?%offset%xptar
+    double yptar{0};   ///< [rad] (the .hist prints it under 'mr' without *1000). Fortran: spec%?%offset%yptar
 };
 
-/// Fortran: structures.inc spec%e / spec%p (after dbase.f:238-262).
-struct SpecArm {
-    double P{0};                      ///< [MeV/c]
-    double theta{0};                  ///< [rad] dbase.f:239/242 abs(theta)/degrad
-    /// cos(theta) and sin(theta) of the central angle.
-    double cos_th{0}, sin_th{0} /**< @copydoc cos_th */;
-    double phi{0};                    ///< [rad] dbase.f:247-262: 3pi/2 (beam-right arms, SpectrometerId::IsBeamRight) or pi/2
-    SpecOffset offset;                ///< Mispointing offsets of the arm.
+/**
+ * @brief One spectrometer arm: its code, central settings and Monte Carlo switch (STYLE.R9 group; was ArmSetup).
+ *
+ * code, P, theta, cos_th and sin_th are filled by RunSetup::FromParameters; phi, offset and using_montecarlo by
+ * simc::BuildRunSetup.
+ * @note Origin: Fortran SIMC structures.inc spec%e / spec%p (after dbase.f:238-262), dbase.f:533-534.
+ */
+struct ArmSetup {
+    int code{0};                    ///< simc::SpectrometerId code of the arm. Fortran: electron_arm / hadron_arm
+    double P{0};                    ///< [MeV/c] central momentum. Fortran: spec%?%P
+    double theta{0};                ///< [rad] dbase.f:239/242 abs(theta)/degrad. Fortran: spec%?%theta
+    double cos_th{0};               ///< cos(theta). Fortran: spec%?%cos_th
+    double sin_th{0};               ///< sin(theta). Fortran: spec%?%sin_th
+    double phi{0};                  ///< [rad] dbase.f:247-262: 3pi/2 (beam-right arms) or pi/2. Fortran: spec%?%phi
+    SpecOffset offset;              ///< Mispointing offsets of the arm. Fortran: spec%?%offset
+    bool using_montecarlo{false};   ///< The arm Monte Carlo runs (dbase.f:533-534). Fortran: using_E_arm_montecarlo /
+                                    ///< using_P_arm_montecarlo
+};
+
+/// The two arms: e = electron arm, p = hadron arm. Fortran: spec (spec%e, spec%p).
+struct ArmPair {
+    ArmSetup e;   ///< Electron arm. Fortran: spec%e, electron_arm
+    ArmSetup p;   ///< Hadron arm. Fortran: spec%p, hadron_arm
+};
+
+/// Options of the spectrometer Monte Carlos shared by the arms (STYLE.R9 group).
+struct SpectrometerOptions {
+    bool mc_smear{false};         ///< Multiple scattering and detector smearing are simulated. Fortran: mc_smear
+    bool using_HMScoll{false};    ///< Pions/muons stepped through the HMS collimator. Fortran: using_HMScoll
+    bool using_SHMScoll{false};   ///< Pions/muons stepped through the SHMS collimator. Fortran: using_SHMScoll
+    double drift_to_cal{0};       ///< [cm] target to calorimeter face (arm codes 7/8). Fortran: drift_to_cal
 };
 
 /// Fortran: arm cuts in double_arm_cuts (SPedge%e / SPedge%p): delta [%], yptar/xptar [rad], z.
@@ -244,12 +270,9 @@ struct Slops {
 /// Run-level logicals and codes after dbase.f/init.f adjustments (simulate.inc, radc.inc, brem.inc).
 /// Where the Fortran overwrites an input variable, the effective value is here; params keeps the raw one.
 struct RunSwitches {
-    bool using_E_arm_montecarlo{false};  ///< dbase.f:533 spect_mode /= 1 and /= -1
-    bool using_P_arm_montecarlo{false};  ///< dbase.f:534 spect_mode /= 1 and /= -2
     bool using_Eloss{false};             ///< Energy loss in the target is simulated (input using_Eloss).
     bool correct_Eloss{false};           ///< dbase.f:542-545 forced .false. if !using_Eloss
     bool using_Coulomb{false};           ///< dbase.f:547 forced .false. for nint(Z)=1
-    bool mc_smear{false};                ///< Multiple scattering and detector smearing are simulated (input mc_smear).
     bool using_rad{false};               ///< Radiative corrections are on (input using_rad).
     int rad_flag{0};                     ///< dbase.f:228 forced 0 by doing_phsp
     int extrad_flag{0};                  ///< init.f:radc_init l.619-627 default 3 (rad_flag 0) or 1 (1..3)
@@ -375,16 +398,13 @@ struct RunSetup {
     /// corrections ("corrections"). Set from SetupOptions::detectors; defaults = the Fortran.
     DetectorOptions detectors;
 
-    // dbase.f:239-244 (kept for the P1.4 sinks; identical to spec.e/p.theta, sin_th, cos_th)
-    double e_theta{0} /**< @copydoc e_cos_th */, e_sin_th{0} /**< @copydoc e_cos_th */, e_cos_th{0};   ///< rad
-    double p_theta{0} /**< @copydoc p_cos_th */, p_sin_th{0} /**< @copydoc p_cos_th */, p_cos_th{0};   ///< rad (hadron arm)
-
     DiagHistAxes hist;              ///< init.f:limits_init l.515-570
 
     // ---------------- filled by BuildRunSetup (P2.1) ----------------
     double Mh{0} /**< @copydoc Mh2_final */, Mh2{0} /**< @copydoc Mh2_final */, Mh2_final{0};   ///< [MeV] dbase.f:136-219, 221-222
     double sign_hadron{0};                ///< dbase.f:277-446 (0 if no branch sets it, e.g. doing_phsp)
-    struct { SpecArm e, p; } spec;        ///< dbase.f:238-262, 472-475
+    ArmPair arms;                         ///< The two arms (dbase.f:238-262, 472-475, 533-534). Fortran: spec
+    SpectrometerOptions spectrometers;    ///< Options shared by the arm Monte Carlos.
     TargetInfo targ;                      ///< The target after the dbase.f/init.f conversions.
     double targ_Bangle{0} /**< @copydoc targ_Bphi */, targ_Bphi{0};  ///< [rad] dbase.f:455-456
     /// Acceptance edges of the spectrometer target coordinates (pass_cuts): dbase.f:479-490, then + slop%MC

@@ -224,13 +224,13 @@ Json slopJson(const Slops& sl) {
 
 // kinematics in the internal (converted) units, like the .hist prints them
 Json kinematicsJson(const RunSetup& s) {
-    auto arm = [](const SpecArm& a) {
+    auto arm = [](const ArmSetup& a) {
         return Json{{"angle_deg", a.theta * degrad}, {"momentum", a.P}, {"offset_x", a.offset.x}, {"offset_y", a.offset.y},
                     {"offset_z", a.offset.z}, {"offset_xptar_mr", a.offset.xptar}, {"offset_yptar_mr", a.offset.yptar}};
     };
     return {{"Ebeam", s.beam.Ebeam}, {"dE_over_E", s.beam.dEbeam / s.beam.Ebeam}, {"x_width", s.gen.xwid},
             {"y_width", s.gen.ywid}, {"fr_pattern", s.targ.fr_pattern}, {"fr1", s.targ.fr1},
-            {"fr2", s.targ.fr2}, {"e", arm(s.spec.e)}, {"p", arm(s.spec.p)}};
+            {"fr2", s.targ.fr2}, {"e", arm(s.arms.e)}, {"p", arm(s.arms.p)}};
 }
 
 // The counters and run sections (they replace BuildSummaryJson's sections of the same name: given complete)

@@ -510,7 +510,7 @@ int runSanity(const std::string& dataDir) {
         s.targ.Z = 1;
         s.targ.Mtar_struck = constants::Mp;
         s.params.doing_decay = true;
-        s.params.hadron_arm = 5;
+        s.arms.p.code = 5;
         model->configure(Json{{"data_dir", dataDir}, {"verbose", false}}, RunSetup::FromParameters(p));
         model->init(StageContext(s));
         const Event v = sidisVertex(10600., 0.35, 4.0e6, 0.5, 0.1e6, constants::Mpi);

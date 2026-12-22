@@ -856,11 +856,11 @@ int setup(const std::string& inp) {
         check(rm && rm->config().efer_from_common == !compat && rho::makeGenerateRhoConfig(s).mh2_final_fixed == !compat,
               "fortran_compat selects R1/R2" + m);
         const auto dcfg = rho::makeRhoDecayConfig(s);
-        check(dcfg.hadron_arm == p.hadron_arm && dcfg.spec_p_theta == s.spec.p.theta && dcfg.spec_p_phi == s.spec.p.phi,
+        check(dcfg.hadron_arm == p.hadron_arm && dcfg.spec_p_theta == s.arms.p.theta && dcfg.spec_p_phi == s.arms.p.phi,
               "makeRhoDecayConfig" + m);
         for (const int arm : {2, 3, 4, 7, 8}) {
             RunSetup s2 = s;
-            s2.params.hadron_arm = arm;
+            s2.arms.p.code = arm;
             auto mdl = Registry<IPhysicsModel>::create("rho");
             mdl->configure(Json::object(), s2);
             std::string kind;

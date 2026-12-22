@@ -104,11 +104,12 @@ void checkDecayingHadron(const RunSetup& s, const SimcParameters& p, const React
 }
 
 // Fortran: dbase.f:dbase_read (l.227-228): run switches (convert_to_logical values)
-void copyRunSwitches(RunSwitches& sw, const SimcParameters& p) {
+void copyRunSwitches(RunSetup& s, const SimcParameters& p) {
+    RunSwitches& sw = s.sw;
     sw.using_Eloss = p.using_Eloss;
     sw.correct_Eloss = p.correct_Eloss;
     sw.using_Coulomb = p.using_Coulomb;
-    sw.mc_smear = p.mc_smear;
+    s.spectrometers.mc_smear = p.mc_smear;
     sw.using_rad = p.using_rad;
     sw.rad_flag = p.rad_flag;
     sw.extrad_flag = p.extrad_flag;
@@ -116,12 +117,9 @@ void copyRunSwitches(RunSwitches& sw, const SimcParameters& p) {
     if (p.doing_phsp) sw.rad_flag = 0;           // dbase.f:227-228
 }
 
-// Fortran: dbase.f:dbase_read (l.238-245, kinematics_main): momentum, angle and offsets of one arm
-void armKinematics(const SimcParameters::Arm& a, SpecArm& o) {
-    o.P = a.P;
-    o.theta = std::abs(a.theta) / units::kDegPerRad;
-    o.cos_th = std::cos(o.theta);
-    o.sin_th = std::sin(o.theta);
+// Fortran: dbase.f:dbase_read (l.238-245, kinematics_main): offsets of one arm (code, momentum and angle: RunSetup::
+// FromParameters, STYLE.R9)
+void armKinematics(const SimcParameters::Arm& a, ArmSetup& o) {
     o.offset.x = a.offset.x;
     o.offset.y = a.offset.y;
     o.offset.z = a.offset.z;
@@ -149,10 +147,10 @@ bool armPhi(RunSetup& s, int code, double& phi, const char* which) {
 bool kinematicsMain(RunSetup& s, const SimcParameters& p) {
     // (beam.Ebeam = Ebeam: RunSetup::FromParameters, STYLE.R9)
     s.beam.dEbeam = p.Ebeam * p.dEbeam / units::kPercent;
-    armKinematics(p.spec.e, s.spec.e);
-    armKinematics(p.spec.p, s.spec.p);
-    if (!armPhi(s, p.electron_arm, s.spec.e.phi, "electron")) return false;   // dbase.f:247-254
-    return armPhi(s, p.hadron_arm, s.spec.p.phi, "hadron");                    // dbase.f:256-263
+    armKinematics(p.spec.e, s.arms.e);
+    armKinematics(p.spec.p, s.arms.p);
+    if (!armPhi(s, p.electron_arm, s.arms.e.phi, "electron")) return false;   // dbase.f:247-254
+    return armPhi(s, p.hadron_arm, s.arms.p.phi, "hadron");                    // dbase.f:256-263
 }
 
 // Fortran: dbase.f:dbase_read (l.267-285): target masses. Returns the dbase.f local Mrec_guess (static zero under
@@ -341,10 +339,10 @@ void armEdge(const SimcParameters::ArmEdge& in, ArmCuts& o) {
 
 // Fortran: dbase.f:dbase_read (l.472-488): offsets mrad -> rad, SPedge
 void offsetsAndEdges(RunSetup& s, const SimcParameters& p) {
-    s.spec.e.offset.xptar = s.spec.e.offset.xptar / units::kMradPerRad;
-    s.spec.e.offset.yptar = s.spec.e.offset.yptar / units::kMradPerRad;
-    s.spec.p.offset.xptar = s.spec.p.offset.xptar / units::kMradPerRad;
-    s.spec.p.offset.yptar = s.spec.p.offset.yptar / units::kMradPerRad;
+    s.arms.e.offset.xptar = s.arms.e.offset.xptar / units::kMradPerRad;
+    s.arms.e.offset.yptar = s.arms.e.offset.yptar / units::kMradPerRad;
+    s.arms.p.offset.xptar = s.arms.p.offset.xptar / units::kMradPerRad;
+    s.arms.p.offset.yptar = s.arms.p.offset.yptar / units::kMradPerRad;
     armEdge(p.SPedge.e, s.acceptanceEdges.e);
     armEdge(p.SPedge.p, s.acceptanceEdges.p);
 }
@@ -384,8 +382,8 @@ void generationAngles(RunSetup& s, const SimcParameters& p) {
 // Fortran: dbase.f:dbase_read (l.531-547): arm Monte Carlo switches, Em cuts, deForest_flag, correct_Eloss, Coulomb
 bool finalFlags(RunSetup& s, const SimcParameters& p, const ReactionFlags& f) {
     RunSwitches& sw = s.sw;
-    sw.using_E_arm_montecarlo = p.spect_mode != 1 && p.spect_mode != -1;
-    sw.using_P_arm_montecarlo = p.spect_mode != 1 && p.spect_mode != -2;
+    s.arms.e.using_montecarlo = p.spect_mode != 1 && p.spect_mode != -1;
+    s.arms.p.using_montecarlo = p.spect_mode != 1 && p.spect_mode != -2;
     // D-065 S2: the Fortran accepts any spect_mode; every value other than 1/-1/-2 silently means "both arms on".
     // Corrected mode says so (log only, the run continues as in the Fortran); corrections.spect_mode_warning = false
     // prints nothing.
@@ -431,7 +429,7 @@ bool BuildReactionAndKinematics(RunSetup& s, const SimcParameters& p) {
     checkDecayingHadron(s, p, f0);
     const ReactionFlags& f = s.flags;            // post-phsp flags from here on
 
-    copyRunSwitches(s.sw, p);
+    copyRunSwitches(s, p);
     if (!kinematicsMain(s, p)) return false;
     double mrec_guess = targetMasses(s, p, A);   // dbase.f local 'Mrec_guess'
     if (!struckMasses(s, p, f, mrec_guess)) return false;

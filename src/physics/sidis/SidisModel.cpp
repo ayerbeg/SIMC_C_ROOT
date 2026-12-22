@@ -57,9 +57,9 @@ PeepiXConfig makeConfig(const RunSetup& s) {
     c.doing_hplus = s.flags.doing_hplus;
     c.do_fermi = s.flags.do_fermi;
     c.doing_decay = s.params.doing_decay;
-    c.hadron_arm = s.params.hadron_arm;
+    c.hadron_arm = s.arms.p.code;
     c.ctau = s.params.ctau;
-    c.spec_p_P = s.spec.p.P;
+    c.spec_p_P = s.arms.p.P;
     c.Mh2 = s.Mh2;
     c.sigc_flag = s.params.sigc_flag;
     c.sigc_nbin = s.params.sigc_nbin;

@@ -86,7 +86,7 @@ struct OutputNaming {
 };
 
 /// @brief The sides and names of a run (from electron_arm / hadron_arm and the central momenta).
-/// @param s the run set-up (params.electron_arm, params.hadron_arm, params.spec.{e,p}.P [MeV/c]).
+/// @param s the run set-up (arms.e/p.code, arms.e/p.P [MeV/c]).
 /// @return the naming (names empty when no side has an analyzer prefix).
 OutputNaming BuildOutputNaming(const RunSetup& s);
 

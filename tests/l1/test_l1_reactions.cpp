@@ -324,7 +324,7 @@ int runTable(const std::string& name, const std::string& dir, double tol, const 
             v.e.theta = r["e_theta"];
             v.e.phi = r["e_phi"];
             if (iv(r, "calc_angles") == 1)
-                PhysicsAngles(s.spec.e.theta, s.spec.e.phi, v.e.xptar, v.e.yptar, v.e.theta, v.e.phi);
+                PhysicsAngles(s.arms.e.theta, s.arms.e.phi, v.e.xptar, v.e.yptar, v.e.theta, v.e.phi);
             o["in_e_theta"] = v.e.theta;
             o["in_e_phi"] = v.e.phi;
             m.target.z = r["t_z"];

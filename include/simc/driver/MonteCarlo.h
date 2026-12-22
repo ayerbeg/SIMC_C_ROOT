@@ -95,8 +95,8 @@ public:
     /// @throws std::invalid_argument if @p code is not a spectrometer.
     static ArmChoice DefaultArm(int code);
 
-    /// Creates (through Registry<ISpectrometer>) and initialises the arm spectrometers of setup.params
-    /// (electron_arm, hadron_arm). `target` provides target_musc and trip_thru_target (correct_Eloss).
+    /// Creates (through Registry<ISpectrometer>) and initialises the arm spectrometers of setup.arms
+    /// (e.code = electron_arm, p.code = hadron_arm). `target` provides target_musc and trip_thru_target (correct_Eloss).
     /// With using_tgt_field: computes the arm angles (simc.f:127-158) and loads the field map (trgInit).
     /// @param setup the run set-up; must outlive this object.
     /// @param target the target model; must outlive this object.
@@ -147,7 +147,7 @@ private:
         bool MonteCarloInfo::*called;       ///< MonteCarloInfo::p_called / e_called
         std::string MonteCarloInfo::*stop;  ///< MonteCarloInfo::p_stop / e_stop
         int fail_arm;                       ///< MonteCarloInfo::fail_arm: 1 hadron, 2 electron
-        const SpecArm* spec;                ///< spec%p / spec%e
+        const ArmSetup* spec;                ///< spec%p / spec%e
         ISpectrometer* spectrometer;        ///< the plug-in of hadron_arm / electron_arm
         int arm_code;                       ///< hadron_arm / electron_arm (target-field side, calorimeter test)
         bool mc_enabled;                    ///< using_P_arm_montecarlo / using_E_arm_montecarlo (l.1413 / 1682)

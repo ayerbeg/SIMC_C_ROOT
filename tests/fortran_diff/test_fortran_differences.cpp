@@ -673,8 +673,8 @@ bool completeEvRow(EepProc& P, const simcl1::Row& r, Event& v, MainEvent& m) {
     v.p.delta = r["p_delta"];
     v.Pm = r["in_v_Pm"];
     if (std::lround(r["calc_angles"]) == 1) {
-        PhysicsAngles(P.s.spec.e.theta, P.s.spec.e.phi, v.e.xptar, v.e.yptar, v.e.theta, v.e.phi);
-        PhysicsAngles(P.s.spec.p.theta, P.s.spec.p.phi, v.p.xptar, v.p.yptar, v.p.theta, v.p.phi);
+        PhysicsAngles(P.s.arms.e.theta, P.s.arms.e.phi, v.e.xptar, v.e.yptar, v.e.theta, v.e.phi);
+        PhysicsAngles(P.s.arms.p.theta, P.s.arms.p.phi, v.p.xptar, v.p.yptar, v.p.theta, v.p.phi);
     }
     m.target.z = r["t_z"];
     m.target.radiationLengths[0] = r["t_teff_1"];
@@ -1979,8 +1979,8 @@ int testFieldPArmSign() { return testFieldArmAngles(false); }
 // row to the layout. Both corrections hold in both modes (the Fortran gives no output to reproduce).
 int testUpstreamLayoutKaonPi0Field() {
     RunSetup s;   // default layout: upstream
-    s.params.electron_arm = 1;
-    s.params.hadron_arm = 5;
+    s.arms.e.code = 1;
+    s.arms.p.code = 5;
     s.flags.doing_kaon = true;
     MainEvent main;
     Event vertex, orig, recon;
@@ -1997,8 +1997,8 @@ int testUpstreamLayoutKaonPi0Field() {
                "U-A2 kaon: sigcm, sigcm1, sigcm2, weight in their columns (no STOP)");
     }
     RunSetup p;
-    p.params.electron_arm = 1;
-    p.params.hadron_arm = 5;
+    p.arms.e.code = 1;
+    p.arms.p.code = 5;
     p.flags.doing_pion = true;
     p.flags.doing_pizero = true;
     p.flags.using_tgt_field = true;
@@ -2087,10 +2087,10 @@ int testYtarTruthSign() {
         {
             RunSetup s;
             s.flags.doing_hyd_elast = true;
-            s.params.electron_arm = pair.first;
-            s.params.hadron_arm = pair.second;
-            s.e_sin_th = 0.25;
-            s.p_sin_th = 0.5;
+            s.arms.e.code = pair.first;
+            s.arms.p.code = pair.second;
+            s.arms.e.sin_th = 0.25;
+            s.arms.p.sin_th = 0.5;
             double v[3][2];
             int k = 0;
             for (int mode : {0, 1, 2}) {   // compat, corrected, corrected with the key off

@@ -152,27 +152,26 @@ const char* AnalyzerKey(Analyzer a) {
 }  // namespace
 
 OutputNaming BuildOutputNaming(const RunSetup& s) {
-    const SimcParameters& p = s.params;
     OutputNaming n;
     // upstream results_write.f:43/93 (294f662: l.64/89) through ElectronArmSide(): the electron is in hs* when its arm
     // is beam-right; any other (known) code puts the hadron in hs*. An unknown electron code leaves columns 1-24
     // unfilled (the Fortran writes nothing there): both sides "unknown".
-    const ArmSide side = ElectronArmSide(p.electron_arm);
+    const ArmSide side = ElectronArmSide(s.arms.e.code);
     double p0_hs = 0, p0_ss = 0;
     if (side == ArmSide::ElectronRight) {
-        n.hs = MakeSide("hs", p.electron_arm, "electron");
-        n.ss = MakeSide("ss", p.hadron_arm, "hadron");
-        p0_hs = p.spec.e.P / 1000.;
-        p0_ss = p.spec.p.P / 1000.;
+        n.hs = MakeSide("hs", s.arms.e.code, "electron");
+        n.ss = MakeSide("ss", s.arms.p.code, "hadron");
+        p0_hs = s.arms.e.P / 1000.;
+        p0_ss = s.arms.p.P / 1000.;
     } else if (side == ArmSide::ElectronLeft) {
-        n.hs = MakeSide("hs", p.hadron_arm, "hadron");
-        n.ss = MakeSide("ss", p.electron_arm, "electron");
-        p0_hs = p.spec.p.P / 1000.;
-        p0_ss = p.spec.e.P / 1000.;
+        n.hs = MakeSide("hs", s.arms.p.code, "hadron");
+        n.ss = MakeSide("ss", s.arms.e.code, "electron");
+        p0_hs = s.arms.p.P / 1000.;
+        p0_ss = s.arms.e.P / 1000.;
     } else {
         n.hs = MakeSide("hs", 0, "unknown");
         n.ss = MakeSide("ss", 0, "unknown");
-        n.notes.push_back("electron_arm " + std::to_string(p.electron_arm) +
+        n.notes.push_back("electron_arm " + std::to_string(s.arms.e.code) +
                           " is not a spectrometer: the columns hs*/ss* are not filled, no names");
         return n;
     }

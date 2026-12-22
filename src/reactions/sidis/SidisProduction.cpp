@@ -55,7 +55,7 @@ bool SidisProduction::generate(MainEvent& main, Event& vertex, Event& orig, IRan
         main.weights.gen_weight = main.weights.gen_weight * (Emax - Emin) / (gen.p.E.max - gen.p.E.min);
         vertex.p.E = Emin + rng.uniform() * (Emax - Emin);
         vertex.p.P = std::sqrt(sq(vertex.p.E) - s.Mh2);
-        vertex.p.delta = 100. * (vertex.p.P - s.spec.p.P) / s.spec.p.P;
+        vertex.p.delta = 100. * (vertex.p.P - s.arms.p.P) / s.arms.p.P;
     }
 
     // Generate Electron Energy (l.301-317): no sumEgen adjustment on the semi branch
@@ -66,12 +66,12 @@ bool SidisProduction::generate(MainEvent& main, Event& vertex, Event& orig, IRan
         main.weights.gen_weight = main.weights.gen_weight * (Emax - Emin) / (gen.e.E.max - gen.e.E.min);
         vertex.e.E = Emin + rng.uniform() * (Emax - Emin);
         vertex.e.P = vertex.e.E;
-        vertex.e.delta = 100. * (vertex.e.P - s.spec.e.P) / s.spec.e.P;
+        vertex.e.delta = 100. * (vertex.e.P - s.arms.e.P) / s.arms.e.P;
     }
 
     // physics angles (l.322-325)
-    PhysicsAngles(s.spec.e.theta, s.spec.e.phi, vertex.e.xptar, vertex.e.yptar, vertex.e.theta, vertex.e.phi, log_);
-    PhysicsAngles(s.spec.p.theta, s.spec.p.phi, vertex.p.xptar, vertex.p.yptar, vertex.p.theta, vertex.p.phi, log_);
+    PhysicsAngles(s.arms.e.theta, s.arms.e.phi, vertex.e.xptar, vertex.e.yptar, vertex.e.theta, vertex.e.phi, log_);
+    PhysicsAngles(s.arms.p.theta, s.arms.p.phi, vertex.p.xptar, vertex.p.yptar, vertex.p.theta, vertex.p.phi, log_);
 
     // Fermi momentum (l.329-372): for semi only doing_deutsemi (drawn whatever do_fermi; peepiX uses it only with
     // do_fermi). FORTRAN-DIFF-CANDIDATE(D-051 F10): no Fermi momentum for A > 2 (doing_hesemi is not in the list).

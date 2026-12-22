@@ -157,10 +157,10 @@ int main(int argc, char** argv) {
             check(near(val[0], r.p.delta), "hsdelta = recon.p.delta");
             check(near(val[4], m.arms.FP.p.x), "hsxfp = FP.p.x");
             check(near(val[8], o.p.delta), "hsdeltai = orig.p.delta");
-            check(near(val[11], m.target.z * setup.p_sin_th), "hsytari = z*sin(theta_p)");
+            check(near(val[11], m.target.z * setup.arms.p.sin_th), "hsytari = z*sin(theta_p)");
             check(near(val[12], r.e.delta), "ssdelta = recon.e.delta");
             check(near(val[20], o.e.delta), "ssdeltai = orig.e.delta");
-            check(near(val[23], -m.target.z * setup.e_sin_th), "ssytari = -z*sin(theta_e)");
+            check(near(val[23], -m.target.z * setup.arms.e.sin_th), "ssytari = -z*sin(theta_e)");
             check(near(val[24], r.q / 1000.), "q in GeV");
             check(near(val[26], r.Q2 / 1e6), "Q2 in GeV^2");
             const double poft = 938.27231 * 10600. / (2 * 10600. * (std::sin(r.e.theta / 2) * std::sin(r.e.theta / 2)) + 938.27231);
@@ -177,15 +177,15 @@ int main(int argc, char** argv) {
     // Opposite arm assignment (electron_arm = 1: electron on the right)
     {
         RunSetup s2 = setup;
-        s2.params.electron_arm = 1;
-        s2.params.hadron_arm = 5;   // a real pair (one arm on each side; MSC.1c (i): the same-side HMS/HMS pair takes
+        s2.arms.e.code = 1;
+        s2.arms.p.code = 5;   // a real pair (one arm on each side; MSC.1c (i): the same-side HMS/HMS pair takes
                                     // the arm's own sign in the default mode, fortran_diff_D092_ytar_truth_sign)
         std::vector<double> ntu(NtupleColumnsFor(s2).size(), 0.0);
         synthetic(3, m, v, o, r);
         FillNtuple(s2, m, v, o, r, ntu);
         check(near(ntu[0], r.e.delta) && near(ntu[12], r.p.delta), "electron_arm=1: hs* = electron, ss* = hadron");
-        check(near(ntu[11], m.target.z * s2.e_sin_th) && near(ntu[23], -m.target.z * s2.p_sin_th), "ytari signs, electron right");
-        s2.params.electron_arm = 9;   // unknown: columns 1-24 keep previous content (static array)
+        check(near(ntu[11], m.target.z * s2.arms.e.sin_th) && near(ntu[23], -m.target.z * s2.arms.p.sin_th), "ytari signs, electron right");
+        s2.arms.e.code = 9;   // unknown: columns 1-24 keep previous content (static array)
         const std::vector<double> keep = ntu;
         synthetic(4, m, v, o, r);
         check(!FillNtuple(s2, m, v, o, r, ntu), "unknown electron_arm reported");

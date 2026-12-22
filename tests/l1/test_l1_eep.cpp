@@ -637,8 +637,8 @@ int runEventTable(const std::string& name, const std::string& dir, const std::st
             v.e.delta = r["e_delta"];
             v.Pm = r["in_v_Pm"];
             if (iv(r, "calc_angles") == 1) {
-                PhysicsAngles(s.spec.e.theta, s.spec.e.phi, v.e.xptar, v.e.yptar, v.e.theta, v.e.phi);
-                PhysicsAngles(s.spec.p.theta, s.spec.p.phi, v.p.xptar, v.p.yptar, v.p.theta, v.p.phi);
+                PhysicsAngles(s.arms.e.theta, s.arms.e.phi, v.e.xptar, v.e.yptar, v.e.theta, v.e.phi);
+                PhysicsAngles(s.arms.p.theta, s.arms.p.phi, v.p.xptar, v.p.yptar, v.p.theta, v.p.phi);
             }
             o["in_e_theta"] = v.e.theta;
             o["in_e_phi"] = v.e.phi;

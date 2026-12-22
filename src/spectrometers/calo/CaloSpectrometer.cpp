@@ -15,9 +15,9 @@ CaloSpectrometer::CaloSpectrometer() : k_(std::make_unique<McCalo>()) {}
 CaloSpectrometer::~CaloSpectrometer() = default;
 
 void CaloSpectrometer::configure(const Json& config, const RunSetup& setup) {
-    drift_ = setup.params.drift_to_cal;   // dbase.f:1104 (default 0.0)
+    drift_ = setup.spectrometers.drift_to_cal;   // dbase.f:1104 (default 0.0)
     ctau_ = setup.params.ctau;
-    side_ = setup.params.hadron_arm;      // spect_side: unused by mc_calo (D-062 G7)
+    side_ = setup.arms.p.code;      // spect_side: unused by mc_calo (D-062 G7)
     if (!config.is_object()) return;
     if (config.contains("drift_to_cal")) drift_ = config.at("drift_to_cal").get<double>();
     if (config.contains("ctau")) ctau_ = config.at("ctau").get<double>();

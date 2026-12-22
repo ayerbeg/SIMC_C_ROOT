@@ -60,7 +60,7 @@ bool elasticElectronEnergy(const RunSetup& s, Event& vertex) {
     // FORTRAN-QUIRK(D-024): the only failure; at theta = 0 Ein*Mh/Mh can round 1 ulp above Ein.
     if (vertex.e.E > vertex.Ein) return false;
     vertex.e.P = vertex.e.E;
-    vertex.e.delta = (vertex.e.P - s.spec.e.P) * 100. / s.spec.e.P;
+    vertex.e.delta = (vertex.e.P - s.arms.e.P) * 100. / s.arms.e.P;
     return true;
 }
 
@@ -79,10 +79,10 @@ void elasticHadron(const RunSetup& s, Event& vertex, std::ostream* log) {
         *log << " cos(phi)=" << fortran::listReal(vertex.up.x / std::sin(vertex.p.theta)) << "\n";
     vertex.p.phi = std::atan2(vertex.up.y, vertex.up.x);
     if (vertex.p.phi < 0.) vertex.p.phi = vertex.p.phi + 2. * pi;
-    SpectrometerAngles(s.spec.p.theta, s.spec.p.phi, vertex.p.xptar, vertex.p.yptar, vertex.p.theta, vertex.p.phi,
+    SpectrometerAngles(s.arms.p.theta, s.arms.p.phi, vertex.p.xptar, vertex.p.yptar, vertex.p.theta, vertex.p.phi,
                        s.corrections);   // FORTRAN-BUG(D-028 F2) corrected inside (spectrometer_angles_clamp)
     vertex.p.E = std::sqrt(sq(vertex.p.P) + s.Mh2);
-    vertex.p.delta = (vertex.p.P - s.spec.p.P) * 100. / s.spec.p.P;
+    vertex.p.delta = (vertex.p.P - s.arms.p.P) * 100. / s.arms.p.P;
 }
 
 // Fortran: event.f:complete_ev (l.565-609): D(e,e'p): the proton energy from the two-body recoil, and the jacobian
@@ -110,7 +110,7 @@ bool deuteriumHadron(const RunSetup& s, MainEvent& main, Event& vertex, long ntr
     }
     if (vertex.p.E <= s.Mh) return false;
     vertex.p.P = std::sqrt(sq(vertex.p.E) - Mh2);
-    vertex.p.delta = (vertex.p.P - s.spec.p.P) * 100. / s.spec.p.P;
+    vertex.p.delta = (vertex.p.P - s.arms.p.P) * 100. / s.arms.p.P;
     // ........ the Jacobian here is |dEp'/dEm|
     main.weights.jacobian = (t * (c - vertex.p.E)
                              + 2 * c * vertex.p.E * (vertex.p.E - c)) / (2 * (sq(a) - sq(c)) * vertex.p.E + c * t);
@@ -263,9 +263,9 @@ bool EepReactionBase::completeEv(MainEvent& main, Event& vertex, IRandom& rng) {
     } else if (f.doing_deuterium) {
         if (!deuteriumHadron(s, main, vertex, ntried_, log_)) return false;
     } else if (f.doing_phsp) {   // l.709-716
-        vertex.p.P = s.spec.p.P;
+        vertex.p.P = s.arms.p.P;
         vertex.p.E = std::sqrt(s.Mh2 + sq(vertex.p.P));
-        vertex.p.delta = (vertex.p.P - s.spec.p.P) * 100. / s.spec.p.P;
+        vertex.p.delta = (vertex.p.P - s.arms.p.P) * 100. / s.arms.p.P;
     }
     // doing_heavy: no p-side block (E_p, P_p, delta were generated); pion/kaon/delta/rho/semi (l.611-903): in the
     // completeEv overrides of PionProduction and its subclasses
@@ -455,7 +455,7 @@ bool EepReactionBase::completeRecon(Event& recon) {
 
     // l.1132-1136. FORTRAN-QUIRK(D-024): phsp overwrites the reconstructed hadron momentum.
     if (f.doing_phsp) {
-        recon.p.P = s.spec.p.P;
+        recon.p.P = s.arms.p.P;
         recon.p.E = std::sqrt(s.Mh2 + sq(recon.p.P));
     }
 

@@ -29,7 +29,7 @@ std::vector<std::string> checkSupported(const RunSetup& s) {
     if (f.doing_rho && f.doing_pizero)
         v.push_back("rho: doing_pizero with doing_rho: results_write.f:230-236 overwrites the rho ntuple columns Mrho, "
                     "Thrho, mmnuc with the pi0 photons; set doing_pizero = 0");
-    const int arm = s.params.hadron_arm;
+    const int arm = s.arms.p.code;
     if (arm < 1 || arm > 5)
         v.push_back("rho: hadron_arm = " + std::to_string(arm) +
                     ": rho_decay.f:92-99 handles only the arms 1-5 (the Fortran STOPs with 'Unknown spectrometer "
@@ -53,16 +53,16 @@ PeerhoConfig makePeerhoConfig(const RunSetup& s) {
 GenerateRhoConfig makeGenerateRhoConfig(const RunSetup& s) {
     GenerateRhoConfig c;
     c.Mrec_struck = s.targ.Mrec_struck;
-    c.spec_p_P = s.spec.p.P;
+    c.spec_p_P = s.arms.p.P;
     c.mh2_final_fixed = s.corrections.rho_mh2_final;   // D-057 F3
     return c;
 }
 
 RhoDecayConfig makeRhoDecayConfig(const RunSetup& s) {
     RhoDecayConfig c;
-    c.hadron_arm = s.params.hadron_arm;
-    c.spec_p_theta = s.spec.p.theta;
-    c.spec_p_phi = s.spec.p.phi;
+    c.hadron_arm = s.arms.p.code;
+    c.spec_p_theta = s.arms.p.theta;
+    c.spec_p_phi = s.arms.p.phi;
     c.yptar_sign_fixed = s.corrections.rho_yptar_sign;   // D-057 F9
     c.acos_clamp = s.corrections.rho_acos_clamp;         // D-057 F21
     return c;

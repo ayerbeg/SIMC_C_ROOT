@@ -171,11 +171,11 @@ bool PionProduction::generate(MainEvent& main, Event& vertex, Event& orig, IRand
     main.weights.gen_weight = main.weights.gen_weight * (Emax - Emin) / (gen.e.E.max - gen.e.E.min);
     vertex.e.E = Emin + rng.uniform() * (Emax - Emin);
     vertex.e.P = vertex.e.E;
-    vertex.e.delta = 100. * (vertex.e.P - s.spec.e.P) / s.spec.e.P;
+    vertex.e.delta = 100. * (vertex.e.P - s.arms.e.P) / s.arms.e.P;
 
     // physics angles (l.322-325)
-    PhysicsAngles(s.spec.e.theta, s.spec.e.phi, vertex.e.xptar, vertex.e.yptar, vertex.e.theta, vertex.e.phi, log_);
-    PhysicsAngles(s.spec.p.theta, s.spec.p.phi, vertex.p.xptar, vertex.p.yptar, vertex.p.theta, vertex.p.phi, log_);
+    PhysicsAngles(s.arms.e.theta, s.arms.e.phi, vertex.e.xptar, vertex.e.yptar, vertex.e.theta, vertex.e.phi, log_);
+    PhysicsAngles(s.arms.p.theta, s.arms.p.phi, vertex.p.xptar, vertex.p.yptar, vertex.p.theta, vertex.p.phi, log_);
 
     // Generate Fermi Momentum and Em for A(e,e'pi) (l.329-372). COMMON /pfermi/ = main.fermi.
     simc::FermiMomentum& F = main.fermi;
@@ -386,7 +386,7 @@ bool PionProduction::solveHadronEnergy(MainEvent& main, Event& vertex, bool deut
     if (E_rec <= mrecStruck_) return false;   // non-physical solution
     if (vertex.p.E <= s.Mh) return false;
     vertex.p.P = std::sqrt(sq(vertex.p.E) - Mh2);
-    vertex.p.delta = (vertex.p.P - s.spec.p.P) * 100. / s.spec.p.P;
+    vertex.p.delta = (vertex.p.P - s.arms.p.P) * 100. / s.arms.p.P;
 
     return true;
 }

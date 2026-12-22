@@ -116,6 +116,17 @@ std::string ReactionTitle(const ReactionFlags& f, const SimcParameters& p) {
     return "unknown";
 }
 
+namespace {
+// Fortran: dbase.f:dbase_read (l.238-244, kinematics_main): code, momentum and central angle of one arm
+void centralArm(int code, const SimcParameters::Arm& a, ArmSetup& o) {
+    o.code = code;
+    o.P = a.P;
+    o.theta = std::abs(a.theta) / degrad;
+    o.cos_th = std::cos(o.theta);
+    o.sin_th = std::sin(o.theta);
+}
+}  // namespace
+
 RunSetup RunSetup::FromParameters(const SimcParameters& p, const std::string& run_name) {
     RunSetup s;
     s.params = p;
@@ -129,14 +140,13 @@ RunSetup RunSetup::FromParameters(const SimcParameters& p, const std::string& ru
     s.run.charge = p.EXPER.charge;
     s.beam.Ebeam = p.Ebeam;   // dbase.f:238 (kinematics_main)
     s.beam.correct_raster = p.correct_raster;
-    // dbase.f:239-244: central angles in rad (the input is in degrees; the sign of theta only selects the side of the
-    // beam, which is carried by the arm phi)
-    s.e_theta = std::abs(p.spec.e.theta) / degrad;
-    s.e_cos_th = std::cos(s.e_theta);
-    s.e_sin_th = std::sin(s.e_theta);
-    s.p_theta = std::abs(p.spec.p.theta) / degrad;
-    s.p_cos_th = std::cos(s.p_theta);
-    s.p_sin_th = std::sin(s.p_theta);
+    // dbase.f:238-244 (kinematics_main): arm codes, central momenta and angles in rad (the input is in degrees; the
+    // sign of theta only selects the side of the beam, which is carried by the arm phi, set by BuildRunSetup)
+    centralArm(p.electron_arm, p.spec.e, s.arms.e);
+    centralArm(p.hadron_arm, p.spec.p, s.arms.p);
+    s.spectrometers.using_HMScoll = p.using_HMScoll;
+    s.spectrometers.using_SHMScoll = p.using_SHMScoll;
+    s.spectrometers.drift_to_cal = p.drift_to_cal;
     return s;
 }
 

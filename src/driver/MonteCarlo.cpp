@@ -92,8 +92,8 @@ MonteCarlo::MonteCarlo(const RunSetup& setup, ITarget& target) : MonteCarlo(setu
 MonteCarlo::MonteCarlo(const RunSetup& setup, ITarget& target, const ArmChoice& hadron, const ArmChoice& electron)
     : setup_(setup), target_(target), log_(&std::cout) {
     // Fortran order of the calls: hadron arm first, then electron arm.
-    pArm_ = makeArm(setup.params.hadron_arm, hadron);
-    eArm_ = makeArm(setup.params.electron_arm, electron);
+    pArm_ = makeArm(setup.arms.p.code, hadron);
+    eArm_ = makeArm(setup.arms.e.code, electron);
     if (setup.params.using_tgt_field || setup.flags.using_tgt_field) initTargetField();
 }
 
@@ -101,8 +101,8 @@ MonteCarlo::MonteCarlo(const RunSetup& setup, ITarget& target, const ArmChoice& 
 // polarized-target field and trgInit.
 void MonteCarlo::initTargetField() {
     const RunSetup& runSetup = setup_;
-    const ArmFieldAngles a = TargetFieldArmAngles(runSetup.targ_Bangle, runSetup.targ_Bphi, runSetup.spec.e.theta,
-                                                  runSetup.spec.e.phi, runSetup.spec.p.theta, runSetup.spec.p.phi,
+    const ArmFieldAngles a = TargetFieldArmAngles(runSetup.targ_Bangle, runSetup.targ_Bphi, runSetup.arms.e.theta,
+                                                  runSetup.arms.e.phi, runSetup.arms.p.theta, runSetup.arms.p.phi,
                                                           runSetup.corrections);
     fieldLog_ = a.log;
     // tgt_field_file: '0' = zero field, ' ' = uniform test field, else a file in the Fortran working directory
@@ -145,7 +145,7 @@ double MonteCarlo::fieldStheta(int arm, double stheta) const {
 // Fortran: simc.f:montecarlo, the hadron block (l.1389-1655).
 MonteCarlo::ArmRole MonteCarlo::hadronRole(double Mh, double Mh2) const {
     const RunSetup& runSetup = setup_;
-    const int code = runSetup.params.hadron_arm;
+    const int code = runSetup.arms.p.code;
     const bool calo = Is(code, SpectrometerId::CALO_HMS_SIDE) || Is(code, SpectrometerId::CALO_SHMS_SIDE);
     ArmRole r{};
     r.track = &Event::p;
@@ -154,10 +154,10 @@ MonteCarlo::ArmRole MonteCarlo::hadronRole(double Mh, double Mh2) const {
     r.called = &MonteCarloInfo::p_called;
     r.stop = &MonteCarloInfo::p_stop;
     r.fail_arm = 1;
-    r.spec = &runSetup.spec.p;
+    r.spec = &runSetup.arms.p;
     r.spectrometer = pArm_;
     r.arm_code = code;
-    r.mc_enabled = runSetup.sw.using_P_arm_montecarlo;
+    r.mc_enabled = runSetup.arms.p.using_montecarlo;
     r.phi_warning = "y_P_arm, z_P_arm will be incorrect if spec.p.phi <> pi/2 or 3*pi/2";
     r.spec_label = "spec%p%phi=";
     r.mass = Mh;
@@ -179,7 +179,7 @@ MonteCarlo::ArmRole MonteCarlo::hadronRole(double Mh, double Mh2) const {
 // Fortran: simc.f:montecarlo, the electron block (l.1665-1853).
 MonteCarlo::ArmRole MonteCarlo::electronRole() const {
     const RunSetup& runSetup = setup_;
-    const int code = runSetup.params.electron_arm;
+    const int code = runSetup.arms.e.code;
     const bool calo = Is(code, SpectrometerId::CALO_HMS_SIDE) || Is(code, SpectrometerId::CALO_SHMS_SIDE);
     ArmRole r{};
     r.track = &Event::e;
@@ -188,10 +188,10 @@ MonteCarlo::ArmRole MonteCarlo::electronRole() const {
     r.called = &MonteCarloInfo::e_called;
     r.stop = &MonteCarloInfo::e_stop;
     r.fail_arm = 2;
-    r.spec = &runSetup.spec.e;
+    r.spec = &runSetup.arms.e;
     r.spectrometer = eArm_;
     r.arm_code = code;
-    r.mc_enabled = runSetup.sw.using_E_arm_montecarlo;
+    r.mc_enabled = runSetup.arms.e.using_montecarlo;
     r.phi_warning = "y_E_arm, z_E_arm will be incorrect if spec.e.phi <> pi/2 or 3*pi/2";
     r.spec_label = "spec.e.phi=";
     r.mass = constants::Me;
@@ -241,7 +241,7 @@ MonteCarlo::TryFrame MonteCarlo::beginTry(const Event& orig, MainEvent& main, IR
     }
     // fry is the recon argument of mc_sos/mc_hrs* (SpecInput::raster_fry); HMS/SHMS get xtar_init (SpecInput::fry)
     // dang_in.dyptar: yp offset, goes directly to yp of both arms; dang_in.dxptar: xp offset, mult. by cos_th
-    if (runSetup.sw.mc_smear) f.dang_in = target_.multipleScattering(orig.Ein, beta_electron,
+    if (runSetup.spectrometers.mc_smear) f.dang_in = target_.multipleScattering(orig.Ein, beta_electron,
                                                                      main.target.radiationLengths[0], rng);
     return f;
 }
@@ -271,7 +271,7 @@ bool MonteCarlo::transportArm(const ArmRole& role, const TryFrame& frame, const 
 // in the target, and the multiple scattering in the target added to the slopes.
 void MonteCarlo::targetToSpectrometer(const ArmRole& role, const TryFrame& frame, const ArmFull& o, MainEvent& main,
                                       IRandom& rng) {
-    const SpecArm& spec = *role.spec;
+    const ArmSetup& spec = *role.spec;
     ArmSP& SP = main.arms.SP.*role.sp;
     const double Eloss = main.target.Eloss[role.target_arm - 1];
     const double coulomb = role.applies_coulomb ? main.target.Coulomb : 0.0;
@@ -285,7 +285,7 @@ void MonteCarlo::targetToSpectrometer(const ArmRole& role, const TryFrame& frame
     }
     // ... multiple scattering (l.1401-1409 / 1670-1678)
     ITarget::ScatteringAngles dangles;   // 0 unless mc_smear
-    if (setup_.sw.mc_smear) {
+    if (setup_.spectrometers.mc_smear) {
         const double beta = role.ultra_relativistic ? beta_electron : o.P / o.E;
         dangles = target_.multipleScattering(o.P, beta, main.target.radiationLengths[role.target_arm - 1], rng);
     }
@@ -297,11 +297,11 @@ void MonteCarlo::targetToSpectrometer(const ArmRole& role, const TryFrame& frame
 // the single-arm Monte Carlo, the optional target-field tracking both ways, RECON and FP. false = the arm failed.
 bool MonteCarlo::spectrometerMonteCarlo(const ArmRole& role, const TryFrame& frame, MainEvent& main, IRandom& rng) {
     const RunSetup& runSetup = setup_;
-    const SpecArm& spec = *role.spec;
+    const ArmSetup& spec = *role.spec;
     ArmSP& SP = main.arms.SP.*role.sp;
     ArmSP& RECON = main.arms.RECON.*role.sp;
     ArmFP& FP = main.arms.FP.*role.fp;
-    const bool mc_smear = runSetup.sw.mc_smear;
+    const bool mc_smear = runSetup.spectrometers.mc_smear;
     // ... change to arm spectrometer coordinates (TRANSPORT system) (l.1417-1431 / 1686-1700)
     if (std::fabs(std::cos(spec.phi)) > 0.0001 && log_) {
         *log_ << " " << role.phi_warning << "\n";
@@ -444,7 +444,7 @@ bool MonteCarlo::pizeroPhotonsToCalorimeter(const ArmRole& role, const SpecInput
 // Fortran: simc.f:montecarlo (l.1633-1655 hadron, l.1829-1853 electron): the reconstructed arm (recon%p / recon%e),
 // physics angles, and the most-probable energy-loss correction (Coulomb deceleration is not corrected, l.1850-1852).
 void MonteCarlo::reconstructArm(const ArmRole& role, const MainEvent& main, ArmFull& rec, IRandom& rng) {
-    const SpecArm& spec = *role.spec;
+    const ArmSetup& spec = *role.spec;
     const ArmSP& RECON = main.arms.RECON.*role.sp;
     rec.delta = RECON.delta;
     rec.yptar = RECON.yptar;

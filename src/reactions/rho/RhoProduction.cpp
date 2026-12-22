@@ -80,12 +80,12 @@ bool RhoProduction::generate(MainEvent& main, Event& vertex, Event& orig, IRando
     main.weights.gen_weight = main.weights.gen_weight * (Emax - Emin) / (gen.e.E.max - gen.e.E.min);
     vertex.e.E = Emin + rng.uniform() * (Emax - Emin);
     vertex.e.P = vertex.e.E;
-    vertex.e.delta = 100. * (vertex.e.P - s.spec.e.P) / s.spec.e.P;
+    vertex.e.delta = 100. * (vertex.e.P - s.arms.e.P) / s.arms.e.P;
 
     // physics angles (l.322-325). FORTRAN-QUIRK(D-057 F1): the hadron slopes are the previous rho's lab theta/phi
     // (generate_rho.f:123-124), see completeEv for the correction.
-    PhysicsAngles(s.spec.e.theta, s.spec.e.phi, vertex.e.xptar, vertex.e.yptar, vertex.e.theta, vertex.e.phi, log_);
-    PhysicsAngles(s.spec.p.theta, s.spec.p.phi, vertex.p.xptar, vertex.p.yptar, vertex.p.theta, vertex.p.phi, log_);
+    PhysicsAngles(s.arms.e.theta, s.arms.e.phi, vertex.e.xptar, vertex.e.yptar, vertex.e.theta, vertex.e.phi, log_);
+    PhysicsAngles(s.arms.p.theta, s.arms.p.phi, vertex.p.xptar, vertex.p.yptar, vertex.p.theta, vertex.p.phi, log_);
 
     // Fermi block (l.329-372). COMMON /pfermi/ = main.fermi.
     simc::FermiMomentum& F = main.fermi;
@@ -160,7 +160,7 @@ bool RhoProduction::decay(MainEvent& main, Event& orig, bool success, IRandom& r
         return false;
     }
     const rho::RhoDecayResult r =
-        rho::rhoDecay(orig, setup().spec.p.P, main.reaction.epsilon, success, main.hadronMass, main.output, dcfg_, rng,
+        rho::rhoDecay(orig, setup().arms.p.P, main.reaction.epsilon, success, main.hadronMass, main.output, dcfg_, rng,
                       log_);
     lastDecayCalled_ = true;
     lastDecaySuccess_ = r.success;

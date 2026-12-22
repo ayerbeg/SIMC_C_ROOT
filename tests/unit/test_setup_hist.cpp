@@ -274,7 +274,7 @@ int main(int argc, char** argv) {
     const Dep LO = Dep::Loss, PR = Dep::Provider;
     // Eloss ave rows: exact zero if !using_Eloss
     const Dep ELAVE = sw.using_Eloss ? PR : Dep::None;
-    const Dep MUSC = sw.mc_smear ? PR : Dep::None;
+    const Dep MUSC = s.spectrometers.mc_smear ? PR : Dep::None;
 
     // ---- KINEMATICS (simc.f:791-812)
     C.kv("kinematics", "Ebeam", 0, fmtF(s.beam.Ebeam, 15, 4));
@@ -284,20 +284,20 @@ int main(int argc, char** argv) {
     C.kv("kinematics", "fr_pattern", 0, std::to_string(t.fr_pattern));
     C.kv("kinematics", "fr1", 0, fmtF(t.fr1, 15, 4));
     C.kv("kinematics", "fr2", 0, fmtF(t.fr2, 15, 4));
-    C.kv("kinematics", "angle", 0, fmtF(s.spec.e.theta * degrad, 15, 4));
-    C.kv("kinematics", "angle", 1, fmtF(s.spec.p.theta * degrad, 15, 4));
-    C.kv("kinematics", "momentum", 0, fmtF(s.spec.e.P, 15, 4));
-    C.kv("kinematics", "momentum", 1, fmtF(s.spec.p.P, 15, 4));
-    C.kv("kinematics", "x offset", 0, fmtF(s.spec.e.offset.x, 15, 4));
-    C.kv("kinematics", "x offset", 1, fmtF(s.spec.p.offset.x, 15, 4));
-    C.kv("kinematics", "y offset", 0, fmtF(s.spec.e.offset.y, 15, 4));
-    C.kv("kinematics", "y offset", 1, fmtF(s.spec.p.offset.y, 15, 4));
-    C.kv("kinematics", "z offset", 0, fmtF(s.spec.e.offset.z, 15, 4));
-    C.kv("kinematics", "z offset", 1, fmtF(s.spec.p.offset.z, 15, 4));
-    C.kv("kinematics", "xptar offset", 0, fmtF(s.spec.e.offset.xptar, 15, 4));   // printed in rad (label 'mr')
-    C.kv("kinematics", "xptar offset", 1, fmtF(s.spec.p.offset.xptar, 15, 4));
-    C.kv("kinematics", "yptar offset", 0, fmtF(s.spec.e.offset.yptar, 15, 4));
-    C.kv("kinematics", "yptar offset", 1, fmtF(s.spec.p.offset.yptar, 15, 4));
+    C.kv("kinematics", "angle", 0, fmtF(s.arms.e.theta * degrad, 15, 4));
+    C.kv("kinematics", "angle", 1, fmtF(s.arms.p.theta * degrad, 15, 4));
+    C.kv("kinematics", "momentum", 0, fmtF(s.arms.e.P, 15, 4));
+    C.kv("kinematics", "momentum", 1, fmtF(s.arms.p.P, 15, 4));
+    C.kv("kinematics", "x offset", 0, fmtF(s.arms.e.offset.x, 15, 4));
+    C.kv("kinematics", "x offset", 1, fmtF(s.arms.p.offset.x, 15, 4));
+    C.kv("kinematics", "y offset", 0, fmtF(s.arms.e.offset.y, 15, 4));
+    C.kv("kinematics", "y offset", 1, fmtF(s.arms.p.offset.y, 15, 4));
+    C.kv("kinematics", "z offset", 0, fmtF(s.arms.e.offset.z, 15, 4));
+    C.kv("kinematics", "z offset", 1, fmtF(s.arms.p.offset.z, 15, 4));
+    C.kv("kinematics", "xptar offset", 0, fmtF(s.arms.e.offset.xptar, 15, 4));   // printed in rad (label 'mr')
+    C.kv("kinematics", "xptar offset", 1, fmtF(s.arms.p.offset.xptar, 15, 4));
+    C.kv("kinematics", "yptar offset", 0, fmtF(s.arms.e.offset.yptar, 15, 4));
+    C.kv("kinematics", "yptar offset", 1, fmtF(s.arms.p.offset.yptar, 15, 4));
     C.defer("central event: delta/xptar/yptar, Q2, q, nu, recon Em/Pm/W/MM [calculate_central, P2.3]");
 
     // ---- TARGET (simc.f:824-869), format 9911 e12.6 / 9912 f15.5 / 9913 f15.5
@@ -354,11 +354,11 @@ int main(int argc, char** argv) {
         {"doing_hydsemi", f.doing_hydsemi}, {"doing_deutsemi", f.doing_deutsemi},
         {"do_fermi", f.do_fermi},           {"doing_hydrho", f.doing_hydrho},
         {"doing_deutrho", f.doing_deutrho}, {"doing_herho", f.doing_herho},
-        {"mc_smear", sw.mc_smear},          {"using_Eloss", sw.using_Eloss},
+        {"mc_smear", s.spectrometers.mc_smear},          {"using_Eloss", sw.using_Eloss},
         {"using_Coulomb", sw.using_Coulomb}, {"correct_Eloss", sw.correct_Eloss},
         {"correct_raster", s.params.correct_raster}, {"doing_decay", s.params.doing_decay},
-        {"using_E_arm_monteca", sw.using_E_arm_montecarlo},   // a19 truncation in the .hist
-        {"using_P_arm_monteca", sw.using_P_arm_montecarlo},
+        {"using_E_arm_monteca", s.arms.e.using_montecarlo},   // a19 truncation in the .hist
+        {"using_P_arm_monteca", s.arms.p.using_montecarlo},
         {"use_benhar_sf", s.params.use_benhar_sf}};
     for (const auto& [k, v] : fl) C.item("flags", k, L(v));
     C.item("flags", "which_pion", std::to_string(s.params.which_pion));

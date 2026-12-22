@@ -90,17 +90,17 @@ void HallCCryoTarget::configure(const Json& config, const RunSetup& setup) {
         throw FortranStop("BAD targ.angle (dbase.f:463-468)");
     }
 
-    setArms(setup.params.electron_arm, setup.params.hadron_arm);
+    setArms(setup.arms.e.code, setup.arms.p.code);
 
     double Mh = constants::Mp;
     if (config.is_object() && config.contains("Mh")) Mh = config.at("Mh").get<double>();
     init_.using_Eloss = setup.params.using_Eloss;
     init_.using_Coulomb = setup.params.using_Coulomb;
     if (std::lround(targ_.Z) == 1) init_.using_Coulomb = false;   // dbase.f:547
-    init_.the_cent = std::fabs(setup.params.spec.e.theta) / units::kDegPerRad;   // dbase.f:239
-    init_.thp_cent = std::fabs(setup.params.spec.p.theta) / units::kDegPerRad;   // dbase.f:242
-    init_.Pp_cent = setup.params.spec.p.P;
-    init_.Pe_cent = setup.params.spec.e.P;
+    init_.the_cent = setup.arms.e.theta;   // dbase.f:239 (RunSetup::FromParameters)
+    init_.thp_cent = setup.arms.p.theta;   // dbase.f:242 (RunSetup::FromParameters)
+    init_.Pp_cent = setup.arms.p.P;
+    init_.Pe_cent = setup.arms.e.P;
     init_.Ebeam = setup.params.Ebeam;
     init_.Mh2 = Mh * Mh;
 
