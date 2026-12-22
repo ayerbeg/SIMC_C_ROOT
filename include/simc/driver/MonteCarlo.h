@@ -4,41 +4,41 @@
  * @brief simc::driver::MonteCarlo: per-event transport of both arms through the spectrometers (simc.f:montecarlo).
  *
  * Per-event transport of both arms (task P7.1).
- * Fortran: simc.f:montecarlo(orig,main,recon,success) (l.1310-1853).
+ * Fortran: simc.f:montecarlo(orig,main,recon,success) (l.1320-1862).
  *   * beam multiple scattering (target_musc with teff(1)) when mc_smear;
- *   * hadron arm first (l.1374-1662): SP quantities (Eloss, target_musc with teff(3)), the conversion to
+ *   * hadron arm first (l.1384-1655): SP quantities (Eloss, target_musc with teff(3)), the conversion to
  *     TRANSPORT coordinates (spectrometer phi, offsets, drift back to z = 0, xtar_init passed as fry to HMS/SHMS, the
  *     raster fry to SOS/HRS), the single-arm MC (ISpectrometer "hms"/"sos"/"hrsr"/"hrsl"/"shms" by hadron_arm), RECON/FP, then the
  *     recon arm quantities
  *     (physics_angles, optional most-probable energy-loss correction);
- *   * electron arm (l.1664-1849): the same with Eloss(2), Coulomb, teff(2), m2 = me2, decay off;
+ *   * electron arm (l.1657-1856): the same with Eloss(2), Coulomb, teff(2), m2 = me2, decay off;
  *   * success = .true. only if both arms pass.
- * (Line numbers of SIMC (January 2026); SIMC (October 2026) has the same routine 10 lines later.)
+ * (Line numbers of SIMC (October 2026), as everywhere in this file.)
  * STYLE.R7: run() is beginTry() then transportArm(hadronRole()) and transportArm(electronRole()). The two Fortran
  * blocks are one sequence of steps (targetToSpectrometer, spectrometerMonteCarlo, reconstructArm); what differs
  * between the hadron and the electron is a field of ArmRole. pizeroPhotonsToCalorimeter is the one step of the
  * hadron role only (doing_pizero with a calorimeter arm).
  *
- * How the main loop calls it (simc.f:197-207): after a successful generate,
+ * How the main loop calls it (simc.f:204-221): after a successful generate,
  *     bool ok = mc.run(orig, main, recon, rng);
  * with the SAME `main` and `recon` objects for every try: montecarlo writes main.SP/RECON/FP and the recon arm
  * fields in place and returns early on a failed arm, so (as in SIMC) those structures keep partly stale values of
- * earlier tries; main.ntup.resfac is reset here (simc.f:1352) and must also be reset by the loop (simc.f:178).
- * main.ntup.decdist / Mh2_final are set from the hadron arm (the loop resets them per event, simc.f:174-177).
+ * earlier tries; main.ntup.resfac is reset here (simc.f:1358) and must also be reset by the loop (simc.f:185).
+ * main.ntup.decdist / Mh2_final are set from the hadron arm (the loop resets them per event, simc.f:181-184).
  *
  * Calorimeter arms 7/8 (P14.3): "calo"; with doing_pizero the two photons go through driver::PizeroCalorimeter.
  * Polarized-target field (using_tgt_field, P15.2b): optics::TargetField (trg_track.f), owned here: track_from_tgt on
- * the vertex before the drift to z = 0 (simc.f:1425-1432, 1693-1701) and track_to_tgt after a successful arm
- * (simc.f:1573-1590, 1777-1794, ISpectrometer::reconstructLastTrack). A calorimeter arm with the field STOPs (T17).
+ * the vertex before the drift to z = 0 (simc.f:1435-1442, 1703-1711) and track_to_tgt after a successful arm
+ * (simc.f:1583-1597, 1787-1801, ISpectrometer::reconstructLastTrack). A calorimeter arm with the field STOPs (T17).
  *
  * Fortran behaviour reproduced (docs/translation/markdown/FORTRAN_DIFFERENCES.md):
- *   * the electron-arm resmult goes through the SAVEd local tmpfact (simc.f:1334): if the electron-arm MC stops
+ *   * the electron-arm resmult goes through the SAVEd local tmpfact (simc.f:1341 declaration, 1777 use): if the electron-arm MC stops
  *     before writing it (HMS before the hut), ntup%resfac gets the value of an EARLIER call; it is added before
  *     the ok check, so it also happens for failed electron arms;
  *   * the hadron-arm resmult is the argument ntup%resfac itself: left at 0 if the HMS/SOS hut is not reached;
  *   * RECON%p%z / RECON%e%z are not written when the arm Monte Carlo is off (using_*_arm_montecarlo false): the
  *     recon z keeps the previous value;
- *   * recon%e%E is not corrected for Coulomb (l.1840-1842).
+ *   * recon%e%E is not corrected for Coulomb (l.1850-1852).
  */
 #ifndef SIMC_DRIVER_MONTECARLO_H
 #define SIMC_DRIVER_MONTECARLO_H
@@ -97,7 +97,7 @@ public:
 
     /// Creates (through Registry<ISpectrometer>) and initialises the arm spectrometers of setup.params
     /// (electron_arm, hadron_arm). `target` provides target_musc and trip_thru_target (correct_Eloss).
-    /// With using_tgt_field: computes the arm angles (simc.f:120-151) and loads the field map (trgInit).
+    /// With using_tgt_field: computes the arm angles (simc.f:127-158) and loads the field map (trgInit).
     /// @param setup the run set-up; must outlive this object.
     /// @param target the target model; must outlive this object.
     MonteCarlo(const RunSetup& setup, ITarget& target);
@@ -129,10 +129,10 @@ public:
     /// Where the Fortran write(6,*) messages go (default std::cout; nullptr = silent).
     /// @param os output stream (not owned; must outlive this object), or nullptr for silence.
     void setLog(std::ostream* os) { log_ = os; }
-    /// using_tgt_field: the field tracking (nullptr otherwise) and the simc.f:120-151 log lines.
+    /// using_tgt_field: the field tracking (nullptr otherwise) and the simc.f:127-158 log lines.
     /// @return the field tracking (owned by this object), or nullptr without using_tgt_field.
     const optics::TargetField* targetField() const { return field_.get(); }
-    /// @return the log lines of the field-angle computation (simc.f:120-151).
+    /// @return the log lines of the field-angle computation (simc.f:127-158).
     const std::vector<std::string>& targetFieldLog() const { return fieldLog_; }
 
 private:
@@ -213,7 +213,7 @@ private:
     MonteCarloInfo info_;
     std::unique_ptr<optics::TargetField> field_;   ///< using_tgt_field (trg_track.f COMMON blocks)
     std::vector<std::string> fieldLog_;
-    double tmpfact_{0};   ///< simc.f:1334 local tmpfact (static under -fno-automatic)
+    double tmpfact_{0};   ///< simc.f:1341 local tmpfact (static under -fno-automatic)
     std::ostream* log_;
 };
 

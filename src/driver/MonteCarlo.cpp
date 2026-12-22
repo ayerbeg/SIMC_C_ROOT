@@ -4,7 +4,7 @@
 // coordinates with the arm offsets, run the arm's ISpectrometer plug-in (apertures, detectors, reconstruction), and
 // fill the reconstructed event (recon) and the focal-plane values. Also the pi0 photons into the calorimeter
 // (PizeroCalorimeter) and the polarized-target field (optics/TargetField). The arm plug-ins are chosen by their code.
-// Fortran: simc.f:montecarlo (l.1310-1853). Operation order kept for bitwise results.
+// Fortran: simc.f:montecarlo (l.1320-1862). Operation order kept for bitwise results.
 #include "simc/driver/MonteCarlo.h"
 
 #include <algorithm>
@@ -30,8 +30,8 @@ namespace {
 // gfortran MAX of two reals: the second argument wins when the first is NaN (not std::max, which returns the NaN;
 // docs/translation/markdown/04_numerics.md §4.4). U.3: simc.f:1651 below.
 inline double fmaxF(double a, double b) { return (b > a || std::isnan(a)) ? b : a; }
-constexpr double beta_electron = 1.;   // simc.f:1329
-constexpr double zero = 0.0e0;         // simc.f:1347
+constexpr double beta_electron = 1.;   // simc.f:1339-1340
+constexpr double zero = 0.0e0;         // simc.f:1352-1353
 }  // namespace
 
 // The default plug-in of an arm code, through the spectrometer table (D-032).
@@ -97,7 +97,7 @@ MonteCarlo::MonteCarlo(const RunSetup& setup, ITarget& target, const ArmChoice& 
     if (setup.params.using_tgt_field || setup.flags.using_tgt_field) initTargetField();
 }
 
-// Fortran: simc.f:120-155 (after the random-number initialisation, before the event loop): the arm angles of the
+// Fortran: simc.f:127-162 (after the random-number initialisation, before the event loop): the arm angles of the
 // polarized-target field and trgInit.
 void MonteCarlo::initTargetField() {
     const RunSetup& S = setup_;
@@ -129,7 +129,7 @@ void MonteCarlo::initTargetField() {
     field_->init(path, a.earm * constants::degrad, 0., a.parm * constants::degrad, 0.);
 }
 
-// Fortran: simc.f:1573-1590 / 1777-1794: the spectrometer side decides the sign of stheta (right: HMS, HRSR; left: SOS,
+// Fortran: simc.f:1583-1597 / 1787-1801: the spectrometer side decides the sign of stheta (right: HMS, HRSR; left: SOS,
 // HRSL, SHMS); any other arm STOPs (T17).
 double MonteCarlo::fieldStheta(int arm, double stheta) const {
     if (Is(arm, SpectrometerId::HMS) || Is(arm, SpectrometerId::HRSR)) return stheta;
@@ -138,8 +138,8 @@ double MonteCarlo::fieldStheta(int arm, double stheta) const {
     throw FortranStop("Target field reconstruction not set up for your spectrometer (simc.f:1583-1585, 1787-1789)");
 }
 
-// The two arms of simc.f:montecarlo (STYLE.R7). The line numbers below are those of SIMC (October 2026); the routine
-// is the same in SIMC (January 2026), 10 lines earlier.
+// The two arms of simc.f:montecarlo (STYLE.R7). All line numbers in this file are those of SIMC (October 2026); the
+// routine is the same in SIMC (January 2026), 10 lines earlier.
 
 // Fortran: simc.f:montecarlo, the hadron block (l.1389-1655).
 MonteCarlo::ArmRole MonteCarlo::hadronRole(double Mh, double Mh2) const {
@@ -356,7 +356,7 @@ bool MonteCarlo::spectrometerMonteCarlo(const ArmRole& role, const TryFrame& fra
 
     const SpecResult r = role.spectrometer->transport(in, rng);
     if (role.resmult_via_saved_local) {
-        // FORTRAN-DIFF-CANDIDATE(D-015): simc.f:1344 tmpfact is a SAVEd local; when the arm routine did not reach the
+        // FORTRAN-DIFF-CANDIDATE(D-015): simc.f:1341 tmpfact is a SAVEd local; when the arm routine did not reach the
         // hut it keeps the previous event's value, which is still added to ntup%resfac (l.1777). Question: intended?
         if (r.resolution_factor) tmpfact_ = *r.resolution_factor;
         main.ntup.resfac = main.ntup.resfac + tmpfact_;
